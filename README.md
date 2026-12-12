@@ -133,6 +133,7 @@ This is an active development project. Android performance and multiplayer behav
 
 - **PVCPC** — upstream Delirium and the original native physics/behavior engine.
 - **ronokopl** — standalone/no-game work in the Delirium lineage.
+- **iamthedrag** — creator of the [Godot Advanced Locomotion System](https://iamthedrag.itch.io/godot-advanced-locomotion-system) port used as the basis of the Player Sandbox locomotion system.
 - **NaturalMotion** — Euphoria and dynamic motion synthesis, the inspiration for all of this.
 - Godot, Rust and the open-source tools that make the project possible.
 - Skate 3 belongs to its respective rights holders. This project is not affiliated with EA or NaturalMotion.
