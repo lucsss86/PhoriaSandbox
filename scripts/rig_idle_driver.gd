@@ -147,6 +147,48 @@ func target(rig:Array,actual:PackedFloat32Array,time:float,prepared:Dictionary={
 		var authored:PackedFloat32Array=gta_bank._sample("idle",fposmod(time,float(c.duration))/float(c.duration))
 		fit_arm_targets(out,actual,rig,authored,reference_rig)
 	return out
+# Endorphin's fitted spine is longer and its rest neck has a rearward bias.
+# Correct the actual native muscle targets, not the rendered skeleton.
+static func endorphin_upright(out:PackedFloat32Array,actual:PackedFloat32Array,rig:Array)->void:
+	var side:=p(actual,4)-p(actual,1)
+	side.z=0.0
+	if side.length_squared()<0.0001:return
+	side=side.normalized()
+	var forward:=Vector3.BACK.cross(side).normalized()
+	var rest_side:=Author.point(rig[4].frame.pos)-Author.point(rig[1].frame.pos)
+	var yaw:=Quaternion(Vector3.BACK,wrapf(heading(actual)-atan2(rest_side.y,rest_side.x),-PI,PI))
+	var trunk:=pivot(actual,rig,11)-pivot(actual,rig,7)
+	var rear_error:float=maxf(0.0,-atan2(trunk.dot(forward),maxf(trunk.z,0.001)))
+	var correction:float=clampf(rear_error*0.6,0.0,deg_to_rad(7.0))
+	# Pelvis and legs remain native balance-owned; anchor relative targets to
+	# the real pelvis so the animation cannot introduce a false spine pitch.
+	put(out,0,p(actual,0),q(actual,0))
+	for i in range(7,12):
+		var axis:=Author.point(rig[i+1].anchor_parent)-Author.point(rig[i].anchor)
+		if axis.length_squared()<0.000001:continue
+		var goal:=q(out,i)
+		var direction:Vector3=(goal*axis).normalized()
+		var pitch:float=atan2(direction.dot(forward),maxf(direction.z,0.001))
+		var want:float=clampf(pitch,deg_to_rad(1.0)+correction,deg_to_rad(12.0))
+		var lateral:float=clampf(direction.dot(side),-0.15,0.15)
+		var desired:Vector3=(Vector3.BACK*cos(want)+forward*sin(want)+side*lateral).normalized()
+		var corrected:Quaternion=(Quaternion(direction,desired)*goal).normalized()
+		put(out,i,p(out,i),corrected)
+	# Head orientation follows fitted neutral, with a small authored sway.
+	# It is intentionally independent of the backward bias in GTA IV's clip.
+	var v:Array=rig[12].frame.rot
+	var rest_head:Quaternion=(yaw*Quaternion(float(v[0]),float(v[1]),float(v[2]),float(v[3])).normalized()).normalized()
+	var animated_head:=q(out,12)
+	var angle:float=rest_head.angle_to(animated_head)
+	var head:Quaternion=rest_head.slerp(animated_head,minf(0.18,deg_to_rad(6.0)/maxf(angle,0.0001))).normalized()
+	put(out,12,p(out,12),head)
+	# Reconnect the full packet using the fitted native anchors.
+	for i in range(1,21):
+		var parent:int=Author.PARENTS[i]
+		var rot:=q(out,i)
+		var at:Vector3=p(out,parent)+q(out,parent)*Author.point(rig[i].anchor_parent)-rot*Author.point(rig[i].anchor)
+		put(out,i,at,rot)
+
 static func stop_layer(rt,id:int,state:Dictionary)->void:
 	# The masked upper-body layer has its own native target path. Clear it
 	# when handing control back; do not clear a newer foreign owner.
@@ -162,7 +204,7 @@ func tick(rt,id:int,rig:Array,state:Dictionary,actual:PackedFloat32Array,eligibl
 		return false
 	state.cooldown=maxf(0.0,float(state.cooldown)-dt)
 	state.settle=float(state.settle)+dt
-	if state.settle<0.20 or state.cooldown>0.0:return false
+	if state.settle<(0.10 if state.get("endorphin_idle",false) else 0.20) or state.cooldown>0.0:return false
 	if not state.has("cycle"):
 		state.cycle=cycle(rig,str(state.get("source","player")))
 		if state.cycle.is_empty():state.erase("cycle");state.cooldown=1.0;return false
@@ -172,13 +214,15 @@ func tick(rt,id:int,rig:Array,state:Dictionary,actual:PackedFloat32Array,eligibl
 		if state.owned:stop_layer(rt,id,state)
 		state.owned=false;state.weight=0.0;state.settle=0.0;state.cooldown=0.5
 		return false
-	state.weight=move_toward(float(state.weight),1.0,dt/0.65)
+	if state.get("endorphin_idle",false):endorphin_upright(f,actual,rig)
+	state.weight=move_toward(float(state.weight),1.0,dt/(0.30 if state.get("endorphin_idle",false) else 0.65))
 	var w:float=smoothstep(0.0,1.0,float(state.weight))
 	var ok:bool=false
 	if state.get("endorphin_idle",false) and rt.has_method("stable_combat"):
 		var mask:=PackedFloat32Array();mask.resize(21)
-		for i in range(7,21):mask[i]=w
-		ok=rt.stable_combat(id,f,mask,2,.35)>=0
+		for i in range(7,13):mask[i]=w
+		for i in range(13,21):mask[i]=0.65*w
+		ok=rt.stable_combat(id,f,mask,2,.12)>=0
 	else:
 		ok=rt.soft_idle(id,f,0.62*w,0.045*w,0.30,0.92)>=0 if rt.has_method("soft_idle") else rt.stable_pose(id,f,0.52*w,0.0,0.25*w)>=0
 	if not ok:
