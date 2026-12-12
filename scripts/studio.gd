@@ -2366,11 +2366,6 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 				if not unlimited:agents[best_id]["health"]=left
 		else:
 			if runtime.shot(best_id,best_part,point,direction,shot_force)>=0:local_damage=20.0
-		# Unlimited-health and non-registered Playroom actors do not produce a
-		# health-loss event in HomerBrain; still play their original pain voice.
-		if sandbox!=null and local_damage>0.0 and not runtime.is_dead(best_id):
-			if unlimited or not sandbox.roles.has(best_id) or (weapon_idx<0 and not reduced_shot_force):
-				sandbox.brain.voice.speak(best_id,"pain",3)
 		if injuries!=null:injuries.hit(best_id,best_part,point,injuries.weapon_damage(local_damage,sandbox.weapon_power(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force),best_part!=12)
 		hit_marks[best_id]={"point":point,"time":face_clock}
 		if impact_fx != null:impact_fx.emit(point,-direction,14)
@@ -2378,7 +2373,6 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 	elif tool == "Melee":
 		runtime.melee(best_id,point,direction*strength,cam.global_position)
 		if sandbox!=null and sandbox.brain.physical(best_id):sandbox.brain._damage(best_id,clampf(strength*0.12,2.0,20.0),-1,point,true,best_part,true)
-		elif sandbox!=null and sandbox._alive(best_id):sandbox.brain.voice.speak(best_id,"pain",3)
 		hit_marks[best_id]={"point":point,"time":face_clock}
 		if impact_fx != null:impact_fx.emit_blunt(point,-direction,clampf(strength*0.06,1.0,12.0))
 	else:
