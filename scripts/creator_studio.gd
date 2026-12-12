@@ -14,6 +14,9 @@ var show_vertex_dots:bool=false
 var show_painted_surface:bool=true
 var binding_rotation_ready:bool=false
 var test_bound:Dictionary={}
+var collision_report:Dictionary={}
+var live_collision_overlay:bool=false
+var test_fit:Dictionary={}
 var test_preset:String="Average"
 var mesh_selection:Dictionary={}
 var mesh_surface:int=0
@@ -33,6 +36,9 @@ var show_fitted:bool=false
 var show_joints:bool=true
 var show_bones:bool=true
 var test_idle_bind:Dictionary={}
+var test_player_idle=Mods.IdleDriver.new()
+var test_player_state:Dictionary={}
+var test_player_rig:Array=[]
 var test_idle_time:float=0.0
 var test_idle_owned:bool=false
 var host
@@ -153,16 +159,20 @@ func _file_selected(path:String)->void:
 			if id.is_empty():_text(mods.error);return
 			if mods.entries[id].type!=kind:_text("Mod installed in its matching catalog. Close this studio to spawn it.");return
 			var d:Dictionary=mods.entries[id];var buf:=FileAccess.get_file_as_bytes(Mods.ROOT+"/"+id+"/model.glb")
-			if load_bytes(buf,d.name):draft=d.duplicate(true);_refresh();_text("Mod imported and ready to edit")
+			if load_bytes(buf,d.name,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6):draft=d.duplicate(true);_refresh();_text("Mod imported and ready to edit")
 		"export":_text("Mod exported: "+path if mods.export_mod(draft.id,path) else mods.error)
-func load_bytes(buf:PackedByteArray,display_name:String)->bool:
-	_stop_test();var imported:Dictionary=mods.load_model(buf,kind)
+func load_bytes(buf:PackedByteArray,display_name:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true)->bool:
+	_stop_test();var imported:Dictionary=mods.load_model(buf,kind,extended,compat,advanced,surface_anatomy)
 	if imported.is_empty():_text(mods.error);return false
-	data=imported;bytes=buf;paint.reset();history.clear();pose_points.clear();pose_twists.clear();mesh_selection.clear();mesh_surface=0;selected=0
+	collision_report={};data=imported;bytes=buf;paint.reset();history.clear();pose_points.clear();pose_twists.clear();mesh_selection.clear();mesh_surface=0;selected=0
 	_clear_ghost(ghost_fitted);show_fitted=false;_reference_ghost()
 	draft={"id":"mod_"+str(Time.get_ticks_usec())+"_"+str(randi()),"version":1,"type":kind,"name":display_name.substr(0,60)}
 	var bounds:AABB=data.bounds
-	if kind=="character":draft.bones=Mods.default_bones(bounds,data.hints);draft.weight=77.0;focus=Vector3.UP*0.85;distance=3.5
+	if kind=="character":
+		if extended:
+			draft.rig_mapping_version=6 if data.get("surface_anatomy",false) else (5 if not Mods.Intelligence.Arch.landmarks(data.hints).is_empty() else (4 if compat else 3))
+			draft.semantic_rig=Mods.Intelligence.Arch.landmarks(data.hints).is_empty() and Mods.Intelligence.use_semantic(data.hints) and (not compat or Mods.Intelligence.compatibility_profile(data.hints).is_empty())
+		_fit_intelligent();draft.weight=77.0;focus=Vector3.UP*0.85;distance=3.5
 	else:
 		draft.boxes=[{"center":Mods.arr(bounds.get_center()),"size":Mods.arr(bounds.size.max(Vector3.ONE*0.02))}];draft.mass=12.0;draft.friction=0.8;draft.bounce=0.1;focus=bounds.get_center();distance=maxf(2.0,bounds.size.length()*2.5)
 	grid_node.position.y=bounds.position.y if kind=="object" else 0.0
@@ -177,7 +187,7 @@ func _set_mode(tab:String)->void:
 	if mode=="Body Binding" and not draft.is_empty() and Binding.enabled(draft):_fit_ghost()
 	_refresh();overlay.queue_redraw()
 func _refresh()->void:
-	if is_instance_valid(binding_toolbar):binding_toolbar.visible=kind=="character" and mode=="Body Binding" and Binding.enabled(draft)
+	if is_instance_valid(binding_toolbar):binding_toolbar.visible=kind=="character" and mode=="Body Binding" and Binding.enabled(draft) and not Binding.can_auto_fit(draft)
 	_refresh_paint()
 	list.clear()
 	for child in details.get_children():details.remove_child(child);child.queue_free()
@@ -198,9 +208,10 @@ func _refresh()->void:
 	elif mode=="Idle" and kind=="character":
 		_idle_tools()
 	elif mode=="Auto Rig":
-		_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_note("Uses named bones when available, otherwise a biped geometry heuristic. Review all 21 handles before saving.")
+		_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_button(details,"Audit deformation",_rig_quality);_button(details,"Fit and inspect collisions",_set_mode.bind("Body Binding"));_note("Rig Intelligence V3 Compatibility: preserves mapped source weights; otherwise uses anatomical segment weights. Review all 21 handles and simulate before saving.")
 	elif mode=="Simulate":
-		_button(details,"Start simulation",_start_test);_button(details,"Push / impulse",_push_test);_button(details,"Reset test",_stop_test);_note("Native Euphoria test for characters; isolated Godot physics for objects.")
+		_button(details,"Start simulation",_start_test);_button(details,"Push / impulse",_push_test);_button(details,"Reset test",_stop_test);if kind=="character":_toggle("Live fitted collisions",live_collision_overlay,_live_collision_toggle)
+		_note("Native Euphoria test for characters; isolated Godot physics for objects.")
 	elif kind=="character":
 		var check:=CheckBox.new();check.text="Mirror X";check.button_pressed=mirror;check.toggled.connect(func(on):mirror=on);details.add_child(check)
 		var p:Vector3=Mods.v((pose_points if _posing() else draft.bones)[selected])
@@ -236,10 +247,14 @@ func _body_binding_tools()->void:
 	_toggle("Use physical body binding",Binding.enabled(draft),_binding_toggle)
 	if not Binding.enabled(draft):
 		_note("Legacy fitted mode stays unchanged until enabled.");return
-	var row:Array=draft.physical_binding.edits[selected]
-	for i in range(3):_number("Local offset "+["X","Y","Z"][i],float(row[i]),-0.5,0.5,_binding_edit.bind(i))
-	_number("Collider width",float(row[3]),0.35,2.5,_binding_edit.bind(3))
-	_number("Collider length",float(row[4]),0.35,2.5,_binding_edit.bind(4))
+	_toggle("Fit collision volumes to mesh",draft.get("auto_collision_fit",true),_collision_fit_toggle)
+	_note("Automatic fitting applies to untouched intelligent bindings. Turn it off to edit individual volumes manually. Existing manual edits take precedence.")
+	if not collision_report.is_empty():_note(_collision_summary())
+	if not Binding.can_auto_fit(draft):
+		var row:Array=draft.physical_binding.edits[selected]
+		for i in range(3):_number("Local offset "+["X","Y","Z"][i],float(row[i]),-0.5,0.5,_binding_edit.bind(i))
+		_number("Collider width",float(row[3]),0.35,2.5,_binding_edit.bind(3))
+		_number("Collider length",float(row[4]),0.35,2.5,_binding_edit.bind(4))
 	_button(details,"Use stock Homer joints",_binding_joints.bind(false))
 	_button(details,"Copy mesh rig joints to physics",_binding_joints.bind(true))
 	_button(details,"Reset selected part",_binding_reset)
@@ -253,12 +268,14 @@ func _body_binding_tools()->void:
 	details.add_child(preset)
 	_button(details,"Simulate selected body type",_binding_simulate)
 	_note("Select a physical part, then drag the XYZ guides with Move, Rotate or Resize on the left. X/Z resize the round collider width; Y changes its length. Existing centre drag and numeric controls remain available. Mesh weights stay in Mesh Rig.")
+func _collision_fit_toggle(on:bool)->void:
+	_record();draft.auto_collision_fit=on;_fit_ghost();_refresh()
 func _binding_simulate()->void:
 	_set_mode("Simulate");_start_test()
 func _binding_toggle(on:bool)->void:
 	_record()
-	if on:draft.physical_binding=Binding.fresh();_fit_ghost()
-	else:draft.erase("physical_binding");_clear_ghost(ghost_fitted)
+	if on:draft.physical_binding=Binding.fresh();draft.auto_collision_fit=false;_fit_ghost()
+	else:draft.erase("physical_binding");draft.erase("rig_intelligence");_clear_ghost(ghost_fitted)
 	_refresh()
 func _binding_edit(value:float,axis:int,record:bool=true)->void:
 	if record:_record()
@@ -283,13 +300,32 @@ func _binding_edit(value:float,axis:int,record:bool=true)->void:
 func _binding_reset()->void:
 	_record();draft.physical_binding.edits[selected]=Binding.DEFAULT.duplicate();Binding.set_rotation(draft,selected,Quaternion.IDENTITY);_fit_ghost();_refresh()
 func _binding_joints(copy_mesh:bool)->void:
-	_record();draft.physical_binding.joints=draft.bones.duplicate(true) if copy_mesh else [];_fit_ghost();_refresh()
+	_record();draft.physical_binding.joints=draft.bones.duplicate(true) if copy_mesh else [];draft.physical_binding.stock_joints=not copy_mesh;_fit_ghost();_refresh()
 func _set_axis(value:float,axis:int)->void:
 	_record();var p:=_point(selected);p[axis]=value;_move_point(selected,p);overlay.queue_redraw()
 func _box_size(value:float,axis:int)->void:
 	_record();var s:=Mods.v(draft.boxes[selected].size);s[axis]=value;draft.boxes[selected].size=Mods.arr(s);overlay.queue_redraw()
+func _fit_intelligent()->Dictionary:
+	var result:Dictionary=Mods.Intelligence.fit(data,Mods.default_bones(data.bounds,data.hints))
+	draft.bones=result.bones;draft.rig_intelligence=1
+	if result.has("body_template"):draft.body_template=result.body_template
+	if not draft.has("physical_binding"):draft.physical_binding=Binding.fresh()
+	draft.physical_binding.joints=[];draft.physical_binding.stock_joints=false
+	return result
 func _auto_rig()->void:
-	_record();draft.bones=Mods.default_bones(data.bounds,data.hints);pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Auto rig estimated. Correct joints manually for unusual proportions.")
+	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence V3 Surface/Compatibility: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % [result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
+func _rig_quality()->void:
+	if data.is_empty() or kind!="character":return
+	var mesh: ArrayMesh=mods.make_mesh(data,draft.bones,draft)
+	var total:int=0;var flagged:int=0;var refined:int=0
+	var centers:=PackedVector3Array()
+	for b in draft.bones:centers.append(Mods.v(b))
+	for i in range(mesh.get_surface_count()):
+		var a:Array=mesh.surface_get_arrays(i)
+		var report:Dictionary=Mods.Intelligence.audit(data.surfaces[i],centers,{"ids":a[Mesh.ARRAY_BONES],"weights":a[Mesh.ARRAY_WEIGHTS]})
+		total+=report.samples;flagged+=report.stressed
+		if data.surfaces[i].get("fit_cache",{}).get("report",{}).get("refined",false):refined+=1
+	_text("Deformation audit: %d sampled moving edges; %d >2x strain; %d surfaces refined. %s" % [total,flagged,refined,"No blended moving edges sampled; inspect rigid-part seams in Pose." if total==0 else ("Review flagged deformation in Pose." if flagged>0 else "No large strain in sampled poses.")])
 func _fit_box()->void:
 	_record();var b:AABB=data.bounds;draft.boxes=[{"center":Mods.arr(b.get_center()),"size":Mods.arr(b.size.max(Vector3.ONE*0.02))}];selected=0;_refresh()
 func _auto_compound()->void:
@@ -328,7 +364,7 @@ func _point(i:int)->Vector3:
 func _move_point(i:int,p:Vector3)->void:
 	if kind=="object":draft.boxes[i].center=Mods.arr(p);return
 	if mode=="Body Binding":
-		if not Binding.enabled(draft) or ghost_fitted.get_child_count()!=21:return
+		if not Binding.enabled(draft) or Binding.can_auto_fit(draft) or ghost_fitted.get_child_count()!=21:return
 		var ghost:Node3D=ghost_fitted.get_child(i)
 		var row:Array=draft.physical_binding.edits[i]
 		var base:Quaternion=_binding_base_rotation(i)
@@ -381,7 +417,7 @@ func _update_pose()->void:
 func _reset_pose()->void:pose_points=draft.bones.duplicate(true);pose_rotation_override.clear();pose_twists.fill(0.0);_update_pose();_refresh()
 func _clear_pose()->void:
 	if is_instance_valid(pose_skeleton):pose_skeleton.queue_free();pose_skeleton=null
-	model.skin=null;model.skeleton=NodePath("")
+	model.skin=null;model.skeleton=NodePath("");model.position=Vector3.ZERO;model.custom_aabb=AABB()
 	if not data.is_empty():model.mesh=mods.make_mesh(data)
 func _view(which:String)->void:
 	match which:
@@ -507,21 +543,24 @@ func _start_test()->void:
 	var exe:String=FileAccess.get_file_as_string("user://gta-exe-path.txt").strip_edges() if FileAccess.file_exists("user://gta-exe-path.txt") else ""
 	if not test_runtime.initialize_assets(profile,tasks,exe,numbers):_text("Native simulation initialization failed");test_runtime=null;return
 	if Binding.enabled(draft):
-		var binding_reference:Dictionary=Binding.capture_reference(test_runtime,draft)
+		var binding_reference:Dictionary=Binding.prepare_reference(test_runtime,draft,host.rig,mods.make_mesh(data,draft.bones,draft),test_preset)
+		test_fit=binding_reference;collision_report=binding_reference.get("collision_report",{})
 		if binding_reference.is_empty():_text("Physical edits need the updated SDK and bridge");test_runtime=null;return
-		test_id=Binding.spawn(test_runtime,draft,Vector3.ZERO,test_preset)
+		test_id=Binding.spawn(test_runtime,draft,Vector3.ZERO,test_preset,0,PackedFloat32Array(),binding_reference)
 		if test_id<0:_text("Bound native spawn failed");test_runtime=null;return
 		_build_pose()
-		test_bound=Binding.configure(pose_skeleton,model,binding_reference,test_runtime.body_dimensions(test_id),test_runtime.part_frames(test_id))
+		test_bound=Binding.configure(pose_skeleton,model,binding_reference,test_runtime.body_dimensions(test_id),test_runtime.part_frames(test_id),draft)
 		if test_bound.is_empty():_stop_test();_text("Physical skin binding failed");return
 		test_idle_bind=Author.bind_body_idle(test_runtime,test_id);test_idle_time=0.0
-		_text("Native physical binding running: "+test_preset);return
+		_prepare_player_idle(binding_reference)
+		_live_collision_toggle(live_collision_overlay);_text("Native physical binding running: "+test_preset);return
 	if not test_runtime.has_method("spawn_fitted"):_text("Update native bridge for fitted rigs");test_runtime=null;return
 	var joints:=Mods.native_joints(draft)
 	var warnings:String=test_runtime.rig_validate(joints)
 	test_id=test_runtime.spawn_fitted(Vector3.ZERO,joints,float(draft.get("weight",77)))
 	if test_id<0:_text("Native fit failed: "+str(test_runtime.last_error()));test_runtime=null;return
 	test_idle_bind=Author.bind_idle(test_runtime,test_id,draft.bones);test_idle_time=0.0
+	_prepare_player_idle()
 	_build_pose()
 	if not Mods.apply_native_pose(test_runtime,test_id,pose_skeleton,draft.bones):_text("Native retarget failed");_stop_test();return
 	_text("Native fitted Euphoria rig running." if warnings.is_empty() else "Native rig warnings: "+warnings)
@@ -534,14 +573,30 @@ func _stop_test()->void:
 	if test_runtime!=null:
 		if test_id>=0:test_runtime.remove(test_id)
 		test_runtime=null;test_id=-1
-	test_bound={};test_idle_bind={};test_idle_owned=false;test_idle_time=0.0
+	test_fit={};_clear_ghost(ghost_fitted);test_bound={};test_idle_bind={};test_idle_owned=false;test_idle_time=0.0
+	test_player_state={};test_player_rig=[]
 	if is_instance_valid(model):model.show();_clear_pose()
 	if is_instance_valid(grid_node) and not data.is_empty():grid_node.position.y=data.bounds.position.y if kind=="object" else 0.0
+func _prepare_player_idle(binding_ref:Dictionary={})->void:
+	var temp:Dictionary={"rig":host.rig.duplicate(true)}
+	Mods.fit_actor_definition(temp,test_runtime,test_id,host.rig,binding_ref)
+	test_player_rig=temp.rig;test_player_state=Mods.IdleDriver.fresh()
+	test_player_state.source="gta4" if draft.get("idle_mode")=="gta4" else "player"
+	test_player_state.endorphin_idle=Mods.Intelligence.endorphin_source(data.hints) and draft.get("idle_mode")=="gta4"
+	if Mods.IdleDriver.arm_profile(draft):test_player_state.arm_reference=host.rig
+	test_runtime.task(test_id,"balance")
 func _physics_process(_dt:float)->void:
 	if test_runtime==null or test_id<0 or not is_instance_valid(pose_skeleton):return
 	test_idle_time+=_dt
 	var idle:Dictionary=draft.get("idle",{})
-	if not idle.is_empty():
+	var idle_mode:String=str(draft.get("idle_mode","auto"))
+	if idle_mode in ["auto","player","gta4"] and (idle_mode!="auto" or idle.is_empty()) and not test_player_state.is_empty():
+		var f:PackedFloat32Array=test_runtime.part_frames(test_id)
+		var busy:bool=test_runtime.task_running(test_id) and not test_runtime.is_balancing(test_id)
+		var eligible:bool=not busy and test_runtime.is_balancing(test_id) and not test_runtime.is_fallen(test_id) and test_runtime.velocity(test_id).length()<(0.46 if test_player_state.owned else 0.28) and (test_runtime.contact(test_id,3) or test_runtime.contact(test_id,6))
+		if eligible:eligible=Mods.IdleDriver.finite_packet(f) and (Mods.IdleDriver.p(f,12)-Mods.IdleDriver.p(f,0)).normalized().z>0.82
+		test_idle_owned=test_player_idle.tick(test_runtime,test_id,test_player_rig,test_player_state,f,eligible,busy,_dt)
+	elif idle_mode!="native" and not idle.is_empty():
 		if test_runtime.is_balancing(test_id) and not test_runtime.is_fallen(test_id) and test_runtime.velocity(test_id).length()<0.35 and (test_runtime.contact(test_id,3) or test_runtime.contact(test_id,6)):
 			var accepted:bool=Author.follow_idle(test_runtime,test_id,draft.bones,idle,test_idle_bind,test_idle_time)
 			if not accepted and test_idle_owned:Author.stop_idle(test_runtime,test_id)
@@ -549,6 +604,7 @@ func _physics_process(_dt:float)->void:
 		elif test_idle_owned:
 			Author.stop_idle(test_runtime,test_id);test_idle_owned=false
 	test_runtime.step()
+	if live_collision_overlay:_update_live_collisions()
 	if not test_bound.is_empty():Binding.drive(pose_skeleton,test_runtime.part_frames(test_id),test_bound)
 	else:Mods.apply_native_pose(test_runtime,test_id,pose_skeleton,draft.bones)
 func close()->void:
@@ -664,7 +720,7 @@ func _binding_tool(tool:String)->void:
 	binding_gizmo.finish();binding_gizmo.tool=tool;overlay.queue_redraw()
 
 func _gizmo_available()->bool:
-	return mode=="Body Binding" and Binding.enabled(draft) and ghost_fitted.get_child_count()==21
+	return mode=="Body Binding" and Binding.enabled(draft) and not Binding.can_auto_fit(draft) and ghost_fitted.get_child_count()==21
 
 func _binding_base_rotation(i:int)->Quaternion:
 	var g:Node3D=ghost_fitted.get_child(i)
@@ -696,7 +752,15 @@ func _drag_binding(pos:Vector2,old:Vector2)->void:
 
 func _end_drag()->void:
 	binding_gizmo.finish();drag_kind="";_refresh()
+func _set_idle_mode(index:int)->void:
+	_record();draft.idle_mode=["auto","player","authored","native","gta4"][index]
+	_text("Idle source: "+str(draft.idle_mode))
 func _idle_tools()->void:
+	var choice:=OptionButton.new()
+	for label in ["Automatic (player / authored)","Sandbox Player idle","Authored pose A / B","Native balance only","GTA IV authored idle"]:choice.add_item(label)
+	choice.select(maxi(0,["auto","player","authored","native","gta4"].find(draft.get("idle_mode","auto"))))
+	choice.item_selected.connect(_set_idle_mode);details.add_child(choice)
+	_note("Player idle uses the actual standing animation retargeted to the fitted Euphoria rig. Native balance and reactions retain control.")
 	var p:Vector3=Mods.v(pose_points[selected])
 	for i in range(3):_number(["X","Y","Z"][i],p[i],-8,8,_set_axis.bind(i))
 	_number("Bone twist (degrees)",rad_to_deg(float(pose_twists[selected])),-180,180,_set_twist)
@@ -737,7 +801,7 @@ func _remove_idle_b()->void:
 	_record();if draft.has("idle"):draft.idle.erase("b")
 	_text("Idle loop removed")
 func _remove_idle()->void:
-	_record();draft.erase("idle");_text("Custom idle removed")
+	_record();draft.erase("idle");_text("Custom idle removed; Automatic mode uses player idle")
 func _test_idle()->void:_set_mode("Simulate");_start_test()
 func _visibility_tools()->void:
 	_toggle("Show model",show_mesh,func(on):show_mesh=on;_update_visibility())
@@ -747,11 +811,11 @@ func _visibility_tools()->void:
 	_toggle("Fitted ghost volumes",show_fitted,func(on):show_fitted=on;_update_visibility())
 	_number("Ghost opacity",ghost_alpha,0.05,0.9,_set_ghost_alpha)
 	_button(details,"Refresh fitted volumes",_fit_ghost)
-	_note("Blue: original Homer. Green: fitted SDK body. Refresh fitted preview after changing joints. Fitted boxes use the same radius-based dimensions as the gameplay visualizer.")
+	_note("Blue: original Homer. Green: fitted SDK body. Refresh fitted preview after changing joints. Body Binding displays the physical rest pose and fitted native volumes. Other tabs retain the source rig pose.")
 func _update_visibility()->void:
 	if is_instance_valid(model):model.visible=show_mesh
 	if is_instance_valid(ghost_reference):ghost_reference.visible=show_reference and mode!="Simulate"
-	if is_instance_valid(ghost_fitted):ghost_fitted.visible=show_fitted and mode!="Simulate"
+	if is_instance_valid(ghost_fitted):ghost_fitted.visible=(show_fitted and mode!="Simulate") or (mode=="Simulate" and live_collision_overlay and test_id>=0)
 	_refresh_paint()
 func _clear_ghost(root:Node3D)->void:
 	if not is_instance_valid(root):return
@@ -786,15 +850,45 @@ func _fit_ghost()->void:
 	var profile:=FileAccess.get_file_as_string(path)
 	var numbers:String=FileAccess.get_file_as_string("res://assets/gtaiv/number_profiles/"+host.number_profile+".txt") if host.number_profile!="stock" else ""
 	if not rt.initialize_assets(profile,"","",numbers):_text("Fitted ghost runtime unavailable");return
-	var id:int=Binding.spawn(rt,draft,Vector3.ZERO,"Average") if Binding.enabled(draft) else rt.spawn_fitted(Vector3.ZERO,Mods.native_joints(draft),float(draft.get("weight",77)))
+	var fit:Dictionary=Binding.prepare_reference(rt,draft,host.rig,mods.make_mesh(data,draft.bones,draft)) if Binding.enabled(draft) else {}
+	collision_report=fit.get("collision_report",{})
+	var id:int=Binding.spawn(rt,draft,Vector3.ZERO,"Average",0,PackedFloat32Array(),fit) if Binding.enabled(draft) else rt.spawn_fitted(Vector3.ZERO,Mods.native_joints(draft),float(draft.get("weight",77)))
 	if id<0:_text("Physical ghost unavailable (check matching SDK/bridge): "+str(rt.last_error()));return
 	var dims:PackedFloat32Array=rt.body_dimensions(id);var frames:PackedFloat32Array=rt.part_frames(id)
 	var d:Variant=JSON.parse_string(profile);_clear_ghost(ghost_fitted)
 	if dims.size()==63 and frames.size()==147:
-		for i in range(21):_ghost_part(ghost_fitted,d.build[i],Author.physical_pos(frames,i),Author.physical_rot(frames,i),dims[i*3+1],dims[i*3+2],Color("6ee7aa"))
-	rt.remove(id);show_fitted=true;_update_visibility();_refresh();_text("Fitted native body volumes refreshed")
+		for i in range(21):
+			_ghost_part(ghost_fitted,d.build[i],Author.physical_pos(frames,i),Author.physical_rot(frames,i),dims[i*3+1],dims[i*3+2],Color("6ee7aa"))
+			if fit.has("collider_edits") and d.build[i].get("boxed")!=null:
+				var box:BoxMesh=ghost_fitted.get_child(i).mesh;box.size.y*=float(fit.collider_edits[i][4])/maxf(float(fit.collider_edits[i][3]),.001)
+	# Body Binding must display the same relaxed native rest pose as the volumes,
+	# not the original raised-arm import pose. Other editor tabs remain unchanged.
+	if mode=="Body Binding" and not fit.is_empty() and Binding.enabled(draft):
+		_build_pose();Binding.configure(pose_skeleton,model,fit,dims,frames,draft)
+	rt.remove(id);show_fitted=true;_update_visibility();_refresh();_text("Mesh-fitted native body volumes refreshed" if fit.has("collider_edits") else "Fitted native body volumes refreshed")
 func _set_ghost_alpha(value:float)->void:
 	ghost_alpha=value
 	for root in [ghost_reference,ghost_fitted]:
 		for m in root.get_children():
 			var c:Color=m.material_override.albedo_color;c.a=value;m.material_override.albedo_color=c
+
+func _collision_summary()->String:
+	if collision_report.is_empty():return "No automatic fit report."
+	return "Mesh fit: %d/21 sampled parts; %d low-confidence defaults. Surface samples outside: %d → %d / %d. Non-neighbor capsule overlap proxy: %d → %d (not contact count)." % [collision_report.fitted,collision_report.uncertain,collision_report.stock_outside,collision_report.fitted_outside,collision_report.samples,collision_report.stock_overlap,collision_report.fitted_overlap]
+func _live_collision_toggle(on:bool)->void:
+	live_collision_overlay=on
+	_clear_ghost(ghost_fitted)
+	if on and test_runtime!=null and test_id>=0 and kind=="character":
+		var dims:PackedFloat32Array=test_runtime.body_dimensions(test_id);var frames:PackedFloat32Array=test_runtime.part_frames(test_id)
+		if dims.size()==63 and frames.size()==147:
+			for i in range(21):
+				_ghost_part(ghost_fitted,host.rig[i],Author.physical_pos(frames,i),Author.physical_rot(frames,i),dims[i*3+1],dims[i*3+2],Color("6ee7aa"))
+				if test_fit.has("collider_edits") and host.rig[i].get("boxed")!=null:
+					var box:BoxMesh=ghost_fitted.get_child(i).mesh;box.size.y*=float(test_fit.collider_edits[i][4])/maxf(float(test_fit.collider_edits[i][3]),.001)
+	_update_visibility()
+func _update_live_collisions()->void:
+	if ghost_fitted.get_child_count()!=21:return
+	var frames:PackedFloat32Array=test_runtime.part_frames(test_id)
+	if frames.size()!=147 or not Mods.IdleDriver.finite_packet(frames):return
+	for i in range(21):
+		var n:Node3D=ghost_fitted.get_child(i);n.position=Author.physical_pos(frames,i);n.quaternion=Author.physical_rot(frames,i)

@@ -1,7 +1,10 @@
 extends RefCounted
 ## Data-only user mods. Imported files are never loaded as scripts or Godot resources.
 const Author=preload("res://scripts/creator_authoring.gd")
+const Intelligence=preload("res://scripts/rig_intelligence.gd")
 const Binding=preload("res://scripts/physical_binding.gd")
+const IdleDriver=preload("res://scripts/rig_idle_driver.gd")
+const TeamCatalog=preload("res://scripts/spawn_catalog.gd")
 const MAX_MANIFEST=512*1024
 const ROOT="user://phoria_mods"
 const MAX_BYTES=32*1024*1024
@@ -37,6 +40,8 @@ func valid(d:Variant)->bool:
 		for b in d.bones:
 			if not finite_vec(b):return false
 		if not Author.valid(d) or not Binding.valid(d):return false
+		if d.has("auto_collision_fit") and not d.auto_collision_fit is bool:return false
+		if d.get("idle_mode","auto") not in ["auto","player","authored","native","gta4"]:return false
 		var weight:Variant=d.get("weight",77.0)
 		if not (weight is float or weight is int) or not is_finite(float(weight)) or weight<30 or weight>300:return false
 	elif d.get("type")=="object":
@@ -50,7 +55,7 @@ func valid(d:Variant)->bool:
 		if not (d.get("bounce") is float or d.get("bounce") is int) or not is_finite(float(d.bounce)) or d.bounce<0 or d.bounce>1:return false
 	else:return false
 	return true
-func load_model(bytes:PackedByteArray,kind:String)->Dictionary:
+func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true)->Dictionary:
 	error=""
 	if bytes.size()<20 or bytes.size()>MAX_BYTES or bytes.slice(0,4).get_string_from_ascii()!="glTF":error="Use a self-contained GLB, up to 32 MB.";return {}
 	# Reject external resources and excessive declarations before calling the importer.
@@ -72,9 +77,21 @@ func load_model(bytes:PackedByteArray,kind:String)->Dictionary:
 	var root:Node=doc.generate_scene(state)
 	if root==null:error="No scene in GLB";return {}
 	var surfaces:Array=[];var hints:Dictionary={}
-	_collect(root,Transform3D.IDENTITY,surfaces,hints)
+	_collect(root,Transform3D.IDENTITY,surfaces,hints,extended and kind=="character",compat and extended and kind=="character",advanced and compat and extended and kind=="character")
 	root.free()
 	if surfaces.is_empty():error="No triangle mesh found";return {}
+	var yaw:float=Intelligence.canonical_yaw(hints,compat) if extended and kind=="character" else 0.0
+	if absf(yaw)>.001:
+		var rotation:=Basis(Vector3.UP,yaw)
+		for surface in surfaces:
+			var a:Array=surface.a;var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+			for i in range(pts.size()):pts[i]=rotation*pts[i]
+			a[Mesh.ARRAY_VERTEX]=pts
+			if a[Mesh.ARRAY_NORMAL]!=null:
+				var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL]
+				for i in range(normals.size()):normals[i]=rotation*normals[i]
+				a[Mesh.ARRAY_NORMAL]=normals
+		for key in hints:hints[key]=rotation*hints[key]
 	var bounds:=AABB();var first:=true;var actual:int=0
 	for surface in surfaces:
 		var pts:PackedVector3Array=surface.a[Mesh.ARRAY_VERTEX];actual+=pts.size()
@@ -90,30 +107,40 @@ func load_model(bytes:PackedByteArray,kind:String)->Dictionary:
 		for i in range(pts.size()):pts[i]=(pts[i]-center)*scale
 		a[Mesh.ARRAY_VERTEX]=pts
 	for key in hints:hints[key]=(hints[key]-center)*scale
-	return {"surfaces":surfaces,"bounds":AABB((bounds.position-center)*scale,bounds.size*scale),"hints":hints}
-func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary)->void:
+	var result:Dictionary={"surfaces":surfaces,"bounds":AABB((bounds.position-center)*scale,bounds.size*scale),"hints":hints,"extended_rig":extended and kind=="character","canonical_yaw":yaw,"compat_mapping":compat and extended and kind=="character"}
+	result.surface_anatomy=surface_anatomy and advanced and kind=="character" and Intelligence.Surface.eligible(result)
+	return result
+func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:bool,compat:bool,advanced:bool)->void:
 	var tr:=parent
 	if node is Node3D:tr=parent*node.transform
 	if node is Skeleton3D:
+		if advanced:
+			var profile:=Intelligence.Arch.profile(node)
+			for role_id in profile:hints["rigx_"+str(role_id)]=tr*node.get_bone_global_rest(profile[role_id]).origin
 		for i in range(node.get_bone_count()):hints[str(node.get_bone_name(i)).to_lower()]=tr*node.get_bone_global_rest(i).origin
 	if node is MeshInstance3D and node.mesh!=null:
 		for s in range(node.mesh.get_surface_count()):
 			if node.mesh.surface_get_primitive_type(s)!=Mesh.PRIMITIVE_TRIANGLES:continue
 			var a:Array=node.mesh.surface_get_arrays(s);var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
 			if pts.is_empty():continue
-			for i in range(pts.size()):pts[i]=tr*pts[i]
-			a[Mesh.ARRAY_VERTEX]=pts
-			if a[Mesh.ARRAY_NORMAL]!=null:
+			var sk:=node.get_node_or_null(node.skeleton) as Skeleton3D
+			var architecture:=Intelligence.Arch.profile(sk) if advanced and sk!=null else {}
+			var baked:bool=not architecture.is_empty() and Intelligence.Arch.bake(node,a,sk,tr)
+			if not baked:
+				for i in range(pts.size()):pts[i]=tr*pts[i]
+				a[Mesh.ARRAY_VERTEX]=pts
+			if not baked and a[Mesh.ARRAY_NORMAL]!=null:
 				var normal:PackedVector3Array=a[Mesh.ARRAY_NORMAL];var nb:Basis=tr.basis.inverse().transposed()
 				for i in range(normal.size()):normal[i]=(nb*normal[i]).normalized()
 				a[Mesh.ARRAY_NORMAL]=normal
+			var original:Dictionary=Intelligence.original_weights(node,a,extended,compat,architecture)
 			a[Mesh.ARRAY_TANGENT]=null;a[Mesh.ARRAY_BONES]=null;a[Mesh.ARRAY_WEIGHTS]=null
-			out.append({"a":a,"material":node.get_active_material(s),"name":str(node.name)+" / "+str(s+1)})
+			out.append({"a":a,"material":node.get_active_material(s),"name":str(node.name)+" / "+str(s+1),"original":original,"custom_flags":node.mesh.surface_get_format(s) & ((7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))})
 			var node_name:String=str(node.name).to_lower()
 			if node_name.begins_with("body_"):
 				var part_index:int=int(node_name.trim_prefix("body_"))
 				if part_index>=0 and part_index<21:hints["phoria_body_"+str(part_index)]=tr*node.mesh.get_aabb().get_center()
-	for child in node.get_children():_collect(child,tr,out,hints)
+	for child in node.get_children():_collect(child,tr,out,hints,extended,compat,advanced)
 static func default_bones(bounds:AABB, hints:Dictionary={}) -> Array:
 	# Geometry heuristic for upright bipeds; existing named skeletons refine landmarks.
 	var h:float=bounds.size.y;var w:float=maxf(bounds.size.x,0.18);var z:float=bounds.get_center().z
@@ -177,19 +204,29 @@ func make_mesh(data:Dictionary,bones:Array=[],settings:Dictionary={})->ArrayMesh
 		if bones.size()==21:
 			var bi:=PackedInt32Array();var bw:=PackedFloat32Array();bi.resize(pts.size()*4);bw.resize(pts.size()*4)
 			var overrides:=Author.raw_weights(settings,surface_index,pts.size())
-			for j in range(pts.size()):
-				var ids:Array[int]=[0,0,0,0];var ds:Array[float]=[INF,INF,INF,INF]
-				for i in range(21):
-					var d:float=pts[j].distance_squared_to(centers[i])
+			if settings.get("rig_intelligence",0)==1:
+				var use_surface:bool=int(settings.get("rig_mapping_version",0))>=6 and data.get("surface_anatomy",false)
+				var rig_key:String=str(bones)+str(use_surface)+str(settings.get("body_template",""))
+				if surface.get("fit_key","")!=rig_key:
+					surface.fit_cache=Intelligence.surface_weights(surface,centers,str(settings.get("body_template",""))) if use_surface else Intelligence.validated_weights(surface,centers);surface.fit_key=rig_key
+				var fitted:Dictionary=surface.fit_cache
+				bi=fitted.ids.duplicate();bw=fitted.weights.duplicate()
+				for j in range(pts.size()):
+					if overrides[j*2]!=255:Author.override_weights(bi,bw,j,int(overrides[j*2]),float(overrides[j*2+1])/255.0)
+			else:
+				for j in range(pts.size()):
+					var ids:Array[int]=[0,0,0,0];var ds:Array[float]=[INF,INF,INF,INF]
+					for i in range(21):
+						var d:float=pts[j].distance_squared_to(centers[i])
+						for k in range(4):
+							if d<ds[k]:ds.insert(k,d);ds.pop_back();ids.insert(k,i);ids.pop_back();break
+					var sum:float=0
 					for k in range(4):
-						if d<ds[k]:ds.insert(k,d);ds.pop_back();ids.insert(k,i);ids.pop_back();break
-				var sum:float=0
-				for k in range(4):
-					var weight:float=1.0/pow(maxf(ds[k],0.0004),1.5);bw[j*4+k]=weight;bi[j*4+k]=ids[k];sum+=weight
-				for k in range(4):bw[j*4+k]/=sum
-				if overrides[j*2]!=255:Author.override_weights(bi,bw,j,int(overrides[j*2]),float(overrides[j*2+1])/255.0)
+						var weight:float=1.0/pow(maxf(ds[k],0.0004),1.5);bw[j*4+k]=weight;bi[j*4+k]=ids[k];sum+=weight
+					for k in range(4):bw[j*4+k]/=sum
+					if overrides[j*2]!=255:Author.override_weights(bi,bw,j,int(overrides[j*2]),float(overrides[j*2+1])/255.0)
 			a[Mesh.ARRAY_BONES]=bi;a[Mesh.ARRAY_WEIGHTS]=bw
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{},int(surface.get("custom_flags",0)))
 		mesh.surface_set_material(mesh.get_surface_count()-1,surface.material)
 	return mesh
 func save_mod(d:Dictionary,bytes:PackedByteArray)->bool:
@@ -241,7 +278,7 @@ func import_mod(path:String)->String:
 	if files.size()!=2 or not files.has("manifest.json") or not files.has("model.glb"):pack.close();error="Only manifest.json and model.glb are allowed";return ""
 	var d:Variant=JSON.parse_string(pack.read_file("manifest.json").get_string_from_utf8());var bytes:=pack.read_file("model.glb");pack.close()
 	if not valid(d):error="Invalid mod manifest";return ""
-	var imported:=load_model(bytes,d.type)
+	var imported:=load_model(bytes,d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6)
 	if imported.is_empty():return ""
 	if d.type=="character" and not Author.weights_match(d,imported):error="Mesh assignments do not match imported model";return ""
 	# Import as a new local entry rather than overwriting the existing mod.
@@ -250,16 +287,31 @@ func import_mod(path:String)->String:
 func resources(id:String)->Dictionary:
 	if cache.has(id):return cache[id]
 	if not entries.has(id):return {}
-	var d:Dictionary=entries[id];var data:=load_model(FileAccess.get_file_as_bytes(ROOT+"/"+id+"/model.glb"),d.type)
+	var d:Dictionary=entries[id];var data:=load_model(FileAccess.get_file_as_bytes(ROOT+"/"+id+"/model.glb"),d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6)
 	if data.is_empty():return {}
 	if d.type=="character" and not Author.weights_match(d,data):error="Mesh assignments do not match model";return {}
-	var res:Dictionary={"mesh":make_mesh(data,d.get("bones",[]),d),"bounds":data.bounds}
+	var res:Dictionary={"mesh":make_mesh(data,d.get("bones",[]),d),"bounds":data.bounds,"endorphin_source":Intelligence.endorphin_source(data.hints)}
 	if d.type=="character":
 		var skin:=Skin.new()
 		for i in range(21):skin.add_bind(i,Transform3D(Basis.IDENTITY,-v(d.bones[i])))
 		res.skin=skin
 	if cache.size()>=(3 if OS.has_feature("mobile") else 6):cache.erase(cache.keys()[0])
 	cache[id]=res;return res
+# Keep the geometry fit with the already bounded model resource cache. Random
+# presets depend on the chosen seed and deliberately bypass this cache.
+func collision_reference(rt,key:String,rig:Array,body:String,seed:int,custom:PackedFloat32Array)->Dictionary:
+	var res:=resources(key);var d:Dictionary=entries[key]
+	if res.is_empty():return {}
+	if body=="Random" or not Binding.can_auto_fit(d):return Binding.prepare_reference(rt,d,rig,res.mesh,body,seed,custom)
+	var k:String=JSON.stringify([rig,d,body,Array(custom)]).sha256_text()
+	var fits:Dictionary=res.get("collision_fits",{})
+	if fits.has(k):return fits[k]
+	var ref:=Binding.prepare_reference(rt,d,rig,res.mesh,body,seed,custom)
+	if not ref.is_empty():
+		if fits.size()>=8:fits.erase(fits.keys()[0])
+		fits[k]=ref;res.collision_fits=fits
+	return ref
+
 func attach_character(host,id:int,key:String,binding_ref:Dictionary={})->bool:
 	var res:=resources(key)
 	if res.is_empty():return false
@@ -281,19 +333,51 @@ func attach_character(host,id:int,key:String,binding_ref:Dictionary={})->bool:
 	for eye in a.face:eye.queue_free()
 	a.face=[];a["custom_model_node"]=mi;a["custom_skeleton"]=skeleton;a["custom_bind_rot"]=bind_rot;a["custom_rig_bones"]=d.bones
 	if Binding.enabled(d):
-		var state:=Binding.configure(skeleton,mi,binding_ref,host.runtime.body_dimensions(id),frames)
+		var state:=Binding.configure(skeleton,mi,binding_ref,host.runtime.body_dimensions(id),frames,d)
 		if state.is_empty():return false
 		a["physical_binding_state"]=state
-	if not d.get("idle",{}).is_empty():
+	_setup_team_materials(a,mi,d)
+	var idle_mode:String=str(d.get("idle_mode","auto"))
+	if idle_mode in ["auto","player","gta4"] and (idle_mode!="auto" or d.get("idle",{}).is_empty()):
+		a["player_idle_state"]=IdleDriver.fresh()
+		a.player_idle_state.source="gta4" if idle_mode=="gta4" else "player"
+		a.player_idle_state.endorphin_idle=res.get("endorphin_source",false) and idle_mode=="gta4"
+		if IdleDriver.arm_profile(d):a.player_idle_state.arm_reference=host.rig
+	elif idle_mode!="native" and not d.get("idle",{}).is_empty():
 		a["custom_idle"]=d.idle.duplicate(true);a["custom_idle_bind"]=Author.bind_body_idle(host.runtime,id) if Binding.enabled(d) else Author.bind_idle(host.runtime,id,d.bones);a["custom_idle_owned"]=false
 	return true
-func fit_actor_definition(a:Dictionary,runtime,id:int,reference:Array)->void:
+# Opt-in per-instance body tint. Never change the shared mesh or unlisted eye materials.
+static func _setup_team_materials(a:Dictionary,mi:MeshInstance3D,d:Dictionary)->void:
+	if d.get("team_tint_body",false)!=true:return
+	var materials:Array=[]
+	for i in range(mi.mesh.get_surface_count()):
+		var source:=mi.mesh.surface_get_material(i) as StandardMaterial3D
+		if source==null or source.resource_name!="Body":continue
+		var local:=source.duplicate() as StandardMaterial3D
+		mi.set_surface_override_material(i,local)
+		materials.append({"material":local,"neutral":source.albedo_color})
+	if materials.is_empty():return
+	a["team_tint_materials"]=materials
+	_sync_team_materials(a)
+static func _sync_team_materials(a:Dictionary)->void:
+	if not a.has("team_tint_materials"):return
+	var team:int=int(a.get("team",0))
+	if team==int(a.get("team_tint_last",-999)):return
+	a["team_tint_last"]=team
+	for item in a.team_tint_materials:
+		var color:Color=item.neutral
+		if team>0 and team<TeamCatalog.COLORS.size():
+			color=TeamCatalog.COLORS[team];color.a=item.neutral.a
+		item.material.albedo_color=color
+static func fit_actor_definition(a:Dictionary,runtime,id:int,reference:Array,binding_ref:Dictionary={})->void:
 	# Store actual fitted rest frames for procedural recovery. Keep native joint ownership intact.
 	var f:PackedFloat32Array=runtime.part_frames(id)
 	var dims:PackedFloat32Array=runtime.body_dimensions(id)
 	if f.size()!=147 or dims.size()!=63:return
 	a["custom_stand_frames"]=f.duplicate()
 	var fitted:Array=a.rig
+	var anchor_dims:PackedFloat32Array=binding_ref.get("pose_dims",dims)
+	var shifts:=Binding.collider_shifts(binding_ref,f)
 	var root:=Vector3(f[0],f[1],f[2]);var original_root:=v(fitted[0].frame.pos)
 	for i in range(21):
 		var j:int=i*7;var p:=Vector3(f[j],f[j+1],f[j+2]);var q:=Quaternion(f[j+3],f[j+4],f[j+5],f[j+6]).normalized()
@@ -305,15 +389,17 @@ func fit_actor_definition(a:Dictionary,runtime,id:int,reference:Array)->void:
 			var parent:int=int(fitted[i].parent);var k:int=parent*7
 			var pp:=Vector3(f[k],f[k+1],f[k+2]);var pq:=Quaternion(f[k+3],f[k+4],f[k+5],f[k+6]).normalized()
 			var half:float=float(reference[i].half)
-			var scale:float=dims[i*3+2]/half if half>0.0001 else dims[i*3+1]/maxf(0.001,float(reference[i].radius))
+			var scale:float=anchor_dims[i*3+2]/half if half>0.0001 else anchor_dims[i*3+1]/maxf(0.001,float(reference[i].radius))
 			var anchor:=v(reference[i].anchor)*scale
+			if shifts.size()==21:anchor-=shifts[i]
 			fitted[i].anchor=arr(anchor);fitted[i].anchor_parent=arr(pq.inverse()*(p+q*anchor-pp))
 	fitted[0]["model_slot"]="fitted"
-func update_character(a:Dictionary,runtime,id:int)->void:
+func update_character(a:Dictionary,runtime,id:int,frames:PackedFloat32Array=PackedFloat32Array())->void:
 	if not a.has("custom_skeleton"):return
+	_sync_team_materials(a)
 	var skeleton:Skeleton3D=a.custom_skeleton;var rotations:Array=a.custom_bind_rot
 	if a.has("physical_binding_state"):
-		Binding.drive(skeleton,runtime.part_frames(id),a.physical_binding_state);return
+		Binding.drive(skeleton,frames if not frames.is_empty() else runtime.part_frames(id),a.physical_binding_state);return
 	if a.get("native_fitted",false):
 		# Never silently leave the skin at its bind pose if a retarget packet is unavailable.
 		if apply_native_pose(runtime,id,skeleton,a.custom_rig_bones):return

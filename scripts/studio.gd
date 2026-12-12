@@ -16,6 +16,7 @@ const EditorUI=preload("res://scripts/editor_theme.gd")
 const SpawnCatalog = preload("res://scripts/spawn_catalog.gd")
 var catalog
 var creator_mods=preload("res://scripts/creator_mods.gd").new()
+var rig_idle_driver=preload("res://scripts/rig_idle_driver.gd").new()
 var creator_studio
 func open_creator_studio(kind:String)->void:
 	if is_instance_valid(creator_studio):return
@@ -709,9 +710,10 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		id=als_mannequin.spawn_native(pos,body,custom)
 	elif bound_model:
 		var entry:Dictionary=creator_mods.entries[model]
-		binding_ref=PhysicalBinding.capture_reference(runtime,entry)
+		var seed:int=randi()
+		binding_ref=creator_mods.collision_reference(runtime,model,rig,body,seed,custom)
 		if binding_ref.is_empty():_set_status("Body binding needs the matching native SDK/bridge for authored edits");return
-		id=PhysicalBinding.spawn(runtime,entry,pos,body,randi(),custom)
+		id=PhysicalBinding.spawn(runtime,entry,pos,body,seed,custom,binding_ref)
 		native_fitted=PhysicalBinding.manual(entry) or body!="Average"
 	elif custom_model:
 		if not runtime.has_method("spawn_fitted"):
@@ -738,6 +740,9 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 			if p.get("boxed")!=null:
 				var h:Array=p["boxed"]
 				p["boxed"]=[float(h[0])*ratio,float(h[1])*ratio,float(h[2])*ratio]
+				if binding_ref.has("collider_edits"):
+					var edit:Array=binding_ref.collider_edits[part_index]
+					p["boxed"][1]*=float(edit[4])/maxf(float(edit[3]),.001)
 		var visual := MeshInstance3D.new()
 		var mesh_key:String=str(p.get("boxed",[]))+":"+str(p["radius"])+":"+str(p["half"])
 		if not shared_body_meshes.has(mesh_key):
@@ -766,7 +771,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		if not creator_mods.attach_character(self,id,model,binding_ref):
 			runtime.remove(id);root.queue_free();agents.erase(id)
 			_set_status("Custom character rig attachment failed");return
-		if native_fitted:creator_mods.fit_actor_definition(agents[id],runtime,id,rig)
+		if native_fitted or bound_model:creator_mods.fit_actor_definition(agents[id],runtime,id,rig,binding_ref)
 	if model=="ALS":
 		if not als_mannequin.attach(id):_set_status("ALS skin binding failed")
 	elif model=="Fred":fred_skin.apply(id)
@@ -838,6 +843,7 @@ func _update_homer(id:int) -> void:
 		_set_status("Native solver returned invalid transforms; paused.")
 		return
 	var nodes: Array = agents[id]["nodes"]
+	if agents[id].has("custom_skeleton") and not rig_idle_driver.finite_packet(frames):return
 	if frames!=agents[id].get("rendered_frames",PackedFloat32Array()):
 		for i in range(nodes.size()):
 			var j := i*7
@@ -846,7 +852,7 @@ func _update_homer(id:int) -> void:
 			nodes[i].transform = Transform3D(Basis(ZUP*q),Vector3(frames[j],frames[j+2],-frames[j+1]))
 			if nodes[i].has_meta("flow_cut") and not runtime.is_severed(id,i):nodes[i].remove_meta("flow_cut")
 		agents[id]["rendered_frames"]=frames
-		if agents[id].has("custom_skeleton"):creator_mods.update_character(agents[id],runtime,id)
+		if agents[id].has("custom_skeleton"):creator_mods.update_character(agents[id],runtime,id,frames)
 		if agents[id].has("als_skin"):als_mannequin.update(agents[id])
 	var blob:MeshInstance3D=agents[id].get("contact_shadow")
 	var shadow_due:bool=not agents[id].has("ao_frame") or Engine.get_physics_frames()-int(agents[id].get("ao_frame",0))>=(4 if OS.has_feature("mobile") else 2)
@@ -1369,6 +1375,24 @@ func _sync_native_network()->void:
 		var packet:Dictionary=awareness_controller.native_packet(id) if actor_network and not automatic and not foreign and awareness_controller!=null else {}
 		if packet.is_empty():runtime.network_hazard(id,0,PackedFloat32Array())
 		else:runtime.network_hazard(id,int(packet["id"]),packet["data"])
+		if agents[id].has("player_idle_state") and recovery!=null:
+			var a:Dictionary=agents[id]
+			var desired:Vector3=native_move_inputs.get(id,Vector3.ZERO)
+			var moving:bool=desired.length()>=0.10
+			var busy:bool=foreign or fighter_animation or manual_pose or not enabled or (runtime.task_running(id) and not runtime.is_balancing(id))
+			if sandbox!=null:
+				busy=busy or sandbox.brain.living.motion.owns(id) or sandbox.brain.living.motion.seated_actors.has(id) or sandbox.brain.living.vehicles.owns(id)
+				var brain_move:Vector2=sandbox.brains.get(id,{}).get("move",Vector2.ZERO)
+				moving=moving or brain_move.length()>=0.10
+				if player_mode and id==sandbox.hero:
+					moving=moving or (stick+touch_stick).length()>=0.10 or PCBindings.down("forward") or PCBindings.down("back") or PCBindings.down("left") or PCBindings.down("right")
+			var active_idle:bool=bool(a.player_idle_state.owned)
+			var eligible:bool=not busy and not moving and runtime.is_balancing(id) and not runtime.is_fallen(id) and runtime.velocity(id).length()<(0.46 if active_idle else 0.28)
+			var f:=PackedFloat32Array()
+			if eligible:
+				f=runtime.part_frames(id)
+				eligible=rig_idle_driver.finite_packet(f) and (rig_idle_driver.p(f,12)-rig_idle_driver.p(f,0)).normalized().z>0.82 and recovery.feet_supported(id,f) and not recovery.has_cuts(id)
+			rig_idle_driver.tick(runtime,id,a.rig,a.player_idle_state,f,eligible,busy)
 		if agents[id].has("custom_idle") and recovery!=null:
 			var a:Dictionary=agents[id]
 			var physical_role:bool=manual_pose or (sandbox!=null and sandbox.brain.physical(id))
