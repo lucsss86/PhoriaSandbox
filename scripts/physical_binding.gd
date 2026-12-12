@@ -202,7 +202,14 @@ static func configure_intelligent(skeleton:Skeleton3D,model:MeshInstance3D,refer
 	var skin:Skin=result.skin;var scales:Array[Vector3]=[]
 	var shifts:=collider_shifts(reference,frames)
 	for i in range(21):
-		if shifts.size()==21:
+		if d.get("region_fit",false) and reference.has("pose_frames"):
+			# Compensate the entire physical rest transform, including manual rotations.
+			# This keeps collider edits out of the imported visual bind.
+			var q:=Author.physical_rot(frames,i);var pq:=Author.physical_rot(visual_frames,i)
+			var delta:=Author.physical_pos(frames,0)-Author.physical_pos(visual_frames,0)
+			var correction:=Transform3D(Basis(q.inverse()*pq),q.inverse()*(Author.physical_pos(visual_frames,i)+delta-Author.physical_pos(frames,i)))
+			skin.set_bind_pose(i,correction*skin.get_bind_pose(i))
+		elif shifts.size()==21:
 			var bind:=skin.get_bind_pose(i);bind.origin-=shifts[i];skin.set_bind_pose(i,bind)
 		skeleton.set_bone_rest(i,Transform3D(Basis.IDENTITY,Vector3.ZERO));scales.append(Vector3.ONE)
 	model.skin=skin;model.custom_aabb=AABB(Vector3.ONE*-4,Vector3.ONE*8)
@@ -219,17 +226,27 @@ static func can_auto_fit(d:Dictionary)->bool:
 	return true
 
 static func prepare_reference(rt,d:Dictionary,rig:Array,mesh:Mesh,body:String="Average",seed:int=0,custom:PackedFloat32Array=PackedFloat32Array())->Dictionary:
-	var ref:=capture_reference(rt,d,rig)
-	if ref.is_empty() or mesh==null or rig.size()!=21 or not can_auto_fit(d):return ref
+	var auto:bool=can_auto_fit(d)
+	var independent:bool=d.get("region_fit",false) and enabled(d) and d.get("rig_intelligence",0)==1 and rig.size()==21
+	var baseline:Dictionary=d
+	if independent and not auto:
+		baseline=d.duplicate(true)
+		baseline.physical_binding.rotations=[]
+		for i in range(21):baseline.physical_binding.edits[i]=DEFAULT.duplicate()
+	var ref:=capture_reference(rt,baseline,rig)
+	if ref.is_empty() or mesh==null or rig.size()!=21 or (not auto and not independent):return ref
 	var f:PackedFloat32Array=ref.frames;var dims:PackedFloat32Array=ref.dims
 	if body!="Average":
-		var id:int=spawn(rt,d,Vector3.ZERO,body,seed,custom)
+		var id:int=spawn(rt,baseline,Vector3.ZERO,body,seed,custom)
 		if id<0:return ref
 		f=rt.part_frames(id);dims=rt.body_dimensions(id);rt.remove(id)
 	if f.size()!=147 or dims.size()!=63:return ref
+	if not auto:
+		ref["pose_frames"]=f;ref["pose_dims"]=dims;ref["collider_edits"]=d.physical_binding.edits.duplicate(true)
+		return ref
 	var result:=intelligent_skin(ref,dims,f,d)
 	var report:Dictionary={}
-	var edits:Array=mesh_collider_edits(mesh,result.skin,f,dims,rig,report)
+	var edits:Array=mesh_collider_edits(mesh,result.skin,f,dims,rig,report,d.get("region_fit",false))
 	if edits.size()==21:
 		ref["collider_edits"]=edits;ref["pose_frames"]=f;ref["pose_dims"]=dims;ref["collision_report"]=report
 	return ref
@@ -237,7 +254,7 @@ static func prepare_reference(rt,d:Dictionary,rig:Array,mesh:Mesh,body:String="A
 static func percentile(values:Array,f:float)->float:
 	return float(values[clampi(roundi((values.size()-1)*f),0,values.size()-1)])
 
-static func mesh_collider_edits(mesh:Mesh,skin:Skin,frames:PackedFloat32Array,dims:PackedFloat32Array,rig:Array,report:Dictionary={})->Array:
+static func mesh_collider_edits(mesh:Mesh,skin:Skin,frames:PackedFloat32Array,dims:PackedFloat32Array,rig:Array,report:Dictionary={},anatomical:bool=false)->Array:
 	var samples:Array=[];var torso:Array=[];var edits:Array=[]
 	for i in range(21):samples.append([]);edits.append(DEFAULT.duplicate())
 	var centers:Array[Vector3]=[];var rotations:Array[Quaternion]=[]
@@ -276,7 +293,8 @@ static func mesh_collider_edits(mesh:Mesh,skin:Skin,frames:PackedFloat32Array,di
 		xs.sort();ys.sort();zs.sort()
 		var low:=Vector3(percentile(xs,.03),percentile(ys,.03),percentile(zs,.03));var high:=Vector3(percentile(xs,.97),percentile(ys,.97),percentile(zs,.97))
 		# Small bounded centre changes avoid moving the physical joint itself.
-		var offset:Vector3=((low+high)*.5).clamp(Vector3.ONE*-.045,Vector3.ONE*.045)
+		var offset_limit:float=.085 if anatomical and i in [7,8,9,10] else .045
+		var offset:Vector3=((low+high)*.5).clamp(Vector3.ONE*-offset_limit,Vector3.ONE*offset_limit)
 		if i==0:offset=Vector3.ZERO
 		var width:float=1.0;var length:float=1.0
 		if rig[i].get("boxed")!=null:
@@ -292,9 +310,9 @@ static func mesh_collider_edits(mesh:Mesh,skin:Skin,frames:PackedFloat32Array,di
 			for p:Vector3 in samples[i]:radial.append(Vector2(p.x-offset.x,p.z-offset.z).length())
 			radial.sort()
 			var target:float=percentile(radial,.94)+.004
-			width=clampf(target/radius,.65,1.30)
+			width=clampf(target/radius,.50 if anatomical else .65,2.25 if anatomical and i in [7,8,9,10] else (1.65 if anatomical else 1.30))
 			var axial:float=maxf(absf(low.y-offset.y),absf(high.y-offset.y))+.004
-			if half>.008:length=clampf((axial-radius*width)/half,.70,1.25)
+			if half>.008:length=clampf((axial-radius*width)/half,.35 if anatomical else .70,1.65 if anatomical else 1.25)
 		# Preserve clavicle/neck support and avoid shrinking low-confidence tiny samples.
 		if i in [11,13,17]:width=maxf(.80,width);length=maxf(.85,length)
 		# Avoid shrinking just because two regions are close. For well-sampled
@@ -311,7 +329,7 @@ static func mesh_collider_edits(mesh:Mesh,skin:Skin,frames:PackedFloat32Array,di
 				width=candidate;refined+=1
 		measured+=check_points.size();base_out+=old_out;fit_out+=outside_count(check_points,offset,radius,half,box,width,length)
 		edits[i]=[offset.x,offset.y,offset.z,width,length]
-	report.merge({"fitted":fitted,"uncertain":uncertain,"refined":refined,"samples":measured,"stock_outside":base_out,"fitted_outside":fit_out,"stock_overlap":overlap_proxy(centers,rotations,dims,rig,[]),"fitted_overlap":overlap_proxy(centers,rotations,dims,rig,edits)},true)
+	report.merge({"region_fit":anatomical,"region_samples":samples.map(func(x):return x.size()),"fitted":fitted,"uncertain":uncertain,"refined":refined,"samples":measured,"stock_outside":base_out,"fitted_outside":fit_out,"stock_overlap":overlap_proxy(centers,rotations,dims,rig,[]),"fitted_overlap":overlap_proxy(centers,rotations,dims,rig,edits)},true)
 	return edits
 
 # Count actual assigned vertices outside the analytic primitive, with a 4 mm tolerance.

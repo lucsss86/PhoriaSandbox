@@ -41,6 +41,7 @@ func valid(d:Variant)->bool:
 			if not finite_vec(b):return false
 		if not Author.valid(d) or not Binding.valid(d):return false
 		if d.has("auto_collision_fit") and not d.auto_collision_fit is bool:return false
+		if d.has("region_fit") and not d.region_fit is bool:return false
 		if d.get("idle_mode","auto") not in ["auto","player","authored","native","gta4"]:return false
 		var weight:Variant=d.get("weight",77.0)
 		if not (weight is float or weight is int) or not is_finite(float(weight)) or weight<30 or weight>300:return false
@@ -206,11 +207,13 @@ func make_mesh(data:Dictionary,bones:Array=[],settings:Dictionary={})->ArrayMesh
 			var overrides:=Author.raw_weights(settings,surface_index,pts.size())
 			if settings.get("rig_intelligence",0)==1:
 				var use_surface:bool=int(settings.get("rig_mapping_version",0))>=6 and data.get("surface_anatomy",false)
-				var rig_key:String=str(bones)+str(use_surface)+str(settings.get("body_template",""))
+				var rig_key:String=str(bones)+str(use_surface)+str(settings.get("body_template",""))+str(settings.get("region_fit",false))
 				if surface.get("fit_key","")!=rig_key:
 					surface.fit_cache=Intelligence.surface_weights(surface,centers,str(settings.get("body_template",""))) if use_surface else Intelligence.validated_weights(surface,centers);surface.fit_key=rig_key
 				var fitted:Dictionary=surface.fit_cache
 				bi=fitted.ids.duplicate();bw=fitted.weights.duplicate()
+				if settings.get("region_fit",false):
+					var region:=preload("res://scripts/rig_region_anatomy.gd").reassign(pts,centers,bi,bw);bi=region.ids;bw=region.weights
 				for j in range(pts.size()):
 					if overrides[j*2]!=255:Author.override_weights(bi,bw,j,int(overrides[j*2]),float(overrides[j*2+1])/255.0)
 			else:
@@ -242,6 +245,35 @@ func save_mod(d:Dictionary,bytes:PackedByteArray)->bool:
 	# Rendered thumbnails are local caches, never part of the mod archive.
 	if FileAccess.file_exists(dir+"/preview_v1.png"):DirAccess.remove_absolute(dir+"/preview_v1.png")
 	return true
+# Catalog edits update only the manifest; the imported GLB is immutable here.
+func update_mod(d:Dictionary)->bool:
+	if not valid(d) or not entries.has(d.id) or entries[d.id].type!=d.type or JSON.stringify(d).to_utf8_buffer().size()>MAX_MANIFEST:
+		error="Invalid catalog edit";return false
+	var dir:String=ROOT+"/"+d.id
+	if not FileAccess.file_exists(dir+"/model.glb"):
+		error="Catalog model file is missing";return false
+	var tmp:String=dir+"/manifest.json.tmp"
+	var f:=FileAccess.open(tmp,FileAccess.WRITE)
+	if f==null:error="Cannot write catalog settings";return false
+	f.store_string(JSON.stringify(d));var result:=f.get_error();f.close()
+	if result!=OK or DirAccess.rename_absolute(tmp,dir+"/manifest.json")!=OK:
+		DirAccess.remove_absolute(tmp);error="Cannot replace catalog settings";return false
+	entries[d.id]=d.duplicate(true);cache.erase(d.id)
+	if FileAccess.file_exists(dir+"/preview_v1.png"):DirAccess.remove_absolute(dir+"/preview_v1.png")
+	return true
+
+# Move the entry outside the scanned catalog, preserving a recoverable local copy.
+func remove_mod(id:String)->bool:
+	if not entries.has(id) or not id.is_valid_identifier() or id.length()>64:
+		error="Catalog entry not found";return false
+	var trash:String="user://phoria_mod_trash"
+	if DirAccess.make_dir_recursive_absolute(trash)!=OK:
+		error="Cannot create model recovery folder";return false
+	var dest:String=trash+"/"+id+"_"+str(Time.get_ticks_usec())+"_"+str(randi())
+	if DirAccess.rename_absolute(ROOT+"/"+id,dest)!=OK:
+		error="Cannot remove catalog entry";return false
+	entries.erase(id);cache.erase(id);return true
+
 func export_mod(id:String,path:String)->bool:
 	if not entries.has(id):return false
 	var pack:=ZIPPacker.new()

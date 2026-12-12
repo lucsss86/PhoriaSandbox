@@ -81,6 +81,13 @@ var test_bind:Array[Quaternion]=[]
 var saved_running:bool=true
 var saved_mouse:int=0
 var last_import_path:String=""
+var editing_id:String=""
+var catalog_dialog:AcceptDialog
+var catalog_list:ItemList
+var catalog_edit_button:Button
+var catalog_remove_button:Button
+var catalog_confirm:ConfirmationDialog
+
 func open(studio,registry,type:String)->void:
 	host=studio;mods=registry;kind=type;mode="Rig" if kind=="character" else "Collision"
 	saved_running=host.running;saved_mouse=Input.mouse_mode;host.running=false;Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -95,7 +102,7 @@ func open(studio,registry,type:String)->void:
 	var layout:=VBoxContainer.new();root.add_child(layout)
 	var bar:=HBoxContainer.new();layout.add_child(bar)
 	var title:=Label.new();title.text="PHORIA / "+("CHARACTER STUDIO" if kind=="character" else "OBJECT STUDIO");title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;bar.add_child(title)
-	_button(bar,"Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Close",close)
+	_button(bar,"Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
 	var tab_scroll:=ScrollContainer.new();tab_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;layout.add_child(tab_scroll)
 	var tabs:=HBoxContainer.new();tab_scroll.add_child(tabs)
 	for tab in (["Rig","Mesh Rig","Body Binding","Pose","Idle","Auto Rig","Simulate","Export Mod"] if kind=="character" else ["Collision","Properties","Simulate","Export Mod"]):_button(tabs,tab,_set_mode.bind(tab))
@@ -136,10 +143,86 @@ func open(studio,registry,type:String)->void:
 	details=VBoxContainer.new();details.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(details)
 	status=Label.new();status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;status.text="Import a self-contained GLB to begin. Drag joints or collision corners; drag empty space to orbit. Middle drag / two fingers to pan.";layout.add_child(status)
 	picker=FileDialog.new();picker.use_native_dialog=true;picker.access=FileDialog.ACCESS_FILESYSTEM;layer.add_child(picker);picker.file_selected.connect(_file_selected)
+	_setup_catalog(layer)
 	_refresh();_camera()
 func _button(parent:Control,title:String,action:Callable)->Button:
 	var b:=Button.new();b.text=title;b.custom_minimum_size.y=32;b.pressed.connect(action);parent.add_child(b);return b
 func _text(s:String)->void:status.text=s
+func _setup_catalog(layer:CanvasLayer)->void:
+	catalog_dialog=AcceptDialog.new();catalog_dialog.title="Saved "+("models" if kind=="character" else "objects");catalog_dialog.ok_button_text="Close";layer.add_child(catalog_dialog)
+	var content:=VBoxContainer.new();content.custom_minimum_size=Vector2(280,160);catalog_dialog.add_child(content)
+	var hint:=Label.new();hint.text="Select a saved import to edit or remove.";hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;content.add_child(hint)
+	catalog_list=ItemList.new();catalog_list.size_flags_vertical=Control.SIZE_EXPAND_FILL;catalog_list.custom_minimum_size.y=100;content.add_child(catalog_list)
+	catalog_list.item_selected.connect(func(_index):_catalog_selection())
+	catalog_list.item_activated.connect(func(_index):_catalog_edit())
+	var actions:=HBoxContainer.new();content.add_child(actions)
+	catalog_edit_button=_button(actions,"Edit selected",_catalog_edit)
+	catalog_remove_button=_button(actions,"Remove selected",_catalog_remove)
+	catalog_confirm=ConfirmationDialog.new();layer.add_child(catalog_confirm)
+func show_catalog()->void:
+	catalog_list.clear()
+	var keys:Array=mods.entries.keys();keys.sort_custom(func(a,b):return str(mods.entries[a].name).naturalnocasecmp_to(str(mods.entries[b].name))<0)
+	for id in keys:
+		var d:Dictionary=mods.entries[id]
+		if d.type!=kind:continue
+		var index:int=catalog_list.add_item(str(d.name));catalog_list.set_item_metadata(index,id);catalog_list.set_item_tooltip(index,str(d.name)+" / "+id)
+		if id==draft.get("id",host.selected_model):catalog_list.select(index)
+	if catalog_list.get_selected_items().is_empty() and catalog_list.item_count>0:catalog_list.select(0)
+	_catalog_selection();catalog_dialog.popup_centered_ratio(.75)
+func _catalog_id()->String:
+	var selection:=catalog_list.get_selected_items()
+	return str(catalog_list.get_item_metadata(selection[0])) if not selection.is_empty() else ""
+func _catalog_selection()->void:
+	var available:bool=mods.entries.has(_catalog_id());catalog_edit_button.disabled=not available;catalog_remove_button.disabled=not available
+func _draft_dirty()->bool:
+	return not draft.is_empty() and (not mods.entries.has(draft.id) or mods.entries[draft.id]!=draft)
+func _catalog_edit()->void:
+	var id:=_catalog_id()
+	if not mods.entries.has(id):return
+	if not _draft_dirty():_open_catalog_entry(id);return
+	catalog_dialog.hide()
+	catalog_confirm.title="Discard unsaved changes?";catalog_confirm.dialog_text="Opening a saved model replaces the current unsaved draft. Save it first if you want to keep your changes."
+	catalog_confirm.ok_button_text="Discard and edit"
+	_confirm_catalog(_open_catalog_entry.bind(id))
+func _catalog_remove()->void:
+	var id:=_catalog_id()
+	if not mods.entries.has(id):return
+	catalog_dialog.hide();catalog_confirm.title="Remove saved model?"
+	catalog_confirm.dialog_text="Remove "+str(mods.entries[id].name)+" from the catalog? Existing actors and exported mods stay unchanged. A recovery copy is kept locally."
+	if draft.get("id","")==id and _draft_dirty():catalog_confirm.dialog_text+=" Unsaved edits to this model will be discarded."
+	catalog_confirm.ok_button_text="Remove"
+	_confirm_catalog(_remove_catalog_entry.bind(id))
+func _confirm_catalog(action:Callable)->void:
+	# Disconnect any canceled action before installing the next one.
+	for connection in catalog_confirm.confirmed.get_connections():catalog_confirm.confirmed.disconnect(connection.callable)
+	catalog_confirm.confirmed.connect(func():
+		catalog_confirm.hide()
+		action.call_deferred(),CONNECT_ONE_SHOT);catalog_confirm.popup_centered()
+func _open_catalog_entry(id:String)->bool:
+	if not mods.entries.has(id) or mods.entries[id].type!=kind:_text("Saved model unavailable");return false
+	var d:Dictionary=mods.entries[id].duplicate(true)
+	var buf:=FileAccess.get_file_as_bytes(Mods.ROOT+"/"+id+"/model.glb")
+	var v:int=int(d.get("rig_mapping_version",0))
+	var imported:Dictionary=mods.load_model(buf,kind,v>=3,v>=4,v>=5,v>=6)
+	if imported.is_empty():_text(mods.error);return false
+	if kind=="character" and not Author.weights_match(d,imported):_text("Saved mesh assignments do not match model");return false
+	# Do not auto-rig on reopen: retain authored joints, skin overrides, idle and collisions.
+	_stop_test();binding_gizmo.finish();collision_report={};data=imported;bytes=buf;draft=d;editing_id=id
+	paint.reset();history.clear();pose_points.clear();pose_twists.clear();pose_rotation_override.clear();mesh_selection.clear();mesh_surface=0;selected=0;touch.clear();drag_kind=""
+	_clear_ghost(ghost_fitted);show_fitted=false;_reference_ghost()
+	var bounds:AABB=data.bounds
+	focus=Vector3.UP*.85 if kind=="character" else bounds.get_center();distance=3.5 if kind=="character" else maxf(2.0,bounds.size.length()*2.5)
+	grid_node.position.y=0.0 if kind=="character" else bounds.position.y
+	model.mesh=mods.make_mesh(data);mode="Rig" if kind=="character" else "Collision"
+	catalog_dialog.hide();_update_visibility();_refresh();_camera();_text("Editing saved "+d.name+". Save changes to update the same catalog entry.");return true
+func _remove_catalog_entry(id:String)->bool:
+	if not mods.remove_mod(id):_text(mods.error);return false
+	if host.selected_model==id:host.select_character_model("Homer")
+	if draft.get("id","")==id:
+		_stop_test();binding_gizmo.finish();draft={};editing_id="";data={};bytes=PackedByteArray();history.clear();pose_points.clear();pose_twists.clear();pose_rotation_override.clear();mesh_selection.clear();paint.reset();touch.clear();drag_kind="";selected=0
+		_clear_ghost(ghost_fitted);_clear_ghost(ghost_reference);model.mesh=null;collision_report={};show_fitted=false;mode="Rig" if kind=="character" else "Collision";_refresh();overlay.queue_redraw()
+	_text("Removed from catalog. Recovery copy: user://phoria_mod_trash");show_catalog();return true
+
 func _choose_model()->void:
 	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.glb ; Embedded 3D model"]);picker.title="Import GLB";picker.set_meta("purpose","model");picker.popup_centered_ratio(0.85)
 func _choose_mod()->void:
@@ -158,13 +241,12 @@ func _file_selected(path:String)->void:
 			var id:String=mods.import_mod(path)
 			if id.is_empty():_text(mods.error);return
 			if mods.entries[id].type!=kind:_text("Mod installed in its matching catalog. Close this studio to spawn it.");return
-			var d:Dictionary=mods.entries[id];var buf:=FileAccess.get_file_as_bytes(Mods.ROOT+"/"+id+"/model.glb")
-			if load_bytes(buf,d.name,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6):draft=d.duplicate(true);_refresh();_text("Mod imported and ready to edit")
+			if _open_catalog_entry(id):_text("Mod imported and ready to edit")
 		"export":_text("Mod exported: "+path if mods.export_mod(draft.id,path) else mods.error)
 func load_bytes(buf:PackedByteArray,display_name:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true)->bool:
 	_stop_test();var imported:Dictionary=mods.load_model(buf,kind,extended,compat,advanced,surface_anatomy)
 	if imported.is_empty():_text(mods.error);return false
-	collision_report={};data=imported;bytes=buf;paint.reset();history.clear();pose_points.clear();pose_twists.clear();mesh_selection.clear();mesh_surface=0;selected=0
+	editing_id="";collision_report={};data=imported;bytes=buf;paint.reset();history.clear();pose_points.clear();pose_twists.clear();mesh_selection.clear();mesh_surface=0;selected=0
 	_clear_ghost(ghost_fitted);show_fitted=false;_reference_ghost()
 	draft={"id":"mod_"+str(Time.get_ticks_usec())+"_"+str(randi()),"version":1,"type":kind,"name":display_name.substr(0,60)}
 	var bounds:AABB=data.bounds
@@ -192,7 +274,7 @@ func _refresh()->void:
 	list.clear()
 	for child in details.get_children():details.remove_child(child);child.queue_free()
 	var heading:=Label.new();heading.text=mode.to_upper();details.add_child(heading)
-	if draft.is_empty():_button(details,"Import model",_choose_model);return
+	if draft.is_empty():_button(details,"Import model",_choose_model);_button(details,"Open saved model",show_catalog);return
 	name_field=LineEdit.new();name_field.text=draft.name;name_field.max_length=60;name_field.text_changed.connect(func(s):draft.name=s);details.add_child(name_field)
 	if kind=="character":
 		for name in Mods.NAMES:list.add_item(name)
@@ -200,7 +282,7 @@ func _refresh()->void:
 		for i in range(draft.boxes.size()):list.add_item("Box %d"%(i+1))
 	selected=clampi(selected,0,list.item_count-1);list.select(selected)
 	if mode=="Export Mod":
-		_button(details,"Save to catalog",_save);_button(details,"Export .phoriamod",_choose_export);_button(details,"Import .phoriamod",_choose_mod)
+		_button(details,"Save changes" if editing_id==draft.get("id","") else "Save to catalog",_save);_button(details,"Export .phoriamod",_choose_export);_button(details,"Import .phoriamod",_choose_mod)
 	elif mode=="Body Binding" and kind=="character":
 		_body_binding_tools()
 	elif mode=="Mesh Rig" and kind=="character":
@@ -208,7 +290,7 @@ func _refresh()->void:
 	elif mode=="Idle" and kind=="character":
 		_idle_tools()
 	elif mode=="Auto Rig":
-		_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_button(details,"Audit deformation",_rig_quality);_button(details,"Fit and inspect collisions",_set_mode.bind("Body Binding"));_note("Rig Intelligence V3 Compatibility: preserves mapped source weights; otherwise uses anatomical segment weights. Review all 21 handles and simulate before saving.")
+		_toggle("V3.6 learned anatomy (experimental)",draft.get("region_fit",false),_region_fit_toggle);_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_button(details,"Audit deformation",_rig_quality);_button(details,"Fit and inspect collisions",_set_mode.bind("Body Binding"));_note("V3.6 partitions the five torso regions with a trained classifier; V3.5 remains available for comparison. Other regions use the original source/geometry fitting. Review all 21 parts and simulate before saving.")
 	elif mode=="Simulate":
 		_button(details,"Start simulation",_start_test);_button(details,"Push / impulse",_push_test);_button(details,"Reset test",_stop_test);if kind=="character":_toggle("Live fitted collisions",live_collision_overlay,_live_collision_toggle)
 		_note("Native Euphoria test for characters; isolated Godot physics for objects.")
@@ -226,7 +308,7 @@ func _refresh()->void:
 		_button(details,"+ Collision box",_add_box);_button(details,"Remove box",_remove_box);_button(details,"Fit bounding box",_fit_box);_button(details,"Auto compound (4 boxes)",_auto_compound);_button(details,"Undo",_undo)
 		_note("Drag a center or corner. Compound boxes match the native Euphoria obstacle bridge.")
 	if kind=="character":_visibility_tools()
-	_button(details,"Save to catalog",_save)
+	_button(details,"Save changes" if editing_id==draft.get("id","") else "Save to catalog",_save)
 	overlay.queue_redraw()
 func _note(message:String)->void:
 	var l:=Label.new();l.text=message;l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;l.custom_minimum_size.x=160;details.add_child(l)
@@ -248,8 +330,9 @@ func _body_binding_tools()->void:
 	if not Binding.enabled(draft):
 		_note("Legacy fitted mode stays unchanged until enabled.");return
 	_toggle("Fit collision volumes to mesh",draft.get("auto_collision_fit",true),_collision_fit_toggle)
-	_note("Automatic fitting applies to untouched intelligent bindings. Turn it off to edit individual volumes manually. Existing manual edits take precedence.")
+	_note("Automatic fitting uses anatomical regions. Turn it off for manual editing, or copy the fitted volumes and adjust them.")
 	if not collision_report.is_empty():_note(_collision_summary())
+	if Binding.can_auto_fit(draft):_button(details,"Copy fitted volumes for manual editing",_copy_fitted_volumes)
 	if not Binding.can_auto_fit(draft):
 		var row:Array=draft.physical_binding.edits[selected]
 		for i in range(3):_number("Local offset "+["X","Y","Z"][i],float(row[i]),-0.5,0.5,_binding_edit.bind(i))
@@ -268,6 +351,16 @@ func _body_binding_tools()->void:
 	details.add_child(preset)
 	_button(details,"Simulate selected body type",_binding_simulate)
 	_note("Select a physical part, then drag the XYZ guides with Move, Rotate or Resize on the left. X/Z resize the round collider width; Y changes its length. Existing centre drag and numeric controls remain available. Mesh weights stay in Mesh Rig.")
+func _copy_fitted_volumes()->void:
+	if not Binding.can_auto_fit(draft):return
+	var rt=ClassDB.instantiate("DeliriumRuntime")
+	if rt==null:return
+	var path:String={"stock":"res://assets/homer-original.json","mixed":"res://assets/homer-gtaiv.json"}.get(host.character_profile,"res://assets/homer-gta1040.json")
+	var numbers:String=FileAccess.get_file_as_string("res://assets/gtaiv/number_profiles/"+host.number_profile+".txt") if host.number_profile!="stock" else ""
+	if not rt.initialize_assets(FileAccess.get_file_as_string(path),"","",numbers):return
+	var fit:Dictionary=Binding.prepare_reference(rt,draft,host.rig,mods.make_mesh(data,draft.bones,draft))
+	if not fit.has("collider_edits"):return
+	_record();draft.physical_binding.edits=fit.collider_edits.duplicate(true);draft.auto_collision_fit=false;_fit_ghost();_refresh()
 func _collision_fit_toggle(on:bool)->void:
 	_record();draft.auto_collision_fit=on;_fit_ghost();_refresh()
 func _binding_simulate()->void:
@@ -307,13 +400,17 @@ func _box_size(value:float,axis:int)->void:
 	_record();var s:=Mods.v(draft.boxes[selected].size);s[axis]=value;draft.boxes[selected].size=Mods.arr(s);overlay.queue_redraw()
 func _fit_intelligent()->Dictionary:
 	var result:Dictionary=Mods.Intelligence.fit(data,Mods.default_bones(data.bounds,data.hints))
-	draft.bones=result.bones;draft.rig_intelligence=1
+	draft.region_fit=draft.get("region_fit",true)
+	draft.bones=preload("res://scripts/rig_region_anatomy.gd").fit_bones(result.bones) if draft.region_fit else result.bones;draft.rig_intelligence=1
 	if result.has("body_template"):draft.body_template=result.body_template
 	if not draft.has("physical_binding"):draft.physical_binding=Binding.fresh()
 	draft.physical_binding.joints=[];draft.physical_binding.stock_joints=false
 	return result
+func _region_fit_toggle(on:bool)->void:
+	_record();draft.region_fit=on;_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh()
+	_text("V3.6 anatomical fitting enabled" if on else "V3.5 anatomical fitting restored")
 func _auto_rig()->void:
-	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence V3 Surface/Compatibility: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % [result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
+	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence %s: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % ["V3.6" if draft.region_fit else "V3.5",result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
 func _rig_quality()->void:
 	if data.is_empty() or kind!="character":return
 	var mesh: ArrayMesh=mods.make_mesh(data,draft.bones,draft)
@@ -521,8 +618,9 @@ func _viewport_input(e:InputEvent)->void:
 func _save()->bool:
 	if draft.is_empty():return false
 	if kind=="character" and not Author.weights_match(draft,data):_text("Mesh assignments do not match model");return false
-	if not mods.save_mod(draft,bytes):_text(mods.error);return false
-	_text("Saved to the "+("Models" if kind=="character" else "Objects")+" catalog.");return true
+	var ok:bool=mods.update_mod(draft) if editing_id==draft.id else mods.save_mod(draft,bytes)
+	if not ok:_text(mods.error);return false
+	editing_id=draft.id;_refresh();_text("Saved to the "+("Models" if kind=="character" else "Objects")+" catalog.");return true
 func _start_test()->void:
 	_stop_test();_update_visibility()
 	if kind=="object":

@@ -166,11 +166,13 @@ func _category(name:String)->void:
 	match name:
 		"Models":
 			host._button(listing,"+  Character Studio",host.open_creator_studio.bind("character"))
+			host._button(listing,"Manage saved models",_manage_saved.bind("character"))
 			host._info(listing,"Select a character for new humanoids. Existing actors are unchanged.")
 			var cards:=GridContainer.new();cards.columns=3 if expanded else 2;cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL;listing.add_child(cards);item_grid=cards
 			for model in ["Homer","Fred","Wilma"]:
 				_model_card(cards,model,model,load("res://assets/skins/preview_"+model.to_lower()+".png"))
 			_model_card(cards,"ALS","ALS Mannequin",load("res://assets/skins/preview_als.png"))
+			_model_card(cards,"Endorphin","Endorphin",load("res://assets/skins/preview_endorphin.png"))
 			for key in host.creator_mods.entries:
 				var mod:Dictionary=host.creator_mods.entries[key]
 				if mod.type!="character":continue
@@ -221,6 +223,7 @@ func _category(name:String)->void:
 					if n.to_lower() not in ["unarmed","fist","fists"]:_item(n,{"kind":"gun","weapon":i,"name":n})
 		"Objects":
 			host._button(listing,"+  Object Studio",host.open_creator_studio.bind("object"))
+			host._button(listing,"Manage saved objects",_manage_saved.bind("object"))
 			for key in host.creator_mods.entries:
 				var mod:Dictionary=host.creator_mods.entries[key]
 				if mod.type=="object":_item(str(mod.name),{"kind":"prop","name":key})
@@ -304,6 +307,9 @@ func _render_model_previews()->void:
 		var replacement:Variant=model_preview_queue.get(key)
 		if is_instance_valid(replacement):replacement.icon=texture;model_preview_queue.erase(key)
 	model_preview_busy=false
+func _manage_saved(kind:String)->void:
+	host.open_creator_studio(kind)
+	if is_instance_valid(host.creator_studio) and host.creator_studio.kind==kind:host.creator_studio.show_catalog()
 func _select_model(model:String)->void:
 	host.select_character_model(model);_category("Models")
 func for_name(picker:OptionButton,names:Array)->void:
