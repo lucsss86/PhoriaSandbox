@@ -680,7 +680,7 @@ func _prepare_player_idle(binding_ref:Dictionary={})->void:
 	Mods.fit_actor_definition(temp,test_runtime,test_id,host.rig,binding_ref)
 	test_player_rig=temp.rig;test_player_state=Mods.IdleDriver.fresh()
 	test_player_state.source="gta4" if draft.get("idle_mode")=="gta4" else "player"
-	test_player_state.endorphin_idle=Mods.Intelligence.endorphin_source(data.hints) and draft.get("idle_mode")=="gta4"
+	test_player_state.endorphin_idle=Mods.endorphin_source(data.hints) and draft.get("idle_mode")=="gta4"
 	if Mods.IdleDriver.arm_profile(draft):test_player_state.arm_reference=host.rig
 	test_runtime.task(test_id,"balance")
 func _physics_process(_dt:float)->void:
