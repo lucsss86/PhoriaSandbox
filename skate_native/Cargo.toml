@@ -9,3 +9,7 @@ crate-type = ["cdylib"]
 [dependencies]
 skate-host = { path = "../skate-host" }
 bevy = { version = "=0.20.0", default-features = false, features = ["std", "multi_threaded", "bevy_log"] }
+
+# Godot hosts this cdylib; Bevy still requires one Android activity backend.
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6.1", features = ["native-activity"] }

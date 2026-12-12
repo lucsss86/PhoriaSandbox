@@ -5,7 +5,8 @@ on:
     paths: ['.github/workflows/android-arm32.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'bin/**', 'export_presets.cfg', 'tools/*arm32*']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  actions: read
 concurrency:
   group: phoria-arm32-${{ github.ref }}
   cancel-in-progress: false
@@ -23,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [euphoria, skate]
+        component: ${{ fromJSON(contains(github.event.head_commit.message || '', '[skate-only]') && '["skate"]' || '["euphoria","skate"]') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -107,6 +108,7 @@ jobs:
           path: /tmp/arm32-*.log
           if-no-files-found: ignore
   export:
+    if: ${{ !contains(github.event.head_commit.message || '', '[skate-only]') }}
     needs: native
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -196,3 +198,46 @@ jobs:
           name: arm32-export-logs
           path: /tmp/arm32-*.log
           if-no-files-found: ignore
+
+  integrate-skate-retry:
+    if: ${{ contains(github.event.head_commit.message || '', '[skate-only]') }}
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: Arm32Android-phoria
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: Phoria-ARM32-euphoria
+          run-id: 49016425617
+          github-token: ${{ github.token }}
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: Phoria-ARM32-skate
+          path: bin
+      - name: Verify and integrate ARMv7 libraries and Endorphin idle
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y llvm
+          python3 tools/verify_arm32.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f bin/libdelirium_room.so bin/libdelirium_studio.so bin/libdelirium_skate.so
+          git commit -m "Integrate verified ARMv7 Euphoria, bridge and Skate libraries"
+          test "$(git hash-object scripts/rig_idle_driver.gd)" = "55365208f4792bde4302a09c319bfe49338188e3"
+          cp tools/endorphin_idle_fix.txt scripts/rig_idle_driver.gd
+          git add scripts/rig_idle_driver.gd
+          git rm tools/endorphin_idle_fix.txt
+          git commit -m "Fix native Endorphin upright idle and increase trunk muscle authority"
+          git fetch origin main
+          git worktree add --detach /tmp/phoria-main origin/main
+          test "$(git -C /tmp/phoria-main hash-object scripts/rig_idle_driver.gd)" = "55365208f4792bde4302a09c319bfe49338188e3"
+          cp scripts/rig_idle_driver.gd /tmp/phoria-main/scripts/rig_idle_driver.gd
+          git -C /tmp/phoria-main add scripts/rig_idle_driver.gd
+          git -C /tmp/phoria-main commit -m "Fix native Endorphin upright idle and increase trunk muscle authority"
+          main_commit="$(git -C /tmp/phoria-main rev-parse HEAD)"
+          git push --atomic origin HEAD:refs/heads/Arm32Android-phoria "$main_commit:refs/heads/main"
