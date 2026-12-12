@@ -142,6 +142,21 @@ func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:b
 				var part_index:int=int(node_name.trim_prefix("body_"))
 				if part_index>=0 and part_index<21:hints["phoria_body_"+str(part_index)]=tr*node.mesh.get_aabb().get_center()
 	for child in node.get_children():_collect(child,tr,out,hints,extended,compat,advanced)
+# Keep source recognition at the importer boundary so older rig-intelligence
+# scripts do not cause a parse-time failure in every dependent Studio script.
+static func endorphin_source(hints:Dictionary)->bool:
+	var found:Dictionary={}
+	for key in hints:
+		var lower:=str(key).to_lower()
+		var suffix:String=lower.get_slice("_",lower.count("_"))
+		if not suffix.is_valid_int() or not "_" in lower:continue
+		var k:=lower.left(-suffix.length()-1).replace("_","").replace("-","").replace(" ","").replace(".","")
+		k=k.get_slice(":",k.count(":"))
+		found[k]=true
+	for k in ["root","lowerspinejoint","middlespinejoint","upperspinejoint","lowerneckjoint","upperneckjoint","leftshoulderjoint","rightshoulderjoint","lefthipjoint","righthipjoint","leftmidfootjoint","rightmidfootjoint"]:
+		if not found.has(k):return false
+	return true
+
 static func default_bones(bounds:AABB, hints:Dictionary={}) -> Array:
 	# Geometry heuristic for upright bipeds; existing named skeletons refine landmarks.
 	var h:float=bounds.size.y;var w:float=maxf(bounds.size.x,0.18);var z:float=bounds.get_center().z
@@ -322,7 +337,7 @@ func resources(id:String)->Dictionary:
 	var d:Dictionary=entries[id];var data:=load_model(FileAccess.get_file_as_bytes(ROOT+"/"+id+"/model.glb"),d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6)
 	if data.is_empty():return {}
 	if d.type=="character" and not Author.weights_match(d,data):error="Mesh assignments do not match model";return {}
-	var res:Dictionary={"mesh":make_mesh(data,d.get("bones",[]),d),"bounds":data.bounds,"endorphin_source":Intelligence.endorphin_source(data.hints)}
+	var res:Dictionary={"mesh":make_mesh(data,d.get("bones",[]),d),"bounds":data.bounds,"endorphin_source":endorphin_source(data.hints)}
 	if d.type=="character":
 		var skin:=Skin.new()
 		for i in range(21):skin.add_bind(i,Transform3D(Basis.IDENTITY,-v(d.bones[i])))
