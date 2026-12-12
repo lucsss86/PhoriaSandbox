@@ -8,6 +8,14 @@ var overlay
 var onion_previous:CheckBox
 var onion_next:CheckBox
 var muscle_weight:SpinBox
+const MUSCLE_ADAPTIVE=0
+const MUSCLE_BALANCER=1
+const MUSCLE_DEVELOPER=2
+const MUSCLE_NAMES=["Adaptive","Balancer Priority","Developer"]
+const MUSCLE_SHORT=["Adaptive","Balance","Dev"]
+# Preserve the existing editor behavior and old timeline keys.
+var muscle_mode:int=MUSCLE_DEVELOPER
+var muscle_buttons:Array[Button]=[]
 var muscle_owned:Dictionary={}
 var muscle_error:=""
 const TASKS=["free physics","balance","relax","catch","brace","highfall","fall","roll","fire","jump","jump roll","pose","rise","swim","dry"]
@@ -85,6 +93,39 @@ func _init(studio)->void:
 
 func _btn(parent:Control,text_value:String,action:Callable)->Button:
 	var b:=Button.new();b.text=text_value;b.focus_mode=Control.FOCUS_NONE;b.custom_minimum_size.y=32;parent.add_child(b);b.pressed.connect(action);return b
+func _muscle_button(parent:Control)->Button:
+	var b:=Button.new()
+	b.focus_mode=Control.FOCUS_NONE;b.custom_minimum_size.y=32;parent.add_child(b)
+	muscle_buttons.append(b)
+	var menu:=PopupMenu.new();menu.name="MuscleModeMenu";b.add_child(menu)
+	for i in range(MUSCLE_NAMES.size()):menu.add_radio_check_item(MUSCLE_NAMES[i],i)
+	menu.id_pressed.connect(_set_muscle_mode)
+	var hold:=Timer.new();hold.one_shot=true;hold.wait_time=0.45;b.add_child(hold)
+	b.button_down.connect(func():
+		b.set_meta("muscle_held",false)
+		hold.start())
+	b.button_up.connect(func():hold.stop())
+	hold.timeout.connect(func():
+		if not b.button_pressed or recording:return
+		b.set_meta("muscle_held",true)
+		for i in range(menu.item_count):menu.set_item_checked(i,menu.get_item_id(i)==muscle_mode)
+		menu.popup(Rect2i(Vector2i(b.get_screen_position()+Vector2(0,b.size.y)),Vector2i(maxi(160,ceili(b.size.x)),0))))
+	b.pressed.connect(func():
+		if not bool(b.get_meta("muscle_held",false)):add_muscular())
+	_refresh_muscle_buttons()
+	return b
+func _refresh_muscle_buttons()->void:
+	for b in muscle_buttons:
+		if not is_instance_valid(b):continue
+		b.text="+ Muscle · "+MUSCLE_SHORT[muscle_mode]
+		b.tooltip_text="Tap to add a muscle key; hold for PSAnimateStable modes. Current: "+MUSCLE_NAMES[muscle_mode]
+func _set_muscle_mode(mode:int)->void:
+	if mode<0 or mode>=MUSCLE_NAMES.size() or recording:return
+	muscle_mode=mode
+	_refresh_muscle_buttons()
+	_note("Muscle mode: "+MUSCLE_NAMES[mode]+(" • use a Balance physics range" if mode!=MUSCLE_DEVELOPER else " • full joint control"))
+static func _muscle_policy(key:Dictionary)->int:
+	return clampi(int(key.get("muscle_mode",MUSCLE_DEVELOPER)),MUSCLE_ADAPTIVE,MUSCLE_DEVELOPER)
 func _label(parent:Control,value:String)->Label:
 	var l:=Label.new();l.text=value;l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;parent.add_child(l);return l
 func build(tab:VBoxContainer,root:Control)->void:
@@ -108,9 +149,9 @@ func build(tab:VBoxContainer,root:Control)->void:
 		_btn(grid,"Rotate "+pair[0],_manual.bind(pair[1],true))
 	whole_pose=CheckBox.new();whole_pose.text="Record whole Homer (otherwise edited parts)";tab.add_child(whole_pose)
 	_btn(tab,"Add pose key",add_pose)
-	_btn(tab,"Add muscular pose key (PSAnimateStable)",add_muscular)
+	_muscle_button(tab)
 	muscle_weight=SpinBox.new();muscle_weight.min_value=0.0;muscle_weight.max_value=1.0;muscle_weight.step=0.05;muscle_weight.value=1.0;tab.add_child(muscle_weight)
-	_label(tab,"Muscle weight • only drives joints inside a Physics range; root translation is not a muscle.")
+	_label(tab,"Hold Muscle to choose Adaptive, Balancer Priority or Developer. Balanced modes use a Balance physics range; only selected joints are driven.")
 	_label(tab,"Physics ranges: drag either orange edge to resize; pose diamonds may overlap.")
 	physics_duration=SpinBox.new();physics_duration.min_value=0.05;physics_duration.max_value=120;physics_duration.step=0.05;physics_duration.value=2.0;tab.add_child(physics_duration)
 	reaction_picker=OptionButton.new();tab.add_child(reaction_picker)
@@ -141,7 +182,7 @@ func build(tab:VBoxContainer,root:Control)->void:
 	var v:=VBoxContainer.new();panel.add_child(v)
 	var row:=HBoxContainer.new();v.add_child(row)
 	_btn(row,"|◀",func():seek(0.0));play_button=_btn(row,"▶",toggle_play);_btn(row,"■",stop)
-	_btn(row,"+ Pose",add_pose);_btn(row,"+ Muscle",add_muscular);_btn(row,"+ Physics",add_physics);_btn(row,"+ Camera",add_camera);_btn(row,"Capture",capture_camera)
+	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Camera",add_camera);_btn(row,"Capture",capture_camera)
 	time_label=Label.new();row.add_child(time_label);time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	duration_input=SpinBox.new();duration_input.min_value=1;duration_input.max_value=120;duration_input.step=0.1;duration_input.value=length;row.add_child(duration_input);duration_input.value_changed.connect(func(val:float):
 		if recording:duration_input.set_value_no_signal(length);return
@@ -318,7 +359,7 @@ func _refresh_keys()->void:
 	key_view.clear()
 	if tracks.has(target_key):
 		for k in tracks[target_key]["keys"]:
-			key_view.add_item("%05.2fs   %s"%[float(k["t"]),("muscular pose" if k["kind"]=="muscle" else str(k["kind"]))+(" → %.2fs / %s"%[_range_end(target_key,k),str(k.get("task",""))] if _is_range(k) else " / %d parts"%k.get("parts",range(21)).size())]);key_view.set_item_metadata(key_view.item_count-1,float(k["t"]))
+			key_view.add_item("%05.2fs   %s"%[float(k["t"]),("muscle · "+MUSCLE_NAMES[_muscle_policy(k)] if k["kind"]=="muscle" else str(k["kind"]))+(" → %.2fs / %s"%[_range_end(target_key,k),str(k.get("task",""))] if _is_range(k) else " / %d parts"%k.get("parts",range(21)).size())]);key_view.set_item_metadata(key_view.item_count-1,float(k["t"]))
 func _is_range(key:Dictionary)->bool:return str(key.get("kind","")) in ["physics","reaction"]
 func _is_pose(key:Dictionary)->bool:return str(key.get("kind","")) in ["pose","muscle"]
 func _insert(kind:String,task:String="",message:String="")->void:
@@ -346,6 +387,7 @@ func _insert(kind:String,task:String="",message:String="")->void:
 			parts.erase(0)
 			if parts.is_empty():_note("Select a joint, not the root, for a muscular pose");return
 			row["weight"]=muscle_weight.value if is_instance_valid(muscle_weight) else 1.0
+			row["muscle_mode"]=muscle_mode
 		row["parts"]=parts;edited_parts.erase(target_key)
 	elif kind!="pose":
 		row["end"]=minf(length,playhead+physics_duration.value)
@@ -355,7 +397,7 @@ func _insert(kind:String,task:String="",message:String="")->void:
 	for i in range(keys.size()-1,-1,-1):
 		if absf(float(keys[i]["t"])-playhead)<0.008 and str(keys[i]["kind"])==kind:keys.remove_at(i)
 	keys.append(row);keys.sort_custom(func(a,b):return float(a["t"])<float(b["t"]))
-	_changed(playhead);_note("%s key at %.2fs"%[kind,playhead])
+	_changed(playhead);_note("%s key at %.2fs"%[MUSCLE_NAMES[muscle_mode]+" muscle" if kind=="muscle" else kind,playhead])
 func add_pose()->void:_insert("pose")
 func add_muscular()->void:
 	if not bindings.has(target_key) or bindings[target_key]["type"]!="actor":_note("Muscular poses require a Homer track");return
@@ -461,6 +503,9 @@ func _hybrid(k:String,t:float,range_key:Dictionary,muscular:bool=false)->void:
 	var mask:=PackedFloat32Array();mask.resize(21)
 	var rig_data:Array=host.agents[id]["rig"]
 	var part_ids:Array=registered.keys();part_ids.sort()
+	# Native PSAnimateStable selects one policy per actor, not per joint.
+	var active_mode:int=MUSCLE_DEVELOPER
+	var mode_time:float=-1.0
 	for i in part_ids:
 		if host.runtime.is_severed(id,i) or (muscular and i==0):continue
 		var previous:Dictionary={};var following:Dictionary={}
@@ -489,12 +534,17 @@ func _hybrid(k:String,t:float,range_key:Dictionary,muscular:bool=false)->void:
 		for j in range(3):out[i*7+j]=pos[j]
 		out[i*7+3]=rot.x;out[i*7+4]=rot.y;out[i*7+5]=rot.z;out[i*7+6]=rot.w
 		mask[i]=lerpf(float(previous.get("weight",1.0)),float(following.get("weight",previous.get("weight",1.0))),weight) if muscular else 1.0
+		if muscular and mask[i]>0.0 and float(previous["t"])>=mode_time:
+			mode_time=float(previous["t"]);active_mode=_muscle_policy(previous)
 	if muscular:
 		var active:bool=false
 		for w in mask:
 			if w>0.0:active=true;break
 		if active and not host.runtime.is_dead(id):
-			var rc:int=host.runtime.stable_animator(id,out,mask)
+			# Balanced policies yield while native balance is inactive, including falls.
+			if active_mode!=MUSCLE_DEVELOPER and (not host.runtime.is_balancing(id) or host.runtime.is_fallen(id)):
+				_release_muscle(k);return
+			var rc:int=host.runtime.stable_animator(id,out,mask) if active_mode==MUSCLE_DEVELOPER else host.runtime.stable_combat(id,out,mask,active_mode,1.0)
 			if rc>=0:muscle_owned[k]=id
 			else:
 				_release_muscle(k)
@@ -779,7 +829,7 @@ func save()->void:
 		objects.append(row)
 	var file:=FileAccess.open(SAVE_PATH+".tmp",FileAccess.WRITE)
 	if file==null:_note("Could not write animation file");return
-	file.store_var({"version":2,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed},false);file.close()
+	file.store_var({"version":2,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH+".tmp"),ProjectSettings.globalize_path(SAVE_PATH))!=OK:_note("Animation save could not be finalized");return
 	save_pending=false;dirty=false;_note("Saved persistent animation to user data")
 func load_saved()->void:
@@ -821,6 +871,7 @@ func load_saved()->void:
 		if bindings.has(str(row["key"])):_apply(str(row["key"]),row["value"])
 	initial=data.get("initial",{}).duplicate(true);cache=data.get("cache",{}).duplicate(true);length=clampf(float(data.get("length",10)),1,120);timeline.max_value=length;duration_input.set_value_no_signal(length);camera_key=str(data.get("camera",""));playhead=0.0
 	onion_previous.set_pressed_no_signal(bool(data.get("onion_previous",true)));onion_next.set_pressed_no_signal(bool(data.get("onion_next",true)))
+	muscle_mode=_muscle_policy(data);_refresh_muscle_buttons()
 	_refresh_tracks();_update_time();save_pending=false;dirty=false;_note("Restored scene and animation keys")
 
 func start_export()->void:

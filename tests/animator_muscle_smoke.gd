@@ -13,6 +13,13 @@ func begin()->void:
 	_set_session(3)
 	var a=animator;var k:String=a.target_key
 	check(a.entered and not k.is_empty(),"Animator enters")
+	check(a.muscle_buttons.size()==2,"both muscle buttons support mode selection")
+	check(a._muscle_policy({})==a.MUSCLE_DEVELOPER,"legacy muscle keys retain Developer")
+	a._set_muscle_mode(a.MUSCLE_ADAPTIVE)
+	check(a.muscle_mode==0 and a.muscle_buttons[0].text.contains("Adaptive"),"Adaptive selected")
+	a._set_muscle_mode(a.MUSCLE_BALANCER)
+	check(a.muscle_mode==1 and a.muscle_buttons[1].text.contains("Balance"),"Balancer Priority selected")
+	a._set_muscle_mode(a.MUSCLE_DEVELOPER)
 	check(a.onion_previous.button_pressed and a.onion_next.button_pressed,"both ghosts enabled by default")
 	a.part=16;a.whole_pose.button_pressed=false
 	var f:PackedFloat32Array=runtime.part_frames(id)
@@ -22,6 +29,7 @@ func begin()->void:
 	a.playhead=1.0;a._edit_actor(k,f,Vector3.ZERO,Vector3.UP,-0.7);a.add_muscular()
 	a.seek(0.6);a.part=16;a._update_overlay()
 	check(a._neighbor_pose(k,0.6,true)["kind"]=="muscle" and a._neighbor_pose(k,0.6,false)["kind"]=="muscle","neighbors include muscle keys")
+	check(a._neighbor_pose(k,0.6,true).get("muscle_mode",-1)==a.MUSCLE_DEVELOPER,"muscle key records native policy")
 	check(a.overlay.previous[16].visible and a.overlay.following[16].visible,"both ghost meshes visible")
 	check(a.overlay.outline.mesh==agents[id].nodes[16].mesh,"outline shares exact selected limb mesh")
 	check(a.overlay.points[0].visible and a.overlay.points[1].visible,"parent chain visible")
