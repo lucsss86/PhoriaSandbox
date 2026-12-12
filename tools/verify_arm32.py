@@ -6,7 +6,7 @@ def elf32_arm(data, label):
     if len(data) < 20 or data[:4] != b"\x7fELF" or data[4:6] != b"\x01\x01" or struct.unpack_from("<H", data, 18)[0] != 40:
         raise SystemExit(f"Not little-endian ELF32 ARM: {label}")
 def symbols(file, flag):
-    out = subprocess.check_output(["nm", "-D", flag, str(file)], text=True)
+    out = subprocess.check_output(["llvm-nm", "-D", flag, str(file)], text=True)
     return {s.split()[-1].split("@")[0] for s in out.splitlines() if s.split()}
 def check_bin():
     p=pathlib.Path("bin")
@@ -26,7 +26,7 @@ def check_apk(path):
         libs=[n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
         if {n.split("/")[1] for n in libs} != {"armeabi-v7a"}: raise SystemExit("Unexpected APK ABI: "+str(libs))
         names={n.rsplit("/",1)[-1] for n in libs}
-        if not required | {"libgodot_android.so"} <= names: raise SystemExit("Missing required APK library")
+        if not (required | {"libgodot_android.so"}) <= names: raise SystemExit("Missing required APK library")
         for n in z.namelist():
             if n.endswith(".so"):
                 if not n.startswith("lib/armeabi-v7a/"): raise SystemExit("Native library outside ARMv7 directory: "+n)

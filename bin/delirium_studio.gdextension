@@ -5,6 +5,9 @@ reloadable = false
 
 [libraries]
 android.arm32 = "res://bin/libdelirium_studio.so"
+linux.x86_64 = "res://bin/linux/libdelirium_studio.so"
 
 [dependencies]
 android.arm32 = {"res://bin/libdelirium_room.so": "", "res://bin/libdelirium_skate.so": ""}
+
+linux.x86_64 = {"res://bin/linux/libdelirium_room.so": ""}

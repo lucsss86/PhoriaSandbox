@@ -2,71 +2,80 @@ name: Phoria Android ARM32
 on:
   push:
     branches: [Arm32Android-phoria]
-    paths: ['.github/workflows/android-arm32.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'bin/**', 'export_presets.cfg', 'tools/verify_arm32.py']
+    paths: ['.github/workflows/android-arm32.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'bin/**', 'export_presets.cfg', 'tools/*arm32*']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: phoria-arm32-${{ github.ref }}
   cancel-in-progress: false
+env:
+  GODOT_VERSION: '4.7.2-stable'
+  CARGO_INCREMENTAL: '0'
+  GODOT_SILENCE_ROOT_WARNING: '1'
+  SDK_SOURCE: '4b0531414fc78ea247cae9c626b3dde32a8f75d0'
 jobs:
-  build:
+  native:
     if: github.ref == 'refs/heads/Arm32Android-phoria'
+    name: Native ARM32 (${{ matrix.component }})
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
-      GODOT_VERSION: '4.7.2-stable'
-      CARGO_INCREMENTAL: '0'
-      GODOT_SILENCE_ROOT_WARNING: '1'
-      SDK_SOURCE: '9fad7865cc0d8466b19d651814cca374ec025046'
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [euphoria, skate]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           lfs: true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: lucsss86/Open-Delirium-PlusPlus
-          ref: '9fad7865cc0d8466b19d651814cca374ec025046'
+          ref: '4b0531414fc78ea247cae9c626b3dde32a8f75d0'
           path: .sdk-source
+      - name: Check source interfaces
+        run: python3 tools/preflight_arm32.py .sdk-source
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.1
           targets: armv7-linux-androideabi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - name: Configure Android NDK and SDK
-        run: |
-          set -euxo pipefail
-          sdkmanager 'platform-tools' 'build-tools;35.0.1' 'platforms;android-35' 'ndk;28.1.13356709'
-          ndk="$ANDROID_HOME/ndk/28.1.13356709"
-          tc="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
-          echo "CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=$tc/armv7a-linux-androideabi26-clang" >> "$GITHUB_ENV"
-          echo "CC_armv7_linux_androideabi=$tc/armv7a-linux-androideabi26-clang" >> "$GITHUB_ENV"
-          echo "AR_armv7_linux_androideabi=$tc/llvm-ar" >> "$GITHUB_ENV"
-          echo "$tc" >> "$GITHUB_PATH"
+      - name: Install explicit Android tools and ARMv7 compiler
+        run: bash tools/setup_arm32_android.sh 'ndk;28.1.13356709'
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             .sdk-source/target
-          key: arm32-rust-1.100.1-${{ env.SDK_SOURCE }}-${{ hashFiles('skate_native/**') }}
-      - name: Compile native Euphoria ARMv7
+          key: arm32-v2-${{ matrix.component }}-1.100.1-${{ env.SDK_SOURCE }}-${{ hashFiles('skate_native/**', 'bridge/**') }}
+          restore-keys: arm32-v2-${{ matrix.component }}-1.100.1-${{ env.SDK_SOURCE }}-
+      - name: Compile native Euphoria and C bridge
+        if: matrix.component == 'euphoria'
         run: |
           set -euxo pipefail
+          mkdir -p /tmp/arm32-native
           cd .sdk-source
-          cargo rustc --locked -p delirium-sdk --features hybrid --release --target armv7-linux-androideabi -- -C link-arg=-Wl,-soname,libdelirium_room.so
+          cargo rustc --locked -p delirium-sdk --features hybrid --release --target armv7-linux-androideabi -- -C link-arg=-Wl,-soname,libdelirium_room.so 2>&1 | tee /tmp/arm32-euphoria.log
           cd ..
           mkdir -p bin
           cp .sdk-source/target/armv7-linux-androideabi/release/libdelirium_physics.so bin/libdelirium_room.so
           llvm-strip --strip-debug bin/libdelirium_room.so
-      - name: Compile native Skate ARMv7
+          bash bridge/build.sh 2>&1 | tee /tmp/arm32-bridge.log
+          for f in bin/libdelirium_room.so bin/libdelirium_studio.so; do
+            llvm-readelf -h "$f" | tee -a /tmp/arm32-bridge.log
+            llvm-readelf -h "$f" | grep -q ELF32
+            llvm-readelf -h "$f" | grep -Eq 'Machine:.*ARM'
+          done
+          cp bin/libdelirium_room.so bin/libdelirium_studio.so /tmp/arm32-native/
+      - name: Compile native Skate
+        if: matrix.component == 'skate'
         run: |
           set -euxo pipefail
-          mkdir -p .sdk-source/crates/godot-skate/src
+          mkdir -p .sdk-source/crates/godot-skate/src /tmp/arm32-native
           cp skate_native/Cargo.toml .sdk-source/crates/godot-skate/
           cp skate_native/src/lib.rs .sdk-source/crates/godot-skate/src/
           cp .sdk-source/crates/delirium-room/src/skate_rails.rs .sdk-source/crates/godot-skate/src/
@@ -81,49 +90,98 @@ jobs:
               p.write_text(s)
           PY
           cd .sdk-source
-          cargo build -p godot-skate --release --target armv7-linux-androideabi
+          cargo build -p godot-skate --release --target armv7-linux-androideabi 2>&1 | tee /tmp/arm32-skate.log
           cd ..
-          cp .sdk-source/target/armv7-linux-androideabi/release/libdelirium_skate.so bin/libdelirium_skate.so
-          llvm-strip --strip-debug bin/libdelirium_skate.so
-      - name: Build and validate ARMv7 Godot bridge
-        run: |
-          bash bridge/build.sh
-          python3 tools/verify_arm32.py
-          mkdir -p /tmp/arm32-native
-          cp bin/*.so /tmp/arm32-native/
+          cp .sdk-source/target/armv7-linux-androideabi/release/libdelirium_skate.so /tmp/arm32-native/
+          llvm-strip --strip-debug /tmp/arm32-native/libdelirium_skate.so
+          llvm-readelf -h /tmp/arm32-native/libdelirium_skate.so | grep -q ELF32
       - uses: actions/upload-artifact@v4
         with:
-          name: Phoria-ARM32-native-libraries
+          name: Phoria-ARM32-${{ matrix.component }}
           path: /tmp/arm32-native/
           if-no-files-found: error
-      - name: Install matching Godot editor and export templates
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm32-${{ matrix.component }}-logs
+          path: /tmp/arm32-*.log
+          if-no-files-found: ignore
+  export:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Phoria-ARM32-*
+          merge-multiple: true
+          path: bin
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android signing and export tools
+        run: |
+          bash tools/setup_arm32_android.sh 'platform-tools' 'build-tools;36.0.0' 'platforms;android-36'
+          sudo apt-get update -qq
+          sudo apt-get install -y llvm libgl1-mesa-dri libegl1 libasound2t64
+      - name: Verify all native libraries before import
+        run: python3 tools/verify_arm32.py
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/phoria-godot
+          key: godot-${{ env.GODOT_VERSION }}-android-v1
+      - name: Install Godot and Android export templates
         run: |
           set -euxo pipefail
+          cache="$HOME/.cache/phoria-godot"
+          mkdir -p "$cache" /tmp/godot
           base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
-          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot
+          if [[ ! -s "$cache/editor.zip" ]]; then
+            curl -fL --retry 4 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o "$cache/editor.zip"
+          fi
+          unzip -qo "$cache/editor.zip" -d /tmp/godot
           chmod +x /tmp/godot/Godot*
           echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
-          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/godot.tpz
-          unzip -q /tmp/godot.tpz -d /tmp/godot-templates
+          if [[ ! -s "$cache/android_debug.apk" || ! -s "$cache/android_release.apk" ]]; then
+            curl -fL --retry 4 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/godot.tpz
+            unzip -jo /tmp/godot.tpz 'templates/android_debug.apk' 'templates/android_release.apk' -d "$cache"
+            rm /tmp/godot.tpz
+          fi
           dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
           mkdir -p "$dest" "$HOME/.config/godot"
-          cp /tmp/godot-templates/templates/android_*.apk "$dest/"
-          rm -rf .sdk-source
+          cp "$cache"/android_*.apk "$dest/"
+          python3 - "$dest/android_debug.apk" <<'PY'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert 'lib/armeabi-v7a/libgodot_android.so' in z.namelist(), "Godot template lacks ARM32"
+          PY
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
           keytool -genkeypair -keystore /tmp/phoria-arm32-debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Phoria ARM32 CI'
           echo 'GODOT_ANDROID_KEYSTORE_DEBUG_PATH=/tmp/phoria-arm32-debug.keystore' >> "$GITHUB_ENV"
           echo 'GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey' >> "$GITHUB_ENV"
           echo 'GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android' >> "$GITHUB_ENV"
-      - name: Import and export installable ARM32 APK
+      - name: Temporary matching desktop SDK for editor import
+        run: |
+          set -euxo pipefail
+          mkdir -p bin/linux
+          base='https://raw.githubusercontent.com/lucsss86/PhoriaSandbox/205faf767c6ec7a12f33bc03a625c33ac4d53d19/bin/linux'
+          for f in libdelirium_room.so libdelirium_studio.so; do
+            curl -fL --retry 4 "$base/$f" -o "bin/linux/$f"
+          done
+      - name: Import and export ARM32 APK
         run: |
           set -euxo pipefail
           mkdir -p /tmp/phoria-arm32-out
           "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/arm32-import.log
-          if grep -E 'Parse Error:|SCRIPT ERROR:' /tmp/arm32-import.log; then exit 1; fi
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/arm32-import.log; then exit 1; fi
           "$GODOT_BIN" --headless --path . --export-debug 'Android ARM32' /tmp/phoria-arm32-out/PhoriaSandbox-arm32.apk 2>&1 | tee /tmp/arm32-export.log
+          rm -rf bin/linux
           python3 tools/verify_arm32.py /tmp/phoria-arm32-out/PhoriaSandbox-arm32.apk
-          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose /tmp/phoria-arm32-out/PhoriaSandbox-arm32.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose /tmp/phoria-arm32-out/PhoriaSandbox-arm32.apk
           cd /tmp/phoria-arm32-out
           sha256sum PhoriaSandbox-arm32.apk > SHA256SUMS
           du -h PhoriaSandbox-arm32.apk
