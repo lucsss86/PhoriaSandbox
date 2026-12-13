@@ -68,6 +68,24 @@ func _prepare_native()->bool:
 		if i>0:p=root+Rig.native(mapping.source_rest[i].origin-mapping.source_rest[0].origin)
 		joints.append_array(PackedFloat32Array([p.x,p.y,p.z]))
 		edits.append_array(PackedFloat32Array([0,0,0,1,1]))
+	# Fit a more upright native shoulder girdle. Preserve height, width,
+	# and the original hip/leg landmarks; spread the correction along the spine.
+	for i in [7,8,9,10,11,12,13,14,15,16,17,18,19,20]:
+		var fraction:float=clampf((joints[i*3+2]-joints[0*3+2])/.58,0.0,1.0) if i<13 else 1.0
+		joints[i*3+1]+=(0.050 if i<13 else .065)*fraction
+	# The imported ALS mesh is authored in an A-pose. Fit the physical
+	# arm chain in its actual relaxed resting shape, keeping the original
+	# visual landmarks and segment lengths for skin calibration.
+	for upper in [14,18]:
+		var shoulder:=Vector3(joints[upper*3],joints[upper*3+1],joints[upper*3+2])
+		var elbow:=Vector3(joints[(upper+1)*3],joints[(upper+1)*3+1],joints[(upper+1)*3+2])
+		var wrist:=Vector3(joints[(upper+2)*3],joints[(upper+2)*3+1],joints[(upper+2)*3+2])
+		var lateral:float=signf(elbow.x-shoulder.x)
+		var new_elbow:=shoulder+Vector3(lateral*.18,-.25,-1.0).normalized()*shoulder.distance_to(elbow)
+		var new_wrist:=new_elbow+Vector3(lateral*.08,-.35,-1.0).normalized()*elbow.distance_to(wrist)
+		for j in range(3):
+			joints[(upper+1)*3+j]=new_elbow[j]
+			joints[(upper+2)*3+j]=new_wrist[j]
 	if not host.runtime.has_method("spawn_bound"):return false
 	# Cache a real fitted Average body once; resized bodies use the same base.
 	var id:int=host.runtime.spawn_bound(Vector3.ZERO,"Average",0,PackedFloat32Array(),joints,77.0,edits)
@@ -273,7 +291,11 @@ func _calibrate(r:Array)->Dictionary:
 		for i in range(21):qs.append(host.recovery._q(f,i))
 		sample_rotations.append(qs)
 	for i in range(source.get_bone_count()):source.reset_bone_pose(i)
-	return {"skin":skin,"sizes":sizes,"anchors":local_anchors,"idle":samples,"headings":headings,"rotations":sample_rotations,"parents":mapping.parents,"parent_anchors":mapping.anchors,"own_anchors":mapping.own,"duration":idle.length,"source_asset":idle.get_meta("source_asset","")}
+	source.force_update_all_bone_transforms()
+	var neutral:PackedFloat32Array=mapping.sample().duplicate()
+	var neutral_rotations:Array[Quaternion]=[]
+	for i in range(21):neutral_rotations.append(host.recovery._q(neutral,i))
+	return {"neutral_rotations":neutral_rotations,"neutral_heading":host.recovery._body_heading(neutral),"skin":skin,"sizes":sizes,"anchors":local_anchors,"idle":samples,"headings":headings,"rotations":sample_rotations,"parents":mapping.parents,"parent_anchors":mapping.anchors,"own_anchors":mapping.own,"duration":idle.length,"source_asset":idle.get_meta("source_asset","")}
 func attach(id:int)->bool:
 	var a:Dictionary=host.agents[id]
 	var frames:PackedFloat32Array=host.runtime.part_frames(id)
@@ -322,8 +344,39 @@ func idle_target(id:int,time:float,actual:PackedFloat32Array=PackedFloat32Array(
 	var turn:=Quaternion(Vector3.BACK,recovery._body_heading(actual)-float(fit.headings[first]))
 	var origin:Vector3=recovery._p(actual,0)-turn*recovery._p(f,0).lerp(recovery._p(next,0),alpha)
 	var out:=PackedFloat32Array();out.resize(147)
+	var neutral_turn:=Quaternion(Vector3.BACK,recovery._body_heading(actual)-float(fit.neutral_heading))
+	# Side is the fitted left-to-right hip axis; native Z is up.
+	var side:=Vector3(cos(recovery._body_heading(actual)),sin(recovery._body_heading(actual)),0)
+	var forward:=Vector3(-side.y,side.x,0)
 	for i in range(21):
 		var q:Quaternion=(turn*fit.rotations[first][i].slerp(fit.rotations[second][i],alpha)).normalized()
+		# Keep breathing from the authored idle but reduce upper-spine rounding.
+		if i in [7,8,9,10,11,12]:
+			q=q.slerp((neutral_turn*fit.neutral_rotations[i]).normalized(),.85)
+			if i<12:
+				var axis:Vector3=fit.parent_anchors[i+1]-fit.own_anchors[i]
+				if axis.length_squared()>.000001:
+					var d:Vector3=(q*axis).normalized()
+					# Upright upper body: retain a small natural spinal curve.
+					var want:float=0.025 if i<10 else -0.055
+					var aim:Vector3=(Vector3.BACK+forward*want+side*clampf(d.dot(side),-.035,.035)).normalized()
+					q=(Quaternion(d,aim)*q).normalized()
+		# Swing the fitted native segment axis, not the rendered skin. Clavicles
+		# stay broad and the arms rest closer to the sides, with slight elbow flex.
+		if i in [13,14,15,17,18,19]:
+			var child:int=Rig.CHILD[i]
+			var axis:Vector3=fit.parent_anchors[child]-fit.own_anchors[i]
+			var lateral:Vector3=side*(-1.0 if i<17 else 1.0)
+			var aim:Vector3
+			if i in [13,17]:aim=lateral*.98-forward*.04-Vector3.BACK*.07
+			elif i in [14,18]:aim=lateral*.16+forward*0.23-Vector3.BACK
+			else:aim=lateral*.045+forward*0.38-Vector3.BACK
+			if axis.length_squared()>.000001:
+				q=(Quaternion((q*axis).normalized(),aim.normalized())*q).normalized()
+		if i in [16,20]:
+			var parent:int=fit.parents[i]
+			var old_parent:Quaternion=(turn*fit.rotations[first][parent].slerp(fit.rotations[second][parent],alpha)).normalized()
+			q=(recovery._q(out,parent)*old_parent.inverse()*q).normalized()
 		var p:Vector3
 		if i==0:p=origin+turn*recovery._p(f,0).lerp(recovery._p(next,0),alpha)
 		else:
@@ -337,7 +390,11 @@ func idle_tick(id:int,eligible:bool,foreign:bool,time:float,actual:PackedFloat32
 		var f:PackedFloat32Array=idle_target(id,time,actual)
 		if f.size()==147:
 			# Low-priority muscle target: native balance, hazards and reactions win.
-			if host.runtime.has_method("soft_idle"):d.idle_owned=host.runtime.soft_idle(id,f,.85,.23,.30,.72)>=0
+			if host.runtime.has_method("stable_combat"):
+				var weights:=PackedFloat32Array();weights.resize(21)
+				for i in range(7,21):weights[i]=.78 if i<13 else .88
+				d.idle_owned=host.runtime.stable_combat(id,f,weights,2,.18)>=0
+			elif host.runtime.has_method("soft_idle"):d.idle_owned=host.runtime.soft_idle(id,f,.98,.23,.78,.90)>=0
 			else:d.idle_owned=host.runtime.stable_pose(id,f,.85,.23,.55)>=0
 	elif d.idle_owned:
 		if not foreign:host.creator_mods.Author.stop_idle(host.runtime,id)
