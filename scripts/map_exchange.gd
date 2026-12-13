@@ -21,11 +21,14 @@ static func preview(host)->String:
 	if DisplayServer.get_name()=="headless":return ""
 	var img:Image=host.render_view.get_texture().get_image()
 	if img==null or img.is_empty():return ""
+	if img.get_format()!=Image.FORMAT_RGBA8:img.convert(Image.FORMAT_RGBA8)
 	var source_size:=img.get_size()
 	var factor:=maxf(float(PREVIEW_SIZE.x)/source_size.x,float(PREVIEW_SIZE.y)/source_size.y)
 	var fit:=Vector2i(ceili(source_size.x*factor),ceili(source_size.y*factor))
 	img.resize(fit.x,fit.y,Image.INTERPOLATE_LANCZOS)
-	img=img.get_region(Rect2i((fit-PREVIEW_SIZE)/2,PREVIEW_SIZE))
+	var excess:=fit-PREVIEW_SIZE
+	var offset:=Vector2i(floori(excess.x/2.0),floori(excess.y/2.0))
+	img=img.get_region(Rect2i(offset,PREVIEW_SIZE))
 	return Marshalls.raw_to_base64(img.save_png_to_buffer())
 static func decode_preview(value:Variant)->Image:
 	if not value is String or value.is_empty() or value.length()>1024*1024:return null
@@ -36,7 +39,8 @@ static func decode_preview(value:Variant)->Image:
 	var h:int=(int(bytes[20])<<24)|(int(bytes[21])<<16)|(int(bytes[22])<<8)|int(bytes[23])
 	if w!=PREVIEW_SIZE.x or h!=PREVIEW_SIZE.y:return null
 	var img:=Image.new()
-	if img.load_png_from_buffer(bytes)!=OK:return null
+	if img.load_png_from_buffer(bytes)!=OK or img.is_empty():return null
+	if img.get_format()!=Image.FORMAT_RGBA8:img.convert(Image.FORMAT_RGBA8)
 	return img
 static func read_json(path:String)->Dictionary:
 	var f:=FileAccess.open(path,FileAccess.READ)

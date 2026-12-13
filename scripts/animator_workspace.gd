@@ -5,6 +5,9 @@ const Gizmo=preload("res://scripts/creator_transform_gizmo.gd")
 const MAPS=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL","Living City XXL","Radical Skate Park XL","Construct Complex XL","Canal Works XL"]
 var a
 var host
+var setup_complete:=false
+var workspace_delete_button:Button
+var legacy_delete_control:=false
 var header:PanelContainer
 var lamp_panel:PanelContainer
 var sky_panel:PanelContainer
@@ -97,7 +100,7 @@ func _add_skin_blur(p:Control)->void:
 	p.add_child(blur,false,Node.INTERNAL_MODE_FRONT);blur.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	p.resized.connect(func():mat.set_shader_parameter("dimensions",p.size));mat.set_shader_parameter("dimensions",p.size);skin_blurs[p]=blur
 func update_visual_skin()->void:
-	if not is_instance_valid(a.panel) or not is_instance_valid(header):return
+	if not setup_complete or not is_instance_valid(a.panel) or not is_instance_valid(header):return
 	var wanted:bool=a.entered and host.presentation_settings!=null and bool(host.presentation_settings.values.get("experimental_ui",false))
 	if not visual_skin_initialized:
 		original_theme=theme;original_timeline_theme=a.panel.theme;visual_theme=_create_visual_theme()
@@ -148,7 +151,8 @@ func button(parent:Control,label:String,fn:Callable,icon_path:String="")->Button
 func panel()->PanelContainer:
 	var p:=PanelContainer.new();add_child(p);p.mouse_filter=Control.MOUSE_FILTER_STOP;return p
 func setup(anim,root:Control)->void:
-	a=anim;host=a.host;root.add_child(self);set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=Control.MOUSE_FILTER_IGNORE;theme=dark_theme()
+	if setup_complete:return
+	a=anim;host=a.host;hide();root.add_child(self);set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=Control.MOUSE_FILTER_IGNORE;theme=dark_theme()
 	header=panel();var h:=HBoxContainer.new();header.add_child(h)
 	button(h,"‹ Menu",func():
 		if a.playing:a.stop()
@@ -176,7 +180,11 @@ func setup(anim,root:Control)->void:
 	spawn=panel();var row:=HBoxContainer.new();spawn.add_child(row)
 	button(row,"Spawnmenu ▲",toggle_shelf);preview_button=button(row,"Shot preview",toggle_camera_preview);preview_button.toggle_mode=true;button(row,"Properties",func():
 		if host.drawer.visible and host.drawer_tabs.current_tab==host.tab_index.get("Animator",-1):host.dock_visible=false;host._update_layout()
-		else:host._open_named("Animator"));button(row,"Physics Here",func():a._insert("physics","full euphoria"));a.delete_buttons.append(button(row,"Delete key",a.delete_key))
+		else:host._open_named("Animator"));button(row,"Physics Here",func():a._insert("physics","full euphoria"));workspace_delete_button=button(row,"Delete key",_delete_workspace_key);workspace_delete_button.disabled=true
+	if a.has_method("register_delete_button"):a.register_delete_button(workspace_delete_button)
+	else:
+		legacy_delete_control=true
+		_refresh_legacy_delete_control()
 	shelf=panel();var sv:=VBoxContainer.new();shelf.add_child(sv);var catrow:=HBoxContainer.new();sv.add_child(catrow)
 	for cat in ["NPCs","Models","Fighters","Guns","Objects","Teams","Geometry"]:
 		var tab:=button(catrow,cat,select_spawn_category.bind("Homers" if cat=="NPCs" else cat));tab.toggle_mode=true;tab.custom_minimum_size.y=26;spawn_tabs[cat]=tab
@@ -207,21 +215,30 @@ func setup(anim,root:Control)->void:
 		ledge_button.visible=i==2;ledge_pending=false;ledge_selected=false;context_pending=false;context_selected=false;context_track=""
 		_select_behavior(i))
 	button(iv,"Add behavior",add_behavior)
-	build_lighting();build_export_panel();refresh_tools();hide_all()
+	build_lighting();build_export_panel();setup_complete=true;refresh_tools();hide_all()
+func _refresh_legacy_delete_control()->void:
+	if not is_instance_valid(workspace_delete_button):return
+	var compatible:bool=a.has_method("delete_key") and a.has_method("selected_key_index")
+	workspace_delete_button.disabled=not compatible or bool(a.get("recording")) or (int(a.call("selected_key_index"))<0 if compatible else true)
+	workspace_delete_button.tooltip_text="Delete the selected timeline key" if compatible else "Update the Animator controller to enable key deletion"
+func _delete_workspace_key()->void:
+	if legacy_delete_control:_refresh_legacy_delete_control()
+	if not is_instance_valid(workspace_delete_button) or workspace_delete_button.disabled:return
+	if a.has_method("delete_key"):a.call("delete_key")
 func populate_native_behaviors()->void:
 	if loaded_behaviors or host.runtime==null:return
 	loaded_behaviors=true
 	var names:Dictionary={}
 	for i in range(behavior.item_count):names[behavior.get_item_text(i).to_lower()]=true
 	for i in range(host.runtime.behavior_count()):
-		var name:String=host.runtime.behavior_name(i)
-		if not name.is_empty():
-			native_catalog[name]=i
-			if not names.has(name.to_lower()):behavior.add_item(name);names[name.to_lower()]=true
+		var behavior_name:String=host.runtime.behavior_name(i)
+		if not behavior_name.is_empty():
+			native_catalog[behavior_name]=i
+			if not names.has(behavior_name.to_lower()):behavior.add_item(behavior_name);names[behavior_name.to_lower()]=true
 func _select_behavior(i:int)->void:
-	var name:String=behavior.get_item_text(i)
-	var is_native:bool=native_catalog.has(name) and i>=3 and name not in a.TASKS
-	var is_context:bool=name.begins_with("GTA: ")
+	var behavior_name:String=behavior.get_item_text(i)
+	var is_native:bool=native_catalog.has(behavior_name) and i>=3 and behavior_name not in a.TASKS
+	var is_context:bool=behavior_name.begins_with("GTA: ")
 	shot_direction.visible=i==1 or is_context
 	shot_direction.text=""
 	behavior_params.visible=is_native;behavior_params.text=""
@@ -230,7 +247,7 @@ func _select_behavior(i:int)->void:
 	target_label.text="Pick a body part" if i==1 else "Pick a ledge surface" if i==2 else "Select a character in the viewport"
 	parameter_picker.clear()
 	if is_native:
-		var m:int=native_catalog[name]
+		var m:int=native_catalog[behavior_name]
 		for j in range(host.runtime.parameter_count(m)):
 			parameter_picker.add_item(host.runtime.parameter_name(m,j),j)
 			if host.runtime.parameter_used(m,j)==0:parameter_picker.set_item_disabled(parameter_picker.item_count-1,true)
@@ -240,21 +257,21 @@ func _select_behavior(i:int)->void:
 	inspector.reset_size();layout()
 func _parameter_selected(index:int)->void:
 	if index<0:return
-	var name:String=behavior.get_item_text(behavior.selected)
-	if not native_catalog.has(name):return
-	var m:int=native_catalog[name];var j:int=parameter_picker.get_item_id(index)
+	var behavior_name:String=behavior.get_item_text(behavior.selected)
+	if not native_catalog.has(behavior_name):return
+	var m:int=native_catalog[behavior_name];var j:int=parameter_picker.get_item_id(index)
 	parameter_value.tooltip_text=str(host.runtime.parameter_doc(m,j))
 	var values:PackedFloat32Array=host.runtime.parameter_default(m,j);var words:PackedStringArray=[]
 	for val in values:words.append(str(val))
 	parameter_value.text=",".join(words)
 func _set_parameter()->void:
 	if parameter_picker.selected<0 or parameter_picker.is_item_disabled(parameter_picker.selected):return
-	var name:String=parameter_picker.get_item_text(parameter_picker.selected);var value:String=parameter_value.text.strip_edges()
+	var parameter_name:String=parameter_picker.get_item_text(parameter_picker.selected);var value:String=parameter_value.text.strip_edges()
 	if value.is_empty() or value.contains(" ") or value.contains("="):a._note("Use a scalar, boolean or comma-separated vector");return
 	var tokens:PackedStringArray=behavior_params.text.split(" ",false);var out:PackedStringArray=[]
 	for token in tokens:
-		if token.get_slice("=",0)!=name:out.append(token)
-	out.append(name+"="+value);behavior_params.text=" ".join(out)
+		if token.get_slice("=",0)!=parameter_name:out.append(token)
+	out.append(parameter_name+"="+value);behavior_params.text=" ".join(out)
 func pick_context(from:Vector3,dir:Vector3)->bool:
 	if not context_pending:return false
 	var hit:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+dir*50))
@@ -271,6 +288,7 @@ func change_scene(i:int)->void:
 	a.save();a.load_saved(m);a._changed();a.save()
 func hide_all()->void:hide()
 func layout()->void:
+	if not setup_complete:return
 	visible=a.entered and not host.ui_hidden
 	if not visible:return
 	populate_native_behaviors()
@@ -288,13 +306,14 @@ func layout()->void:
 	for i in range(scene.item_count):
 		if (str(scene.get_item_metadata(i)) if scene.get_item_metadata(i)!=null else scene.get_item_text(i))==host.stage:scene.select(i);break
 func refresh_tools()->void:
+	if not setup_complete:return
 	for k in buttons:buttons[k].set_pressed_no_signal(a.freecam_enabled if k=="Camera" else k==a.tool_name)
 	inspector.visible=a.tool_name=="Behavior"
 	if lamp_panel!=null:lamp_panel.visible=a.tool_name=="Lamp"
 	if sky_panel!=null:sky_panel.visible=sky_open
 	if a.tool_name in ["Lamp","Behavior"] and sky_open:sky_open=false;sky_panel.hide()
 func covers(p:Vector2)->bool:
-	if not visible:return false
+	if not setup_complete or not visible:return false
 	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel,export_panel]:
 		if n.is_visible_in_tree() and n.get_global_rect().has_point(p):return true
 	return false
@@ -344,12 +363,13 @@ func add_behavior()->void:
 		a.event_data={"type":"gta","task":task,"point":point,"direction":direction,"index":0,"target_track":context_track if context_selected else "","value":amount};a._insert("reaction","full euphoria");a.event_data.clear()
 	else:a._insert("reaction","full euphoria",chosen+" start=true "+behavior_params.text.strip_edges())
 func _process(_dt:float)->void:
-	if not visible:return
+	if not setup_complete or not visible:return
+	if legacy_delete_control:_refresh_legacy_delete_control()
 	if a.tool_name=="Lamp" and light_selection!=a.target_key:refresh_lamp()
 	preview_button.set_pressed_no_signal(a.preview_camera)
 	update_export_panel();queue_redraw()
 func _draw()->void:
-	if not visible or a.playing or a.preview_camera or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
+	if not setup_complete or not visible or a.playing or a.preview_camera or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
 	var b:Dictionary=a.bindings[a.target_key];var p:Vector3
 	if b.type=="actor":p=host.agents[b.id].nodes[a.part].global_position
 	else:p=b.node.global_position
@@ -381,7 +401,9 @@ func capture_thumbnail()->void:
 	thumbnail_pending=false
 	if not is_instance_valid(host.render_view):return
 	var img:Image=host.render_view.get_texture().get_image()
-	if img!=null and not img.is_empty():img.resize(320,180,Image.INTERPOLATE_LANCZOS);img.save_png(path)
+	if img!=null and not img.is_empty():
+		if img.get_format()!=Image.FORMAT_RGBA8:img.convert(Image.FORMAT_RGBA8)
+		img.resize(320,180,Image.INTERPOLATE_LANCZOS);img.save_png(path)
 
 func toggle_shelf()->void:
 	shelf_open=not shelf_open;shelf.visible=shelf_open
@@ -419,11 +441,11 @@ func refresh_shelf()->void:
 		var names:Array=["Homer","Fred","Wilma","ALS","Endorphin"]
 		for id in host.creator_mods.entries:
 			if host.creator_mods.entries[id].type=="character":names.append(id)
-		for name in names:
-			var path:String="res://assets/skins/preview_"+str(name).to_lower()+".png"
-			var tex:Texture2D=load(path) if ResourceLoader.exists(path) else host.catalog._cached_model_preview(name)
+		for model_name in names:
+			var path:String="res://assets/skins/preview_"+str(model_name).to_lower()+".png"
+			var tex:Texture2D=load(path) if ResourceLoader.exists(path) else host.catalog._cached_model_preview(model_name)
 			if tex==null:tex=load("res://assets/ui/editor/homer.svg")
-			add_spawn_card(str(name),{"kind":"actor","role":"Homer","body":"Average","model":name},tex)
+			add_spawn_card(str(model_name),{"kind":"actor","role":"Homer","body":"Average","model":model_name},tex)
 		return
 	for item in host.catalog.items:add_spawn_card(item.button.text,item.data.duplicate(true),item.button.icon)
 func add_spawn_card(label:String,data:Dictionary,tex:Texture2D)->void:

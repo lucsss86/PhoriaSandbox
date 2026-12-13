@@ -204,7 +204,7 @@ func build(tab:VBoxContainer,root:Control)->void:
 	_btn(tab,"Load saved scene & animation",load_saved)
 	_label(tab,"Keys (selected track)")
 	key_view=ItemList.new();key_view.custom_minimum_size.y=115;tab.add_child(key_view);key_view.item_selected.connect(func(i:int):select_timeline_key(target_key,i,true))
-	delete_buttons.append(_btn(tab,"Delete selected key",delete_key))
+	register_delete_button(_btn(tab,"Delete selected key",delete_key))
 	_btn(tab,"Return to Playroom",func():host._set_session(0))
 	panel=PanelContainer.new();panel.mouse_filter=Control.MOUSE_FILTER_STOP;root.add_child(panel)
 	panel.add_theme_stylebox_override("panel",Workspace.style(Color("303c4d")))
@@ -218,7 +218,7 @@ func build(tab:VBoxContainer,root:Control)->void:
 	fps.item_selected.connect(func(_i:int):edit_fps=fps.get_selected_id();set_frame_mode(frame_mode))
 	var row:=HBoxContainer.new();v.add_child(row)
 	_btn(row,"|◀",func():seek(0.0));play_button=_btn(row,"▶",toggle_play);_btn(row,"■",stop)
-	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Cinematic key",add_camera);_btn(row,"Capture view",capture_camera);delete_buttons.append(_btn(top,"Delete key",delete_key))
+	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Cinematic key",add_camera);_btn(row,"Capture view",capture_camera);register_delete_button(_btn(top,"Delete key",delete_key))
 	time_label=Label.new();row.add_child(time_label);time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	duration_input=SpinBox.new();duration_input.min_value=1;duration_input.max_value=120;duration_input.step=0.1;duration_input.value=length;row.add_child(duration_input);duration_input.value_changed.connect(func(val:float):
 		if recording:duration_input.set_value_no_signal(length);return
@@ -469,10 +469,16 @@ func selected_key_index()->int:
 	for i in range(keys.size()):
 		if is_same(keys[i],selected_key):return i
 	return -1
+func register_delete_button(b:Button)->void:
+	if not is_instance_valid(b):return
+	if not delete_buttons.has(b):delete_buttons.append(b)
+	_refresh_delete_buttons()
 func _refresh_delete_buttons()->void:
 	var valid:bool=selected_key_index()>=0 and not recording
-	for b in delete_buttons:
-		if is_instance_valid(b):b.disabled=not valid
+	for i in range(delete_buttons.size()-1,-1,-1):
+		var b:Button=delete_buttons[i]
+		if not is_instance_valid(b):delete_buttons.remove_at(i)
+		else:b.disabled=not valid
 func clear_key_selection()->void:
 	selected_key_track="";selected_key={}
 	if is_instance_valid(key_view):key_view.deselect_all()

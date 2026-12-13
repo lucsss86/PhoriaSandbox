@@ -531,12 +531,16 @@ func _animation_gallery()->void:
 		if file==null:continue
 		var data:Variant=file.get_var(false);file.close()
 		if not data is Dictionary:continue
-		var name:String=str(data.get("title","Legacy animation"));var card:=VBoxContainer.new();grid.add_child(card);card.custom_minimum_size=Vector2(146,126)
+		var animation_title:String=str(data.get("title","Legacy animation"));var card:=VBoxContainer.new();grid.add_child(card);card.custom_minimum_size=Vector2(146,126)
 		var preview:=_button(card,"",_open_animation.bind(path,""));preview.custom_minimum_size=Vector2(146,90)
 		if FileAccess.file_exists(path+".png"):
-			var img:=Image.load_from_file(path+".png");preview.icon=ImageTexture.create_from_image(img);preview.expand_icon=true
+			var img:=Image.load_from_file(path+".png")
+			if img!=null and not img.is_empty():
+				if img.get_format()!=Image.FORMAT_RGBA8:img.convert(Image.FORMAT_RGBA8)
+				preview.icon=ImageTexture.create_from_image(img);preview.expand_icon=true
+			else:preview.text="Animation"
 		else:preview.text="Animation"
-		var row:=HBoxContainer.new();card.add_child(row);var text:=Label.new();text.text=name;text.tooltip_text=name;text.add_theme_font_size_override("font_size",14);text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;text.clip_text=true;text.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(text)
+		var row:=HBoxContainer.new();card.add_child(row);var text:=Label.new();text.text=animation_title;text.tooltip_text=animation_title;text.add_theme_font_size_override("font_size",14);text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;text.clip_text=true;text.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(text)
 		var more:=MenuButton.new();more.text="⋮";row.add_child(more);var menu:PopupMenu=more.get_popup();menu.add_item("Export MP4",0);menu.add_item("Export BVH (Blender)",1);menu.add_item("Delete project",2);menu.id_pressed.connect(_animation_action.bind(path))
 	selected_label=_label(content,"Choose a project or create a new animation.",15)
 func _animation_action(id:int,path:String)->void:

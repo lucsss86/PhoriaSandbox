@@ -458,8 +458,8 @@ func _ready() -> void:
 		var loaded:int=runtime.load_weapons(ProjectSettings.globalize_path(weapon_path))
 		if loaded>=0:
 			for i in range(runtime.weapon_count()):
-				var name:String=str(runtime.weapon_name(i));weapon_picker.add_item(name,i)
-				if is_instance_valid(sandbox_weapon_picker) and name.to_upper().trim_prefix("WEAPON_") in SandboxWeaponFX.SUPPORTED:sandbox_weapon_picker.add_item(name,i)
+				var weapon_name:String=str(runtime.weapon_name(i));weapon_picker.add_item(weapon_name,i)
+				if is_instance_valid(sandbox_weapon_picker) and weapon_name.to_upper().trim_prefix("WEAPON_") in SandboxWeaponFX.SUPPORTED:sandbox_weapon_picker.add_item(weapon_name,i)
 			weapon_picker.select(0)
 			for i in range(runtime.weapon_count()):
 				if str(runtime.weapon_name(i)).to_lower().contains("pistol"):
@@ -1928,8 +1928,8 @@ func _open_weapon_wheel()->void:
 	sandbox.player_tools.set_fire(false);sandbox.brain.player_fire_pending=false
 	var guns:Array=[]
 	for i in range(runtime.weapon_count()):
-		var name:String=str(runtime.weapon_name(i))
-		if name.to_upper().trim_prefix("WEAPON_") in SandboxWeaponFX.SUPPORTED:guns.append([name.trim_prefix("WEAPON_").capitalize(),"Gun:"+str(i)])
+		var weapon_name:String=str(runtime.weapon_name(i))
+		if weapon_name.to_upper().trim_prefix("WEAPON_") in SandboxWeaponFX.SUPPORTED:guns.append([weapon_name.trim_prefix("WEAPON_").capitalize(),"Gun:"+str(i)])
 	gesture_wheel.open_weapons({"Guns":guns})
 func _select_wheel_weapon(key:String)->void:
 	if not player_mode or not sandbox._alive(sandbox.hero):return
@@ -2955,9 +2955,9 @@ func _apply_body_palette(id:int) -> void:
 		elif faction_colors and player_mode and role!="Homer":
 			c={"Hero":Color(0.24,0.69,0.43),"Cop":Color(0.21,0.36,0.78),"Bandit":Color(0.76,0.23,0.23),"Civilian":Color(0.76,0.65,0.40),"SWAT":Color(0.16,0.20,0.27),"Criminal":Color(0.47,0.29,0.55),"Terrorist":Color(0.38,0.42,0.30),"Bomber":Color(0.65,0.38,0.18)}.get(role,c)
 		elif ped_colors<3:
-			var name:String=rig[i]["name"]
-			if ped_colors==2 or (ped_colors==0 and (name.ends_with("Left") or name.begins_with("Char_L_"))):c=Color(0.85,0.3,0.25)
-			elif ped_colors==1 or (ped_colors==0 and (name.ends_with("Right") or name.begins_with("Char_R_"))):c=Color(0.3,0.45,0.9)
+			var part_name:String=rig[i]["name"]
+			if ped_colors==2 or (ped_colors==0 and (part_name.ends_with("Left") or part_name.begins_with("Char_L_"))):c=Color(0.85,0.3,0.25)
+			elif ped_colors==1 or (ped_colors==0 and (part_name.ends_with("Right") or part_name.begins_with("Char_R_"))):c=Color(0.3,0.45,0.9)
 			else:c=Color(0.72,0.72,0.74)
 		if not bool(agents[id].get("fred_skin",false)) and role in ["Mutated Homer","Distorted Homer"]:c=Color(.28,.50,.20) if role=="Mutated Homer" else Color(.49,.25,.58)
 		alpha=minf(alpha,_debug_shell_alpha(id))
@@ -4560,8 +4560,8 @@ func _update_floating_weapon(dt:float)->void:
 	if floating_weapon==null:return
 	floating_weapon.visible=floating_aim and tool=="Shoot" and not player_mode
 	if not floating_weapon.visible:return
-	var name:String=str(runtime.weapon_name(weapon_idx)) if weapon_idx>=0 else "pistol"
-	floating_weapon.set_model(name)
+	var weapon_name:String=str(runtime.weapon_name(weapon_idx)) if weapon_idx>=0 else "pistol"
+	floating_weapon.set_model(weapon_name)
 	var vp:Vector2=_view_point(pointer) if _inside_view(pointer) else Vector2(render_view.size)*0.5
 	var origin:Vector3=cam.project_ray_origin(vp)
 	var dir:Vector3=cam.project_ray_normal(vp)
@@ -5094,13 +5094,13 @@ func _catalog_prop_size(kind:String)->Vector3:
 
 func _spawn_weapon(index:int,at:Vector3)->void:
 	if runtime==null or index<0 or index>=runtime.weapon_count() or not _can_add_prop(1):return
-	var name:String=str(runtime.weapon_name(index));var large:bool=name.to_lower().contains("rifle") or name.to_lower().contains("shotgun") or name.to_lower().contains("ak")
+	var weapon_name:String=str(runtime.weapon_name(index));var large:bool=weapon_name.to_lower().contains("rifle") or weapon_name.to_lower().contains("shotgun") or weapon_name.to_lower().contains("ak")
 	var size:=Vector3(0.10,0.12,0.75 if large else 0.30)
 	var b:=RigidBody3D.new();b.mass=3.0 if large else 0.8;b.position=at+Vector3.UP*0.12
 	b.set_meta("half",size*0.5);b.set_meta("kind","Gun");b.set_meta("weapon_index",index);add_child(b)
 	var c:=CollisionShape3D.new();var sh:=BoxShape3D.new();sh.size=size;c.shape=sh;b.add_child(c)
-	var gun=FloatingWeapon.new();b.add_child(gun);gun.set_model(name)
-	props.append(b);sandbox.undo_stack.append(["prop",b]);_set_status(name+" spawned as a pickup")
+	var gun=FloatingWeapon.new();b.add_child(gun);gun.set_model(weapon_name)
+	props.append(b);sandbox.undo_stack.append(["prop",b]);_set_status(weapon_name+" spawned as a pickup")
 
 func _test_brain_action(action:String)->void:
 	if sandbox==null or not agents.has(selected):return
@@ -5150,11 +5150,11 @@ func _living_personality_editor()->void:
 	var pane:=VBoxContainer.new();pane.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(pane)
 	_info(pane,living.summary(id))
 	for key in ["courage","empathy","expressiveness","curiosity","sociability","aggression","gait"]:
-		var name:String=key
-		_slider(pane,name.capitalize(),0.75 if key=="gait" else 0.0,1.20 if key=="gait" else 1.0,float(profile[key]),func(v):
+		var trait_name:String=key
+		_slider(pane,trait_name.capitalize(),0.75 if key=="gait" else 0.0,1.20 if key=="gait" else 1.0,float(profile[key]),func(v):
 			if not living.has(id):return
-			living.profiles[id][name]=v
-			if name in ["courage","empathy","expressiveness"]:sandbox.brains[id]["temperament"][name]=v)
+			living.profiles[id][trait_name]=v
+			if trait_name in ["courage","empathy","expressiveness"]:sandbox.brains[id]["temperament"][trait_name]=v)
 	add_child(dialog);dialog.confirmed.connect(dialog.queue_free);dialog.canceled.connect(dialog.queue_free);dialog.popup_centered()
 
 # Actual SDK animal capsule fixtures, rendered with source-defined dimensions.

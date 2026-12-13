@@ -12,12 +12,16 @@ func demo()->void:
 	for id in agents.keys():selected=id;_remove_homer()
 	_spawn_homer(Vector3.ZERO,"Homer");_set_session(3)
 	var a=animator;var w=a.workspace;var k:String=a.target_key
+	check(w.setup_complete and is_instance_valid(w.workspace_delete_button),"workspace fully initialized")
+	check(a.delete_buttons.size()==3 and a.delete_buttons.has(w.workspace_delete_button),"all delete controls registered")
+	a.clear_key_selection();check(a.delete_buttons.all(func(b):return b.disabled),"delete controls disabled without selection")
 	a.length=1.0;a.duration_input.set_value_no_signal(1.0);a.timeline.max_value=1.0
 	a.whole_pose.button_pressed=true;a.add_pose();a.seek(.5);a.add_pose();a.seek(0.0)
 	check(a.tracks[k].keys.size()==2,"two keys")
-	a.select_timeline_key(k,1);a.delete_key();check(a.tracks[k].keys.size()==1 and is_equal_approx(float(a.tracks[k].keys[0].t),0.0),"delete only selected key")
+	a.select_timeline_key(k,1);check(a.delete_buttons.all(func(b):return not b.disabled),"all delete controls enabled with selection");w.workspace_delete_button.pressed.emit();check(a.tracks[k].keys.size()==1 and is_equal_approx(float(a.tracks[k].keys[0].t),0.0),"delete only selected key")
 	a.undo();check(a.tracks[k].keys.size()==2,"undo selected deletion")
 	a.clear_key_selection();a.delete_key();check(a.tracks[k].keys.size()==2,"no deletion without selection")
+	check(a.delete_buttons.all(func(b):return b.disabled),"delete controls disabled after selection cleared")
 	a.set_frame_mode(true);a.lanes._begin(Vector2(a.lanes._x(.5)+1,6));check(a.selected_key_index()==1,"frame cell selects exact key")
 	a.clear_key_selection();a.set_frame_mode(false);a.seek(.25);a.physics_duration.value=.5;a._insert("physics","full euphoria")
 	a._insert("reaction","full euphoria","headLook start=true")

@@ -338,6 +338,7 @@ func _cached_model_preview(key:String)->Texture2D:
 	if not FileAccess.file_exists(path):return null
 	var image:=Image.load_from_file(path)
 	if image==null or image.is_empty() or image.get_width()!=160 or image.get_height()!=192:return null
+	if image.get_format()!=Image.FORMAT_RGBA8:image.convert(Image.FORMAT_RGBA8)
 	return ImageTexture.create_from_image(image)
 func _render_model_previews()->void:
 	if model_preview_busy or DisplayServer.get_name()=="headless" or not is_instance_valid(host):return
@@ -373,6 +374,7 @@ func _render_model_previews()->void:
 		var image:Image=vp.get_texture().get_image();vp.queue_free()
 		if not is_instance_valid(host) or not host.creator_mods.entries.has(key):continue
 		if image==null or image.is_empty() or host.creator_mods.entries[key]!=draft:continue
+		if image.get_format()!=Image.FORMAT_RGBA8:image.convert(Image.FORMAT_RGBA8)
 		image.save_png(_preview_path(key))
 		var texture:=ImageTexture.create_from_image(image)
 		if is_instance_valid(button):button.icon=texture
