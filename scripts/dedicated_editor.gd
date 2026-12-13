@@ -2,6 +2,17 @@ extends CanvasLayer
 ## A separate editor frontend over the actual native map world; never runs gameplay while editing.
 const UI=preload("res://scripts/editor_theme.gd")
 const FlyPad=preload("res://scripts/editor_fly_pad.gd")
+const OutlineUI=preload("res://scripts/experimental_ui.gd")
+var outline_rail:PanelContainer
+var outline_header:PanelContainer
+var outline_props:PanelContainer
+var outline_bottom:PanelContainer
+var outline_buttons:Array[Button]=[]
+var outline_original:Dictionary={}
+var outline_toggle:Button
+var outline_active:=false
+var outline_open:=true
+var outline_tween:Tween
 var fly_pad
 const PALETTE=[Color(0.48,0.70,0.87),Color(0.75,0.80,0.85),Color(0.66,0.80,0.74),Color(0.90,0.76,0.55),Color(0.66,0.65,0.84)]
 var host
@@ -68,14 +79,14 @@ func setup(studio,frontend)->void:
 	view=TextureRect.new();view.texture=host.render_view.get_texture();view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;view.stretch_mode=TextureRect.STRETCH_SCALE;view.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.add_child(view);view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	GlassUI.capture(root,view)
 	input_zone=Control.new();root.add_child(input_zone);input_zone.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);input_zone.gui_input.connect(_view_input)
-	var header:=_panel(root,Vector4(0,0,1,0),Vector4(12,10,-12,68));var h:=HBoxContainer.new();header.add_child(h)
+	var header:=_panel(root,Vector4(0,0,1,0),Vector4(12,10,-12,68));outline_header=header;var h:=HBoxContainer.new();header.add_child(h)
 	var title:=Label.new();title.text="DELIRIUM  /  MAP EDITOR";title.add_theme_font_size_override("font_size",18);h.add_child(title)
 	name_field=LineEdit.new();name_field.placeholder_text="Map name";name_field.size_flags_horizontal=Control.SIZE_EXPAND_FILL;h.add_child(name_field);name_field.text_changed.connect(func(v):maker.name_edit.text=v;dirty=true)
 	_btn(h,"Save",_save);_btn(h,"Play / Test",_test);_btn(h,"Maps",_exit_request)
-	var rail:=_panel(root,Vector4(0,0,0,1),Vector4(12,82,76,-184));var tools:=VBoxContainer.new();rail.add_child(tools)
+	var rail:=_panel(root,Vector4(0,0,0,1),Vector4(12,82,76,-184));outline_rail=rail;var tools:=VBoxContainer.new();rail.add_child(tools)
 	for entry in ["Select","Move","Rotate","Scale","Freecam","Lock","Undo","Redo","Delete"]:
-		var b:=_btn(tools,"",_tool.bind(entry));b.icon=load("res://assets/ui/editor/tool_"+entry.to_lower()+".svg");b.expand_icon=true;b.tooltip_text=entry;b.custom_minimum_size=Vector2(44,44);UI.tool_style(b);GlassUI.tool_button(b,entry)
-	var right:=_panel(root,Vector4(1,0,1,1),Vector4(-250,82,-12,-12));var rv:=VBoxContainer.new();right.add_child(rv);_label(rv,"PROPERTIES",18)
+		var b:=_btn(tools,"",_tool.bind(entry));b.icon=load("res://assets/ui/editor/tool_"+entry.to_lower()+".svg");b.expand_icon=true;b.tooltip_text=entry;b.custom_minimum_size=Vector2(44,44);UI.tool_style(b);GlassUI.tool_button(b,entry);outline_buttons.append(b)
+	var right:=_panel(root,Vector4(1,0,1,1),Vector4(-250,82,-12,-12));outline_props=right;var rv:=VBoxContainer.new();right.add_child(rv);_label(rv,"PROPERTIES",18)
 	status=_label(rv,"Select or add a block",13);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var sc:=ScrollContainer.new();sc.size_flags_vertical=Control.SIZE_EXPAND_FILL;sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;rv.add_child(sc)
 	inspect=VBoxContainer.new();inspect.size_flags_horizontal=Control.SIZE_EXPAND_FILL;sc.add_child(inspect)
@@ -97,7 +108,7 @@ func setup(studio,frontend)->void:
 	for c in PALETTE:
 		var b:=_btn(colors,"",_color.bind(c));b.custom_minimum_size=Vector2(30,32);b.add_theme_stylebox_override("normal",UI.card(c,false,false,true))
 	_btn(inspect,"Duplicate",_duplicate);_btn(inspect,"Freeze / dynamic",_toggle_frozen);_btn(inspect,"Advanced map tools",_advanced)
-	var bottom:=_panel(root,Vector4(0,1,1,1),Vector4(90,-172,-264,-12));var bv:=VBoxContainer.new();bottom.add_child(bv)
+	var bottom:=_panel(root,Vector4(0,1,1,1),Vector4(90,-172,-264,-12));outline_bottom=bottom;var bv:=VBoxContainer.new();bottom.add_child(bv)
 	var tabs:=HBoxContainer.new();bv.add_child(tabs)
 	for cat in ["Blocks","Furniture","Props","Entities","Sources"]:_btn(tabs,cat,_category.bind(cat))
 	var scroll:=ScrollContainer.new();scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;bv.add_child(scroll)
@@ -106,6 +117,9 @@ func setup(studio,frontend)->void:
 	fly_pad=FlyPad.new();root.add_child(fly_pad);fly_pad.size=Vector2(181,130)
 	rotate_pad=preload("res://scripts/rotation_pad.gd").new();root.add_child(rotate_pad)
 	placement_material=StandardMaterial3D.new();placement_material.albedo_color=Color(0.25,0.62,0.93,0.52);placement_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	outline_toggle=_btn(root,"⌃",_toggle_outline_tools);outline_toggle.custom_minimum_size=Vector2(44,44);outline_toggle.size=Vector2(44,44);outline_toggle.hide()
+	for state in ["normal","hover","pressed","hover_pressed","disabled"]:outline_toggle.add_theme_stylebox_override(state,OutlineUI.exact_style("reveal",state in ["pressed","hover_pressed"]))
+	outline_toggle.add_theme_color_override("font_color",Color.WHITE);outline_toggle.add_theme_font_size_override("font_size",24);outline_toggle.rotation=0.0;outline_toggle.pivot_offset=Vector2(22,22)
 	root.resized.connect(_resize);set_physics_process(false)
 func _panel(parent:Control,a:Vector4,o:Vector4)->PanelContainer:
 	var p:=PanelContainer.new();parent.add_child(p);p.anchor_left=a.x;p.anchor_top=a.y;p.anchor_right=a.z;p.anchor_bottom=a.w;p.offset_left=o.x;p.offset_top=o.y;p.offset_right=o.z;p.offset_bottom=o.w;return p
@@ -137,16 +151,48 @@ func _freeze()->void:
 		if is_instance_valid(b):
 			if not b.has_meta("editor_frozen"):b.set_meta("editor_frozen",b.freeze)
 			b.freeze=true
+func _toggle_outline_tools()->void:
+	outline_open=not outline_open;outline_toggle.text="⌃" if outline_open else "⌄"
+	if outline_tween!=null and outline_tween.is_valid():outline_tween.kill()
+	outline_rail.show();outline_tween=root.create_tween();outline_tween.tween_property(outline_rail,"modulate:a",1.0 if outline_open else 0.0,0.22)
+	if not outline_open:outline_tween.tween_callback(outline_rail.hide)
+func _apply_outline()->void:
+	var on:bool=bool(host.presentation_settings.values.get("experimental_ui",false))
+	if on!=outline_active:
+		outline_active=on
+		for b in outline_buttons:
+			if on:
+				var st:Dictionary={"art":b.icon,"max":b.get_theme_constant("icon_max_width"),"min":b.custom_minimum_size}
+				for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+					st[state]=b.get_theme_stylebox(state);b.add_theme_stylebox_override(state,OutlineUI.exact_style("rail_2",state in ["pressed","hover_pressed"]))
+				outline_original[b]=st;b.icon=OutlineUI.white_art(b.icon);b.add_theme_constant_override("icon_max_width",17);b.custom_minimum_size=Vector2(35,35);b.rotation=0.0
+				if b.has_node("FrostedBackdrop"):b.get_node("FrostedBackdrop").hide()
+			else:
+				for state in ["normal","hover","pressed","hover_pressed","disabled"]:b.add_theme_stylebox_override(state,outline_original[b][state])
+				b.custom_minimum_size=outline_original[b].min;b.icon=outline_original[b].art;b.add_theme_constant_override("icon_max_width",outline_original[b].max);GlassUI.tool_button(b,b.tooltip_text)
+				if b.has_node("FrostedBackdrop"):b.get_node("FrostedBackdrop").visible=GlassUI.enabled
+		if on:
+			outline_rail.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+			outline_rail.anchor_left=1;outline_rail.anchor_right=1;outline_rail.offset_left=-51;outline_rail.offset_right=-12
+			outline_props.offset_left=-312;outline_props.offset_right=-72;outline_bottom.offset_left=12;outline_bottom.offset_right=-326;outline_header.offset_right=-70
+		else:
+			outline_rail.remove_theme_stylebox_override("panel");outline_rail.anchor_left=0;outline_rail.anchor_right=0;outline_rail.offset_left=12;outline_rail.offset_right=76
+			outline_props.offset_left=-250;outline_props.offset_right=-12;outline_bottom.offset_left=90;outline_bottom.offset_right=-264;outline_header.offset_right=-12;outline_rail.modulate.a=1;outline_rail.show();outline_open=true
+		outline_toggle.visible=on;fly_pad.experimental_outline=on;fly_pad.queue_redraw();rotate_pad.configure_exact(on,0.70 if on else 1.0,false)
+	if on:
+		outline_toggle.custom_minimum_size=Vector2(35,35);outline_toggle.size=Vector2(35,35);outline_toggle.add_theme_font_size_override("font_size",19);outline_toggle.position=Vector2(root.size.x-49,12)
+		outline_rail.offset_top=68
 func _resize()->void:
 	if active:
+		_apply_outline()
 		host.render_view.size=Vector2i(view.size*host.render_scale).max(Vector2i(2,2))
 		# Above the bottom catalogue and to the right of the left tool rail.
 		var available:float=maxf(0.55,minf(1.0,minf((root.size.x-350.0)/230.0,(root.size.y-260.0)/150.0)))
-		fly_pad.scale=Vector2.ONE*available
-		fly_pad.position=Vector2(88,maxf(78,root.size.y-180.0-130.0*available))
+		fly_pad.scale=Vector2.ONE*available*(0.80 if outline_active else 1.0)
+		fly_pad.position=Vector2(18 if outline_active else 88,maxf(78,root.size.y-180.0-130.0*available))
 		if is_instance_valid(rotate_pad):
 			rotate_pad.scale=Vector2.ONE*available
-			rotate_pad.position=Vector2(maxf(80,root.size.x-270-145*available),maxf(82,root.size.y-180-102*available))
+			rotate_pad.position=Vector2(maxf(80,root.size.x-(332 if outline_active else 270)-rotate_pad.size.x*available),maxf(82,root.size.y-180-rotate_pad.size.y*available))
 func _category(cat:String)->void:
 	_cancel_placement();placement_cards.clear()
 	for c in category_cards.get_children():category_cards.remove_child(c);c.queue_free()
@@ -285,7 +331,7 @@ func _placement_tick(dt:float)->void:
 	if is_instance_valid(place_preview):
 		if axis.length_squared()>0.001:place_preview.global_rotate(axis.normalized(),axis.length()*dt*2.1)
 		var local:Vector2=view.get_global_transform_with_canvas().affine_inverse()*place_screen
-		var valid_screen:bool=local.x>80 and local.x<view.size.x-250 and local.y>70 and local.y<view.size.y-172
+		var valid_screen:bool=local.x>(12 if outline_active else 80) and local.x<view.size.x-(312 if outline_active else 250) and local.y>70 and local.y<view.size.y-172
 		place_valid=false
 		if valid_screen:
 			var ray:Array=_ray(local);var hit:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ray[0],ray[0]+ray[1]*180.0))

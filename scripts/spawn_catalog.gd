@@ -24,6 +24,7 @@ var point:=Vector3.ZERO
 var valid:=false
 var material:StandardMaterial3D
 var label:Label
+var catalog_title:Label
 var expanded:=false
 var expand_button:Button
 var layout:HBoxContainer
@@ -39,6 +40,17 @@ var tool_search:LineEdit
 var active_tool:Label
 var last_tool:=""
 var solid_theme:Theme
+var catalog_skin:=false
+var primary_strip:ScrollContainer
+var secondary_strip:ScrollContainer
+var primary_row:HBoxContainer
+var secondary_row:HBoxContainer
+var strip_owner:ScrollContainer
+var strip_id:=-2
+var strip_start:=Vector2.ZERO
+var strip_offset:=0
+var strip_moved:=false
+var strip_button:Button
 var pending_clicks:Array[Dictionary]=[]
 var model_preview_queue:Dictionary={}
 var model_preview_busy:bool=false
@@ -55,7 +67,7 @@ func build(v:VBoxContainer)->void:
 		for state in ["normal","hover","pressed","hover_pressed","disabled","read_only","focus"]:
 			if solid_theme.has_stylebox(state,cls):solid_theme.set_stylebox(state,cls,UI.card(Color(0.78,0.90,1.0) if state in ["pressed","hover_pressed"] else Color(0.96,0.98,1.0),state in ["pressed","hover_pressed"],false,true))
 	var header:=HBoxContainer.new();v.add_child(header)
-	var title:=Label.new();title.text="SPAWN CATALOG";title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;header.add_child(title)
+	var title:=Label.new();catalog_title=title;title.text="SPAWN CATALOG";title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;header.add_child(title)
 	expand_button=host._button(header,"□",_toggle_expanded);expand_button.tooltip_text="Expand spawn menu";expand_button.custom_minimum_size=Vector2(44,44)
 	host._button(header,"×",_return_to_world).tooltip_text="Close spawn menu"
 	label=host._info(v,"Drag an item into the world and release. Blue = spawn preview.")
@@ -65,13 +77,68 @@ func build(v:VBoxContainer)->void:
 	npc_bar=GridContainer.new();npc_bar.columns=2;v.add_child(npc_bar)
 	for key in NPC_TABS:
 		var sub:Button=host._button(npc_bar,NPC_TABS[key],_category.bind(key));sub.toggle_mode=true;sub.set_meta("category",key)
+	primary_strip=_make_strip(v,"SpawnCategories")
+	primary_row=HBoxContainer.new();primary_row.add_theme_constant_override("separation",5);primary_strip.add_child(primary_row)
+	for name in ["NPCs","Models","Fighters","Guns","Objects","Teams"]:_strip_tab(primary_row,name,_primary.bind(name),name)
+	secondary_strip=_make_strip(v,"SpawnSubcategories")
+	secondary_row=HBoxContainer.new();secondary_row.add_theme_constant_override("separation",5);secondary_strip.add_child(secondary_row)
+	for key in NPC_TABS:_strip_tab(secondary_row,NPC_TABS[key],_category.bind(key),key)
+	primary_strip.hide();secondary_strip.hide()
 	layout=HBoxContainer.new();layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL;layout.add_theme_constant_override("separation",12);v.add_child(layout)
 	main_column=VBoxContainer.new();main_column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;layout.add_child(main_column)
 	listing=VBoxContainer.new();listing.size_flags_horizontal=Control.SIZE_EXPAND_FILL;main_column.add_child(listing)
 	_category("Homers")
+func _make_strip(parent:Control,title:String)->ScrollContainer:
+	var strip:=ScrollContainer.new();strip.name=title;strip.set_meta("spawn_strip",true)
+	strip.custom_minimum_size.y=38;strip.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER;strip.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	strip.size_flags_horizontal=Control.SIZE_EXPAND_FILL;strip.clip_contents=true;parent.add_child(strip);return strip
+func _strip_tab(row:HBoxContainer,title:String,callback:Callable,key:String)->void:
+	var b:=host._button(row,title,callback) as Button
+	b.toggle_mode=true;b.mouse_filter=Control.MOUSE_FILTER_IGNORE;b.set_meta("category",key);b.set_meta("spawn_tab",true)
+	b.custom_minimum_size=Vector2(maxf(62,title.length()*8+18),32)
+func set_catalog_skin(on:bool)->void:
+	if panel==null or catalog_skin==on:return
+	catalog_skin=on;catalog_title.text="SPAWN CATALOG" if expanded or not on else "Categories";strip_id=-2;strip_owner=null;strip_button=null
+	category_bar.visible=not on;npc_bar.visible=not on and NPC_TABS.has(category)
+	primary_strip.visible=on;secondary_strip.visible=on and NPC_TABS.has(category)
+	_category(category)
+func strip_input(event:InputEvent)->bool:
+	if not catalog_skin or not is_instance_valid(panel) or not panel.is_visible_in_tree():strip_id=-2;return false
+	var id:int=-2;var pos:=Vector2.ZERO;var pressed:=false;var moving:=false
+	if event is InputEventScreenTouch:id=event.index;pos=event.position;pressed=event.pressed
+	elif event is InputEventScreenDrag:id=event.index;pos=event.position;moving=true
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.device!=-1:id=-1;pos=event.position;pressed=event.pressed
+	elif event is InputEventMouseMotion and event.device!=-1:id=-1;pos=event.position;moving=true
+	else:return false
+	if strip_id==-2:
+		if moving or not pressed:return false
+		for strip in [primary_strip,secondary_strip]:
+			if not strip.is_visible_in_tree() or not strip.get_global_rect().has_point(pos):continue
+			strip_owner=strip;strip_id=id;strip_start=pos;strip_offset=strip.scroll_horizontal;strip_moved=false;strip_button=null
+			for b in strip.get_child(0).get_children():
+				if b is Button and b.get_global_rect().has_point(pos):strip_button=b;break
+			return true
+		return false
+	if id!=strip_id:return false
+	if not is_instance_valid(strip_owner):strip_id=-2;return false
+	if moving:
+		if pos.distance_to(strip_start)>8:strip_moved=true
+		if strip_moved:strip_owner.scroll_horizontal=strip_offset-roundi(pos.x-strip_start.x)
+	elif not pressed:
+		var b:=strip_button;var click:bool=not strip_moved and pos.distance_to(strip_start)<=8 and strip_owner.get_global_rect().has_point(pos)
+		strip_id=-2;strip_button=null
+		if click and is_instance_valid(b) and b.get_global_rect().has_point(pos):b.pressed.emit()
+	return true
 func _toggle_expanded()->void:
-	set_expanded(not expanded)
+	if not expanded and host.drawn_ui!=null and host.drawn_ui.embedded() and host.drawn_ui.enabled():
+		host.drawn_ui._close_menu()
+		host.drawn_ui.in_menu_route=true;host._open_tab(host.tab_index.Spawn);host.drawn_ui.in_menu_route=false
+		set_expanded(true)
+	elif expanded and catalog_skin:
+		set_expanded(false);host._open_named("Spawn")
+	else:set_expanded(not expanded)
 func set_expanded(on:bool)->void:
+	if on and host.drawn_ui!=null and host.drawn_ui.embedded():return
 	if expanded==on:return
 	cancel();expanded=on
 	if on:
@@ -98,18 +165,20 @@ func set_expanded(on:bool)->void:
 	host._update_layout()
 func _return_to_world()->void:
 	if is_instance_valid(tool_search):tool_search.release_focus()
-	cancel();host.dock_visible=false;host._update_layout()
+	cancel();host.dock_visible=false
+	if host.drawn_ui!=null and host.drawn_ui.embedded():host.drawn_ui._close_menu()
+	host._update_layout()
 func update_layout()->void:
 	if not expanded or not is_instance_valid(tools_scroll):return
 	_sync_tool()
-	var available:float=host.ui_root.size.x
+	var available:float=host.drawer.size.x
 	category_bar.columns=6 if available>=1050 else 3
 	npc_bar.columns=5 if available>=1050 else 2
 	if is_instance_valid(item_grid):item_grid.columns=3 if available>=1050 else 2
 	tools_panel.custom_minimum_size.x=clampf(available*0.23,170.0,290.0)
 	# The outer drawer remains unchanged in compact mode. In expanded mode
 	# each pane scrolls separately, with the header and tabs kept in place.
-	var pane_height:float=maxf(150.0,host.drawer.size.y-(195.0 if category_bar.columns==6 else 270.0))
+	var pane_height:float=maxf(150.0,host.drawer.size.y-(150.0 if catalog_skin else (195.0 if category_bar.columns==6 else 270.0)))
 	item_scroll.custom_minimum_size.y=pane_height
 	tools_scroll.custom_minimum_size.y=maxf(72.0,pane_height-162.0)
 func _build_tools()->void:
@@ -160,7 +229,11 @@ func _category(name:String)->void:
 	for child in listing.get_children():listing.remove_child(child);child.queue_free()
 	items.clear();item_grid=null;host._heading(listing,str(NPC_TABS.get(name,name)).to_upper())
 	if expanded and is_instance_valid(item_scroll):item_scroll.scroll_vertical=0
-	npc_bar.visible=NPC_TABS.has(name)
+	npc_bar.visible=not catalog_skin and NPC_TABS.has(name)
+	if is_instance_valid(secondary_strip):secondary_strip.visible=catalog_skin and NPC_TABS.has(name)
+	if is_instance_valid(primary_row):
+		for tab in primary_row.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==("NPCs" if NPC_TABS.has(name) else name))
+		for tab in secondary_row.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==name)
 	for tab in category_bar.get_children():tab.set_pressed_no_signal(tab.text==("NPCs" if NPC_TABS.has(name) else name))
 	for tab in npc_bar.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==name)
 	match name:
@@ -255,7 +328,7 @@ func _model_card(parent:Control,key:String,title:String,texture:Texture2D)->Butt
 	var button:=Button.new();button.text=title;button.tooltip_text=title;button.toggle_mode=true;button.button_pressed=host.selected_model==key
 	button.icon=texture if texture!=null else load("res://assets/ui/editor/homer.svg")
 	button.expand_icon=true;button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;button.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
-	button.custom_minimum_size=Vector2(90,152);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.set_meta("spawn_preview",true);button.custom_minimum_size=Vector2(90,152);button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;button.pressed.connect(_select_model.bind(key));parent.add_child(button)
 	return button
 func _preview_path(key:String)->String:
@@ -323,11 +396,11 @@ func _assign()->void:
 		host._apply_body_palette(host.selected)
 func _item(name:String,data:Dictionary)->void:
 	var parent:Control=listing
-	if expanded:
+	if expanded or catalog_skin:
 		if not is_instance_valid(item_grid):
-			item_grid=GridContainer.new();item_grid.columns=3 if host.ui_root.size.x>=1050 else 2;item_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL;listing.add_child(item_grid)
+			item_grid=GridContainer.new();item_grid.columns=(3 if host.ui_root.size.x>=1050 else 2) if expanded else 2;item_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL;listing.add_child(item_grid)
 		parent=item_grid
-	var b:=Button.new();b.text=name;b.custom_minimum_size.y=80 if expanded else 58
+	var b:=Button.new();b.text=name;b.set_meta("spawn_preview",true);b.custom_minimum_size.y=80 if expanded else (74 if catalog_skin else 58)
 	var art:String="homer" if data["kind"] in ["actor","monster"] else ("gun" if data["kind"]=="gun" else ("sphere" if "ball" in name.to_lower() else ("ramp" if name=="Ramp" else "box")))
 	if data["kind"]=="prop":
 		if name in ["Crate","Barrel","Taxi","Police cruiser"]:art={"Crate":"crate","Barrel":"barrel","Taxi":"taxi","Police cruiser":"taxi"}[name]
@@ -335,10 +408,10 @@ func _item(name:String,data:Dictionary)->void:
 		elif name in ["Wood plank","Concrete slab","Steel beam"]:art="platform"
 		elif name=="Turret mount":art="sandbox_turret"
 	b.icon=load("res://assets/ui/editor/"+art+".svg");b.expand_icon=true;b.focus_mode=Control.FOCUS_NONE
-	if expanded:
+	if expanded or catalog_skin:
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP;b.alignment=HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_constant_override("icon_max_width",48);b.custom_minimum_size.x=104;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;b.tooltip_text=name
-		b.pressed.connect(_queue_click.bind(data))
+		if expanded:b.pressed.connect(_queue_click.bind(data))
 	parent.add_child(b);items.append({"button":b,"data":data})
 func _queue_click(data:Dictionary)->void:
 	if not expanded or host.runtime==null or host.cam==null or host.render_view==null:return

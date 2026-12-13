@@ -1,0 +1,7 @@
+Experimental ergonomic HUD and Spawn catalog
+Install the delta over Expanded-Playroom-Reference-UI-Patch. The combined archive installs over Animator V6.
+Changes: context-specific thumb reach layout; separate experimental saved touch profile; original button proportions; compact swipe-safe spawn category and NPC subcategory strips; dark sharp-edged full-screen Spawn catalog with original click spawning and tools; compact drag placement unchanged; full-screen menu hides gameplay HUD.
+Research: https://developer.apple.com/design/human-interface-guidelines/game-controls
+https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/game-streaming/building-touch-layouts/game-streaming-tak-designers-guide
+https://blog.activision.com/call-of-duty/2019-10/Getting-a-Grip-on-the-Call-of-Duty-Mobile-Controls
+Verification: Godot 4.7.2, 103/103 checks headless and graphical. Test uses --studio-direct. Physical Android device testing still outstanding. Existing resource cleanup warnings on exit. No GitHub changes.

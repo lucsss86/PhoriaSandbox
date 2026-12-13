@@ -2,6 +2,8 @@ extends Control
 ## Touch-first HUD. All input ownership stays in studio.gd.
 var joystick := Vector2.ZERO
 var joystick_only:=false
+var experimental_outline:=false
+var experimental_art:Dictionary={}
 var pressed_actions: Dictionary = {}
 var sandbox_mode := false
 var offboard_mode := false
@@ -30,7 +32,7 @@ var edit_selected:=""
 var edit_pointer:=-999
 var edit_buttons:Dictionary={}
 func _profile()->String:
-	return ("offboard" if offboard_mode else "physical")+":"+("Melee" if melee_weapon else equipped)+(":left" if left_handed else ":right")
+	return ("offboard" if offboard_mode else "physical")+":"+("Melee" if melee_weapon else equipped)+(":left" if left_handed else ":right")+(":experimental" if experimental_outline else "")
 func load_layout()->void:
 	var cfg:=ConfigFile.new()
 	if cfg.load(LAYOUT_CONFIG)==OK:layouts=cfg.get_value("touch","profiles",{})
@@ -169,11 +171,17 @@ func _layout()->void:
 	radius=clampf(short_side*0.17*button_size,42.0,105.0)
 	var margin:=maxf(18.0,short_side*0.045)
 	center=Vector2(radius+margin,size.y-radius-margin)
+	if experimental_outline and not editing:
+		var k:float=clampf(size.y/720.0,0.55,1.4)
+		# Animator has a shorter usable viewport; respect its timeline and available height.
+		radius=clampf(65*k*button_size,30,86)
+		center=Vector2(minf(118*k,size.x*.40),size.y-108*k)
 	if left_handed:center.x=size.x-center.x
 	actions.clear()
 	if joystick_only:
 		queue_redraw();return
 	var r:=clampf(short_side*0.083*button_size,25.0,56.0)
+	if experimental_outline and not editing:r*=0.70
 	# Keep three rows and both columns inside the viewport even on short screens.
 	r=minf(r,maxf(20.0,(size.y-margin*2.0)/7.0))
 	var x:=size.x-r-margin
@@ -245,6 +253,7 @@ func _layout()->void:
 		_add("Taxi",Vector2(size.x*0.5,size.y-r-margin),r*0.8)
 	if offboard_mode and sandbox_mode and not freecam_mode and not taxi_mode:
 		var quick_r: float = minf(clampf(short_side * 0.055 * button_size, 24.0, 42.0),size.x/22.0)
+		if experimental_outline and not editing:quick_r*=0.72
 		var quick_gap: float = quick_r * 2.5
 		var quick_center: Vector2 = Vector2(size.x * 0.5, quick_r + margin)
 		_add("Gestures", quick_center+Vector2(-quick_gap*3.0,quick_gap),quick_r)
@@ -262,7 +271,51 @@ func _layout()->void:
 		_add("Flight",quick_center+Vector2(quick_gap,quick_gap),quick_r)
 		_add("Layout",quick_center+Vector2(quick_gap*2.0,quick_gap),quick_r)
 		_add("GetUp",quick_center+Vector2(-quick_gap*2.0,quick_gap),quick_r)
-	_apply_saved_layout();queue_redraw()
+	if experimental_outline and sandbox_mode and not freecam_mode and not taxi_mode:
+		_ergonomic_layout()
+	_apply_saved_layout()
+	if experimental_outline and freecam_mode and not editing:
+		# Freeze + directional object rotation are owned by RotationPad, not jump/lift.
+		actions.clear()
+	elif experimental_outline and not editing and not sandbox_mode and not taxi_mode:
+		actions.erase("Camera")
+	queue_redraw()
+# Thumb-first layout: major actions in a right-hand arc, movement and traversal
+# near the left thumb, rare actions in a small utility cluster. Scale uniformly.
+func _ergonomic_layout()->void:
+	var k:float=minf(size.y/720.0,size.x/900.0)
+	k=clampf(k,0.38,1.5)*clampf(button_size,0.7,1.35)
+	# Reserve both screen-edge rails and the central camera-drag area.
+	var w:float=size.x;var h:float=size.y
+	radius=65*k
+	center=Vector2(118*k,h-108*k)
+	if left_handed:center.x=w-center.x
+	var right:Dictionary={
+		"Attack":[105,180,46],"PhysFire":[105,180,46],"PunchStick":[105,180,49],
+		"Jump":[110,72,39],"Crouch":[213,94,30],"Equip":[215,248,32],
+		"Reload":[106,286,30],"Freeze":[106,286,30],"Unfreeze":[212,343,28],
+		"Spawn":[212,343,28],"Rotate":[215,248,31],"Near":[218,180,31],
+		"Far":[300,220,29],"Tilt":[300,128,27],
+		"RightHand":[218,180,34],"LeftHand":[305,160,32],"Throw":[105,180,46],"Grab":[105,180,46]
+	}
+	# Physgun and fists retain all contextual actions without sharing a slot.
+	if equipped=="Physgun":right["Equip"]=[214,342,29]
+	if actions.has("PunchStick"):right["Equip"]=[213,274,29]
+	var left:Dictionary={"Run":[230,95,34],"Climb":[112,222,30],"Dive":[207,207,33],"Release":[304,95,27]}
+	var utility:Dictionary={"Camera":[112,43,25],"Taxi":[184,43,25],"TaxiGrab":[254,43,25],"Gestures":[112,110,26],"PoseWheel":[184,112,27],"HoldPose":[256,112,25],"Flight":[328,112,25],"Layout":[398,43,24],"Ride":[326,43,25],"Ragdoll":[112,178,28],"ActiveRagdoll":[184,185,28],"GetUp":[256,178,27],"Undo":[398,112,24]}
+	# On narrow panels put the utility cluster in the available width instead of squeezing icons.
+	for name in actions.keys():
+		var spec:Array=[];var at:=Vector2.ZERO
+		if right.has(name):
+			spec=right[name];at=Vector2(w-float(spec[0])*k,h-float(spec[1])*k)
+		elif left.has(name):
+			spec=left[name];at=Vector2(float(spec[0])*k,h-float(spec[1])*k)
+		elif utility.has(name):
+			spec=utility[name];at=Vector2(float(spec[0])*k,float(spec[1])*k)
+		else:continue
+		var r:float=float(spec[2])*k
+		if left_handed:at.x=w-at.x
+		actions[name]=[at.clamp(Vector2.ONE*(r+4),size-Vector2.ONE*(r+4)),r]
 func _add(name:String,at:Vector2,r:float)->void:
 	actions[name]=[at,r]
 func configure(on:bool)->void:
@@ -283,7 +336,7 @@ func hit(screen:Vector2)->String:
 		var rotated:Vector2=d.rotated(-GlassUI.tilt(name))
 		if d.length()<=float(a[1])+5.0 or maxf(absf(rotated.x),absf(rotated.y))<=half:return name
 	var stick:Vector2=(local-center).rotated(-GlassUI.tilt("Move"))
-	if (sandbox_mode or freecam_mode or taxi_mode) and (local.distance_to(center)<=radius+10.0 or maxf(absf(stick.x),absf(stick.y))<=radius*0.91+4.0):return "Move"
+	if (sandbox_mode or freecam_mode or taxi_mode) and (local.distance_to(center)<=radius+10.0 or (not experimental_outline and maxf(absf(stick.x),absf(stick.y))<=radius*0.91+4.0)):return "Move"
 	return ""
 func movement(screen:Vector2)->Vector2:
 	var v:=((screen-get_global_rect().position-center)/radius).limit_length(1.0)
@@ -331,11 +384,28 @@ func end_drag(name:String,canceled:bool)->Dictionary:
 	if name=="PunchStick":punch_direction="";punch_sent=false
 	return {"direction":"Right","power":0.3} if tap else {}
 func _draw_art(name:String,at:Vector2,r:float,selected:bool)->void:
-	glass.plate(at,r*0.87,Color(0.66,0.84,0.99,opacity*0.82) if selected else Color(1,1,1,opacity*0.56),GlassUI.tilt(name))
+	if experimental_outline:
+		var plate:Texture2D=preload("res://assets/ui/experimental_exact/rail_2.png")
+		var wh:=Vector2(plate.get_size())*(2*r/float(plate.get_height()))
+		draw_texture_rect(plate,Rect2(at-wh*.5,wh),false,Color(0.76,0.76,0.76,opacity) if selected else Color(1,1,1,opacity))
+	else:glass.plate(at,r*0.87,Color(0.66,0.84,0.99,opacity*0.82) if selected else Color(1,1,1,opacity*0.56),GlassUI.tilt(name))
 	var tex:Texture2D=artwork.get("Shoot" if name=="Attack" and equipped in ["Gun","Toolgun"] else name) as Texture2D
 	if tex==null:tex=icons.get(name) as Texture2D
-	if tex!=null:draw_texture_rect(tex,Rect2(at-Vector2.ONE*r*0.69,Vector2.ONE*r*1.38),false,Color(1,1,1,opacity))
+	if tex!=null:
+		if experimental_outline:
+			var key:=tex.get_instance_id()
+			if not experimental_art.has(key):experimental_art[key]=preload("res://scripts/experimental_ui.gd").white_art(tex)
+			tex=experimental_art[key]
+		var half:float=r*(0.48 if experimental_outline else 0.69)
+		draw_texture_rect(tex,Rect2(at-Vector2.ONE*half,Vector2.ONE*half*2.0),false,Color(1,1,1,opacity))
 func _draw_stick(at:Vector2,r:float,v:Vector2,active:bool,name:String="")->void:
+	if experimental_outline:
+		if name.is_empty():
+			preload("res://scripts/experimental_ui.gd").draw_round_stick(self,at,r,v,clampf(opacity/0.72,0.0,1.0))
+		else:
+			draw_circle(at,r,Color(1,1,1,.14*opacity),true,-1,true)
+			_draw_art(name,at+v.limit_length(1.0)*r*.59,r*.48,active)
+		return
 	glass.plate(at,r*0.91,Color(1,1,1,opacity*0.36),GlassUI.tilt("Move" if name.is_empty() else name+"Base"))
 	var knob:Vector2=at+v*r*0.67
 	if name.is_empty():
@@ -355,17 +425,17 @@ func _draw()->void:
 				for i in range(4):
 					var d:Vector2=Vector2.RIGHT.rotated(i*PI/2)
 					var end:Vector2=at+d*r*0.88
-					draw_line(end-d*r*0.17,end,Color(0.25,0.43,0.59,opacity*0.85),2,true)
+					draw_line(end-d*r*0.17,end,Color(1,1,1,opacity*0.7) if experimental_outline else Color(0.25,0.43,0.59,opacity*0.85),2,true)
 		else:
 			_draw_art(name,at,r,active)
 			if name=="GetUp" and getup_cooldown>0.0:draw_arc(at,r*0.89,-PI/2,-PI/2+TAU*clampf(getup_cooldown/5.0,0,1),32,Color(0.22,0.48,0.68,opacity),3.0,true)
 			if name in ["PhysFire","Near","Far","Tilt","Crouch","Gestures","Climb","Release","Ragdoll","ActiveRagdoll","Dive","Ride","PoseWheel","HoldPose","Flight","Equip","Layout","GetUp"]:
 				var text:String={"PhysFire":"HOLD","Near":"NEAR","Far":"FAR","Tilt":"TILT","Crouch":"CROUCH","Gestures":"GESTURES","Climb":"CLIMB","Release":"DROP","Ragdoll":"LIMP","ActiveRagdoll":"ACTIVE","Dive":"DIVE","Ride":"RIDE","PoseWheel":"POSES","HoldPose":"HOLD","Flight":"FLY","Layout":"EDIT","GetUp":str(ceili(getup_cooldown))+"s" if getup_cooldown>0 else "GET UP","Equip":weapon_label if not weapon_label.is_empty() else "WEAPONS"}[name]
 				var font:Font=ThemeDB.fallback_font
-				var font_size:int=mini(12,int(r*.45))
+				var font_size:int=mini(13,int(r*.40))
 				var width:float=r*1.96
 				while font_size>6 and font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>width:font_size-=1
-				draw_string(font,at+Vector2(-width*.5,r*.82),text,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,INK)
+				draw_string(font,at+Vector2(-width*.5,r*(.96 if experimental_outline else .82)),text,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,Color.WHITE if experimental_outline else INK)
 	if physical_mode and sandbox_mode and not freecam_mode and not taxi_mode:
 		var width:float=radius*1.55;var pos:=center+Vector2(-width*0.5,radius+5)
 		draw_rect(Rect2(pos,Vector2(width,4)),Color(0.12,0.12,0.12,0.45))

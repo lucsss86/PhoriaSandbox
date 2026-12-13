@@ -504,7 +504,7 @@ func refresh_maps()->void:
 func new_map()->void:
 	if host.runtime==null or (host.animator!=null and host.animator.recording):return
 	if host.session_mode not in [0,3]:host._set_session(0)
-	host._set_stage("Room");host._open_named("Map maker");refresh();_note("New blank Room map")
+	host._set_stage("Empty");host._open_named("Map maker");refresh();_note("New blank map")
 func load_map()->void:_read(_path())
 func _is_vec(v:Variant)->bool:
 	if not v is Array or v.size()!=3:return false

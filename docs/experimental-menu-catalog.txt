@@ -1,0 +1,8 @@
+Experimental Menu Catalog update (apply over Expanded Playroom Round UI, or use combined patch over Animator V6).
+- Original drawer TabContainer embedded in the existing gradient menu; existing callback connections and node identities retained.
+- Horizontal catalog supports touch and mouse drag; movement beyond 8px suppresses selection.
+- Settings pages: Graphics (all persistent quality options plus style presets), Music (original complete page), Game Mode (original chooser). Back arrow returns to Settings.
+- Old style and original drawer ownership restored when exiting menu or disabling Experimental UI.
+- Spawn catalog stays compact in the experimental menu, with classic expansion available in classic UI. Original drag/drop handler retained.
+- Animator excluded from experimental HUD.
+- Headless and rendered desktop regression runs: 80/80 checks each. Physical Android touch/device validation, full specialized panels and Skate gameplay are not exhaustively tested. Existing exit resource warnings persist.

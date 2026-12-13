@@ -104,10 +104,13 @@ func _ready()->void:
 	glass=GlassUI.batch(self)
 	_load_layout()
 	resized.connect(queue_redraw)
+func _outline_enabled()->bool:return mode!=null and bool(mode.host.presentation_settings.values.get("experimental_ui",false))
 func _layout()->void:
 	var short:=minf(size.x,size.y)
 	radius=clampf(short*0.108,38.0,82.0)
 	button_radius=clampf(short*0.052,24.0,38.0)
+	if _outline_enabled() and not editing:
+		radius*=0.80;button_radius*=0.72
 	var margin:=maxf(15.0,short*0.035)
 	move_center=Vector2(margin+radius,size.y-margin-radius)
 	flick_center=Vector2(size.x-margin-radius,size.y-margin-radius)
@@ -131,12 +134,20 @@ func _layout()->void:
 		regions["RB"]=[Vector2(move_center.x+radius+button_radius+12,move_center.y+button_radius*1.25),button_radius]
 	regions["Layout"]=[Vector2(size.x-button_radius-12,button_radius+12),button_radius]
 	regions["Gestures"]=[Vector2(size.x-button_radius*3.4-12,button_radius+12),button_radius]
+	if _outline_enabled() and not editing:
+		regions["Layout"]=[Vector2(size.x*.57,button_radius+16),button_radius]
+		regions["Gestures"]=[Vector2(size.x*.48,button_radius+16),button_radius]
 	var saved:Dictionary=profiles[_profile()]
 	for action in regions:
 		var region_data:Array=regions[action]
 		if saved.has(action) and saved[action] is Vector3:
 			var v:Vector3=saved[action];var r:float=minf(float(region_data[1])*clampf(v.z,0.55,1.8),minf(size.x,size.y)*0.25)
 			region_data=[Vector2(v.x*size.x,v.y*size.y).clamp(Vector2.ONE*r,size-Vector2.ONE*r),r];regions[action]=region_data
+	if _outline_enabled() and not editing and mode.host.drawn_ui!=null:
+		var shift:float=mode.host.drawn_ui.menu_shift()
+		for action in regions:
+			var d:Array=regions[action]
+			if Vector2(d[0]).x<size.x*.45:regions[action]=[Vector2(minf(Vector2(d[0]).x+shift,size.x*.67),Vector2(d[0]).y),d[1]]
 	move_center=regions["Move"][0];flick_center=regions["Flick"][0]
 	if gesture_menu and not editing:
 		# A separate modal layout avoids overlapping the live skating controls.
@@ -172,21 +183,29 @@ func _draw()->void:
 	for a in regions:
 		var data:Array=regions[a];var c:Vector2=data[0];var r:float=data[1]
 		var pressed:bool=mode.down.has(a) or a in mode.touch_actions.values()
-		glass.plate(c,r*0.88,Color(0.69,0.84,0.97,0.68) if pressed else Color(1,1,1,0.40),GlassUI.tilt(str(a)))
+		if _outline_enabled():
+			if a in ["Move","Flick"]:
+				pass # Analog base and thumb are drawn together below.
+			else:
+				draw_texture_rect(preload("res://assets/ui/experimental_exact/rail_2.png"),Rect2(c-Vector2.ONE*r,Vector2.ONE*r*2),false,Color(0.78,0.78,0.78) if pressed else Color.WHITE)
+		else:glass.plate(c,r*0.88,Color(0.69,0.84,0.97,0.68) if pressed else Color(1,1,1,0.40),GlassUI.tilt(str(a)))
 		var label:String={"Layout":"⚙","Gestures":"Gestures","Gesture Up":"↑","Gesture Down":"↓","Gesture Left":"←","Gesture Right":"→"}.get(a,a)
 		if gesture_menu and a=="Gestures":label="Close"
 		if editing and a==selected_control:draw_arc(c,r+3,0,TAU,32,Color(0.3,0.8,1.0),3.0,true)
 		if a=="Move" or a=="Flick":
 			var v:Vector2=mode.left_axis if a=="Move" else mode.right_axis
-			for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:draw_line(c+dir*r*0.70,c+dir*r*0.90,EDGE,1.5,true)
-			glass.plate(c+v*Vector2(1,-1)*r*0.65,r*0.30,Color(0.78,0.89,0.98,0.60),GlassUI.tilt(str(a)+"Knob"))
+			if not _outline_enabled():
+				for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:draw_line(c+dir*r*0.70,c+dir*r*0.90,EDGE,1.5,true)
+			if _outline_enabled():
+				preload("res://scripts/experimental_ui.gd").draw_round_stick(self,c,r,v*Vector2(1,-1))
+			else:glass.plate(c+v*Vector2(1,-1)*r*0.65,r*0.30,Color(0.78,0.89,0.98,0.60),GlassUI.tilt(str(a)+"Knob"))
 			label="STEER / MOVE" if a=="Move" else "FLICK-IT"
 			var w:float=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
-			draw_string(font,c+Vector2(-w*0.5,r+15),label,HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK)
+			draw_string(font,c+Vector2(-w*0.5,r+15),label,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color.WHITE if _outline_enabled() else INK)
 		else:
 			var fs:int=13 if a.length()>6 else 15
 			var w:float=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
-			draw_string(font,c+Vector2(-w*0.5,fs*0.34),label,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,INK)
+			draw_string(font,c+Vector2(-w*0.5,fs*0.34),label,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color.WHITE if _outline_enabled() else INK)
 
 	glass.finish()
 	if editing:

@@ -69,6 +69,69 @@ var loaded_behaviors:=false
 var shot_target_key:=""
 var ledge_selected:=false
 var target_label:Label
+var visual_skin_active:=false
+var visual_skin_initialized:=false
+var visual_theme:Theme
+var original_styles:Dictionary={}
+var original_art:Dictionary={}
+var skin_blurs:Dictionary={}
+var original_theme:Theme
+var original_timeline_theme:Theme
+const SKIN_BACKDROP=preload("res://assets/ui/glass/backdrop.gdshader")
+static func sharp_style(color:Color,selected:bool=false)->StyleBoxFlat:
+	var s:=style(color);s.set_corner_radius_all(0);s.border_color=Color(0.8,0.82,0.85,0.35 if selected else 0.14);return s
+func _create_visual_theme()->Theme:
+	var t:=dark_theme()
+	for cls in ["Button","OptionButton","LineEdit","SpinBox","CheckBox","CheckButton"]:
+		for state in ["normal","hover","pressed","hover_pressed","read_only","disabled"]:
+			var active:bool=state in ["pressed","hover_pressed"]
+			t.set_stylebox(state,cls,sharp_style(Color(.23,.25,.27,.84) if active else Color(.10,.11,.12,.68),active))
+		t.set_stylebox("focus",cls,StyleBoxEmpty.new())
+	for cls in ["PanelContainer","Panel","PopupMenu"]:t.set_stylebox("panel",cls,sharp_style(Color(.035,.04,.05,.78) if cls!="PopupMenu" else Color(.045,.05,.06,.98)))
+	t.set_stylebox("slider","HSlider",sharp_style(Color(.10,.11,.12,.85)))
+	t.set_stylebox("grabber_area","HSlider",sharp_style(Color(.54,.58,.62,.65)))
+	return t
+func _add_skin_blur(p:Control)->void:
+	var blur:=ColorRect.new();blur.name="AnimatorVisualBlur";blur.mouse_filter=Control.MOUSE_FILTER_IGNORE;blur.show_behind_parent=true
+	var mat:=ShaderMaterial.new();mat.shader=SKIN_BACKDROP;mat.set_shader_parameter("corner",0.0);mat.set_shader_parameter("blur_px",12.0);blur.material=mat
+	p.add_child(blur,false,Node.INTERNAL_MODE_FRONT);blur.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	p.resized.connect(func():mat.set_shader_parameter("dimensions",p.size));mat.set_shader_parameter("dimensions",p.size);skin_blurs[p]=blur
+func update_visual_skin()->void:
+	if not is_instance_valid(a.panel) or not is_instance_valid(header):return
+	var wanted:bool=a.entered and host.presentation_settings!=null and bool(host.presentation_settings.values.get("experimental_ui",false))
+	if not visual_skin_initialized:
+		original_theme=theme;original_timeline_theme=a.panel.theme;visual_theme=_create_visual_theme()
+		for p in [header,spawn,shelf,inspector,lamp_panel,sky_panel,export_panel,a.panel]:
+			original_styles[p]={"panel":p.get_theme_stylebox("panel") if p.has_theme_stylebox_override("panel") else null}
+		for b in buttons.values()+[toggle]:
+			original_styles[b]={}
+			for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:original_styles[b][state]=b.get_theme_stylebox(state) if b.has_theme_stylebox_override(state) else null
+			var art:TextureRect=b.get_node_or_null("Artwork")
+			if art!=null:original_art[b]=art.texture
+		visual_skin_initialized=true
+	if wanted==visual_skin_active:return
+	visual_skin_active=wanted;theme=visual_theme if wanted else original_theme;a.panel.theme=visual_theme if wanted else original_timeline_theme
+	for p in original_styles:
+		if not is_instance_valid(p):continue
+		for state in original_styles[p]:
+			if wanted:
+				var selected:bool=state in ["pressed","hover_pressed"]
+				var color:=Color(.035,.04,.05,.76) if p is PanelContainer else (Color(.28,.30,.33,.85) if selected else Color(.07,.08,.09,.68))
+				p.add_theme_stylebox_override(state,StyleBoxEmpty.new() if state=="focus" else sharp_style(color,selected))
+			else:
+				var previous=original_styles[p][state]
+				if previous==null:p.remove_theme_stylebox_override(state)
+				else:p.add_theme_stylebox_override(state,previous)
+		if p is PanelContainer:
+			if wanted and not skin_blurs.has(p):_add_skin_blur(p)
+			if skin_blurs.has(p):skin_blurs[p].visible=wanted and GlassUI.enabled
+		else:
+			for child in p.get_children(true):
+				if child.is_in_group("glass_backdrops"):child.visible=not wanted and GlassUI.enabled
+			if original_art.has(p):
+				var art:TextureRect=p.get_node("Artwork")
+				art.texture=host.drawn_ui.white_art(original_art[p],false) if wanted else original_art[p]
+	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:toggle.add_theme_color_override(key,Color.WHITE if wanted else UI.INK)
 static func style(color:Color)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new();s.bg_color=color;s.set_corner_radius_all(7);s.set_border_width_all(1);s.border_color=Color("526984");s.content_margin_left=7;s.content_margin_right=7;s.content_margin_top=4;s.content_margin_bottom=4;return s
 static func dark_theme()->Theme:
@@ -92,7 +155,8 @@ func setup(anim,root:Control)->void:
 		a.save();host._open_main_menu();host.frontend._switch_tab("Animator"))
 	var lab:=Label.new();lab.text="ANIMATOR  /  SCENE";h.add_child(lab)
 	scene=OptionButton.new();h.add_child(scene)
-	for m in MAPS:scene.add_item(m)
+	for m in MAPS:
+		scene.add_item("Playroom" if m=="Room" else m);scene.set_item_metadata(scene.item_count-1,m)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://maps/"))
 	for f in DirAccess.get_files_at("user://maps/"):
 		if f.ends_with(".dmap.json"):scene.add_item("Custom: "+f.trim_suffix(".dmap.json"))
@@ -200,7 +264,7 @@ func pick_context(from:Vector3,dir:Vector3)->bool:
 		if a.bindings[k].get("node")==hit.collider:context_track=k;break
 	context_pending=false;context_selected=true;target_label.text="World target selected";return true
 func change_scene(i:int)->void:
-	var m:String=scene.get_item_text(i)
+	var m:String=str(scene.get_item_metadata(i)) if scene.get_item_metadata(i)!=null else scene.get_item_text(i)
 	if m==host.stage:return
 	if a.recording:return
 	if a.playing:a.stop()
@@ -222,7 +286,7 @@ func layout()->void:
 	sky_panel.size=Vector2(225,0);sky_panel.position=Vector2(w-sky_panel.size.x-8,62)
 	export_panel.size=Vector2(244,0);export_panel.position=Vector2(w-export_panel.size.x-8,maxf(60,a.panel.position.y-export_panel.size.y-8))
 	for i in range(scene.item_count):
-		if scene.get_item_text(i)==host.stage:scene.select(i);break
+		if (str(scene.get_item_metadata(i)) if scene.get_item_metadata(i)!=null else scene.get_item_text(i))==host.stage:scene.select(i);break
 func refresh_tools()->void:
 	for k in buttons:buttons[k].set_pressed_no_signal(a.freecam_enabled if k=="Camera" else k==a.tool_name)
 	inspector.visible=a.tool_name=="Behavior"

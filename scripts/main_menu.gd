@@ -140,9 +140,9 @@ func _maps()->void:
 		if f.ends_with(".dmap.json"):names.append("Custom: "+f.trim_suffix(".dmap.json"))
 	var new_card:=_button(grid,"＋\nNEW MAP",func():editor.open_map());new_card.custom_minimum_size=Vector2(90,120);new_card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for i in range(names.size()):
-		var name:String=names[i];var card:=Button.new();card.custom_minimum_size=Vector2(90,120);card.size_flags_horizontal=Control.SIZE_EXPAND_FILL;card.toggle_mode=true;card.focus_mode=Control.FOCUS_NONE;card.tooltip_text=name;grid.add_child(card)
-		var preview:=TextureRect.new();var preview_path:String="res://assets/ui/map_previews/%02d.svg"%i if i<MAPS.size() else "";preview.texture=load(preview_path) if ResourceLoader.exists(preview_path) else null;preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(preview);preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);preview.offset_left=6;preview.offset_top=6;preview.offset_right=-6;preview.offset_bottom=-35
-		var caption:=Label.new();caption.text=name.trim_prefix("Custom: ");caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;caption.add_theme_font_size_override("font_size",14);caption.clip_text=true;caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(caption);caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);caption.offset_top=-33;caption.offset_bottom=-4
+		var name:String=names[i];var card:=Button.new();card.custom_minimum_size=Vector2(90,120);card.size_flags_horizontal=Control.SIZE_EXPAND_FILL;card.toggle_mode=true;card.focus_mode=Control.FOCUS_NONE;card.tooltip_text="Playroom" if name=="Room" else name;grid.add_child(card)
+		var preview:=TextureRect.new();var preview_path:String="res://assets/ui/map_previews/playroom_expanded.png" if i==0 else ("res://assets/ui/map_previews/%02d.svg"%i if i<MAPS.size() else "");preview.texture=load(preview_path) if ResourceLoader.exists(preview_path) else null;preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(preview);preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);preview.offset_left=6;preview.offset_top=6;preview.offset_right=-6;preview.offset_bottom=-35
+		var caption:=Label.new();caption.text="Playroom" if name=="Room" else name.trim_prefix("Custom: ");caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;caption.add_theme_font_size_override("font_size",14);caption.clip_text=true;caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(caption);caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);caption.offset_top=-33;caption.offset_bottom=-4
 		var marker:=ColorRect.new();marker.color=ACCENT;marker.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(marker);marker.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT);marker.offset_left=-30;marker.offset_top=-5;marker.offset_right=-5;marker.offset_bottom=-1;marker.name="SelectedMark"
 		cards[name]=card;card.pressed.connect(_select_map.bind(name))
 	selected_label=_label(content,"",16)
@@ -158,7 +158,7 @@ func _select_map(name:String)->void:
 	launch_map=name;settings.values.map=name;settings.save()
 	for key in cards:
 		cards[key].set_pressed_no_signal(key==name);cards[key].get_node("SelectedMark").visible=key==name
-	if is_instance_valid(selected_label):selected_label.text=name+"  •  Select mode, then Play"
+	if is_instance_valid(selected_label):selected_label.text=("Playroom" if name=="Room" else name)+"  •  Select mode, then Play"
 func _settings()->void:
 	# Use an explicit single-page layout. Nested TabContainer pages could end up
 	# with an invisible or zero-height scroll area on small screens.
@@ -302,7 +302,7 @@ func _launch()->void:
 	settings.save();save_pending=false
 	if host.runtime==null or host.sandbox==null:
 		selected_label.text="Native Delirium runtime unavailable on this device. See the startup log.";return
-	busy=true;host.frontend_input_blocked=true;overlay.show();overlay.modulate.a=0.0;overlay_stack.get_node("LoadingText").text=launch_map.to_upper()
+	busy=true;host.frontend_input_blocked=true;overlay.show();overlay.modulate.a=0.0;overlay_stack.get_node("LoadingText").text=("Playroom" if launch_map=="Room" else launch_map).to_upper()
 	var fade:=create_tween();fade.tween_property(overlay,"modulate:a",1.0,0.16);await fade.finished
 	await get_tree().process_frame
 	host._set_session(0)

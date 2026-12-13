@@ -1,0 +1,1 @@
+Install over Expanded-Playroom-Ergonomic-UI-Patch. Expanded Spawnmenu is centered at 90% width and height in experimental mode. Animator changes are visual only, enabled by Experimental UI. Headless regression: 106/106; actual desktop graphical showcase recorded. Android not tested. Existing shutdown resource warnings remain. No GitHub changes.

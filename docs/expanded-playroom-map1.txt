@@ -1,0 +1,6 @@
+DELIRIUM — EXPANDED WORLDS / MAP 1: PLAYROOM
+Apply to Animator V6. Replace matching paths. No native binaries or export presets changed.
+
+160 x 160 m ground; 120 steps with 0.18 m risers and 0.32 m treads; continuous orange stepped side protection; solid two ramps and shared landing/back wall; three linked towers and parkour sections; 15 staggered Plinko pegs, transparent collidable glass and open bottom. Existing Room map identifier kept for compatibility, with display label Playroom. Old Room-based saves will now load the new environment. New custom maps start Empty. All other maps retained.
+
+Validated in Linux Godot 4.7.2, native SDK: 19/19 checks. Native drop from one tested starting pose contacted pegs and exited. Other starting poses may catch on pegs; no forced teleport or automatic release. Physical Android performance not tested; existing shutdown resource warnings remain. Large-map shadows can show aliasing depending on settings.

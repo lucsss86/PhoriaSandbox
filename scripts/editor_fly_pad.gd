@@ -1,5 +1,6 @@
 extends Control
 ## Independent touch IDs: a second thumb can orbit the editor while flying.
+var experimental_outline:=false
 var axis:=Vector2.ZERO
 var lift:=0.0
 var move_id:=-1
@@ -39,6 +40,12 @@ func consume(e:InputEvent)->bool:
 		if lift_ids.has(e.index):return true
 	return false
 func _draw()->void:
+	if experimental_outline:
+		preload("res://scripts/experimental_ui.gd").draw_round_stick(self,center,radius,Vector2(axis.x,-axis.y))
+		for direction in [1,-1]:
+			var at:=Vector2(153,34 if direction==1 else 96);draw_texture_rect(preload("res://assets/ui/experimental_exact/rail_2.png"),Rect2(at-Vector2.ONE*31,Vector2.ONE*62),false)
+			var tip:Vector2=at-Vector2(0,12*direction);draw_line(at+Vector2(0,12*direction),tip,Color.WHITE,2,true);draw_polyline(PackedVector2Array([tip+Vector2(-9,8*direction),tip,tip+Vector2(9,8*direction)]),Color.WHITE,2,true)
+		return
 	draw_circle(center,radius,Color(0.94,0.98,1.0,0.57),true,-1,true)
 	draw_arc(center,radius-1,0,TAU,40,ink,2.2,true)
 	for i in range(4):

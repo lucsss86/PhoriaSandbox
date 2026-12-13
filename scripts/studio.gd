@@ -53,7 +53,7 @@ const Morpheme = preload("res://scripts/morpheme_assist.gd")
 const Face = preload("res://scripts/face.gd")
 const ImpactFX = preload("res://scripts/impact_fx.gd")
 const FloatingWeapon=preload("res://scripts/floating_weapon.gd")
-const DrawnUI=preload("res://scripts/drawn_ui.gd")
+const DrawnUI=preload("res://scripts/experimental_ui.gd")
 var drawn_ui
 var click_walk_id:=-1
 var click_walk_point:=Vector3.INF
@@ -176,6 +176,8 @@ var fill_light: DirectionalLight3D
 var grid_visual: MeshInstance3D
 var scene_nodes: Array[Node3D] = []
 var stage := "Room"
+const ExpandedPlayroom=preload("res://scripts/expanded_playroom.gd")
+var playroom_floor:ShaderMaterial
 var recovery
 var exact_character := false
 var character_profile := "gta1040"
@@ -1596,7 +1598,7 @@ func _update_actor_lod()->void:
 
 func _wants_mouse_capture()->bool:
 	if sandbox!=null and sandbox.brain.cortex.active():return false
-	return not OS.has_feature("mobile") and not DisplayServer.get_name()=="headless" and session_mode==5 and player_mode and not sandbox_free_cursor and not frontend_active and not frontend_input_blocked and not dock_visible and not (gesture_wheel!=null and gesture_wheel.visible) and not (is_instance_valid(mobile_hud) and mobile_hud.editing) and not (is_instance_valid(player_vitals) and player_vitals.death_active)
+	return not OS.has_feature("mobile") and not DisplayServer.get_name()=="headless" and session_mode==5 and player_mode and not sandbox_free_cursor and not frontend_active and not frontend_input_blocked and not dock_visible and not (drawn_ui!=null and drawn_ui.enabled() and drawn_ui.menu_open) and not (gesture_wheel!=null and gesture_wheel.visible) and not (is_instance_valid(mobile_hud) and mobile_hud.editing) and not (is_instance_valid(player_vitals) and player_vitals.death_active)
 func _sync_sandbox_mouse()->void:
 	if OS.has_feature("mobile"):return
 	if _wants_mouse_capture():
@@ -1606,8 +1608,11 @@ func _rotation_tick(dt:float)->void:
 	if not is_instance_valid(rotation_pad):return
 	var placing:bool=catalog!=null and is_instance_valid(catalog.preview)
 	var held:bool=_holding()
-	rotation_pad.visible=session_mode==0 and free_move and not frontend_active and not ui_hidden and (placing or held)
-	rotation_pad.position=Vector2(maxf(90,ui_root.size.x-160),maxf(80,ui_root.size.y-230))
+	var experimental:bool=drawn_ui!=null and drawn_ui.enabled() and session_mode==0
+	var k:float=clampf(ui_root.size.y/720.0,0.55,1.4)
+	rotation_pad.configure_exact(experimental,k*0.70 if experimental else 1.0)
+	rotation_pad.visible=session_mode==0 and not frontend_active and not ui_hidden and not _expanded_spawn_active() and (experimental or (free_move and (placing or held)))
+	rotation_pad.position=Vector2(ui_root.size.x-354*k,ui_root.size.y-284*k) if experimental else Vector2(maxf(90,ui_root.size.x-160),maxf(80,ui_root.size.y-230))
 	if not rotation_pad.visible:rotation_pad.clear();return
 	var axis:Vector3=rotation_pad.world_axis(cam)
 	if axis.length_squared()<0.001:return
@@ -1639,7 +1644,9 @@ func _process(delta:float) -> void:
 	if frontend_active:return
 	perf_clock+=delta
 	var refresh_stats:bool=perf_clock>=0.20
-	if refresh_stats:perf_clock=0.0
+	if refresh_stats:
+		perf_clock=0.0
+		if drawn_ui!=null and drawn_ui.enabled():drawn_ui.refresh()
 	if skate!=null:skate.ui_tick()
 	if free_move and cam!=null and not _expanded_spawn_active() and not (sandbox!=null and sandbox.brain.cortex.active()):
 		var keys:=Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))
@@ -2012,6 +2019,8 @@ func _input(event:InputEvent)->void:
 	if sandbox!=null and sandbox.brain.cortex.input_passthrough(event):return
 	if is_instance_valid(creator_studio):return
 	if frontend_active or frontend_input_blocked:return
+	if catalog!=null and catalog.strip_input(event):get_viewport().set_input_as_handled();return
+	if drawn_ui!=null and drawn_ui.strip_input(event):get_viewport().set_input_as_handled();return
 	if is_instance_valid(rotation_pad) and rotation_pad.consume(event):get_viewport().set_input_as_handled();return
 	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit and event.keycode!=KEY_ESCAPE:return
 	if is_instance_valid(mobile_hud) and mobile_hud.editing and mobile_hud.editor_input(event):
@@ -2060,6 +2069,7 @@ func _input(event:InputEvent)->void:
 				"poses":_open_pose_wheel();get_viewport().set_input_as_handled();return
 				"gestures":_open_gesture_wheel();get_viewport().set_input_as_handled();return
 	if session_mode==4 and skate!=null:
+		if drawn_ui!=null and drawn_ui.enabled() and ((event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)) and drawn_ui.covers(event.position):return
 		if event is InputEventScreenTouch and not touch_seen:
 			touch_seen=true;_update_layout()
 		if skate.input_touch(event):get_viewport().set_input_as_handled();return
@@ -2559,6 +2569,7 @@ func _tab(title:String) -> VBoxContainer:
 	return v
 
 func _open_tab(index:int) -> void:
+	if drawn_ui!=null and drawn_ui.route_tab(index):return
 	sandbox_drag_look=false
 	if catalog!=null and index!=tab_index.get("Spawn",-1):catalog.cancel()
 	if catalog!=null and index==tab_index.get("Spawn",-1) and catalog.expanded:
@@ -2568,7 +2579,7 @@ func _open_tab(index:int) -> void:
 	if index==tab_index.get("Map maker",-1):
 		if map_maker!=null and map_maker.panel==null:map_maker.build(map_panel)
 		elif map_maker==null and map_panel.get_child_count()==0:_info(map_panel,"Map maker script failed to load; inspect Godot errors.")
-	dock_visible = true
+	dock_visible = not (drawn_ui!=null and drawn_ui.embedded())
 	ui_hidden = false
 	_update_layout()
 	for name in nav_buttons:
@@ -2632,12 +2643,18 @@ func _update_layout() -> void:
 	if drawn_ui!=null and not ui_hidden:
 		drawn_ui.layout(ui_root,ui_hidden)
 		rail_w=drawn_ui.rail_width;top_h=drawn_ui.header_height;bottom_h=drawn_ui.tab_height
-	if wide_spawn:actual_dock=maxf(available_width*0.91-rail_w,actual_dock)
+	var inset_spawn:bool=wide_spawn and drawn_ui!=null and drawn_ui.enabled()
+	if wide_spawn:actual_dock=available_width*0.90 if inset_spawn else maxf(available_width*0.91-rail_w,actual_dock)
 	var left_w := rail_w+(actual_dock if drawer.visible else 0.0)
 	drawer.offset_left=rail_w
 	drawer.offset_top=top_h
 	drawer.offset_right=rail_w+actual_dock
 	drawer.offset_bottom=-bottom_h
+	if inset_spawn:
+		drawer.offset_left=(available_width-actual_dock)*0.5
+		drawer.offset_right=drawer.offset_left+actual_dock
+		drawer.offset_top=ui_root.size.y*0.05
+		drawer.offset_bottom=-ui_root.size.y*0.05
 	render_image.offset_left=0 if drawn_ui!=null or wide_spawn else left_w
 	render_image.offset_top=0 if drawn_ui!=null else top_h
 	render_image.offset_right=0
@@ -2646,11 +2663,13 @@ func _update_layout() -> void:
 	if mobile_hud!=null:
 		var anim_cam:bool=session_mode==3 and animator!=null and animator.entered and animator.freecam_enabled
 		mobile_hud.joystick_only=session_mode==3
-		mobile_hud.offset_left=72 if anim_cam else left_w
+		mobile_hud.experimental_outline=session_mode!=3 and bool(presentation_settings.values.get("experimental_ui",false))
+		mobile_hud.offset_left=72 if anim_cam else left_w+(drawn_ui.menu_shift() if drawn_ui!=null else 0.0)
 		mobile_hud.offset_top=top_h
 		mobile_hud.offset_right=0
 		mobile_hud.offset_bottom=-maxf(bottom_h,255.0) if anim_cam else -bottom_h
 		mobile_hud.visible=(session_mode!=4 or free_move) and touch_hud and (free_move or taxi_drive or (player_mode and not ui_hidden and not drawer.visible))
+		if wide_spawn and drawn_ui!=null and drawn_ui.enabled():mobile_hud.hide()
 		if session_mode==3:mobile_hud.visible=anim_cam and not ui_hidden and not drawer.visible
 		mobile_hud.freecam_mode=free_move
 		mobile_hud.taxi_mode=taxi_drive
@@ -2662,7 +2681,9 @@ func _update_layout() -> void:
 	if mobile_mode_button!=null:mobile_mode_button.text="Mode: "+SESSION_NAMES[session_mode]
 	if wide_spawn:catalog.update_layout()
 	if drawn_ui!=null:drawn_ui.layout(ui_root,ui_hidden or session_mode==3)
-	if animator!=null:animator.layout()
+	if animator!=null:
+		if animator.workspace!=null:animator.workspace.update_visual_skin()
+		animator.layout()
 	if skate!=null:skate.layout()
 	call_deferred("_resize_render")
 
@@ -2966,7 +2987,7 @@ func _not_ported(parent:Control,name:String) -> void:
 
 func _update_inspector() -> void:
 	if part_inspector == null or runtime == null or not agents.has(selected): return
-	if not drawer.visible or drawer_tabs.current_tab != tab_index.get("Inspect",-1): return
+	if not (drawer.visible or (drawn_ui!=null and drawn_ui.embedded())) or drawer_tabs.current_tab != tab_index.get("Inspect",-1): return
 	var c: Vector3 = runtime.center(selected)
 	var v: Vector3 = runtime.velocity(selected)
 	var total := 0.0
@@ -3079,7 +3100,7 @@ func _build_ui() -> void:
 	var world_tab := _tab("Scene")
 	_heading(world_tab,"LOCATION")
 	var scenes := GridContainer.new(); scenes.columns=2; world_tab.add_child(scenes)
-	for item in [[CityMap.NAME,CityMap.NAME],[RadicalPark.NAME,RadicalPark.NAME],["Sky towers XL","Sky towers XL"],["Mega ramps XL","Mega ramps XL"],["Ramp complex XL","Ramp complex XL"],["Showcase plaza","Showcase plaza"],["Industrial yard","Industrial yard"],["Tower and stairs","Tower and stairs"],["Large city block","Large city block"],["Training campus","Training campus"],["Metro district XL","Metro district XL"],["Freight terminal XL","Freight terminal XL"],["Adventure campus XL","Adventure campus XL"],["Construct Complex XL","Construct Complex XL"],["Canal Works XL","Canal Works XL"],["Room","Room"],["Big stairs","Stairs"],["Rooftop","High ledge"],["Low wall","Low wall"],["Railing","Railing"],["Street","Street"],["High ledge","High ledge"],["Wall","Wall"],["Ledge","Ledge"],["Obstacle course","Obstacle course"],["Ramp","Ramp"],["Delirium Skate District","Delirium Skate District"],["Skate park geometry","Skate park geometry"],["Empty","Empty"]]:
+	for item in [[CityMap.NAME,CityMap.NAME],[RadicalPark.NAME,RadicalPark.NAME],["Sky towers XL","Sky towers XL"],["Mega ramps XL","Mega ramps XL"],["Ramp complex XL","Ramp complex XL"],["Showcase plaza","Showcase plaza"],["Industrial yard","Industrial yard"],["Tower and stairs","Tower and stairs"],["Large city block","Large city block"],["Training campus","Training campus"],["Metro district XL","Metro district XL"],["Freight terminal XL","Freight terminal XL"],["Adventure campus XL","Adventure campus XL"],["Construct Complex XL","Construct Complex XL"],["Canal Works XL","Canal Works XL"],["Playroom","Room"],["Big stairs","Stairs"],["Rooftop","High ledge"],["Low wall","Low wall"],["Railing","Railing"],["Street","Street"],["High ledge","High ledge"],["Wall","Wall"],["Ledge","Ledge"],["Obstacle course","Obstacle course"],["Ramp","Ramp"],["Delirium Skate District","Delirium Skate District"],["Skate park geometry","Skate park geometry"],["Empty","Empty"]]:
 		_button(scenes,item[0],_set_stage.bind(item[1]))
 	_info(world_tab,"XL maps use a 200 m floor and native static-mesh collisions. Original Bevy maps are not bundled.")
 	_slider(world_tab,"Prop foot grip",0.0,1.5,prop_traction,func(v):prop_traction=v)
@@ -3369,7 +3390,7 @@ func _build_ui() -> void:
 		_refresh_shadow_mode())
 	_check(look,"Floor grid",false,func(on):
 		show_grid=on
-		grid_visual.visible=on and stage!="Construct Complex XL")
+		grid_visual.visible=on and stage not in ["Room","Construct Complex XL"])
 	_slider(look,"Sun intensity",0.25,2.0,0.82,func(v):key_light.light_energy=v)
 	_slider(look,"Fill light",0.0,0.8,0.20,func(v):fill_light.light_energy=v)
 	_slider(look,"Sun elevation",15,80,52,func(v):key_light.rotation_degrees.x=-v)
@@ -3517,7 +3538,7 @@ func _build_ui() -> void:
 	root.add_child(mobile_hud)
 	mobile_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mobile_hud.hide()
-	rotation_pad=preload("res://scripts/rotation_pad.gd").new();root.add_child(rotation_pad);rotation_pad.hide()
+	rotation_pad=preload("res://scripts/rotation_pad.gd").new();root.add_child(rotation_pad);rotation_pad.freeze_requested.connect(_freeze_target.bind(true));rotation_pad.hide()
 	gesture_wheel = GestureWheel.new()
 	root.add_child(gesture_wheel)
 	gesture_wheel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3609,7 +3630,7 @@ func _set_stage(which:String) -> void:
 	if city!=null:city.clear();city=null
 	actor_lod.clear();lod_next=0.0
 	stage=which
-	_set_floor_extent(400.0 if which==CityMap.NAME else (120.0 if which=="Construct Complex XL" else (200.0 if which.ends_with(" XL") else 100.0)))
+	_set_floor_extent(ExpandedPlayroom.EXTENT if which=="Room" else (400.0 if which==CityMap.NAME else (120.0 if which=="Construct Complex XL" else (200.0 if which.ends_with(" XL") else 100.0))))
 	for n in scene_nodes:
 		remove_child(n)
 		n.queue_free()
@@ -3692,8 +3713,7 @@ func _set_stage(which:String) -> void:
 				_box_static(Vector3(x,1.5,-50),Vector3(6,0.35,13),mat,true)
 				scene_nodes.back().rotation.x=0.22
 		"Room":
-			_box_static(Vector3(0,0.25,-3.8),Vector3(3.2,0.5,1.0),mat,true)
-			_box_static(Vector3(-3.8,0.75,-2.8),Vector3(1,1.5,3.0),mat,true)
+			ExpandedPlayroom.new(self).build()
 		"Stairs":
 			for i in range(8):
 				var height:float=0.21*(i+1)
@@ -3760,7 +3780,7 @@ func _set_stage(which:String) -> void:
 					_skate_failed(skate.last_message);return
 				running=true
 	if skate!=null:skate.request_prewarm()
-	_set_status("Scene: "+which)
+	_set_status("Scene: "+("Playroom" if which=="Room" else which))
 
 func _set_floor_extent(extent:float)->void:
 	floor_extent=extent
@@ -3777,13 +3797,16 @@ func _refresh_showcase_floor()->void:
 	var district:bool=stage==SkatePark.NAME
 	# Exact Mobile floor materials: original center plus standard-material extensions.
 	floor_visual.material_override=floor_material
+	if stage=="Room":
+		if playroom_floor==null:playroom_floor=ExpandedPlayroom.grid(Color("888e93"),Color("55595e"))
+		floor_visual.material_override=playroom_floor
 	floor_visual.visible=stage!="Construct Complex XL"
 	floor_visual.position.y=0.0
 	if stage==RadicalPark.NAME or stage==CityMap.NAME:
 		floor_visual.material_override=_material(Color(.32,.36,.38) if stage==RadicalPark.NAME else Color(.47,.49,.43))
 		# Offset only the visible base in the city, not native or Godot collision.
 		if stage==CityMap.NAME:floor_visual.position.y=-.12
-	if is_instance_valid(grid_visual):grid_visual.visible=show_grid and stage!=CityMap.NAME and stage!=RadicalPark.NAME and stage!="Construct Complex XL"
+	if is_instance_valid(grid_visual):grid_visual.visible=show_grid and stage!="Room" and stage!=CityMap.NAME and stage!=RadicalPark.NAME and stage!="Construct Complex XL"
 	for entry in static_boxes:
 		var n:Node3D=entry["node"]
 		if n.has_meta("skate_floor_extension"):
@@ -3803,6 +3826,7 @@ func _initialize_frontend()->void:
 	frontend=MainMenu.new();add_child(frontend);frontend.setup(self,presentation_settings)
 
 func _open_main_menu()->void:
+	if drawn_ui!=null and drawn_ui.menu_open:drawn_ui._close_menu()
 	sandbox_drag_look=false
 	if not is_instance_valid(frontend):return
 	if frontend.busy:return
@@ -4089,8 +4113,9 @@ func _build_mode_picker()->void:
 		var b:=_button(tab,SESSION_NAMES[i],_set_session.bind(i))
 		b.custom_minimum_size.y=48
 		b.toggle_mode=true
+		b.set_meta("experimental_mode_title",true)
 		mode_choices[i]=b
-		_info(tab,descriptions[i])
+		_info(tab,descriptions[i]).set_meta("experimental_mode_description",true)
 	_button(tab,"Skate 3 settings / status",_open_named.bind("Skate 3"))
 	_refresh_mode_picker()
 
@@ -4162,6 +4187,7 @@ func _set_session(next:int)->void:
 	if taxi_drive:_toggle_taxi_drive()
 	if agents.has(sandbox.hero):
 		selected=sandbox.hero;_remove_homer()
+	if drawn_ui!=null and drawn_ui.menu_open:drawn_ui._close_menu()
 	session_mode=next;player_mode=next in [2,5]
 	infinite_health=not player_mode
 	stick=Vector2.ZERO
