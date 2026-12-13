@@ -58,6 +58,8 @@ var step_input:SpinBox
 var tracks:Dictionary={}
 var bindings:Dictionary={}
 var cameras:Dictionary={}
+var lights:Dictionary={}
+var scene_lighting=preload("res://scripts/animator_cinematic.gd").new()
 var next_id:=1
 var target_key:=""
 var part:=0
@@ -208,7 +210,7 @@ func build(tab:VBoxContainer,root:Control)->void:
 	fps.item_selected.connect(func(_i:int):edit_fps=fps.get_selected_id();set_frame_mode(frame_mode))
 	var row:=HBoxContainer.new();v.add_child(row)
 	_btn(row,"|◀",func():seek(0.0));play_button=_btn(row,"▶",toggle_play);_btn(row,"■",stop)
-	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Camera",add_camera);_btn(row,"Capture",capture_camera)
+	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Cinematic key",add_camera);_btn(row,"Capture view",capture_camera)
 	time_label=Label.new();row.add_child(time_label);time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	duration_input=SpinBox.new();duration_input.min_value=1;duration_input.max_value=120;duration_input.step=0.1;duration_input.value=length;row.add_child(duration_input);duration_input.value_changed.connect(func(val:float):
 		if recording:duration_input.set_value_no_signal(length);return
@@ -219,6 +221,7 @@ func build(tab:VBoxContainer,root:Control)->void:
 	lanes=preload("res://scripts/animator_lanes.gd").new();lanes.animator=self;v.add_child(lanes)
 	status=_label(v,"Timeline ready");status.add_theme_font_size_override("font_size",11)
 	panel.hide()
+	scene_lighting.setup(self)
 	workspace=Workspace.new();workspace.setup(self,root)
 func layout()->void:
 	if not is_instance_valid(panel):return
@@ -256,7 +259,9 @@ func redo()->void:_restore_history(redo_stack,undo_stack)
 var pointer_empty:=false
 func choose_tool(value:String)->void:
 	if value=="Camera" and tool_name=="Camera":value="Pose"
-	tool_name=value;pose_mode=0;host._set_tool("Camera" if value=="Camera" else "Grab")
+	tool_name=value;pose_mode=0
+	if value=="Camera":preview_camera=false
+	host._set_tool("Camera" if value=="Camera" else "Grab")
 	host.free_move=value=="Camera";host.follow=false;host.touch_stick=Vector2.ZERO
 	if host.move_touch>=0:host.control_touches.erase(host.move_touch);host.move_touch=-1
 	if host.animator_mouse_stick:host.animator_mouse_stick=false;host.mouse_down=false
@@ -271,7 +276,7 @@ func new_project()->void:
 		if is_instance_valid(prop) and prop.has_meta("animator_id"):prop.remove_meta("animator_id")
 	for n in cameras.values():
 		if is_instance_valid(n):n.queue_free()
-	cameras.clear();camera_key="";target_key=""
+	cameras.clear();scene_lighting.clear();camera_key="";target_key=""
 	length=10.0;playhead=0.0;duration_input.set_value_no_signal(length);timeline.max_value=length;set_frame_mode(false)
 	if workspace!=null:workspace.title_edit.text=project_title
 func _onion_changed(_enabled:bool)->void:
@@ -288,7 +293,7 @@ func _neighbor_pose(k:String,t:float,previous:bool)->Dictionary:
 	return result
 func _update_overlay()->void:
 	if overlay==null:return
-	if not entered or playing or recording or host.ui_hidden or not bindings.has(target_key) or bindings[target_key]["type"]!="actor":overlay.hide();return
+	if not entered or playing or recording or preview_camera or host.ui_hidden or not bindings.has(target_key) or bindings[target_key]["type"]!="actor":overlay.hide();return
 	var id:int=int(bindings[target_key]["id"])
 	if not host.agents.has(id):overlay.hide();return
 	var prev:Dictionary=_neighbor_pose(target_key,playhead,true) if onion_previous.button_pressed else {}
@@ -337,6 +342,8 @@ func _register_all()->void:
 		if not tracks.has(k):tracks[k]={"name":str(b.get_meta("kind","Prop")),"type":"prop","keys":[]}
 	for k in cameras:
 		if is_instance_valid(cameras[k]):active[k]={"type":"camera","node":cameras[k]}
+	for k in lights:
+		if is_instance_valid(lights[k]):active[k]={"type":"light","node":lights[k]}
 	for k in active:
 		if not bindings.has(k):
 			bindings[k]=active[k]
@@ -367,7 +374,7 @@ func enter()->void:
 	entered=true;playing=false;host.running=false;host.taxi_drive=false;host.free_move=false;host.follow=false;tool_name="Pose"
 	if workspace!=null:workspace.refresh_tools()
 	bindings.clear();live.clear();frozen_before.clear();frozen_actor_before.clear()
-	_register_all();_refresh_tracks();layout();_note("Pose editing • add keys at the playhead")
+	scene_lighting.enter();_register_all();_refresh_tracks();layout();_note("Pose editing • add keys at the playhead")
 func leave()->void:
 	if not entered:return
 	if recording:cancel_export()
@@ -382,7 +389,7 @@ func leave()->void:
 				host.runtime.animated(id,0);host.runtime.reaction_flags(id,host._effective_reaction_flags())
 				if not host.runtime.is_dead(id):host.runtime.task(id,"balance" if not host.runtime.is_fallen(id) else "relax")
 		elif b["type"]=="prop" and is_instance_valid(b["node"]):b["node"].freeze=bool(b["node"].get_meta("map_geometry",false)) or bool(frozen_before.get(k,false))
-	entered=false;dragging=false;preview_camera=false;panel.hide();
+	entered=false;dragging=false;preview_camera=false;panel.hide();scene_lighting.leave();
 	if workspace!=null:workspace.hide_all()
 	if overlay!=null:overlay.clear()
 	host.running=prior_running;host.follow=prior_follow;host.free_move=prior_free_move
@@ -397,7 +404,7 @@ func before_map_change()->void:
 	playing=false;dragging=false;live.clear();tracks.clear();bindings.clear();cache.clear();initial.clear();frozen_before.clear();undo_stack.clear();redo_stack.clear()
 	for n in cameras.values():
 		if is_instance_valid(n):n.queue_free()
-	cameras.clear();camera_key="";target_key="";playhead=0.0;save_pending=false;next_id=1
+	cameras.clear();scene_lighting.clear();camera_key="";target_key="";playhead=0.0;save_pending=false;next_id=1
 func _capture(k:String)->Variant:
 	if not bindings.has(k):return null
 	var b:Dictionary=bindings[k]
@@ -417,6 +424,7 @@ func _select_track(index:int)->void:
 	if index<0 or index>=track_picker.item_count:return
 	var new_key:String=str(track_picker.get_item_metadata(index))
 	if new_key!=target_key:part=0
+	if cameras.has(new_key):camera_key=new_key
 	target_key=new_key;part_picker.clear()
 	var b:Dictionary=bindings[target_key]
 	if b["type"]=="actor":
@@ -438,13 +446,14 @@ func _refresh_keys()->void:
 	key_view.clear()
 	if tracks.has(target_key):
 		for k in tracks[target_key]["keys"]:
-			key_view.add_item("%05.2fs   %s"%[float(k["t"]),("muscle · "+MUSCLE_NAMES[_muscle_policy(k)] if k["kind"]=="muscle" else str(k["kind"]))+(" → %.2fs / %s"%[_range_end(target_key,k),range_label(k)] if _is_range(k) else " / %d parts"%k.get("parts",range(21)).size())]);key_view.set_item_metadata(key_view.item_count-1,float(k["t"]))
+			key_view.add_item("%05.2fs   %s"%[float(k["t"]),("muscle · "+MUSCLE_NAMES[_muscle_policy(k)] if k["kind"]=="muscle" else str(k["kind"]))+(" → %.2fs / %s"%[_range_end(target_key,k),range_label(k)] if _is_range(k) else (" / %d parts"%k.get("parts",range(21)).size() if tracks[target_key]["type"]=="actor" else ""))]);key_view.set_item_metadata(key_view.item_count-1,float(k["t"]))
 func _is_range(key:Dictionary)->bool:return str(key.get("kind","")) in ["physics","reaction"]
 func _is_pose(key:Dictionary)->bool:return str(key.get("kind","")) in ["pose","muscle"]
 func _insert(kind:String,task:String="",message:String="")->void:
 	if not entered or recording:return
 	_register_all()
 	if not bindings.has(target_key):return
+	if bindings[target_key]["type"] in ["camera","light"] and kind!="pose":_note("Cameras and lamps use transform keys only");return
 	stop()
 	var value:Variant=_capture(target_key)
 	if value==null:return
@@ -506,16 +515,25 @@ func _camera_node(k:String,t:Transform3D)->Node3D:
 	var m:=MeshInstance3D.new();var box:=BoxMesh.new();box.size=Vector3(0.18,0.14,0.23);m.mesh=box
 	var mat:=StandardMaterial3D.new();mat.albedo_color=Color(0.25,0.75,0.9,0.8);mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;m.material_override=mat;m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.add_child(m)
 	var lens:=MeshInstance3D.new();var cone:=CylinderMesh.new();cone.top_radius=0.04;cone.bottom_radius=0.08;cone.height=0.15;lens.mesh=cone;lens.rotation.x=PI/2;lens.position.z=-0.18;lens.material_override=mat;node.add_child(lens)
+	var frustum:=MeshInstance3D.new();var lines:=ImmediateMesh.new();lines.surface_begin(Mesh.PRIMITIVE_LINES,mat)
+	for corner in [Vector3(-.42,-.24,-.8),Vector3(.42,-.24,-.8),Vector3(.42,.24,-.8),Vector3(-.42,.24,-.8)]:
+		lines.surface_add_vertex(Vector3.ZERO);lines.surface_add_vertex(corner)
+	var corners: Array[Vector3]=[Vector3(-.42,-.24,-.8),Vector3(.42,-.24,-.8),Vector3(.42,.24,-.8),Vector3(-.42,.24,-.8)]
+	for i in range(4):lines.surface_add_vertex(corners[i]);lines.surface_add_vertex(corners[(i+1)%4])
+	lines.surface_end();frustum.mesh=lines;frustum.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.add_child(frustum)
 	return node
 func add_camera()->void:
 	if not entered or recording:return
+	if cameras.has(camera_key):
+		target_key=camera_key;_refresh_tracks();add_pose();_note("Cinematic camera key at %.2fs"%playhead);return
 	var k:String=_id();var t:Transform3D=host.cam.global_transform
-	cameras[k]=_camera_node(k,t);tracks[k]={"name":"Camera %d"%cameras.size(),"type":"camera","keys":[]};target_key=k;camera_key=k
+	cameras[k]=_camera_node(k,t);tracks[k]={"name":"Cinematic Camera","type":"camera","keys":[]};target_key=k;camera_key=k
 	_register_all();_refresh_tracks();add_pose()
 func capture_camera()->void:
 	if recording:return
-	if not cameras.has(target_key):_note("Select a cinematic camera first");return
-	cameras[target_key].global_transform=host.cam.global_transform;camera_key=target_key;add_pose()
+	if not cameras.has(camera_key):add_camera();return
+	if preview_camera or (playing and use_cinematic and tool_name!="Camera"):_note("Exit cinematic preview to capture the editor view");return
+	target_key=camera_key;_refresh_tracks();cameras[target_key].global_transform=host.cam.global_transform;add_pose()
 func _interpolate(k:String,a:Variant,b:Variant,t:float)->Variant:
 	if a is Transform3D and b is Transform3D:return a.interpolate_with(b,t)
 	if not a is PackedFloat32Array or not b is PackedFloat32Array or a.size()!=147 or b.size()!=147:return a
@@ -885,7 +903,8 @@ func camera_tick()->void:
 	if not entered:return
 	var cinema:bool=recording or (tool_name!="Camera" and (preview_camera or (playing and use_cinematic)))
 	for k in cameras:
-		cameras[k].visible=not recording and not (cinema and k==camera_key)
+		cameras[k].visible=not cinema
+	scene_lighting.update_markers(not cinema)
 	if cinema and cameras.has(camera_key):host.cam.global_transform=cameras[camera_key].global_transform
 	elif recording:host.cam.global_transform=record_camera
 func _native(v:Vector3)->Vector3:return Vector3(v.x,-v.z,v.y)
@@ -941,7 +960,8 @@ func pick(from:Vector3,dir:Vector3)->bool:
 			if hit.size()!=4:continue
 			var p:=Vector3(hit[1],hit[2],hit[3]);var d:float=from.distance_to(p)
 			if d<best:best=d;picked=k;point=p;picked_part=int(hit[0])
-		elif b["type"]=="camera":
+		elif b["type"] in ["camera","light"]:
+			if not b["node"].visible or preview_camera:continue
 			var p:Vector3=b["node"].global_position;var d:float=(p-from).dot(dir)
 			if d>0.25 and d<best and (from+dir*d).distance_to(p)<0.25:best=d;picked=k;point=p
 	var hit:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+dir*50.0))
@@ -1005,11 +1025,12 @@ func save()->void:
 		elif b["type"]=="prop":
 			row["kind"]=b["node"].get_meta("kind","Crate");row["weapon_index"]=b["node"].get_meta("weapon_index",-1)
 			if host.map_maker!=null:row["map_object"]=host.map_maker.describe(b["node"])
+		if b["type"]=="light":row["lighting"]=scene_lighting.properties(k)
 		objects.append(row)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://animations"))
 	var file:=FileAccess.open(project_path+".tmp",FileAccess.WRITE)
 	if file==null:_note("Could not write animation file");return
-	file.store_var({"version":2,"title":project_title,"editor_camera":host.cam.global_transform,"camera_target":host.target,"camera_yaw":host.yaw,"camera_pitch":host.pitch,"camera_distance":host.distance,"frame_mode":frame_mode,"edit_fps":edit_fps,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
+	file.store_var({"version":3,"sky":scene_lighting.sky_settings,"title":project_title,"editor_camera":host.cam.global_transform,"camera_target":host.target,"camera_yaw":host.yaw,"camera_pitch":host.pitch,"camera_distance":host.distance,"frame_mode":frame_mode,"edit_fps":edit_fps,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(project_path+".tmp"),ProjectSettings.globalize_path(project_path))!=OK:_note("Animation save could not be finalized");return
 	save_pending=false;dirty=false;_note("Saved "+project_title)
 	if workspace!=null:workspace.capture_thumbnail()
@@ -1019,13 +1040,13 @@ func load_saved(stage_override:String="")->void:
 	var file:=FileAccess.open(project_path,FileAccess.READ)
 	if file==null:return
 	var data:Variant=file.get_var(false);file.close()
-	if not data is Dictionary or data.get("version") not in [1,2] or not data.get("objects") is Array or not data.get("tracks") is Dictionary:_note("Invalid animation file");return
+	if not data is Dictionary or data.get("version") not in [1,2,3] or not data.get("objects") is Array or not data.get("tracks") is Dictionary:_note("Invalid animation file");return
 	_release_all_muscles()
 	if overlay!=null:overlay.clear()
 	playing=false;dragging=false;live.clear();cache.clear();bindings.clear();tracks.clear();initial.clear();frozen_before.clear();frozen_actor_before.clear();undo_stack.clear();redo_stack.clear()
 	for n in cameras.values():
 		if is_instance_valid(n):n.queue_free()
-	cameras.clear();host.loading_animator_scene=true
+	cameras.clear();scene_lighting.clear();host.loading_animator_scene=true
 	if host.map_maker!=null:host.map_maker.before_map_change()
 	host._clear_props()
 	for id in host.agents.keys():host.selected=id;host._remove_homer()
@@ -1053,7 +1074,9 @@ func load_saved(stage_override:String="")->void:
 			else:host._spawn_prop(str(row.get("kind","Crate")),val.origin)
 			if host.props.size()>count:host.props.back().set_meta("animator_id",k)
 		elif row["type"]=="camera" and val is Transform3D:cameras[k]=_camera_node(k,val)
+		elif row["type"]=="light" and val is Transform3D:scene_lighting.make_lamp(k,val,row.get("lighting",{}))
 	host.loading_animator_scene=false
+	scene_lighting.set_sky(data.get("sky",{}));scene_lighting.enter()
 	if host.map_maker!=null:host.map_maker.restore_links(data.get("map_welds",[]))
 	_register_all()
 	for row in data["objects"]:
@@ -1134,7 +1157,10 @@ func _bvh_joint(rig:Array,indices:Array[int],i:int,depth:int)->String:
 	if child_count==0:out+=indent+"  End Site\n"+indent+"  {\n"+indent+"    OFFSET 0 0.03 0\n"+indent+"  }\n"
 	return out+indent+"}\n"
 func export_bvh()->void:
-	if recording or playing or not bindings.has(target_key) or bindings[target_key]["type"]!="actor":_note("Select an actor and stop playback before BVH export");return
+	if recording or playing:_note("Stop playback before animation export");return
+	var cinematic_path:String=scene_lighting.export_camera()
+	if not bindings.has(target_key) or bindings[target_key]["type"]!="actor":
+		_note("Cinematic glTF exported: "+cinematic_path if not cinematic_path.is_empty() else "Select an actor or add a cinematic camera");return
 	var k:String=target_key;var rig:Array=host.agents[bindings[k]["id"]]["rig"]
 	var order:Array[int]=[];var hierarchy:String=_bvh_joint(rig,order,0,0)
 	var count:int=ceili(length*edit_fps)+1
@@ -1157,4 +1183,4 @@ func export_bvh()->void:
 			pos=conversion*pos;var e:Vector3=(conversion*Basis(q)*conversion.inverse()).get_euler(EULER_ORDER_ZXY)*180.0/PI
 			for n in [pos.x,pos.y,pos.z,e.z,e.x,e.y]:values.append("%.6f"%n)
 		file.store_line(" ".join(values))
-	file.close();_note("BVH exported: "+ProjectSettings.globalize_path(path))
+	file.close();_note("BVH exported: "+ProjectSettings.globalize_path(path)+( " + cinematic glTF" if not cinematic_path.is_empty() else ""))

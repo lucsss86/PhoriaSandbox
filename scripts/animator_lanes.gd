@@ -40,8 +40,8 @@ func _draw()->void:
 			if not animator._is_pose(f):continue
 			var x:float=_x(float(f["t"]))
 			if animator.frame_mode:
-				draw_rect(Rect2(x,y+3,maxf(2,_width()/(animator.length*animator.edit_fps)),ROW-6),Color("f2c16b") if f["kind"]=="pose" else Color("ba96e5"));continue
-			draw_colored_polygon(PackedVector2Array([Vector2(x,y+3),Vector2(x+5,y+10),Vector2(x,y+17),Vector2(x-5,y+10)]),Color(0.62,0.30,0.86) if f["kind"]=="muscle" else Color(0.50,0.82,1.0))
+				draw_rect(Rect2(x,y+3,maxf(2,_width()/(animator.length*animator.edit_fps)),ROW-6),Color("8be5b4") if animator.tracks[k]["type"]=="camera" else (Color("f2c16b") if f["kind"]=="pose" else Color("ba96e5")));continue
+			draw_colored_polygon(PackedVector2Array([Vector2(x,y+3),Vector2(x+5,y+10),Vector2(x,y+17),Vector2(x-5,y+10)]),Color("8be5b4") if animator.tracks[k]["type"]=="camera" else (Color(0.62,0.30,0.86) if f["kind"]=="muscle" else Color(0.50,0.82,1.0)))
 	var x:float=_x(animator.playhead);draw_line(Vector2(x,0),Vector2(x,size.y),Color("f2c16b"),2)
 func _begin(p:Vector2)->void:
 	if animator.recording:return

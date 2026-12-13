@@ -6,6 +6,20 @@ const MAPS=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs"
 var a
 var host
 var header:PanelContainer
+var lamp_panel:PanelContainer
+var sky_panel:PanelContainer
+var lamp_kind:OptionButton
+var lamp_energy:SpinBox
+var lamp_color:ColorPickerButton
+var lamp_range:SpinBox
+var lamp_angle:SpinBox
+var lamp_shadow:CheckBox
+var sky_top:ColorPickerButton
+var sky_horizon:ColorPickerButton
+var sky_bottom:ColorPickerButton
+var light_selection:=""
+var sky_open:=false
+var preview_button:Button
 var rail:PanelContainer
 var tools:VBoxContainer
 var toggle:Button
@@ -72,9 +86,9 @@ func setup(anim,root:Control)->void:
 	scene.item_selected.connect(change_scene)
 	var space:=Control.new();space.size_flags_horizontal=Control.SIZE_EXPAND_FILL;h.add_child(space)
 	title_edit=LineEdit.new();title_edit.text=a.project_title;title_edit.custom_minimum_size.x=190;h.add_child(title_edit);title_edit.text_changed.connect(func(v:String):a.project_title=v;a.dirty=true)
-	button(h,"▣ Save",a.save);button(h,"Export MP4",a.start_export);button(h,"Export BVH",a.export_bvh)
+	button(h,"Sky",toggle_sky);button(h,"▣ Save",a.save);button(h,"MP4",a.start_export);button(h,"Animation",a.export_bvh)
 	rail=panel();rail.add_theme_stylebox_override("panel",StyleBoxEmpty.new());var v:=VBoxContainer.new();v.add_theme_constant_override("separation",8);rail.add_child(v);tools=VBoxContainer.new();tools.add_theme_constant_override("separation",8);v.add_child(tools)
-	for spec in [["Pose","res://assets/ui/polished/exact_Grab.png"],["Puppeteer","res://assets/ui/editor/tool_puppet.svg"],["Move","res://assets/ui/editor/tool_move.svg"],["Rotate","res://assets/ui/editor/tool_rotate.svg"],["Behavior","res://assets/ui/editor/tool_euphoria.png"],["Dismember","res://assets/ui/editor/tool_knife.svg"],["Camera","res://assets/ui/editor/tool_freecam.svg"]]:
+	for spec in [["Pose","res://assets/ui/polished/exact_Grab.png"],["Puppeteer","res://assets/ui/editor/tool_puppet.svg"],["Move","res://assets/ui/editor/tool_move.svg"],["Rotate","res://assets/ui/editor/tool_rotate.svg"],["Behavior","res://assets/ui/editor/tool_euphoria.png"],["Dismember","res://assets/ui/editor/tool_knife.svg"],["Camera","res://assets/ui/editor/tool_freecam.svg"],["Lamp","res://assets/ui/editor/tool_lamp.svg"]]:
 		var slot:=Control.new();slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;slot.custom_minimum_size=Vector2(55,48);tools.add_child(slot);tool_slots[spec[0]]=slot
 		var b:=button(slot,"",a.choose_tool.bind(spec[0]));b.tooltip_text=spec[0];b.custom_minimum_size=Vector2.ZERO;b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);b.toggle_mode=true;buttons[spec[0]]=b
 		UI.tool_style(b);GlassUI.tool_button(b,"Grab" if spec[0]=="Pose" else spec[0]);b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -83,7 +97,7 @@ func setup(anim,root:Control)->void:
 	toggle=button(toggle_slot,"−",func():rail_hidden=not rail_hidden;tools.visible=not rail_hidden;toggle.text="+" if rail_hidden else "−";layout());toggle.tooltip_text="Hide / show toolbar";toggle.custom_minimum_size=Vector2.ZERO;toggle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);UI.tool_style(toggle);GlassUI.tool_button(toggle,"Animator collapse");
 	for color in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:toggle.add_theme_color_override(color,UI.INK)
 	spawn=panel();var row:=HBoxContainer.new();spawn.add_child(row)
-	button(row,"Spawnmenu ▲",toggle_shelf);button(row,"Properties",func():
+	button(row,"Spawnmenu ▲",toggle_shelf);preview_button=button(row,"Shot preview",toggle_camera_preview);preview_button.toggle_mode=true;button(row,"Properties",func():
 		if host.drawer.visible and host.drawer_tabs.current_tab==host.tab_index.get("Animator",-1):host.dock_visible=false;host._update_layout()
 		else:host._open_named("Animator"));button(row,"Physics Here",func():a._insert("physics","full euphoria"));button(row,"Delete key",a.delete_key)
 	shelf=panel();var sv:=VBoxContainer.new();shelf.add_child(sv);var catrow:=HBoxContainer.new();sv.add_child(catrow)
@@ -113,7 +127,7 @@ func setup(anim,root:Control)->void:
 		ledge_button.visible=i==2;ledge_pending=false;ledge_selected=false;context_pending=false;context_selected=false;context_track=""
 		_select_behavior(i))
 	button(iv,"Add behavior",add_behavior)
-	refresh_tools();hide_all()
+	build_lighting();refresh_tools();hide_all()
 func populate_native_behaviors()->void:
 	if loaded_behaviors or host.runtime==null:return
 	loaded_behaviors=true
@@ -182,20 +196,25 @@ func layout()->void:
 	populate_native_behaviors()
 	var w:float=size.x;var h:float=size.y
 	header.position=Vector2(8,8);header.size=Vector2(w-16,43)
-	var rail_h:float=clampf((h-206-62-28-8*8)/7.0,32,53)
+	var rail_h:float=clampf((h-206-62-28-8*9)/8.0,25,48)
 	for slot in tool_slots.values():slot.custom_minimum_size=Vector2(55,rail_h)
 	rail.position=Vector2(10,62);rail.reset_size();rail.size=Vector2(55,0)
 	spawn.position=Vector2(maxf(80,w*.5-190),h-251);spawn.size=Vector2(0,36)
 	shelf.position=Vector2(82,h-375);shelf.size=Vector2(w-98,118);shelf.visible=shelf_open
 	inspector.size=Vector2(225,0);inspector.position=Vector2(w-inspector.size.x-8,62)
+	lamp_panel.size=Vector2(225,0);lamp_panel.position=Vector2(w-lamp_panel.size.x-8,62)
+	sky_panel.size=Vector2(225,0);sky_panel.position=Vector2(w-sky_panel.size.x-8,62)
 	for i in range(scene.item_count):
 		if scene.get_item_text(i)==host.stage:scene.select(i);break
 func refresh_tools()->void:
 	for k in buttons:buttons[k].set_pressed_no_signal(k==a.tool_name)
 	inspector.visible=a.tool_name=="Behavior"
+	if lamp_panel!=null:lamp_panel.visible=a.tool_name=="Lamp"
+	if sky_panel!=null:sky_panel.visible=sky_open
+	if a.tool_name in ["Lamp","Behavior"] and sky_open:sky_open=false;sky_panel.hide()
 func covers(p:Vector2)->bool:
 	if not visible:return false
-	for n in [header,rail,spawn,inspector,shelf]:
+	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel]:
 		if n.is_visible_in_tree() and n.get_global_rect().has_point(p):return true
 	return false
 func pick_behavior(point:Vector3,dir:Vector3)->void:
@@ -245,9 +264,11 @@ func add_behavior()->void:
 	else:a._insert("reaction","full euphoria",chosen+" start=true "+behavior_params.text.strip_edges())
 func _process(_dt:float)->void:
 	if not visible:return
+	if a.tool_name=="Lamp" and light_selection!=a.target_key:refresh_lamp()
+	preview_button.set_pressed_no_signal(a.preview_camera)
 	queue_redraw()
 func _draw()->void:
-	if not visible or a.playing or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
+	if not visible or a.playing or a.preview_camera or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
 	var b:Dictionary=a.bindings[a.target_key];var p:Vector3
 	if b.type=="actor":p=host.agents[b.id].nodes[a.part].global_position
 	else:p=b.node.global_position
@@ -319,3 +340,51 @@ func spawn_catalog_item(data:Dictionary)->void:
 func spawn_model(model:String)->void:
 	if a.recording or a.playing:return
 	var old:String=host.selected_model;host.select_character_model(model);spawn_catalog_item({"kind":"actor","role":"Homer","body":"Average"});host.select_character_model(old)
+
+func toggle_camera_preview()->void:
+	if not a.cameras.has(a.camera_key):preview_button.set_pressed_no_signal(false);a._note("Add a cinematic camera key first");return
+	if a.tool_name=="Camera":a.choose_tool("Pose")
+	a.preview_camera=not a.preview_camera;preview_button.set_pressed_no_signal(a.preview_camera)
+func field(parent:Control,title:String)->Label:
+	var l:=Label.new();l.text=title;parent.add_child(l);return l
+func build_lighting()->void:
+	lamp_panel=panel();var v:=VBoxContainer.new();lamp_panel.add_child(v)
+	field(v,"SCENE LIGHTING")
+	button(v,"+ Place lamp",func():a.scene_lighting.add_lamp();refresh_lamp())
+	lamp_kind=OptionButton.new();lamp_kind.add_item("Spotlight");lamp_kind.add_item("Directional sun");v.add_child(lamp_kind)
+	lamp_color=ColorPickerButton.new();lamp_color.edit_alpha=false;lamp_color.custom_minimum_size.y=30;lamp_color.color=Color("fff1dc");v.add_child(lamp_color)
+	var e:=HBoxContainer.new();v.add_child(e);field(e,"Power");lamp_energy=SpinBox.new();lamp_energy.min_value=0;lamp_energy.max_value=12;lamp_energy.step=.1;lamp_energy.value=2;e.add_child(lamp_energy)
+	var rr:=HBoxContainer.new();v.add_child(rr);field(rr,"Range");lamp_range=SpinBox.new();lamp_range.min_value=1;lamp_range.max_value=100;lamp_range.value=18;rr.add_child(lamp_range)
+	var ar:=HBoxContainer.new();v.add_child(ar);field(ar,"Angle");lamp_angle=SpinBox.new();lamp_angle.min_value=5;lamp_angle.max_value=85;lamp_angle.value=42;ar.add_child(lamp_angle)
+	lamp_shadow=CheckBox.new();lamp_shadow.text="Cast shadows";lamp_shadow.button_pressed=true;v.add_child(lamp_shadow)
+	var transforms:=HBoxContainer.new();v.add_child(transforms);button(transforms,"Move",func():a.choose_tool("Move"));button(transforms,"Rotate",func():a.choose_tool("Rotate"))
+	button(v,"+ Lamp pose key",func():
+		if a.lights.has(a.target_key):a.add_pose())
+	lamp_kind.item_selected.connect(func(_i:int):apply_lamp());lamp_color.color_changed.connect(func(_c:Color):apply_lamp());lamp_energy.value_changed.connect(func(_f:float):apply_lamp());lamp_range.value_changed.connect(func(_f:float):apply_lamp());lamp_angle.value_changed.connect(func(_f:float):apply_lamp());lamp_shadow.toggled.connect(func(_b:bool):apply_lamp());lamp_panel.hide()
+	sky_panel=panel();var sv:=VBoxContainer.new();sky_panel.add_child(sv);field(sv,"SKYBOX COLORS")
+	field(sv,"Zenith");sky_top=ColorPickerButton.new();sky_top.edit_alpha=false;sky_top.custom_minimum_size.y=30;sv.add_child(sky_top)
+	field(sv,"Horizon");sky_horizon=ColorPickerButton.new();sky_horizon.edit_alpha=false;sky_horizon.custom_minimum_size.y=30;sv.add_child(sky_horizon)
+	field(sv,"Ground / lower sky");sky_bottom=ColorPickerButton.new();sky_bottom.edit_alpha=false;sky_bottom.custom_minimum_size.y=30;sv.add_child(sky_bottom)
+	for picker in [sky_top,sky_horizon,sky_bottom]:picker.color_changed.connect(func(_c:Color):apply_sky_colors())
+	button(sv,"Reset to map sky",func():a.scene_lighting.set_sky({});a.dirty=true;a.save_pending=true;refresh_sky())
+	button(sv,"Close",toggle_sky);sky_panel.hide();refresh_sky()
+func refresh_lamp()->void:
+	light_selection=a.target_key
+	if not a.lights.has(light_selection):return
+	var d:Dictionary=a.scene_lighting.properties(light_selection)
+	lamp_kind.select(1 if d.directional else 0);lamp_color.color=d.color;lamp_energy.set_value_no_signal(d.energy);lamp_range.set_value_no_signal(d.range);lamp_angle.set_value_no_signal(d.angle);lamp_shadow.set_pressed_no_signal(d.shadows)
+func apply_lamp()->void:
+	if a.recording or a.playing or not a.lights.has(a.target_key):return
+	a.scene_lighting.configure(a.target_key,{"directional":lamp_kind.selected==1,"color":lamp_color.color,"energy":lamp_energy.value,"range":lamp_range.value,"angle":lamp_angle.value,"shadows":lamp_shadow.button_pressed});a.dirty=true;a.save_pending=true;a.save_delay=.5
+func refresh_sky()->void:
+	var d:Dictionary=a.scene_lighting.sky_settings
+	sky_top.color=d.get("top",Color("86add7"));sky_horizon.color=d.get("horizon",Color("dce8f7"));sky_bottom.color=d.get("bottom",Color("738497"))
+func toggle_sky()->void:
+	sky_open=not sky_open
+	if sky_open:
+		if a.tool_name in ["Lamp","Behavior"]:a.choose_tool("Pose");sky_open=true
+		refresh_sky()
+	sky_panel.visible=sky_open
+func apply_sky_colors()->void:
+	if a.recording:return
+	a.scene_lighting.set_sky({"top":sky_top.color,"horizon":sky_horizon.color,"bottom":sky_bottom.color});a.dirty=true;a.save_pending=true;a.save_delay=.5
