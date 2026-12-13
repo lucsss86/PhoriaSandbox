@@ -36,6 +36,14 @@ var edit_fps:=30
 var undo_stack:Array=[]
 var redo_stack:Array=[]
 var tool_name:="Pose"
+var freecam_enabled:=false
+var selected_key_track:=""
+var selected_key:Dictionary={}
+var delete_buttons:Array[Button]=[]
+var removed_static:Array=[]
+var export_result:=""
+var export_error:=""
+var export_gallery_uri:=""
 var event_data:Dictionary={}
 var use_live_physics:=false
 var panel:PanelContainer
@@ -190,13 +198,13 @@ func build(tab:VBoxContainer,root:Control)->void:
 	_btn(tab,"Export full timeline as MP4",start_export)
 	_btn(tab,"Cancel video export",cancel_export)
 	_btn(tab,"Copy last MP4 to another folder…",copy_video_dialog)
-	_label(tab,"MP4/MJPEG, video only. Captures the 3D view from zero to the timeline duration. H.264 conversion tool included.")
+	_label(tab,"MP4/H.264, video only. Captures the cinematic view from zero to timeline duration.")
 	_btn(tab,"Re-record all physics",func():stop();_changed();_note("Physics recording cleared"))
 	_btn(tab,"Save animation",save)
 	_btn(tab,"Load saved scene & animation",load_saved)
 	_label(tab,"Keys (selected track)")
-	key_view=ItemList.new();key_view.custom_minimum_size.y=115;tab.add_child(key_view);key_view.item_selected.connect(func(i:int):seek(float(key_view.get_item_metadata(i))))
-	_btn(tab,"Delete selected key",delete_key)
+	key_view=ItemList.new();key_view.custom_minimum_size.y=115;tab.add_child(key_view);key_view.item_selected.connect(func(i:int):select_timeline_key(target_key,i,true))
+	delete_buttons.append(_btn(tab,"Delete selected key",delete_key))
 	_btn(tab,"Return to Playroom",func():host._set_session(0))
 	panel=PanelContainer.new();panel.mouse_filter=Control.MOUSE_FILTER_STOP;root.add_child(panel)
 	panel.add_theme_stylebox_override("panel",Workspace.style(Color("303c4d")))
@@ -210,7 +218,7 @@ func build(tab:VBoxContainer,root:Control)->void:
 	fps.item_selected.connect(func(_i:int):edit_fps=fps.get_selected_id();set_frame_mode(frame_mode))
 	var row:=HBoxContainer.new();v.add_child(row)
 	_btn(row,"|◀",func():seek(0.0));play_button=_btn(row,"▶",toggle_play);_btn(row,"■",stop)
-	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Cinematic key",add_camera);_btn(row,"Capture view",capture_camera)
+	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Cinematic key",add_camera);_btn(row,"Capture view",capture_camera);delete_buttons.append(_btn(top,"Delete key",delete_key))
 	time_label=Label.new();row.add_child(time_label);time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	duration_input=SpinBox.new();duration_input.min_value=1;duration_input.max_value=120;duration_input.step=0.1;duration_input.value=length;row.add_child(duration_input);duration_input.value_changed.connect(func(val:float):
 		if recording:duration_input.set_value_no_signal(length);return
@@ -251,26 +259,30 @@ func remember()->void:
 func _restore_history(source:Array,dest:Array)->void:
 	if source.is_empty() or recording:return
 	stop();dest.append({"tracks":tracks.duplicate(true),"length":length,"time":playhead,"initial":initial.duplicate(true),"poses":_history_poses()})
-	var state:Dictionary=source.pop_back();tracks=state.tracks;length=state.length;initial=state.initial;duration_input.set_value_no_signal(length);timeline.max_value=length;_changed();seek(state.time)
+	clear_key_selection();var state:Dictionary=source.pop_back();tracks=state.tracks;length=state.length;initial=state.initial;duration_input.set_value_no_signal(length);timeline.max_value=length;_changed();seek(state.time)
 	for k in state.get("poses",{}):
 		if bindings.has(k):_apply(k,state.poses[k])
 func undo()->void:_restore_history(undo_stack,redo_stack)
 func redo()->void:_restore_history(redo_stack,undo_stack)
 var pointer_empty:=false
 func choose_tool(value:String)->void:
-	if value=="Camera" and tool_name=="Camera":value="Pose"
-	tool_name=value;pose_mode=0
-	if value=="Camera":preview_camera=false
-	host._set_tool("Camera" if value=="Camera" else "Grab")
-	host.free_move=value=="Camera";host.follow=false;host.touch_stick=Vector2.ZERO
-	if host.move_touch>=0:host.control_touches.erase(host.move_touch);host.move_touch=-1
-	if host.animator_mouse_stick:host.animator_mouse_stick=false;host.mouse_down=false
-	if host.mobile_hud!=null:host.mobile_hud.release_move()
+	if value=="Camera":
+		freecam_enabled=not freecam_enabled;host.free_move=freecam_enabled;host.follow=false
+		if freecam_enabled:preview_camera=false
+		else:
+			host.touch_stick=Vector2.ZERO
+			if host.move_touch>=0:host.control_touches.erase(host.move_touch);host.move_touch=-1
+			if host.animator_mouse_stick:host.animator_mouse_stick=false;host.mouse_down=false
+			if host.mobile_hud!=null:host.mobile_hud.release_move()
+	else:
+		tool_name=value;pose_mode=0
+		# The camera toggle is independent of tool ownership. Never reset its joystick here.
+		host._set_tool("Grab");host.free_move=freecam_enabled;host.follow=false
 	host._update_layout()
 	if workspace!=null:workspace.refresh_tools()
 func new_project()->void:
 	project_title="Untitled animation";project_path="user://animations/"+str(Time.get_unix_time_from_system()).replace(".","_")+".dat"
-	undo_stack.clear();redo_stack.clear();tracks.clear();initial.clear();bindings.clear();cache.clear();next_id=1;dirty=true
+	undo_stack.clear();redo_stack.clear();tracks.clear();initial.clear();bindings.clear();cache.clear();removed_static.clear();clear_key_selection();next_id=1;dirty=true
 	for id in host.agents:host.agents[id].erase("animator_id")
 	for prop in host.props:
 		if is_instance_valid(prop) and prop.has_meta("animator_id"):prop.remove_meta("animator_id")
@@ -364,6 +376,7 @@ func _freeze_actor(id:int)->void:
 	if host.sandbox!=null and host.sandbox.brain.actions.has(id):host.sandbox.brain.finish(id)
 	host.recovery.frozen.erase(id);host.recovery.shot_reactions.erase(id)
 	host.runtime.walk(id,0.0,0.0,host.yaw);host.runtime.task(id,"stop");host._clear_native_follow(id)
+	_reset_model_idle(id)
 	host.runtime.animated(id,1)
 	host.runtime.native_hazard(id,0,0);host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
 func enter()->void:
@@ -371,7 +384,7 @@ func enter()->void:
 	if not entered:
 		if project_path==SAVE_PATH:new_project()
 		prior_running=host.running;prior_follow=host.follow;prior_free_move=host.free_move
-	entered=true;playing=false;host.running=false;host.taxi_drive=false;host.free_move=false;host.follow=false;tool_name="Pose"
+	entered=true;playing=false;host.running=false;host.taxi_drive=false;host.free_move=false;host.follow=false;tool_name="Pose";freecam_enabled=false;clear_key_selection();export_result="";export_error="";export_gallery_uri=""
 	if workspace!=null:workspace.refresh_tools()
 	bindings.clear();live.clear();frozen_before.clear();frozen_actor_before.clear()
 	scene_lighting.enter();_register_all();_refresh_tracks();layout();_note("Pose editing • add keys at the playhead")
@@ -389,7 +402,7 @@ func leave()->void:
 				host.runtime.animated(id,0);host.runtime.reaction_flags(id,host._effective_reaction_flags())
 				if not host.runtime.is_dead(id):host.runtime.task(id,"balance" if not host.runtime.is_fallen(id) else "relax")
 		elif b["type"]=="prop" and is_instance_valid(b["node"]):b["node"].freeze=bool(b["node"].get_meta("map_geometry",false)) or bool(frozen_before.get(k,false))
-	entered=false;dragging=false;preview_camera=false;panel.hide();scene_lighting.leave();
+	entered=false;dragging=false;preview_camera=false;freecam_enabled=false;panel.hide();scene_lighting.leave();
 	if workspace!=null:workspace.hide_all()
 	if overlay!=null:overlay.clear()
 	host.running=prior_running;host.follow=prior_follow;host.free_move=prior_free_move
@@ -404,7 +417,7 @@ func before_map_change()->void:
 	playing=false;dragging=false;live.clear();tracks.clear();bindings.clear();cache.clear();initial.clear();frozen_before.clear();undo_stack.clear();redo_stack.clear()
 	for n in cameras.values():
 		if is_instance_valid(n):n.queue_free()
-	cameras.clear();scene_lighting.clear();camera_key="";target_key="";playhead=0.0;save_pending=false;next_id=1
+	cameras.clear();scene_lighting.clear();camera_key="";target_key="";playhead=0.0;save_pending=false;next_id=1;removed_static.clear();clear_key_selection()
 func _capture(k:String)->Variant:
 	if not bindings.has(k):return null
 	var b:Dictionary=bindings[k]
@@ -423,7 +436,7 @@ func _refresh_tracks()->void:
 func _select_track(index:int)->void:
 	if index<0 or index>=track_picker.item_count:return
 	var new_key:String=str(track_picker.get_item_metadata(index))
-	if new_key!=target_key:part=0
+	if new_key!=target_key:part=0;clear_key_selection()
 	if cameras.has(new_key):camera_key=new_key
 	target_key=new_key;part_picker.clear()
 	var b:Dictionary=bindings[target_key]
@@ -447,6 +460,30 @@ func _refresh_keys()->void:
 	if tracks.has(target_key):
 		for k in tracks[target_key]["keys"]:
 			key_view.add_item("%05.2fs   %s"%[float(k["t"]),("muscle · "+MUSCLE_NAMES[_muscle_policy(k)] if k["kind"]=="muscle" else str(k["kind"]))+(" → %.2fs / %s"%[_range_end(target_key,k),range_label(k)] if _is_range(k) else (" / %d parts"%k.get("parts",range(21)).size() if tracks[target_key]["type"]=="actor" else ""))]);key_view.set_item_metadata(key_view.item_count-1,float(k["t"]))
+	var i:int=selected_key_index()
+	if i>=0 and selected_key_track==target_key:key_view.select(i)
+	_refresh_delete_buttons()
+func selected_key_index()->int:
+	if selected_key.is_empty() or not tracks.has(selected_key_track):return -1
+	var keys:Array=tracks[selected_key_track]["keys"]
+	for i in range(keys.size()):
+		if is_same(keys[i],selected_key):return i
+	return -1
+func _refresh_delete_buttons()->void:
+	var valid:bool=selected_key_index()>=0 and not recording
+	for b in delete_buttons:
+		if is_instance_valid(b):b.disabled=not valid
+func clear_key_selection()->void:
+	selected_key_track="";selected_key={}
+	if is_instance_valid(key_view):key_view.deselect_all()
+	_refresh_delete_buttons()
+	if is_instance_valid(lanes):lanes.queue_redraw()
+func select_timeline_key(k:String,i:int,scrub:bool=true)->void:
+	if recording or not tracks.has(k) or i<0 or i>=tracks[k]["keys"].size():return
+	if target_key!=k:target_key=k;_refresh_tracks()
+	selected_key_track=k;selected_key=tracks[k]["keys"][i]
+	if scrub:seek(float(selected_key["t"]))
+	_refresh_keys();_note("Selected %s at %.2fs • Delete key removes this item"%[range_label(selected_key) if _is_range(selected_key) else selected_key.kind,float(selected_key.t)])
 func _is_range(key:Dictionary)->bool:return str(key.get("kind","")) in ["physics","reaction"]
 func _is_pose(key:Dictionary)->bool:return str(key.get("kind","")) in ["pose","muscle"]
 func _insert(kind:String,task:String="",message:String="")->void:
@@ -488,6 +525,7 @@ func _insert(kind:String,task:String="",message:String="")->void:
 	for i in range(keys.size()-1,-1,-1):
 		if absf(float(keys[i]["t"])-playhead)<0.008 and str(keys[i]["kind"])==kind and kind!="reaction":keys.remove_at(i)
 	keys.append(row);keys.sort_custom(func(a,b):return float(a["t"])<float(b["t"]))
+	selected_key_track=target_key;selected_key=row
 	_changed(playhead);_note("%s key at %.2fs"%[MUSCLE_NAMES[muscle_mode]+" muscle" if kind=="muscle" else kind,playhead])
 func add_pose()->void:_insert("pose")
 func add_muscular()->void:
@@ -504,12 +542,12 @@ func add_reaction()->void:
 	_insert("reaction","",message_edit.text.strip_edges())
 func delete_key()->void:
 	if recording:return
-	if not tracks.has(target_key):return
-	var indices:PackedInt32Array=key_view.get_selected_items()
-	if indices.is_empty():return
-	remember()
-	var removed:Dictionary=tracks[target_key]["keys"][indices[0]]
-	tracks[target_key]["keys"].remove_at(indices[0]);_changed(0.0 if _is_range(removed) else float(removed["t"]))
+	var index:int=selected_key_index()
+	if index<0:_note("Select a key, frame or behavior in the timeline first");return
+	var k:String=selected_key_track;var removed:Dictionary=selected_key
+	stop();remember();tracks[k]["keys"].remove_at(index);clear_key_selection()
+	_changed(0.0 if _is_range(removed) else float(removed["t"]));seek(playhead)
+	_note("Deleted %s at %.2fs"%[range_label(removed) if _is_range(removed) else removed.kind,float(removed.t)])
 func _camera_node(k:String,t:Transform3D)->Node3D:
 	var node:=Node3D.new();node.name="Cinematic_"+k;host.add_child(node);node.global_transform=t
 	var m:=MeshInstance3D.new();var box:=BoxMesh.new();box.size=Vector3(0.18,0.14,0.23);m.mesh=box
@@ -584,10 +622,42 @@ func _report_behavior(k:String,uid:Variant,rc:int,action:String)->void:
 	var key:=k+":"+str(uid)+":"+action
 	if behavior_errors.has(key):return
 	behavior_errors[key]=str(host.runtime.last_error());_note(action+" rejected: "+str(host.runtime.last_error()));print("ANIMATOR BEHAVIOR REJECTED ",key," ",behavior_errors[key])
+# Keep the same fitted standing targets as Playroom, without running its AI.
+# Native balance/reaction controllers retain authority; authored timeline keys win.
+func _reset_model_idle(id:int,clear_native:bool=true)->void:
+	if not host.agents.has(id):return
+	var a:Dictionary=host.agents[id]
+	if a.get("native_endorphin",false) and a.has("player_idle_state"):
+		var state:Dictionary=a.player_idle_state
+		if clear_native and state.get("owned",false):host.rig_idle_driver.stop_layer(host.runtime,id,state)
+		for field in ["settle","age","weight","cooldown"]:state[field]=0.0
+		state.owned=false
+	if a.has("als_skin"):
+		if clear_native and a.als_skin.idle_owned:host.runtime.stable_pose(id,PackedFloat32Array(),0.0,0.0,0.0)
+		a.als_skin.idle_owned=false
+func _model_idle_tick(k:String,t:float,range_key:Dictionary)->void:
+	if bindings[k].type!="actor":return
+	var id:int=bindings[k].id;var a:Dictionary=host.agents[id]
+	if not a.get("native_endorphin",false) and not a.has("als_skin"):return
+	var task:String=active_task.get(k,"")
+	var busy:bool=task not in ["full euphoria","balance",""] or not reaction_live.get(k,{}).is_empty() or muscle_owned.has(k) or host.runtime.is_dead(id) or (host.fire_system!=null and host.fire_system.active(id))
+	for row in tracks[k].keys:
+		if _is_pose(row) and float(row.t)>=float(range_key.t)-.00001 and float(row.t)<=t+.00001:busy=true;break
+	if busy:
+		# The native short timeout handles transfer to a new behavior or muscle owner.
+		_reset_model_idle(id,false);return
+	var f:PackedFloat32Array=host.runtime.part_frames(id)
+	var eligible:bool=host.rig_idle_driver.finite_packet(f) and host.runtime.is_balancing(id) and not host.runtime.is_fallen(id) and not host.recovery.has_cuts(id) and host.runtime.velocity(id).length()<.46
+	if eligible:eligible=(host.recovery._p(f,12)-host.recovery._p(f,0)).normalized().z>.82 and host.recovery.feet_supported(id,f)
+	if a.get("native_endorphin",false):
+		host.rig_idle_driver.tick(host.runtime,id,a.rig,a.player_idle_state,f,eligible,not eligible,1.0/FRAME_RATE)
+	elif a.has("als_skin"):
+		host.als_mannequin.idle_tick(id,eligible,not eligible,t+float(id)*.73,f)
 func _set_physics_task(k:String,task:String)->void:
 	if bindings[k].type!="actor":return
 	var id:int=bindings[k].id
 	if host.runtime.is_dead(id):return
+	_reset_model_idle(id)
 	if task=="full euphoria" or task.is_empty():
 		host.runtime.reaction_flags(id,511)
 		host.runtime.network_enable(id,1);host.runtime.network_lock(id,0);host.runtime.native_hazard(id,1,1)
@@ -600,6 +670,7 @@ func _set_physics_task(k:String,task:String)->void:
 	active_task[k]=task
 func _dispatch_reaction(k:String,row:Dictionary)->void:
 	var id:int=bindings[k].id;var ev:Dictionary=row.get("event",{});var rc:int=0
+	_reset_model_idle(id)
 	var typ:String=ev.get("type","");var msg:String=row.get("message","")
 	if typ=="shot":
 		var at:Vector3=ev.point
@@ -731,6 +802,7 @@ func _apply(k:String,value:Variant,prev:Variant=null,dt:float=0.0)->void:
 		if not value is PackedFloat32Array or value.size()!=147:return
 		var id:int=b["id"]
 		if not host.agents.has(id):return
+		_reset_model_idle(id)
 		host.runtime.animated(id,1)
 		host.runtime.native_hazard(id,0,0);host.runtime.network_enable(id,0)
 		host.recovery._apply(id,value,prev if prev is PackedFloat32Array else PackedFloat32Array(),dt)
@@ -885,6 +957,7 @@ func tick(dt:float)->void:
 				if not range_key.is_empty():
 					_hybrid(k,playhead,range_key)
 					_hybrid(k,playhead,range_key,true)
+					_model_idle_tick(k,playhead,range_key)
 			host._sync_boxes();host.runtime.step()
 			for k in live:
 				var range_key:Dictionary=_active_range(k,playhead)
@@ -901,7 +974,7 @@ func tick(dt:float)->void:
 	_update_overlay()
 func camera_tick()->void:
 	if not entered:return
-	var cinema:bool=recording or (tool_name!="Camera" and (preview_camera or (playing and use_cinematic)))
+	var cinema:bool=recording or (not freecam_enabled and (preview_camera or (playing and use_cinematic)))
 	for k in cameras:
 		cameras[k].visible=not cinema
 	scene_lighting.update_markers(not cinema)
@@ -968,7 +1041,19 @@ func pick(from:Vector3,dir:Vector3)->bool:
 	if not hit.is_empty() and from.distance_to(hit["position"])<best:
 		for k in bindings:
 			if bindings[k].get("node")==hit["collider"]:picked=k;point=hit["position"];best=from.distance_to(point);break
+	if tool_name=="Remove":
+		if not hit.is_empty() and from.distance_to(hit.position)<best and not hit.collider in host.props:
+			if hit.collider.has_meta("sdk_animal"):
+				host._sdk_remove_animal(int(hit.collider.get_meta("sdk_animal")));_note("Animal removed");return true
+			if hit.collider.has_meta("monster_spider"):
+				host.monsters.remove(int(hit.collider.get_meta("monster_spider")));_note("Monster removed");return true
+			if hit.collider is StaticBody3D:
+				remove_static(hit.collider);return true
+		if not picked.is_empty():remove_track(picked)
+		else:pointer_empty=true
+		return true
 	if picked.is_empty():pointer_empty=true;return true
+	if target_key!=picked:clear_key_selection()
 	target_key=picked;_refresh_tracks();part=picked_part;part_picker.select(clampi(part,0,part_picker.item_count-1))
 	_update_overlay()
 	if cameras.has(picked):camera_key=picked
@@ -981,6 +1066,43 @@ func pick(from:Vector3,dir:Vector3)->bool:
 	if host.tool=="Grab":
 		remember();dragging=true;drag_start=_capture(picked);drag_point=point;drag_origin=point;host.drag_depth=best
 	return true
+func remove_track(k:String)->void:
+	if recording or playing or not bindings.has(k):return
+	var b:Dictionary=bindings[k];var label:String=str(tracks[k].name)
+	_release_muscle(k);clear_key_selection();stop()
+	if b.type=="actor":host.selected=int(b.id);host._remove_homer()
+	elif b.type=="prop":
+		if host.map_maker!=null:host.map_maker.select(b.node);host.map_maker.delete_selected()
+		else:host.props.erase(b.node);b.node.queue_free();host._sync_boxes()
+	elif b.type=="camera":
+		b.node.hide();b.node.queue_free();cameras.erase(k)
+		if camera_key==k:camera_key=str(cameras.keys()[0]) if not cameras.is_empty() else "";preview_camera=false
+	elif b.type=="light":b.node.hide();b.node.queue_free();lights.erase(k)
+	_register_all();undo_stack.clear();redo_stack.clear();_refresh_tracks();_changed();_note("Removed "+label)
+func remove_static(node:Node3D)->void:
+	if not is_instance_valid(node) or node==host.floor_visual.get_parent() or node.has_meta("skate_floor_extension"):
+		_note("Baseplate is protected");return
+	var index:int=host.scene_nodes.find(node)
+	if index<0:_note("This surface is not editable scene geometry");return
+	# Built-in native mesh is immutable while actors exist. Persist the removal and rebuild
+	# the project (including native colliders) before restoring actors, props and keys.
+	var original_id:int=int(node.get_meta("animator_static_id",index))
+	if removed_static.has(original_id):return
+	removed_static.append(original_id);dirty=true;var t:float=playhead;var camera_on:bool=freecam_enabled
+	save();if_save_failed_remove_static(original_id,t,camera_on)
+func if_save_failed_remove_static(original_id:int,t:float,camera_on:bool)->void:
+	if dirty:removed_static.erase(original_id);_note("Could not save scene removal");return
+	load_saved();seek(t);freecam_enabled=camera_on;host.free_move=camera_on;host._update_layout();workspace.refresh_tools();_note("Map geometry removed • native collision rebuilt")
+func apply_static_removals()->void:
+	for i in range(host.scene_nodes.size()):
+		var n:Node3D=host.scene_nodes[i];n.set_meta("animator_static_id",i)
+	for i in range(host.scene_nodes.size()-1,-1,-1):
+		var n:Node3D=host.scene_nodes[i]
+		if not removed_static.has(i) or n==host.floor_visual.get_parent() or n.has_meta("skate_floor_extension"):continue
+		for j in range(host.static_boxes.size()-1,-1,-1):
+			if host.static_boxes[j].node==n:host.static_boxes.remove_at(j)
+		host.scene_nodes.remove_at(i);n.hide();n.collision_layer=0;n.collision_mask=0;n.queue_free()
+	if not removed_static.is_empty():host._sync_static_mesh();host._sync_boxes()
 func drag_to(p:Vector3)->void:
 	if not dragging or not bindings.has(target_key):return
 	if workspace!=null and workspace.drag_gizmo(p):return
@@ -1030,7 +1152,7 @@ func save()->void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://animations"))
 	var file:=FileAccess.open(project_path+".tmp",FileAccess.WRITE)
 	if file==null:_note("Could not write animation file");return
-	file.store_var({"version":3,"sky":scene_lighting.sky_settings,"title":project_title,"editor_camera":host.cam.global_transform,"camera_target":host.target,"camera_yaw":host.yaw,"camera_pitch":host.pitch,"camera_distance":host.distance,"frame_mode":frame_mode,"edit_fps":edit_fps,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
+	file.store_var({"version":3,"removed_static":removed_static,"sky":scene_lighting.sky_settings,"title":project_title,"editor_camera":host.cam.global_transform,"camera_target":host.target,"camera_yaw":host.yaw,"camera_pitch":host.pitch,"camera_distance":host.distance,"frame_mode":frame_mode,"edit_fps":edit_fps,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(project_path+".tmp"),ProjectSettings.globalize_path(project_path))!=OK:_note("Animation save could not be finalized");return
 	save_pending=false;dirty=false;_note("Saved "+project_title)
 	if workspace!=null:workspace.capture_thumbnail()
@@ -1054,6 +1176,8 @@ func load_saved(stage_override:String="")->void:
 	if stage_override.begins_with("Custom: ") and is_instance_valid(host.frontend) and host.frontend.editor.ensure_maker():
 		if not host.map_maker._read("user://maps/"+stage_override.trim_prefix("Custom: ")+".dmap.json",false):host._set_stage(str(data.get("map","Room")))
 	else:host._set_stage(stage_override if not stage_override.is_empty() else str(data.get("map","Room")))
+	removed_static=data.get("removed_static",[]).duplicate() if stage_override.is_empty() else []
+	apply_static_removals();clear_key_selection()
 	next_id=int(data.get("next_id",1));tracks=data["tracks"].duplicate(true);edited_parts.clear()
 	physics_serial=0
 	for track in tracks.values():
@@ -1100,15 +1224,17 @@ func start_export()->void:
 	var serial:int=1
 	while FileAccess.file_exists(record_path):
 		record_path="user://videos/"+clean+"_%d.mp4"%serial;serial+=1
-	var writer_script:Script=load("res://scripts/mp4_writer.gd")
+	var writer_script:Script=load("res://scripts/compatible_video_writer.gd")
 	if writer_script==null or not writer_script.can_instantiate():_note("MP4 writer could not load");return
 	video=writer_script.new()
 	record_fps=video_fps.get_selected_id();record_count=ceili(length*record_fps-0.000001);record_frame=0
-	if not video.begin(record_path,host.render_view.size,record_fps):_note("Could not start video file");return
+	export_result="";export_error="";export_gallery_uri=""
+	if not video.begin(record_path,host.render_view.size,record_fps):
+		export_result="failed";export_error=video.error;video.abort();_note(export_error);video=null;return
 	if playing:stop()
 	toggle_play()
 	record_camera=host.cam.global_transform
-	recording=true;_update_overlay();record_due=true;record_old_cap=Engine.max_fps;record_old_steps=Engine.max_physics_steps_per_frame
+	recording=true;export_result="rendering";_refresh_delete_buttons();_update_overlay();record_due=true;record_old_cap=Engine.max_fps;record_old_steps=Engine.max_physics_steps_per_frame
 	# Never catch up multiple physics steps between two rendered export frames.
 	Engine.max_fps=60;Engine.max_physics_steps_per_frame=1
 	if host.map_maker!=null:host.map_maker._outline_tick()
@@ -1130,12 +1256,14 @@ func _finish_export(ok:bool)->void:
 	if RenderingServer.frame_post_draw.is_connected(_capture_video_frame):RenderingServer.frame_post_draw.disconnect(_capture_video_frame)
 	var success:bool=video.finish() if ok else false
 	if not ok:video.abort()
-	video=null;stop()
+	export_error=video.error;export_result="saved" if success else ("failed" if ok or not export_error.is_empty() else "canceled")
+	video=null;stop();_refresh_delete_buttons()
 	host._resize_render()
 	if success:_note("MP4 saved: "+ProjectSettings.globalize_path(record_path))
-	else:_note("Video export canceled or failed")
+	else:_note(export_error if not export_error.is_empty() else "Video export canceled")
 
 func copy_video_dialog()->void:
+	if OS.get_name()=="Android":publish_video(false);return
 	if recording or record_path.is_empty() or not FileAccess.file_exists(record_path):_note("Export an MP4 first");return
 	var dialog:=FileDialog.new();dialog.access=FileDialog.ACCESS_FILESYSTEM;dialog.file_mode=FileDialog.FILE_MODE_SAVE_FILE;dialog.filters=PackedStringArray(["*.mp4 ; MP4 video"]);dialog.current_file=record_path.get_file();dialog.title="Copy exported video"
 	host.ui_root.add_child(dialog)
@@ -1146,6 +1274,17 @@ func copy_video_dialog()->void:
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free);dialog.popup_centered_ratio(0.85)
 
+func publish_video(share:bool=false)->void:
+	if recording or export_result!="saved" or not FileAccess.file_exists(record_path):return
+	if OS.get_name()!="Android":
+		if share:OS.shell_open(ProjectSettings.globalize_path(record_path))
+		else:copy_video_dialog()
+		return
+	var publisher=load("res://scripts/android_video_writer.gd").new()
+	if export_gallery_uri.is_empty():export_gallery_uri=publisher.publish(record_path)
+	if export_gallery_uri.is_empty():_note(publisher.error);export_error=publisher.error;return
+	if share:publisher.share(export_gallery_uri)
+	_note("Video saved to Movies/Delirium")
 # Motion-only export: native part transforms converted to Godot/Blender Y-up BVH.
 func _bvh_joint(rig:Array,indices:Array[int],i:int,depth:int)->String:
 	indices.append(i)

@@ -362,7 +362,10 @@ func _aim_spawn_point(item:Dictionary,origin:Vector3,direction:Vector3)->Vector3
 	return at
 func _spawn_item(item:Dictionary,at:Vector3,orientation:Basis=Basis.IDENTITY)->void:
 	var before:int=host.props.size()
+	var old_model:String=host.selected_model
+	if item.has("model"):host.select_character_model(str(item.model))
 	match item["kind"]:
+		"geometry":host.map_maker.spawn_geometry(str(item.name),at)
 		"actor":
 			var id:int=host.sandbox.spawn(item["role"],at,item["body"],item["team"],item["custom"])
 			if id>=0 and not orientation.is_equal_approx(Basis.IDENTITY):
@@ -384,11 +387,15 @@ func _spawn_item(item:Dictionary,at:Vector3,orientation:Basis=Basis.IDENTITY)->v
 		"prop":host._spawn_prop(item["name"],at)
 		"fire":
 			if host.fire_system!=null:host.fire_system.add(at)
+	if item.has("model"):host.select_character_model(old_model)
 	if host.props.size()>before and not orientation.is_equal_approx(Basis.IDENTITY):
 		var p:RigidBody3D=host.props.back();var half:Vector3=p.get_meta("half",Vector3.ONE*0.5)
 		var support:float=absf(orientation.x.y)*half.x+absf(orientation.y.y)*half.y+absf(orientation.z.y)*half.z
 		p.global_basis=orientation;p.global_position=at+Vector3.UP*(support+0.02)
 func _pick(pos:Vector2)->Dictionary:
+	if host.session_mode==3 and host.animator!=null and host.animator.workspace!=null:
+		var item:Dictionary=host.animator.workspace.pick_spawn_item(pos)
+		if not item.is_empty():return item
 	if panel==null or not panel.is_visible_in_tree():return {}
 	for item in items:
 		var b:Button=item["button"]
@@ -402,6 +409,9 @@ func _pick(pos:Vector2)->Dictionary:
 	return {}
 func input(event:InputEvent)->bool:
 	if expanded or host.runtime==null or dropped:return false
+	if host.session_mode==3 and host.animator!=null and (host.animator.playing or host.animator.recording):
+		if finger!=-2:cancel()
+		return false
 	if event is InputEventScreenTouch:
 		if event.pressed and finger==-2:
 			var item:=_pick(event.position)
@@ -440,6 +450,13 @@ func _start(item:Dictionary,pos:Vector2,id:int)->void:
 			part.quaternion=host.ZUP*Quaternion(r[0],r[1],r[2],r[3])
 	else:
 		var size:Vector3=host._catalog_prop_size(str(item.get("name",""))) if item["kind"]=="prop" else (Vector3(host.fire_system.radius*2.0,0.45,host.fire_system.radius*2.0) if item["kind"]=="fire" and host.fire_system!=null else Vector3(0.12,0.12,0.46))
+		if item.kind=="geometry":
+			size=preload("res://scripts/construction_catalog.gd").dimensions(str(item.name))
+			match str(item.name):
+				"Ramp":size=Vector3(3,.35,4)
+				"Platform":size=Vector3(4,.35,4)
+				"Spike":size=Vector3(.6,1,.6)
+				"Range target":size=Vector3(.7,1.2,.15)
 		var shape:Mesh
 		if str(item.get("name","")) in ["Ball","Small ball","Large ball","Wrecking ball"]:
 			var sphere:=SphereMesh.new();sphere.radius=size.x*0.5;sphere.height=size.y;shape=sphere
@@ -470,7 +487,9 @@ func tick()->void:
 		var item:Dictionary=choice.duplicate(true);var at:=point;var spawn:=valid
 		var orientation:Basis=preview.global_basis if is_instance_valid(preview) else Basis.IDENTITY
 		cancel()
-		if spawn:_spawn_item(item,at,orientation)
+		if spawn:
+			_spawn_item(item,at,orientation)
+			if host.session_mode==3 and host.animator!=null:host.animator.workspace.spawn_completed()
 func cancel()->void:
 	finger=-2;dropped=false;choice={};valid=false;pending_clicks.clear()
 	if is_instance_valid(preview):preview.queue_free()

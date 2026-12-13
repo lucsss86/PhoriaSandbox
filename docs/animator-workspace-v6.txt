@@ -1,0 +1,6 @@
+Animator Workspace V6 — delta against V5 (main d49d4c4 / Arm32Android-phoria e5c305d).
+Extract into the V5 project root, replacing matching files. No native binaries or Android build presets changed.
+Includes selection-based timeline deletion, Remove tool (baseplate protected), independent Freecam, categorized bottom Spawnmenu with original drag-drop, export status panel, H.264 export and model-specific idle tuning during Animator Full Euphoria.
+Endorphin uses existing GTA4-derived upright tuning; ALS uses existing authored idle tuning. The native controllers are only applied during supported, upright balanced idle and yield to timeline poses, muscle keys, reactions and falls. No rig or mesh replacement.
+Linux tests: V6 editor/export suite 21/21 (before idle integration); model-idle suite 6/6 (139 Endorphin and 147 ALS accepted ticks over 150 frames); behavior and muscle regression suites 0 failures after idle integration. Desktop export verified with ffprobe: H.264, yuv420p, 1280x720, 30 fps, 30 frames.
+PC export requires FFmpeg installed and on PATH or DELIRIUM_FFMPEG set. Android uses platform MediaCodec/MediaMuxer; physical Android export, gallery sharing and device encoder compatibility remain unverified. Existing Godot shutdown resource warnings persist. No GitHub push performed.

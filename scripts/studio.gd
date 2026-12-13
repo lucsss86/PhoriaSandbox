@@ -1843,7 +1843,7 @@ func _desktop_owned_input(event:InputEvent)->bool:
 		if animator_mouse_stick:
 			touch_stick=mobile_hud.movement(event.position);return true
 		if mouse_down:pointer=event.position
-		if session_mode==3 and animator!=null and mouse_down and not queued_pointer and not _holding() and (animator.pointer_empty or animator.tool_name=="Camera" or animator.playing):
+		if session_mode==3 and animator!=null and mouse_down and not queued_pointer and not _holding() and (animator.pointer_empty or animator.playing):
 			_orbit_touch(event.relative);return true
 		if orbit_mouse:_orbit_touch(event.relative)
 		elif mouse_down:_refresh_grab_target()
@@ -2644,7 +2644,7 @@ func _update_layout() -> void:
 	render_image.offset_bottom=0 if drawn_ui!=null else -bottom_h
 	bottom_panel.offset_top=-bottom_h
 	if mobile_hud!=null:
-		var anim_cam:bool=session_mode==3 and animator!=null and animator.entered and animator.tool_name=="Camera"
+		var anim_cam:bool=session_mode==3 and animator!=null and animator.entered and animator.freecam_enabled
 		mobile_hud.joystick_only=session_mode==3
 		mobile_hud.offset_left=72 if anim_cam else left_w
 		mobile_hud.offset_top=top_h

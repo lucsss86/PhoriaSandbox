@@ -20,13 +20,26 @@ var sky_bottom:ColorPickerButton
 var light_selection:=""
 var sky_open:=false
 var preview_button:Button
+var export_panel:PanelContainer
+var export_title:Label
+var export_detail:Label
+var export_progress:ProgressBar
+var export_cancel:Button
+var export_save:Button
+var export_share:Button
+var export_close:Button
 var rail:PanelContainer
 var tools:VBoxContainer
 var toggle:Button
 var spawn:PanelContainer
 var shelf:PanelContainer
 var shelf_items:HBoxContainer
-var spawn_category:OptionButton
+var spawn_category:String="Homers"
+var spawn_tabs:Dictionary={}
+var npc_tabs:Dictionary={}
+var shelf_npc:HBoxContainer
+var shelf_settings:HBoxContainer
+var shelf_drag_items:Array=[]
 var shelf_open:=false
 var title_edit:LineEdit
 var scene:OptionButton
@@ -88,7 +101,7 @@ func setup(anim,root:Control)->void:
 	title_edit=LineEdit.new();title_edit.text=a.project_title;title_edit.custom_minimum_size.x=190;h.add_child(title_edit);title_edit.text_changed.connect(func(v:String):a.project_title=v;a.dirty=true)
 	button(h,"Sky",toggle_sky);button(h,"▣ Save",a.save);button(h,"MP4",a.start_export);button(h,"Animation",a.export_bvh)
 	rail=panel();rail.add_theme_stylebox_override("panel",StyleBoxEmpty.new());var v:=VBoxContainer.new();v.add_theme_constant_override("separation",8);rail.add_child(v);tools=VBoxContainer.new();tools.add_theme_constant_override("separation",8);v.add_child(tools)
-	for spec in [["Pose","res://assets/ui/polished/exact_Grab.png"],["Puppeteer","res://assets/ui/editor/tool_puppet.svg"],["Move","res://assets/ui/editor/tool_move.svg"],["Rotate","res://assets/ui/editor/tool_rotate.svg"],["Behavior","res://assets/ui/editor/tool_euphoria.png"],["Dismember","res://assets/ui/editor/tool_knife.svg"],["Camera","res://assets/ui/editor/tool_freecam.svg"],["Lamp","res://assets/ui/editor/tool_lamp.svg"]]:
+	for spec in [["Pose","res://assets/ui/polished/exact_Grab.png"],["Puppeteer","res://assets/ui/editor/tool_puppet.svg"],["Move","res://assets/ui/editor/tool_move.svg"],["Rotate","res://assets/ui/editor/tool_rotate.svg"],["Behavior","res://assets/ui/editor/tool_euphoria.png"],["Dismember","res://assets/ui/editor/tool_knife.svg"],["Camera","res://assets/ui/editor/tool_freecam.svg"],["Lamp","res://assets/ui/editor/tool_lamp.svg"],["Remove","res://assets/ui/editor/tool_delete.svg"]]:
 		var slot:=Control.new();slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;slot.custom_minimum_size=Vector2(55,48);tools.add_child(slot);tool_slots[spec[0]]=slot
 		var b:=button(slot,"",a.choose_tool.bind(spec[0]));b.tooltip_text=spec[0];b.custom_minimum_size=Vector2.ZERO;b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);b.toggle_mode=true;buttons[spec[0]]=b
 		UI.tool_style(b);GlassUI.tool_button(b,"Grab" if spec[0]=="Pose" else spec[0]);b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -99,12 +112,15 @@ func setup(anim,root:Control)->void:
 	spawn=panel();var row:=HBoxContainer.new();spawn.add_child(row)
 	button(row,"Spawnmenu ▲",toggle_shelf);preview_button=button(row,"Shot preview",toggle_camera_preview);preview_button.toggle_mode=true;button(row,"Properties",func():
 		if host.drawer.visible and host.drawer_tabs.current_tab==host.tab_index.get("Animator",-1):host.dock_visible=false;host._update_layout()
-		else:host._open_named("Animator"));button(row,"Physics Here",func():a._insert("physics","full euphoria"));button(row,"Delete key",a.delete_key)
+		else:host._open_named("Animator"));button(row,"Physics Here",func():a._insert("physics","full euphoria"));a.delete_buttons.append(button(row,"Delete key",a.delete_key))
 	shelf=panel();var sv:=VBoxContainer.new();shelf.add_child(sv);var catrow:=HBoxContainer.new();sv.add_child(catrow)
-	spawn_category=OptionButton.new();catrow.add_child(spawn_category)
-	for cat in ["Geometry","Homers","Models","Objects","Guns","Fighters","AI","NPCs","Animals","Monsters","Teams"]:spawn_category.add_item(cat)
-	spawn_category.item_selected.connect(func(_i:int):refresh_shelf())
-	button(catrow,"Full catalog",func():host._open_named("Spawn"));button(catrow,"Close ×",toggle_shelf)
+	for cat in ["NPCs","Models","Fighters","Guns","Objects","Teams","Geometry"]:
+		var tab:=button(catrow,cat,select_spawn_category.bind("Homers" if cat=="NPCs" else cat));tab.toggle_mode=true;tab.custom_minimum_size.y=26;spawn_tabs[cat]=tab
+	button(catrow,"×",toggle_shelf)
+	shelf_npc=HBoxContainer.new();sv.add_child(shelf_npc)
+	for key in host.catalog.NPC_TABS:
+		var tab:=button(shelf_npc,host.catalog.NPC_TABS[key],select_spawn_category.bind(key));tab.toggle_mode=true;tab.custom_minimum_size.y=24;npc_tabs[key]=tab
+	shelf_settings=HBoxContainer.new();sv.add_child(shelf_settings)
 	var scroll:=ScrollContainer.new();scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;sv.add_child(scroll);shelf_items=HBoxContainer.new();scroll.add_child(shelf_items);shelf.hide()
 	inspector=panel();var iv:=VBoxContainer.new();inspector.add_child(iv)
 	var l:=Label.new();l.text="EUPHORIA BEHAVIORS";iv.add_child(l)
@@ -127,7 +143,7 @@ func setup(anim,root:Control)->void:
 		ledge_button.visible=i==2;ledge_pending=false;ledge_selected=false;context_pending=false;context_selected=false;context_track=""
 		_select_behavior(i))
 	button(iv,"Add behavior",add_behavior)
-	build_lighting();refresh_tools();hide_all()
+	build_lighting();build_export_panel();refresh_tools();hide_all()
 func populate_native_behaviors()->void:
 	if loaded_behaviors or host.runtime==null:return
 	loaded_behaviors=true
@@ -196,25 +212,26 @@ func layout()->void:
 	populate_native_behaviors()
 	var w:float=size.x;var h:float=size.y
 	header.position=Vector2(8,8);header.size=Vector2(w-16,43)
-	var rail_h:float=clampf((h-206-62-28-8*9)/8.0,25,48)
+	var rail_h:float=clampf((h-206-62-28-8*tool_slots.size())/float(tool_slots.size()),21,48)
 	for slot in tool_slots.values():slot.custom_minimum_size=Vector2(55,rail_h)
 	rail.position=Vector2(10,62);rail.reset_size();rail.size=Vector2(55,0)
 	spawn.position=Vector2(maxf(80,w*.5-190),h-251);spawn.size=Vector2(0,36)
-	shelf.position=Vector2(82,h-375);shelf.size=Vector2(w-98,118);shelf.visible=shelf_open
+	shelf.reset_size();shelf.size=Vector2(w-98,shelf.size.y);shelf.position=Vector2(82,h-257-shelf.size.y);shelf.visible=shelf_open
 	inspector.size=Vector2(225,0);inspector.position=Vector2(w-inspector.size.x-8,62)
 	lamp_panel.size=Vector2(225,0);lamp_panel.position=Vector2(w-lamp_panel.size.x-8,62)
 	sky_panel.size=Vector2(225,0);sky_panel.position=Vector2(w-sky_panel.size.x-8,62)
+	export_panel.size=Vector2(244,0);export_panel.position=Vector2(w-export_panel.size.x-8,maxf(60,a.panel.position.y-export_panel.size.y-8))
 	for i in range(scene.item_count):
 		if scene.get_item_text(i)==host.stage:scene.select(i);break
 func refresh_tools()->void:
-	for k in buttons:buttons[k].set_pressed_no_signal(k==a.tool_name)
+	for k in buttons:buttons[k].set_pressed_no_signal(a.freecam_enabled if k=="Camera" else k==a.tool_name)
 	inspector.visible=a.tool_name=="Behavior"
 	if lamp_panel!=null:lamp_panel.visible=a.tool_name=="Lamp"
 	if sky_panel!=null:sky_panel.visible=sky_open
 	if a.tool_name in ["Lamp","Behavior"] and sky_open:sky_open=false;sky_panel.hide()
 func covers(p:Vector2)->bool:
 	if not visible:return false
-	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel]:
+	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel,export_panel]:
 		if n.is_visible_in_tree() and n.get_global_rect().has_point(p):return true
 	return false
 func pick_behavior(point:Vector3,dir:Vector3)->void:
@@ -266,7 +283,7 @@ func _process(_dt:float)->void:
 	if not visible:return
 	if a.tool_name=="Lamp" and light_selection!=a.target_key:refresh_lamp()
 	preview_button.set_pressed_no_signal(a.preview_camera)
-	queue_redraw()
+	update_export_panel();queue_redraw()
 func _draw()->void:
 	if not visible or a.playing or a.preview_camera or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
 	var b:Dictionary=a.bindings[a.target_key];var p:Vector3
@@ -304,15 +321,34 @@ func capture_thumbnail()->void:
 
 func toggle_shelf()->void:
 	shelf_open=not shelf_open;shelf.visible=shelf_open
-	if shelf_open:refresh_shelf()
+	if shelf_open:refresh_shelf();layout.call_deferred()
+	else:host.catalog.cancel()
+func select_spawn_category(category:String)->void:
+	spawn_category=category;refresh_shelf();layout.call_deferred()
 func refresh_shelf()->void:
+	host.catalog.cancel();shelf_drag_items.clear()
 	for c in shelf_items.get_children():shelf_items.remove_child(c);c.queue_free()
-	var category:String=spawn_category.get_item_text(spawn_category.selected)
+	for c in shelf_settings.get_children():shelf_settings.remove_child(c);c.queue_free()
+	var category:String=spawn_category
+	var npc:bool=host.catalog.NPC_TABS.has(category);shelf_npc.visible=npc
+	for key in spawn_tabs:spawn_tabs[key].set_pressed_no_signal(key==("NPCs" if npc else category))
+	for key in npc_tabs:npc_tabs[key].set_pressed_no_signal(key==category)
+	shelf_settings.visible=category in ["AI","NPCs","Fighters","Teams"]
+	if category in ["AI","NPCs"]:
+		var body_picker:=OptionButton.new();shelf_settings.add_child(body_picker)
+		for body_name in host.catalog.BODIES:body_picker.add_item(body_name)
+		body_picker.select(host.catalog.BODIES.find(host.catalog.body));body_picker.item_selected.connect(func(i:int):host.catalog.body=host.catalog.BODIES[i];refresh_shelf())
+	if category in ["Fighters","Teams"]:
+		if category=="Fighters" and host.catalog.team==0:host.catalog.team=1
+		var team_picker:=OptionButton.new();shelf_settings.add_child(team_picker)
+		for team_name in host.catalog.TEAMS:team_picker.add_item(team_name)
+		team_picker.select(host.catalog.team);team_picker.item_selected.connect(func(i:int):host.catalog.team=i;refresh_shelf())
+		if category=="Teams":button(shelf_settings,"Assign selected",host.catalog._assign);return
 	if category=="Geometry":
 		for kind in host.map_maker.SHAPES:
 			var icon_path:String="res://assets/ui/editor/"+str(kind).to_lower().replace(" ","_")+".svg"
 			if not ResourceLoader.exists(icon_path):icon_path="res://assets/ui/editor/box.svg"
-			var b:=button(shelf_items,kind,spawn_geometry.bind(kind),icon_path);shelf_card(b)
+			add_spawn_card(str(kind),{"kind":"geometry","name":kind},load(icon_path))
 		return
 	host.catalog._category(category)
 	if category=="Models":
@@ -321,29 +357,28 @@ func refresh_shelf()->void:
 			if host.creator_mods.entries[id].type=="character":names.append(id)
 		for name in names:
 			var path:String="res://assets/skins/preview_"+str(name).to_lower()+".png"
-			if not ResourceLoader.exists(path):path="res://assets/ui/editor/homer.svg"
-			var b:=button(shelf_items,name,spawn_model.bind(name),path);shelf_card(b)
+			var tex:Texture2D=load(path) if ResourceLoader.exists(path) else host.catalog._cached_model_preview(name)
+			if tex==null:tex=load("res://assets/ui/editor/homer.svg")
+			add_spawn_card(str(name),{"kind":"actor","role":"Homer","body":"Average","model":name},tex)
 		return
-	for item in host.catalog.items:
-		var b:=button(shelf_items,item.button.text,spawn_catalog_item.bind(item.data.duplicate(true)));b.icon=item.button.icon;b.expand_icon=true;shelf_card(b)
-	if host.catalog.items.is_empty():button(shelf_items,"Open full catalog",func():host._open_named("Spawn"))
-func shelf_card(b:Button)->void:
-	b.custom_minimum_size=Vector2(120,72);b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP;b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-func spawn_point()->Vector3:
-	return host.picked_floor if host.has_floor_point else Vector3(host.target.x+1.5,0,host.target.z)
-func spawn_geometry(kind:String)->void:
-	if a.recording or a.playing:return
-	host.map_maker.spawn_geometry(kind,spawn_point());a.undo_stack.clear();a.redo_stack.clear();a._register_all();a._refresh_tracks();a._changed()
-func spawn_catalog_item(data:Dictionary)->void:
-	if a.recording or a.playing:return
-	data["team"]=host.catalog.team;data["custom"]=host.catalog.custom.duplicate();host.catalog._spawn_item(data,spawn_point());a.undo_stack.clear();a.redo_stack.clear();a._register_all();a._refresh_tracks();a._changed()
-func spawn_model(model:String)->void:
-	if a.recording or a.playing:return
-	var old:String=host.selected_model;host.select_character_model(model);spawn_catalog_item({"kind":"actor","role":"Homer","body":"Average"});host.select_character_model(old)
+	for item in host.catalog.items:add_spawn_card(item.button.text,item.data.duplicate(true),item.button.icon)
+func add_spawn_card(label:String,data:Dictionary,tex:Texture2D)->void:
+	var b:=Button.new();shelf_items.add_child(b);b.text=label;b.icon=tex;b.expand_icon=true;b.focus_mode=Control.FOCUS_NONE
+	b.custom_minimum_size=Vector2(112,64);b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP;b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;b.tooltip_text="Drag into scene: "+label
+	shelf_drag_items.append({"button":b,"data":data})
+func pick_spawn_item(pos:Vector2)->Dictionary:
+	if not shelf.is_visible_in_tree() or a.playing or a.recording:return {}
+	for item in shelf_drag_items:
+		var b:Button=item.button
+		if is_instance_valid(b) and b.is_visible_in_tree() and b.get_global_rect().has_point(pos) and b.get_parent().get_parent().get_global_rect().has_point(pos):return item.data.duplicate(true)
+	return {}
+func spawn_completed()->void:
+	host.box_cache_count=-1;host._sync_boxes()
+	a.undo_stack.clear();a.redo_stack.clear();a._register_all();a._refresh_tracks();a._changed()
 
 func toggle_camera_preview()->void:
 	if not a.cameras.has(a.camera_key):preview_button.set_pressed_no_signal(false);a._note("Add a cinematic camera key first");return
-	if a.tool_name=="Camera":a.choose_tool("Pose")
+	if a.freecam_enabled:a._note("Turn off Freecam to preview the cinematic shot");return
 	a.preview_camera=not a.preview_camera;preview_button.set_pressed_no_signal(a.preview_camera)
 func field(parent:Control,title:String)->Label:
 	var l:=Label.new();l.text=title;parent.add_child(l);return l
@@ -388,3 +423,27 @@ func toggle_sky()->void:
 func apply_sky_colors()->void:
 	if a.recording:return
 	a.scene_lighting.set_sky({"top":sky_top.color,"horizon":sky_horizon.color,"bottom":sky_bottom.color});a.dirty=true;a.save_pending=true;a.save_delay=.5
+
+func build_export_panel()->void:
+	export_panel=panel();export_panel.z_index=5
+	var v:=VBoxContainer.new();export_panel.add_child(v)
+	export_title=Label.new();export_title.text="Rendering animation";v.add_child(export_title)
+	export_progress=ProgressBar.new();export_progress.max_value=100;export_progress.custom_minimum_size.y=18;v.add_child(export_progress)
+	export_detail=Label.new();export_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;export_detail.custom_minimum_size.x=225;export_detail.add_theme_font_size_override("font_size",11);v.add_child(export_detail)
+	var row:=HBoxContainer.new();v.add_child(row)
+	export_cancel=button(row,"Cancel",a.cancel_export)
+	export_save=button(row,"Save to device",a.publish_video.bind(false))
+	export_share=button(row,"Share" if OS.get_name()=="Android" else "Open",a.publish_video.bind(true))
+	export_close=button(row,"×",func():a.export_result="";export_panel.hide())
+	export_panel.hide()
+func update_export_panel()->void:
+	if export_panel==null:return
+	export_panel.visible=not a.export_result.is_empty()
+	if not export_panel.visible:return
+	var busy:bool=a.recording;var saved:bool=a.export_result=="saved"
+	export_title.text="Rendering animation" if busy else ("MP4 exported" if saved else ("Export canceled" if a.export_result=="canceled" else "Export failed"))
+	export_progress.value=100.0*a.record_frame/maxi(1,a.record_count)
+	export_progress.visible=busy or saved
+	export_detail.text=("Frame %d / %d · %d FPS"%[a.record_frame,a.record_count,a.record_fps]) if busy else (a.record_path.get_file()+(" · saved to Movies" if not a.export_gallery_uri.is_empty() else "") if saved else a.export_error)
+	export_cancel.visible=busy;export_save.visible=saved;export_share.visible=saved;export_close.visible=not busy
+	export_panel.reset_size();export_panel.position=Vector2(size.x-export_panel.size.x-8,maxf(60,a.panel.position.y-export_panel.size.y-8))

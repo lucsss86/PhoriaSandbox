@@ -128,7 +128,8 @@ func _id(b:RigidBody3D)->String:
 		b.set_meta("map_id",key)
 	return key
 func _refresh_selected()->void:
-	if not _valid():return
+	# Animator can select/remove geometry before the Map Editor property controls are built.
+	if not _valid() or position_edit.size()!=3 or rotation_edit.size()!=3 or size_edit.size()!=3 or not is_instance_valid(mass_edit):return
 	updating=true
 	var half:Vector3=selected.get_meta("half",Vector3.ONE*0.5)
 	for i in range(3):
