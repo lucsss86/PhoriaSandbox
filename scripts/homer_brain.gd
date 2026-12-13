@@ -31,6 +31,10 @@ var health_seen:Dictionary={}
 var cut_seen:Dictionary={}
 var dying:Dictionary={}
 var fatal_motion:Dictionary={}
+const FATAL_DROP=0
+const FATAL_STUMBLE=1
+const FATAL_CURL=2
+const FATAL_STIFF=3
 var gaze_until:Dictionary={}
 var focus:Dictionary={}
 var restrained:Dictionary={}
@@ -725,24 +729,90 @@ func blade_contact(target:int,part:int,hit:Vector3,impulse:Vector3,speed:float,d
 		host.recovery.melee_interrupt(target)
 		if host.runtime.shot(target,part,hit,direction,clampf(impulse.length()*0.55,10.0,28.0))<0:host.recovery.cancel_melee_interrupt(target)
 
-func fatal_hit(id:int,point:Vector3,head_lost:bool=false)->void:
-	if not host.agents.has(id):return
+# Preserve the native shot impulse and initial localized response, but keep
+# game health and native reaction health separate for a bounded fatal transition.
+func weapon_reaction(id:int,weapon:int,part:int,point:Vector3,dir:Vector3,hp:float,force_override:float=0.0,force_fatal:bool=false)->float:
+	if not force_fatal and (weapon<0 or hp>sandbox.weapon_damage(weapon)):
+		return host.runtime.reaction_shot(id,weapon,part,point,dir,hp,force_override) if force_override>0.0 else host.runtime.weapon_shot(id,weapon,part,point,dir,hp)
+	var damage:float=sandbox.weapon_damage(weapon)
+	var reaction_hp:float=clampf(maxf(hp,damage+80.0),1.0,200.0)
+	if damage>=reaction_hp or weapon<0:
+		var force:float=force_override if force_override>0.0 else sandbox.weapon_power(weapon)
+		if force<=0.0:return -1.0
+		if host.runtime.impulse(id,part,point,dir.normalized()*force)<0:return -1.0
+		return 0.0 if host.runtime.reaction_shot(id,-1,part,point,dir,100.0,force)>=0 else -1.0
+	var left:float=host.runtime.reaction_shot(id,weapon,part,point,dir,reaction_hp,force_override) if force_override>0.0 else host.runtime.weapon_shot(id,weapon,part,point,dir,reaction_hp)
+	if left<0.0:return left
+	return 0.0 if force_fatal else maxf(0.0,hp-maxf(0.0,reaction_hp-left))
+
+func _fatal_part(id:int,f:PackedFloat32Array,point:Vector3)->int:
+	var result:int=0;var best:float=INF
+	if f.size()!=147:return result
+	for k in range(21):
+		if host.runtime.is_severed(id,k):continue
+		var dist:float=_p(f,k).distance_squared_to(point)
+		if dist<best:best=dist;result=k
+	return result
+
+func fatal_hit(id:int,point:Vector3,head_lost:bool=false,hit_part:int=-1,direction:Vector3=Vector3.ZERO,variant_override:int=-1)->void:
+	if not host.agents.has(id) or death_finalized.has(id):return
 	host.agents[id]["health"]=0.0
 	if fatal_motion.has(id):
-		if head_lost:fatal_motion[id]["head_lost"]=true
+		if head_lost:
+			fatal_motion[id]["head_lost"]=true
+			finalize_death(id)
 		return
-	if host.runtime.is_dead(id):return
+	if host.runtime.is_dead(id):finalize_death(id);return
 	if actions.has(id):finish(id)
 	queued_combat.erase(id);_stop_learned(id);_release_manual(id)
-	emotions.release(id)
+	emotions.release(id);stop_player_aim(id)
 	if host.offboard_sandbox!=null:host.offboard_sandbox.interrupt(id)
+	if host.injuries!=null:host.injuries.before_hit(id)
+	if host.recovery.frozen.has(id):host.recovery.freeze(id,false)
 	host.recovery.interrupt_action(id);host.recovery.cancel(id);host._release_native_authority(id)
 	if host.awareness_controller!=null:host.awareness_controller.interrupt(id)
-	host.runtime.animated(id,0)
-	var variant:int=rng.randi_range(0,3)
-	var duration:float=rng.randf_range(0.65,1.85) if not head_lost else rng.randf_range(0.25,0.85)
-	fatal_motion[id]={"start":time,"end":time+duration,"variant":variant,"point":point,"head_lost":head_lost,"motor":false,"pose":host.runtime.part_frames(id)}
+	host.recovery.shot_reactions.erase(id);host.recovery.blunt_reactions.erase(id)
+	host.recovery.aim_states.erase(id);host.freefall_actors.erase(id)
+	host.runtime.animated(id,0);host.runtime.network_lock(id,1)
+	var f:PackedFloat32Array=host.runtime.part_frames(id)
+	if head_lost or f.size()!=147:finalize_death(id);return
+	var part:int=hit_part if hit_part>=0 and hit_part<21 else _fatal_part(id,f,point)
+	if host.runtime.is_severed(id,part):part=_fatal_part(id,f,point)
+	var supported:bool=host.recovery.feet_supported(id,f) and not host.runtime.is_fallen(id)
+	var variants:Array[int]=[FATAL_DROP,FATAL_STIFF,FATAL_STUMBLE,FATAL_CURL] if supported else [FATAL_DROP,FATAL_CURL,FATAL_STIFF]
+	# Head hits favor curling; the other variants still occur.
+	if part==12:variants.append(FATAL_CURL)
+	var variant:int=variant_override if variant_override>=FATAL_DROP and variant_override<=FATAL_STIFF else variants[rng.randi_range(0,variants.size()-1)]
+	if variant==FATAL_DROP:finalize_death(id);return
+	var duration:float=0.0;var release_at:float=0.0
+	match variant:
+		FATAL_STIFF:duration=rng.randf_range(0.75,1.15);release_at=duration*0.40
+		FATAL_CURL:duration=rng.randf_range(0.55,0.95);release_at=0.12
+		FATAL_STUMBLE:duration=rng.randf_range(0.95,1.55);release_at=duration*0.58
+	if not supported:release_at=0.12
+	var local:Vector3=host.recovery._q(f,part).inverse()*_native_vec(point-_p(f,part))
+	var side:float=1.0 if direction.dot((_p(f,18)-_p(f,14)).normalized())>=0.0 else -1.0
+	fatal_motion[id]={"age":0.0,"duration":duration,"release_at":release_at,"variant":variant,"point":point,"part":part,"local":local,"head_lost":false,"pose":f,"phase":"impact","side":side,"supported":supported}
 	dying.erase(id)
+
+func _fatal_usable(id:int,upper:int)->bool:
+	return not host.runtime.is_severed(id,upper) and not host.runtime.is_severed(id,upper+1) and not host.runtime.is_severed(id,upper+2)
+
+func _fatal_wound(id:int,d:Dictionary,f:PackedFloat32Array)->Vector3:
+	var part:int=int(d.part)
+	if host.runtime.is_severed(id,part):return _p(f,10)
+	var p:Vector3=host.recovery._q(f,part)*Vector3(d.local)
+	return _p(f,part)+Vector3(p.x,p.z,-p.y)
+
+func _fatal_fall(id:int,d:Dictionary)->void:
+	if d.phase=="fall":return
+	d.phase="fall"
+	host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
+	host.runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
+	host.runtime.task(id,"stop");host.runtime.message(id,"bodyBalance start=false");host.runtime.message(id,"stayUpright start=false")
+	host.runtime.walk(id,0.0,0.0,0.0)
+	# Gravity, the original impact, collisions and native joint limits own the fall.
+	host.runtime.task(id,"relax")
 
 func finalize_death(id:int)->void:
 	if not host.agents.has(id) or death_finalized.has(id):return
@@ -762,14 +832,15 @@ func finalize_death(id:int)->void:
 	host._release_native_authority(id);host.freefall_actors.erase(id)
 	host.runtime.network_lock(id,1)
 	host.runtime.animated(id,0);host.runtime.walk(id,0.0,0.0,0.0)
+	host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 	host.runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
 	host.runtime.hazard_body(id,PackedFloat32Array(),0.0,0.0,0.0)
 	host.runtime.task(id,"stop");host.runtime.message(id,"stopAllBehaviours")
 	host.runtime.message(id,"bodyBalance start=false");host.runtime.message(id,"stayUpright start=false")
 	host.runtime.task(id,"relax");host.runtime.set_dead(id,1)
 	sandbox.drop_held_weapons(id)
-func fatal_tick(_dt:float)->void:
-	# All damage paths, including physics and fall damage, reach the same bounded cleanup.
+func fatal_tick(dt:float)->void:
+	# Zero-health actors never get a new living AI/recovery task.
 	for id in host.agents.keys():
 		if death_finalized.has(id):
 			if host.runtime.is_balancing(id):
@@ -777,40 +848,68 @@ func fatal_tick(_dt:float)->void:
 			continue
 		if host.runtime.is_dead(id):finalize_death(id);continue
 		if float(host.agents[id]["health"])<=0.0 and not fatal_motion.has(id):
-			if not dying.has(id):dying[id]=time+0.35
-			if time>=float(dying[id]):finalize_death(id)
+			var mark:Dictionary=host.hit_marks.get(id,{})
+			fatal_hit(id,mark.get("point",host.runtime.center(id)),host.runtime.is_severed(id,12))
 	for id in fatal_motion.keys():
 		if not host.agents.has(id):fatal_motion.erase(id);continue
 		if host.runtime.is_dead(id):finalize_death(id);continue
-		var d:Dictionary=fatal_motion[id]
-		var age:float=time-float(d.start)
-		var remaining:float=float(d.end)-time
-		if remaining<=0.0:
-			# Bounded final handoff, regardless of native task duration.
+		var d:Dictionary=fatal_motion[id];d.age=float(d.age)+maxf(0.0,dt)
+		var age:float=float(d.age);var duration:float=float(d.duration)
+		if age>=duration or host.runtime.is_severed(id,12):
 			finalize_death(id);continue
 		var f:PackedFloat32Array=host.runtime.part_frames(id)
 		if f.size()!=147:continue
-		# Preserve a running localized shot response. Only apply extra motor
-		# targets when the native task has relinquished its ownership.
-		if host.runtime.task_running(id) and not host.runtime.is_balancing(id):continue
 		var variant:int=int(d.variant)
 		var supported:bool=host.recovery.feet_supported(id,f) and not host.runtime.is_fallen(id)
-		var heading:float=host.recovery._body_heading(f)
-		var fade:float=clampf(remaining/0.38,0.0,1.0)
-		if supported and variant==1 and age<0.65:
-			host.runtime.walk(id,0.0,0.22*fade,heading)
-		else:host.runtime.walk(id,0.0,0.0,heading)
-		if variant==3 and age<0.45 and d.pose.size()==147:
-			host.runtime.stable_pose(id,d.pose,0.70*fade,0.48*fade,0.20*fade)
-		elif variant!=0 and not bool(d.head_lost):
-			var out:PackedFloat32Array=f.duplicate()
-			var wound:Vector3=_p(f,12)
-			var hand:int=16 if _p(f,16).distance_to(wound)<_p(f,20).distance_to(wound) else 20
-			if not host.runtime.is_severed(id,hand):
-				_arm_pose(out,f,hand-2,wound,Vector3.DOWN)
-				host.runtime.stable_pose(id,out,0.56*fade,0.0,0.0)
-		elif bool(d.motor):host.runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
-		d.motor=true
+		# Keep the genuine native shot response for a few simulation steps, then
+		# select a terminal behavior instead of waiting out the whole shot task.
+		if age<0.10:continue
+		if d.phase=="impact":
+			host.runtime.task(id,"stop")
+			if supported and variant!=FATAL_CURL:
+				d.phase="hold"
+				host.runtime.gta_context(id,"balance weak",Vector3(d.point),Vector3.ZERO,0,0.0)
+			else:_fatal_fall(id,d)
+		if d.phase=="hold" and (not supported or age>=float(d.release_at)):_fatal_fall(id,d)
+		var fade:float=clampf((duration-age)/0.25,0.0,1.0)
+		var onset:float=smoothstep(0.10,0.22,age)
+		var out:PackedFloat32Array=f.duplicate()
+		var weights:=PackedFloat32Array();weights.resize(21)
+		var wound:Vector3=_fatal_wound(id,d,f)
+		var pelvis:Vector3=_p(f,0);var chest:Vector3=_p(f,10)
+		var side:Vector3=(_p(f,18)-_p(f,14)).normalized()
+		var strength:float=(0.85 if variant==FATAL_STIFF else 0.70 if variant==FATAL_CURL else 0.53)*fade*onset
+		if variant==FATAL_STIFF and d.phase=="fall":strength*=0.72
+		var nearest:int=14 if _p(f,16).distance_to(wound)<_p(f,20).distance_to(wound) else 18
+		if not _fatal_usable(id,nearest):nearest=18 if nearest==14 else 14
+		for upper in [14,18]:
+			if not _fatal_usable(id,upper):continue
+			if variant==FATAL_STUMBLE and upper!=nearest:continue
+			var goal:Vector3=wound+side*(0.055 if upper==18 else -0.055)
+			_arm_pose(out,f,upper,goal,side*(1.0 if upper==18 else -1.0)-Vector3.UP*0.4)
+			for k in range(upper,upper+3):weights[k]=strength
+		if variant==FATAL_CURL:
+			# Curl at the joints, not by moving the actor or imposing a trajectory.
+			for upper in [1,4]:
+				if not _fatal_usable(id,upper):continue
+				var goal:Vector3=pelvis.lerp(chest,0.28)+(_p(f,upper+2)-pelvis)*0.30+side*(0.10 if upper==4 else -0.10)
+				_arm_pose(out,f,upper,goal,Vector3.UP)
+				for k in range(upper,upper+3):weights[k]=0.58*fade*onset
+		elif variant==FATAL_STIFF and d.phase=="hold":
+			var initial:PackedFloat32Array=d.pose
+			for k in range(7,13):
+				if host.runtime.is_severed(id,k):continue
+				var q:Quaternion=(host.recovery._q(f,0)*host.recovery._q(initial,0).inverse()*host.recovery._q(initial,k)).normalized()
+				out[k*7+3]=q.x;out[k*7+4]=q.y;out[k*7+5]=q.z;out[k*7+6]=q.w
+				weights[k]=0.62*fade*onset
+		if d.phase=="hold":
+			var heading:float=host.recovery._body_heading(f)
+			if variant==FATAL_STUMBLE:host.runtime.walk(id,float(d.side)*0.14*fade,0.24*fade,heading)
+			else:host.runtime.walk(id,0.0,0.0,heading)
+			if host.runtime.is_balancing(id):host.runtime.stable_combat(id,out,weights,2,0.65)
+			else:_fatal_fall(id,d)
+		if d.phase=="fall":host.runtime.stable_animator(id,out,weights)
+		if fade<=0.05:host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 
 func _action_tick(id:int,dt:float)->void:
 	if not actions.has(id):return
@@ -1168,9 +1267,7 @@ func _shoot_ray(id:int,weapon:int,f:PackedFloat32Array,aim:Vector3=Vector3.ZERO)
 	if host.recovery.frozen.has(victim):host.recovery.freeze(victim,false)
 	var old:float=float(host.agents[victim]["health"])
 	var hp:float=-1.0
-	if part==12:
-		if host.runtime.weapon_shot(victim,weapon,part,point,dir,old)>=0:hp=0.0
-	else:hp=host.runtime.weapon_shot(victim,weapon,part,point,dir,old)
+	hp=weapon_reaction(victim,weapon,part,point,dir,old,0.0,part==12)
 	if hp>=0:
 		if old>hp:cortex.social.record_own(id,victim,"shot")
 		if hp>0.0:cortex.social.shot_pain(victim,id,maxf(0.0,old-hp))
@@ -1180,7 +1277,7 @@ func _shoot_ray(id:int,weapon:int,f:PackedFloat32Array,aim:Vector3=Vector3.ZERO)
 		if sandbox.brains.has(victim):sandbox.brains[victim]["last_attacker"]=id;sandbox.brains[victim]["living_last_severe"]=true
 		if host.impact_fx!=null:host.impact_fx.emit(point,-dir,14)
 		host._voxel_hit(victim,part,point,dir)
-		if part==12:fatal_hit(victim,point,host.runtime.is_severed(victim,12))
+		if hp<=0.0 or host.runtime.is_severed(victim,12):fatal_hit(victim,point,host.runtime.is_severed(victim,12),part,dir)
 	else:host._set_status("Native weapon shot failed: "+str(host.runtime.last_error()))
 	return true
 func _prop_shot(body:RigidBody3D,point:Vector3,force:Vector3)->void:
@@ -1852,7 +1949,7 @@ func _damage(id:int,amount:float,source:int,point:Vector3,interrupt_combo:bool=t
 	next_decision[id]=time
 	if interrupt_combo:queued_combat.erase(id)
 	if hp>0.0 and blunt_only and amount>0.0:cortex.hit(id,source,amount)
-	if hp<=0.0:dying[id]=time+0.45
+	if hp<=0.0:fatal_hit(id,point,host.runtime.is_severed(id,12),part)
 func _events(_dt:float)->void:
 	for target in throws.keys():
 		if not sandbox._alive(target) or time>float(throws[target]["until"]):throws.erase(target);continue
@@ -1900,12 +1997,12 @@ func _events(_dt:float)->void:
 			remember(id,"Injury",source,"anger" if sandbox.brains.has(id) and float(_personality(id)["courage"])>0.55 else "fear",magnitude,host.runtime.center(id))
 			if hp<=0.0:
 				voice.speak(id,"death",5);_witness(id,true)
-				if not dying.has(id) and not fatal_motion.has(id) and not host.runtime.is_dead(id):dying[id]=time+0.55
+				if not fatal_motion.has(id) and not host.runtime.is_dead(id):fatal_hit(id,host.hit_marks.get(id,{}).get("point",host.runtime.center(id)),host.runtime.is_severed(id,12))
 			else:
 				voice.speak(id,"pain",3);_witness(id,false)
 				if sandbox.brains.has(id):sandbox.brains[id]["pain_until"]=time+2.5
 				if not host.hit_marks.has(id) or host.face_clock-float(host.hit_marks[id].get("time",0.0))>0.15:host.hit_marks[id]={"point":host.runtime.center(id),"time":host.face_clock}
-		if dying.has(id) and not fatal_motion.has(id) and time>=float(dying[id]):finalize_death(id)
+		if dying.has(id) and not fatal_motion.has(id) and time>=float(dying[id]):fatal_hit(id,host.hit_marks.get(id,{}).get("point",host.runtime.center(id)),host.runtime.is_severed(id,12))
 		if sandbox.brains.has(id) and hp<=0.0:sandbox.brains[id]["state"]="Dead"
 func _personality(id:int)->Dictionary:
 	var b:Dictionary=sandbox.brains[id]

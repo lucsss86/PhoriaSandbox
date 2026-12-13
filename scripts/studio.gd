@@ -1520,7 +1520,9 @@ func _physics_process(delta:float) -> void:
 		if _delirium_awareness_active():awareness_controller.tick(1.0/60.0)
 		_player_upright_assist()
 		if recovery!=null:
-			for id in agents:recovery.settle_shot(id,1.0/60.0)
+			for id in agents:
+				if sandbox!=null and sandbox.brain.fatal_motion.has(id):continue
+				recovery.settle_shot(id,1.0/60.0)
 		if injuries!=null:injuries.prepare(1.0/60.0)
 		if recovery != null:
 			for id in agents:
@@ -2374,16 +2376,16 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		var hp:float=200.0 if unlimited else float(agents[best_id]["health"])
 		var local_damage:float=0.0
 		if best_part==12 and sandbox!=null and not unlimited:
-			var head_hit:float=runtime.weapon_shot(best_id,weapon_idx,best_part,point,direction,hp) if weapon_idx>=0 else float(runtime.shot(best_id,best_part,point,direction,shot_force))
+			var head_hit:float=sandbox.brain.weapon_reaction(best_id,weapon_idx,best_part,point,direction,hp,0.0 if weapon_idx>=0 else shot_force,true)
 			if head_hit>=0:
-				local_damage=hp;sandbox.brain.fatal_hit(best_id,point)
+				local_damage=hp;agents[best_id]["health"]=0.0
 		elif reduced_shot_force:
-			var left:float=runtime.reaction_shot(best_id,weapon_idx,best_part,point,direction,hp,shot_force)
+			var left:float=sandbox.brain.weapon_reaction(best_id,weapon_idx,best_part,point,direction,hp,shot_force) if sandbox!=null and not unlimited else runtime.reaction_shot(best_id,weapon_idx,best_part,point,direction,hp,shot_force)
 			if left>=0:
 				local_damage=maxf(0.0,hp-left)
 				if not unlimited:agents[best_id]["health"]=left
 		elif weapon_idx>=0:
-			var left:float=runtime.weapon_shot(best_id,weapon_idx,best_part,point,direction,hp)
+			var left:float=sandbox.brain.weapon_reaction(best_id,weapon_idx,best_part,point,direction,hp) if sandbox!=null and not unlimited else runtime.weapon_shot(best_id,weapon_idx,best_part,point,direction,hp)
 			if left>=0:
 				local_damage=maxf(0.0,hp-left)
 				if not unlimited:agents[best_id]["health"]=left
@@ -2396,6 +2398,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		hit_marks[best_id]={"point":point,"time":face_clock}
 		if impact_fx != null:impact_fx.emit(point,-direction,14)
 		_voxel_hit(best_id,best_part,point,direction)
+		if sandbox!=null and not unlimited and float(agents[best_id]["health"])<=0.0:sandbox.brain.fatal_hit(best_id,point,runtime.is_severed(best_id,12),best_part,direction)
 	elif tool == "Melee":
 		runtime.melee(best_id,point,direction*strength,cam.global_position)
 		if sandbox!=null and sandbox.brain.physical(best_id):sandbox.brain._damage(best_id,clampf(strength*0.12,2.0,20.0),-1,point,true,best_part,true)

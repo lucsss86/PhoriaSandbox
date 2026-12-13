@@ -104,7 +104,9 @@ func hit(id:int,part:int,point:Vector3,amount:float,allow_cut:bool=true)->void:
 	s["local"]=node.to_local(point)
 	if allow_cut and hp[part]<=0.0:
 		if part==0:
-			s["fatal"]=true;host.agents[id]["health"]=0.0;host.runtime.set_dead(id,1)
+			s["fatal"]=true;host.agents[id]["health"]=0.0
+			if host.sandbox!=null:host.sandbox.brain.fatal_hit(id,point,false,part)
+			else:host.runtime.set_dead(id,1)
 		else:
 			s["pending"][part]=true
 			_pending_cut(id,s)
