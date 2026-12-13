@@ -1,6 +1,7 @@
 extends Control
 ## Touch-first HUD. All input ownership stays in studio.gd.
 var joystick := Vector2.ZERO
+var joystick_only:=false
 var pressed_actions: Dictionary = {}
 var sandbox_mode := false
 var offboard_mode := false
@@ -170,6 +171,8 @@ func _layout()->void:
 	center=Vector2(radius+margin,size.y-radius-margin)
 	if left_handed:center.x=size.x-center.x
 	actions.clear()
+	if joystick_only:
+		queue_redraw();return
 	var r:=clampf(short_side*0.083*button_size,25.0,56.0)
 	# Keep three rows and both columns inside the viewport even on short screens.
 	r=minf(r,maxf(20.0,(size.y-margin*2.0)/7.0))

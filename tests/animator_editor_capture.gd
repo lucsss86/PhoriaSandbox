@@ -32,7 +32,7 @@ func begin()->void:
 	check(a.pick(from,(arm-from).normalized()) and a.part==14,"ray selects actual limb through nonphysical overlays")
 	a.end_drag()
 	a.onion_next.button_pressed=false;a.save()
-	check(FileAccess.file_exists(a.SAVE_PATH),"timeline saved")
+	check(FileAccess.file_exists(a.project_path),"timeline saved")
 	a.load_saved()
 	check(not a.onion_next.button_pressed and a.onion_previous.button_pressed,"onion preferences restored from save")
 	var count:=0

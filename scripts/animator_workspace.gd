@@ -1,0 +1,321 @@
+extends Control
+## Dedicated animation chrome; existing Animator remains simulation and key owner.
+const UI=preload("res://scripts/editor_theme.gd")
+const Gizmo=preload("res://scripts/creator_transform_gizmo.gd")
+const MAPS=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL","Living City XXL","Radical Skate Park XL","Construct Complex XL","Canal Works XL"]
+var a
+var host
+var header:PanelContainer
+var rail:PanelContainer
+var tools:VBoxContainer
+var toggle:Button
+var spawn:PanelContainer
+var shelf:PanelContainer
+var shelf_items:HBoxContainer
+var spawn_category:OptionButton
+var shelf_open:=false
+var title_edit:LineEdit
+var scene:OptionButton
+var inspector:PanelContainer
+var behavior:OptionButton
+var strength:SpinBox
+var duration:SpinBox
+var shot_direction:LineEdit
+var behavior_params:LineEdit
+var parameter_picker:OptionButton
+var parameter_value:LineEdit
+var native_catalog:Dictionary={}
+var context_selected:=false
+var context_pending:=false
+var context_button:Button
+var context_track:=""
+var buttons:Dictionary={}
+var tool_slots:Dictionary={}
+var gizmo=Gizmo.new()
+var rail_hidden:=false
+var picked_point:=Vector3.ZERO
+var picked_dir:=Vector3.FORWARD
+var picked_part:=0
+var ledge_pending:=false
+var thumbnail_pending:=false
+var loaded_behaviors:=false
+var shot_target_key:=""
+var ledge_selected:=false
+var target_label:Label
+static func style(color:Color)->StyleBoxFlat:
+	var s:=StyleBoxFlat.new();s.bg_color=color;s.set_corner_radius_all(7);s.set_border_width_all(1);s.border_color=Color("526984");s.content_margin_left=7;s.content_margin_right=7;s.content_margin_top=4;s.content_margin_bottom=4;return s
+static func dark_theme()->Theme:
+	var t:=Theme.new();t.default_font_size=14
+	for cls in ["Button","OptionButton","Label","LineEdit","SpinBox","PopupMenu","CheckBox"]:
+		for c in ["font_color","font_hover_color","font_pressed_color","font_selected_color","font_focus_color"]:t.set_color(c,cls,Color("e8f0fa"))
+	for cls in ["Button","OptionButton","LineEdit"]:
+		for state in ["normal","hover","pressed","hover_pressed","focus","read_only"]:t.set_stylebox(state,cls,style(Color("54769b") if state in ["pressed","hover_pressed"] else Color("253345")))
+	t.set_stylebox("panel","PanelContainer",style(Color("303c4d")));t.set_stylebox("panel","PopupMenu",style(Color("303c4d")));return t
+func button(parent:Control,label:String,fn:Callable,icon_path:String="")->Button:
+	var b:=Button.new();b.text=label;b.focus_mode=Control.FOCUS_NONE;b.custom_minimum_size.y=32;parent.add_child(b);b.pressed.connect(fn)
+	if not icon_path.is_empty():b.icon=load(icon_path);b.expand_icon=true
+	return b
+func panel()->PanelContainer:
+	var p:=PanelContainer.new();add_child(p);p.mouse_filter=Control.MOUSE_FILTER_STOP;return p
+func setup(anim,root:Control)->void:
+	a=anim;host=a.host;root.add_child(self);set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);mouse_filter=Control.MOUSE_FILTER_IGNORE;theme=dark_theme()
+	header=panel();var h:=HBoxContainer.new();header.add_child(h)
+	button(h,"‹ Menu",func():
+		if a.playing:a.stop()
+		a.save();host._open_main_menu();host.frontend._switch_tab("Animator"))
+	var lab:=Label.new();lab.text="ANIMATOR  /  SCENE";h.add_child(lab)
+	scene=OptionButton.new();h.add_child(scene)
+	for m in MAPS:scene.add_item(m)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://maps/"))
+	for f in DirAccess.get_files_at("user://maps/"):
+		if f.ends_with(".dmap.json"):scene.add_item("Custom: "+f.trim_suffix(".dmap.json"))
+	scene.item_selected.connect(change_scene)
+	var space:=Control.new();space.size_flags_horizontal=Control.SIZE_EXPAND_FILL;h.add_child(space)
+	title_edit=LineEdit.new();title_edit.text=a.project_title;title_edit.custom_minimum_size.x=190;h.add_child(title_edit);title_edit.text_changed.connect(func(v:String):a.project_title=v;a.dirty=true)
+	button(h,"▣ Save",a.save);button(h,"Export MP4",a.start_export);button(h,"Export BVH",a.export_bvh)
+	rail=panel();rail.add_theme_stylebox_override("panel",StyleBoxEmpty.new());var v:=VBoxContainer.new();v.add_theme_constant_override("separation",8);rail.add_child(v);tools=VBoxContainer.new();tools.add_theme_constant_override("separation",8);v.add_child(tools)
+	for spec in [["Pose","res://assets/ui/polished/exact_Grab.png"],["Puppeteer","res://assets/ui/editor/tool_puppet.svg"],["Move","res://assets/ui/editor/tool_move.svg"],["Rotate","res://assets/ui/editor/tool_rotate.svg"],["Behavior","res://assets/ui/editor/tool_euphoria.png"],["Dismember","res://assets/ui/editor/tool_knife.svg"],["Camera","res://assets/ui/editor/tool_freecam.svg"]]:
+		var slot:=Control.new();slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;slot.custom_minimum_size=Vector2(55,48);tools.add_child(slot);tool_slots[spec[0]]=slot
+		var b:=button(slot,"",a.choose_tool.bind(spec[0]));b.tooltip_text=spec[0];b.custom_minimum_size=Vector2.ZERO;b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);b.toggle_mode=true;buttons[spec[0]]=b
+		UI.tool_style(b);GlassUI.tool_button(b,"Grab" if spec[0]=="Pose" else spec[0]);b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		var tex:=TextureRect.new();tex.name="Artwork";tex.texture=load(spec[1]);tex.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;tex.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;tex.mouse_filter=Control.MOUSE_FILTER_IGNORE;b.add_child(tex);tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);tex.offset_left=5;tex.offset_right=-5;tex.offset_top=5;tex.offset_bottom=-5
+	var toggle_slot:=Control.new();toggle_slot.custom_minimum_size=Vector2(55,28);toggle_slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;v.add_child(toggle_slot)
+	toggle=button(toggle_slot,"−",func():rail_hidden=not rail_hidden;tools.visible=not rail_hidden;toggle.text="+" if rail_hidden else "−";layout());toggle.tooltip_text="Hide / show toolbar";toggle.custom_minimum_size=Vector2.ZERO;toggle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);UI.tool_style(toggle);GlassUI.tool_button(toggle,"Animator collapse");
+	for color in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:toggle.add_theme_color_override(color,UI.INK)
+	spawn=panel();var row:=HBoxContainer.new();spawn.add_child(row)
+	button(row,"Spawnmenu ▲",toggle_shelf);button(row,"Properties",func():
+		if host.drawer.visible and host.drawer_tabs.current_tab==host.tab_index.get("Animator",-1):host.dock_visible=false;host._update_layout()
+		else:host._open_named("Animator"));button(row,"Physics Here",func():a._insert("physics","full euphoria"));button(row,"Delete key",a.delete_key)
+	shelf=panel();var sv:=VBoxContainer.new();shelf.add_child(sv);var catrow:=HBoxContainer.new();sv.add_child(catrow)
+	spawn_category=OptionButton.new();catrow.add_child(spawn_category)
+	for cat in ["Geometry","Homers","Models","Objects","Guns","Fighters","AI","NPCs","Animals","Monsters","Teams"]:spawn_category.add_item(cat)
+	spawn_category.item_selected.connect(func(_i:int):refresh_shelf())
+	button(catrow,"Full catalog",func():host._open_named("Spawn"));button(catrow,"Close ×",toggle_shelf)
+	var scroll:=ScrollContainer.new();scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;sv.add_child(scroll);shelf_items=HBoxContainer.new();scroll.add_child(shelf_items);shelf.hide()
+	inspector=panel();var iv:=VBoxContainer.new();inspector.add_child(iv)
+	var l:=Label.new();l.text="EUPHORIA BEHAVIORS";iv.add_child(l)
+	behavior=OptionButton.new();iv.add_child(behavior);behavior.custom_minimum_size.x=200;behavior.add_item("Full Euphoria");behavior.add_item("Shot reaction");behavior.add_item("Ledge grab")
+	for task in a.TASKS:behavior.add_item(task)
+	for task in a.GTA_TASKS:behavior.add_item("GTA: "+task)
+	populate_native_behaviors()
+	var sl:=Label.new();sl.text="Strength / force";iv.add_child(sl);strength=SpinBox.new();strength.min_value=0;strength.max_value=1000;strength.value=65;iv.add_child(strength)
+	var dl:=Label.new();dl.text="Duration (s)";iv.add_child(dl);duration=SpinBox.new();duration.min_value=0.05;duration.max_value=120;duration.step=.05;duration.value=2;iv.add_child(duration)
+	shot_direction=LineEdit.new();shot_direction.placeholder_text="Shot direction x,y,z";iv.add_child(shot_direction);shot_direction.hide()
+	behavior_params=LineEdit.new();behavior_params.placeholder_text="Native parameters: key=value";iv.add_child(behavior_params);behavior_params.hide()
+	parameter_picker=OptionButton.new();iv.add_child(parameter_picker);parameter_picker.hide();parameter_picker.item_selected.connect(_parameter_selected)
+	var pr:=HBoxContainer.new();iv.add_child(pr)
+	parameter_value=LineEdit.new();parameter_value.placeholder_text="Parameter value";parameter_value.size_flags_horizontal=Control.SIZE_EXPAND_FILL;pr.add_child(parameter_value)
+	button(pr,"Set",_set_parameter);pr.hide()
+	target_label=Label.new();target_label.text="Select a character in the viewport";target_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;iv.add_child(target_label)
+	var ledge_button:=button(iv,"Pick ledge target",func():ledge_pending=true;ledge_selected=false;a._note("Select a surface for ledge grab"));ledge_button.hide()
+	context_button=button(iv,"Pick target surface",func():context_pending=true;context_selected=false;a._note("Pick a world target"));context_button.hide()
+	behavior.item_selected.connect(func(i:int):
+		ledge_button.visible=i==2;ledge_pending=false;ledge_selected=false;context_pending=false;context_selected=false;context_track=""
+		_select_behavior(i))
+	button(iv,"Add behavior",add_behavior)
+	refresh_tools();hide_all()
+func populate_native_behaviors()->void:
+	if loaded_behaviors or host.runtime==null:return
+	loaded_behaviors=true
+	var names:Dictionary={}
+	for i in range(behavior.item_count):names[behavior.get_item_text(i).to_lower()]=true
+	for i in range(host.runtime.behavior_count()):
+		var name:String=host.runtime.behavior_name(i)
+		if not name.is_empty():
+			native_catalog[name]=i
+			if not names.has(name.to_lower()):behavior.add_item(name);names[name.to_lower()]=true
+func _select_behavior(i:int)->void:
+	var name:String=behavior.get_item_text(i)
+	var is_native:bool=native_catalog.has(name) and i>=3 and name not in a.TASKS
+	var is_context:bool=name.begins_with("GTA: ")
+	shot_direction.visible=i==1 or is_context
+	shot_direction.text=""
+	behavior_params.visible=is_native;behavior_params.text=""
+	parameter_picker.visible=is_native;parameter_value.get_parent().visible=is_native
+	context_button.visible=is_context
+	target_label.text="Pick a body part" if i==1 else "Pick a ledge surface" if i==2 else "Select a character in the viewport"
+	parameter_picker.clear()
+	if is_native:
+		var m:int=native_catalog[name]
+		for j in range(host.runtime.parameter_count(m)):
+			parameter_picker.add_item(host.runtime.parameter_name(m,j),j)
+			if host.runtime.parameter_used(m,j)==0:parameter_picker.set_item_disabled(parameter_picker.item_count-1,true)
+		for j in range(parameter_picker.item_count):
+			if not parameter_picker.is_item_disabled(j):parameter_picker.select(j);_parameter_selected(j);break
+	if is_context:target_label.text="Pick world target; direction defaults to camera"
+	inspector.reset_size();layout()
+func _parameter_selected(index:int)->void:
+	if index<0:return
+	var name:String=behavior.get_item_text(behavior.selected)
+	if not native_catalog.has(name):return
+	var m:int=native_catalog[name];var j:int=parameter_picker.get_item_id(index)
+	parameter_value.tooltip_text=str(host.runtime.parameter_doc(m,j))
+	var values:PackedFloat32Array=host.runtime.parameter_default(m,j);var words:PackedStringArray=[]
+	for val in values:words.append(str(val))
+	parameter_value.text=",".join(words)
+func _set_parameter()->void:
+	if parameter_picker.selected<0 or parameter_picker.is_item_disabled(parameter_picker.selected):return
+	var name:String=parameter_picker.get_item_text(parameter_picker.selected);var value:String=parameter_value.text.strip_edges()
+	if value.is_empty() or value.contains(" ") or value.contains("="):a._note("Use a scalar, boolean or comma-separated vector");return
+	var tokens:PackedStringArray=behavior_params.text.split(" ",false);var out:PackedStringArray=[]
+	for token in tokens:
+		if token.get_slice("=",0)!=name:out.append(token)
+	out.append(name+"="+value);behavior_params.text=" ".join(out)
+func pick_context(from:Vector3,dir:Vector3)->bool:
+	if not context_pending:return false
+	var hit:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+dir*50))
+	if hit.is_empty():a._note("No target hit; pick again");return true
+	picked_point=hit.position;picked_dir=dir;context_track=""
+	for k in a.bindings:
+		if a.bindings[k].get("node")==hit.collider:context_track=k;break
+	context_pending=false;context_selected=true;target_label.text="World target selected";return true
+func change_scene(i:int)->void:
+	var m:String=scene.get_item_text(i)
+	if m==host.stage:return
+	if a.recording:return
+	if a.playing:a.stop()
+	a.save();a.load_saved(m);a._changed();a.save()
+func hide_all()->void:hide()
+func layout()->void:
+	visible=a.entered and not host.ui_hidden
+	if not visible:return
+	populate_native_behaviors()
+	var w:float=size.x;var h:float=size.y
+	header.position=Vector2(8,8);header.size=Vector2(w-16,43)
+	var rail_h:float=clampf((h-206-62-28-8*8)/7.0,32,53)
+	for slot in tool_slots.values():slot.custom_minimum_size=Vector2(55,rail_h)
+	rail.position=Vector2(10,62);rail.reset_size();rail.size=Vector2(55,0)
+	spawn.position=Vector2(maxf(80,w*.5-190),h-251);spawn.size=Vector2(0,36)
+	shelf.position=Vector2(82,h-375);shelf.size=Vector2(w-98,118);shelf.visible=shelf_open
+	inspector.size=Vector2(225,0);inspector.position=Vector2(w-inspector.size.x-8,62)
+	for i in range(scene.item_count):
+		if scene.get_item_text(i)==host.stage:scene.select(i);break
+func refresh_tools()->void:
+	for k in buttons:buttons[k].set_pressed_no_signal(k==a.tool_name)
+	inspector.visible=a.tool_name=="Behavior"
+func covers(p:Vector2)->bool:
+	if not visible:return false
+	for n in [header,rail,spawn,inspector,shelf]:
+		if n.is_visible_in_tree() and n.get_global_rect().has_point(p):return true
+	return false
+func pick_behavior(point:Vector3,dir:Vector3)->void:
+	if not a.bindings.has(a.target_key) or a.bindings[a.target_key].type!="actor":return
+	shot_target_key=a.target_key;picked_point=point;picked_dir=dir;picked_part=a.part;target_label.text="Selected: "+str(a.part_picker.get_item_text(a.part_picker.selected));shot_direction.text="%.4f,%.4f,%.4f"%[dir.x,dir.y,dir.z];a._note("Behavior target selected: "+str(a.part))
+func pick_ledge(from:Vector3,dir:Vector3)->bool:
+	if not ledge_pending:return false
+	var hit:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from,from+dir*50))
+	if hit.is_empty():a._note("No ledge surface hit; pick again");return true
+	ledge_pending=false;picked_point=hit.position;picked_dir=hit.normal;ledge_selected=true;target_label.text="Ledge target selected";a._note("Ledge target selected");return true
+func add_behavior()->void:
+	if not a.bindings.has(a.target_key) or a.bindings[a.target_key]["type"]!="actor":return
+	a.physics_duration.value=duration.value
+	var chosen:String=behavior.get_item_text(behavior.selected)
+	if behavior.selected==0:a._insert("physics","full euphoria")
+	elif behavior.selected==1:
+		if shot_target_key!=a.target_key or strength.value<=0:a._note("Pick a body part and positive force first");return
+		var components:PackedStringArray=shot_direction.text.split(",")
+		var direction:Vector3=picked_dir
+		if components.size()==3 and components[0].is_valid_float() and components[1].is_valid_float() and components[2].is_valid_float():
+			var candidate:=Vector3(components[0].to_float(),components[1].to_float(),components[2].to_float())
+			if candidate.is_finite() and candidate.length_squared()>.0001:direction=candidate.normalized()
+		var f:PackedFloat32Array=host.runtime.part_frames(a.bindings[a.target_key].id)
+		var local:Vector3=host.recovery._q(f,picked_part).inverse()*(a._native(picked_point)-host.recovery._p(f,picked_part))
+		a.event_data={"type":"shot","part":picked_part,"point":picked_point,"local_point":local,"direction":direction,"strength":strength.value};a._insert("reaction","full euphoria");a.event_data.clear()
+	elif behavior.selected==2:
+		if not ledge_selected:a._note("Pick a ledge target first");return
+		var v:Vector3=picked_point;var n:Vector3=picked_dir;var tangent:Vector3=n.cross(Vector3.UP).normalized()
+		if tangent.length()<0.01:tangent=Vector3.RIGHT
+		var p1:Vector3=v-tangent*.4;var p2:Vector3=v+tangent*.4
+		var fmt=func(p:Vector3):return "%.4f,%.4f,%.4f"%[p.x,-p.z,p.y]
+		a._insert("reaction","full euphoria","grab start=true linegrab=true surfaceGrab=false useLeft=true useRight=true dontLetGo=true instanceIndex=-1 pos1="+fmt.call(p1)+" pos2="+fmt.call(p2)+" pos3="+fmt.call(p1)+" pos4="+fmt.call(p2)+" normalL="+fmt.call(n)+" normalR="+fmt.call(n)+" grabStrength=%.2f reachDistance=1.0 grabDist=1.0"%maxf(1.0,strength.value))
+	elif chosen in a.TASKS:a._insert("physics",chosen)
+	elif chosen.begins_with("GTA: "):
+		var task:String=chosen.trim_prefix("GTA: ")
+		if task=="car door":
+			if not context_selected or not a.bindings.has(context_track) or a.bindings[context_track].node.get_meta("kind","")!="Taxi":a._note("Pick a taxi door surface first");return
+		if task=="sit" and not context_selected:a._note("Pick the required target first");return
+		var point:Vector3=picked_point if context_selected else host.cam.global_position
+		var direction:Vector3=picked_dir if context_selected else -host.cam.global_basis.z
+		var components:=shot_direction.text.split(",")
+		if components.size()==3 and components[0].is_valid_float() and components[1].is_valid_float() and components[2].is_valid_float():
+			var candidate:=Vector3(components[0].to_float(),components[1].to_float(),components[2].to_float())
+			if candidate.is_finite() and candidate.length_squared()>.0001:direction=candidate.normalized()
+		var amount:float=minf(duration.value,15.0 if task=="tase" else 10.0)
+		a.event_data={"type":"gta","task":task,"point":point,"direction":direction,"index":0,"target_track":context_track if context_selected else "","value":amount};a._insert("reaction","full euphoria");a.event_data.clear()
+	else:a._insert("reaction","full euphoria",chosen+" start=true "+behavior_params.text.strip_edges())
+func _process(_dt:float)->void:
+	if not visible:return
+	queue_redraw()
+func _draw()->void:
+	if not visible or a.playing or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
+	var b:Dictionary=a.bindings[a.target_key];var p:Vector3
+	if b.type=="actor":p=host.agents[b.id].nodes[a.part].global_position
+	else:p=b.node.global_position
+	gizmo.tool=a.tool_name;gizmo.refresh(host.cam,p,Quaternion.IDENTITY)
+	var ratio:Vector2=host.render_image.size/Vector2(host.render_view.size)
+	draw_set_transform(host.render_image.position,0,ratio);gizmo.draw(self,ThemeDB.fallback_font);draw_set_transform(Vector2.ZERO)
+func try_gizmo(from:Vector3,dir:Vector3)->bool:
+	if pick_context(from,dir) or pick_ledge(from,dir):return true
+	if a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return false
+	var screen:Vector2=host.cam.unproject_position(from+dir*5);var axis:int=gizmo.hit(screen)
+	if axis<0:return false
+	a.remember();a.dragging=true;a.drag_start=a._capture(a.target_key);a.drag_origin=gizmo.origin;a.drag_point=gizmo.origin;host.drag_depth=maxf(.1,from.distance_to(gizmo.origin));gizmo.begin(host.cam,screen,axis,0,Quaternion.IDENTITY);return true
+func drag_gizmo(p:Vector3)->bool:
+	if gizmo.active<0:return false
+	var screen:Vector2=host.cam.unproject_position(p);var axis:Vector3=Gizmo.AXES[gizmo.active];var move:=Vector3.ZERO;var angle:=0.0
+	if a.tool_name=="Move":move=axis*gizmo.linear_delta(host.cam,screen)
+	else:
+		var q:Quaternion=gizmo.rotate_delta(host.cam,screen,gizmo.start_mouse);angle=q.get_angle();axis=q.get_axis() if angle>.0001 else axis
+	if a.drag_start is PackedFloat32Array:a._edit_actor(a.target_key,a.drag_start,move,axis,angle)
+	elif a.drag_start is Transform3D:
+		var t:Transform3D=a.drag_start;t.origin+=move;t.basis=Basis(axis,angle)*t.basis;a._apply(a.target_key,t)
+	return true
+func finish_gizmo()->void:gizmo.finish()
+func capture_thumbnail()->void:
+	if thumbnail_pending:return
+	thumbnail_pending=true
+	var path:String=a.project_path+".png"
+	await RenderingServer.frame_post_draw
+	thumbnail_pending=false
+	if not is_instance_valid(host.render_view):return
+	var img:Image=host.render_view.get_texture().get_image()
+	if img!=null and not img.is_empty():img.resize(320,180,Image.INTERPOLATE_LANCZOS);img.save_png(path)
+
+func toggle_shelf()->void:
+	shelf_open=not shelf_open;shelf.visible=shelf_open
+	if shelf_open:refresh_shelf()
+func refresh_shelf()->void:
+	for c in shelf_items.get_children():shelf_items.remove_child(c);c.queue_free()
+	var category:String=spawn_category.get_item_text(spawn_category.selected)
+	if category=="Geometry":
+		for kind in host.map_maker.SHAPES:
+			var icon_path:String="res://assets/ui/editor/"+str(kind).to_lower().replace(" ","_")+".svg"
+			if not ResourceLoader.exists(icon_path):icon_path="res://assets/ui/editor/box.svg"
+			var b:=button(shelf_items,kind,spawn_geometry.bind(kind),icon_path);shelf_card(b)
+		return
+	host.catalog._category(category)
+	if category=="Models":
+		var names:Array=["Homer","Fred","Wilma","ALS","Endorphin"]
+		for id in host.creator_mods.entries:
+			if host.creator_mods.entries[id].type=="character":names.append(id)
+		for name in names:
+			var path:String="res://assets/skins/preview_"+str(name).to_lower()+".png"
+			if not ResourceLoader.exists(path):path="res://assets/ui/editor/homer.svg"
+			var b:=button(shelf_items,name,spawn_model.bind(name),path);shelf_card(b)
+		return
+	for item in host.catalog.items:
+		var b:=button(shelf_items,item.button.text,spawn_catalog_item.bind(item.data.duplicate(true)));b.icon=item.button.icon;b.expand_icon=true;shelf_card(b)
+	if host.catalog.items.is_empty():button(shelf_items,"Open full catalog",func():host._open_named("Spawn"))
+func shelf_card(b:Button)->void:
+	b.custom_minimum_size=Vector2(120,72);b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP;b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+func spawn_point()->Vector3:
+	return host.picked_floor if host.has_floor_point else Vector3(host.target.x+1.5,0,host.target.z)
+func spawn_geometry(kind:String)->void:
+	if a.recording or a.playing:return
+	host.map_maker.spawn_geometry(kind,spawn_point());a.undo_stack.clear();a.redo_stack.clear();a._register_all();a._refresh_tracks();a._changed()
+func spawn_catalog_item(data:Dictionary)->void:
+	if a.recording or a.playing:return
+	data["team"]=host.catalog.team;data["custom"]=host.catalog.custom.duplicate();host.catalog._spawn_item(data,spawn_point());a.undo_stack.clear();a.redo_stack.clear();a._register_all();a._refresh_tracks();a._changed()
+func spawn_model(model:String)->void:
+	if a.recording or a.playing:return
+	var old:String=host.selected_model;host.select_character_model(model);spawn_catalog_item({"kind":"actor","role":"Homer","body":"Average"});host.select_character_model(old)

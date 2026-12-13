@@ -18,11 +18,29 @@ var muscle_mode:int=MUSCLE_DEVELOPER
 var muscle_buttons:Array[Button]=[]
 var muscle_owned:Dictionary={}
 var muscle_error:=""
-const TASKS=["free physics","balance","relax","catch","brace","highfall","fall","roll","fire","jump","jump roll","pose","rise","swim","dry"]
+const TASKS=["free physics","balance","relax","catch","brace","highfall","fall","roll","fire","jump","jump roll","pose","rise","swim","dry","freefall","brace weak","highfall weak","restore balance","stop"]
+const GTA_TASKS=["balance targeted","balance aggressive","balance weak","balance melee","flinch standard","flinch melee","flinch passive","near miss","dive","script","tase","sit","car door"]
+const Puppeteer=preload("res://scripts/animator_puppeteer.gd")
+var reaction_live:Dictionary={}
+var behavior_errors:Dictionary={}
+var active_task:Dictionary={}
 var host
+const Workspace=preload("res://scripts/animator_workspace.gd")
+var workspace
+var project_path:String=SAVE_PATH
+var project_title:String="Untitled animation"
+var frame_mode:=false
+var timeline_modes:OptionButton
+var timeline_fps:OptionButton
+var edit_fps:=30
+var undo_stack:Array=[]
+var redo_stack:Array=[]
+var tool_name:="Pose"
+var event_data:Dictionary={}
+var use_live_physics:=false
 var panel:PanelContainer
 var lanes:Control
-var use_cinematic:=true
+var use_cinematic:=false
 var frozen_actor_before:Dictionary={}
 var timeline:HSlider
 var status:Label
@@ -156,12 +174,13 @@ func build(tab:VBoxContainer,root:Control)->void:
 	physics_duration=SpinBox.new();physics_duration.min_value=0.05;physics_duration.max_value=120;physics_duration.step=0.05;physics_duration.value=2.0;tab.add_child(physics_duration)
 	reaction_picker=OptionButton.new();tab.add_child(reaction_picker)
 	for task in TASKS:reaction_picker.add_item(task)
+	reaction_picker.select(1)
 	_btn(tab,"Add physics key",add_physics)
 	message_edit=LineEdit.new();message_edit.placeholder_text="Native message, e.g. bodyBalance start=true";tab.add_child(message_edit)
 	_btn(tab,"Add native reaction key",add_reaction)
 	_btn(tab,"Add camera",add_camera)
 	_btn(tab,"Capture editor camera pose",capture_camera)
-	camera_follow=CheckBox.new();camera_follow.text="Use cinematic camera on playback";camera_follow.button_pressed=true;tab.add_child(camera_follow);camera_follow.toggled.connect(func(v:bool):use_cinematic=v)
+	camera_follow=CheckBox.new();camera_follow.text="Use cinematic camera on playback";camera_follow.button_pressed=false;tab.add_child(camera_follow);camera_follow.toggled.connect(func(v:bool):use_cinematic=v)
 	var preview:=CheckBox.new();preview.text="Preview cinematic camera while editing";tab.add_child(preview);preview.toggled.connect(func(v:bool):preview_camera=v)
 	_btn(tab,"Spawn menu",func():host._open_named("Spawn"))
 	record_name=LineEdit.new();record_name.placeholder_text="Video filename";record_name.text="animation";tab.add_child(record_name)
@@ -178,8 +197,15 @@ func build(tab:VBoxContainer,root:Control)->void:
 	_btn(tab,"Delete selected key",delete_key)
 	_btn(tab,"Return to Playroom",func():host._set_session(0))
 	panel=PanelContainer.new();panel.mouse_filter=Control.MOUSE_FILTER_STOP;root.add_child(panel)
-	panel.add_theme_stylebox_override("panel",preload("res://scripts/editor_theme.gd").card(Color(1,1,1,0.65)))
+	panel.add_theme_stylebox_override("panel",Workspace.style(Color("303c4d")))
+	panel.theme=Workspace.dark_theme()
 	var v:=VBoxContainer.new();panel.add_child(v)
+	var top:=HBoxContainer.new();v.add_child(top)
+	_btn(top,"↶",undo);_btn(top,"↷",redo)
+	var modes:=OptionButton.new();modes.add_item("Keys timeline",0);modes.add_item("Frames timeline",1);top.add_child(modes);timeline_modes=modes
+	var fps:=OptionButton.new();for_fps(fps);top.add_child(fps);fps.hide();timeline_fps=fps
+	modes.item_selected.connect(func(i:int):set_frame_mode(i==1))
+	fps.item_selected.connect(func(_i:int):edit_fps=fps.get_selected_id();set_frame_mode(frame_mode))
 	var row:=HBoxContainer.new();v.add_child(row)
 	_btn(row,"|◀",func():seek(0.0));play_button=_btn(row,"▶",toggle_play);_btn(row,"■",stop)
 	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Camera",add_camera);_btn(row,"Capture",capture_camera)
@@ -193,18 +219,61 @@ func build(tab:VBoxContainer,root:Control)->void:
 	lanes=preload("res://scripts/animator_lanes.gd").new();lanes.animator=self;v.add_child(lanes)
 	status=_label(v,"Timeline ready");status.add_theme_font_size_override("font_size",11)
 	panel.hide()
+	workspace=Workspace.new();workspace.setup(self,root)
 func layout()->void:
 	if not is_instance_valid(panel):return
 	panel.visible=entered and not host.ui_hidden
-	if not panel.visible:return
+	if not panel.visible:
+		if workspace!=null:workspace.hide_all()
+		return
 	var w:float=host.ui_root.size.x;var h:float=host.ui_root.size.y
-	var left:float=maxf(w*0.32,host.drawer.get_global_rect().end.x+8 if host.drawer.visible else w*0.14)
-	# The expanded tab picker and timeline cannot consume the same bottom region.
-	if host.drawn_ui!=null and host.drawn_ui.expanded:
-		var columns:int=ceili(float(host.drawn_ui.tab_buttons.size())/4.0)
-		left=maxf(left,(147.0+104.0*maxi(columns-2,0)+100.0)*host.drawn_ui.art_scale+8.0)
-	left=minf(left,maxf(0.0,w-300.0))
-	panel.position=Vector2(left,maxf(36.0,h-190));panel.size=Vector2(maxf(w-left-8,240.0),182)
+	panel.position=Vector2(8,maxf(36.0,h-206));panel.size=Vector2(w-16,198)
+	if workspace!=null:workspace.layout()
+func set_frame_mode(on:bool)->void:
+	frame_mode=on;timeline_modes.select(1 if on else 0);timeline_fps.visible=on
+	for i in range(timeline_fps.item_count):
+		if timeline_fps.get_item_id(i)==edit_fps:timeline_fps.select(i);break
+	timeline.step=1.0/edit_fps if on else 1.0/FRAME_RATE;_update_time();dirty=true
+func for_fps(picker:OptionButton)->void:
+	for fps in [12,15,24,25,30,48,60,120]:picker.add_item("%d FPS"%fps,fps)
+	picker.select(4)
+func _history_poses()->Dictionary:
+	var out:Dictionary={}
+	for k in bindings:out[k]=_capture(k)
+	return out
+func remember()->void:
+	undo_stack.append({"tracks":tracks.duplicate(true),"length":length,"time":playhead,"initial":initial.duplicate(true),"poses":_history_poses()})
+	if undo_stack.size()>40:undo_stack.pop_front()
+	redo_stack.clear()
+func _restore_history(source:Array,dest:Array)->void:
+	if source.is_empty() or recording:return
+	stop();dest.append({"tracks":tracks.duplicate(true),"length":length,"time":playhead,"initial":initial.duplicate(true),"poses":_history_poses()})
+	var state:Dictionary=source.pop_back();tracks=state.tracks;length=state.length;initial=state.initial;duration_input.set_value_no_signal(length);timeline.max_value=length;_changed();seek(state.time)
+	for k in state.get("poses",{}):
+		if bindings.has(k):_apply(k,state.poses[k])
+func undo()->void:_restore_history(undo_stack,redo_stack)
+func redo()->void:_restore_history(redo_stack,undo_stack)
+var pointer_empty:=false
+func choose_tool(value:String)->void:
+	if value=="Camera" and tool_name=="Camera":value="Pose"
+	tool_name=value;pose_mode=0;host._set_tool("Camera" if value=="Camera" else "Grab")
+	host.free_move=value=="Camera";host.follow=false;host.touch_stick=Vector2.ZERO
+	if host.move_touch>=0:host.control_touches.erase(host.move_touch);host.move_touch=-1
+	if host.animator_mouse_stick:host.animator_mouse_stick=false;host.mouse_down=false
+	if host.mobile_hud!=null:host.mobile_hud.release_move()
+	host._update_layout()
+	if workspace!=null:workspace.refresh_tools()
+func new_project()->void:
+	project_title="Untitled animation";project_path="user://animations/"+str(Time.get_unix_time_from_system()).replace(".","_")+".dat"
+	undo_stack.clear();redo_stack.clear();tracks.clear();initial.clear();bindings.clear();cache.clear();next_id=1;dirty=true
+	for id in host.agents:host.agents[id].erase("animator_id")
+	for prop in host.props:
+		if is_instance_valid(prop) and prop.has_meta("animator_id"):prop.remove_meta("animator_id")
+	for n in cameras.values():
+		if is_instance_valid(n):n.queue_free()
+	cameras.clear();camera_key="";target_key=""
+	length=10.0;playhead=0.0;duration_input.set_value_no_signal(length);timeline.max_value=length;set_frame_mode(false)
+	if workspace!=null:workspace.title_edit.text=project_title
 func _onion_changed(_enabled:bool)->void:
 	if entered:dirty=true;save_pending=true;save_delay=0.5
 	_update_overlay()
@@ -225,12 +294,12 @@ func _update_overlay()->void:
 	var prev:Dictionary=_neighbor_pose(target_key,playhead,true) if onion_previous.button_pressed else {}
 	var next:Dictionary=_neighbor_pose(target_key,playhead,false) if onion_next.button_pressed else {}
 	overlay.update(id,part,prev.get("value",PackedFloat32Array()),next.get("value",PackedFloat32Array()))
-func covers(p:Vector2)->bool:return is_instance_valid(panel) and panel.visible and panel.get_global_rect().has_point(p)
+func covers(p:Vector2)->bool:return (is_instance_valid(panel) and panel.visible and panel.get_global_rect().has_point(p)) or (workspace!=null and workspace.covers(p))
 func _note(value:String)->void:
 	last_status=value
 	if is_instance_valid(status):status.text=value
 func _invalidate_from(t:float)->void:
-	var frame:int=roundi(t*FRAME_RATE)
+	var frame:int=0 if _behavior_project() else roundi(t*FRAME_RATE)
 	for k in cache:
 		for i in cache[k].keys():
 			if int(i)>=frame:cache[k].erase(i)
@@ -259,7 +328,7 @@ func _register_all()->void:
 		var actor:Dictionary=host.agents[id];var k:String=str(actor.get("animator_id",""))
 		if k.is_empty():k=_id();actor["animator_id"]=k
 		active[k]={"type":"actor","id":id}
-		if not tracks.has(k):tracks[k]={"name":"Homer %d"%id,"type":"actor","keys":[]}
+		if not tracks.has(k):tracks[k]={"name":"%s %d"%[actor.get("character_model","Homer"),id],"type":"actor","keys":[]}
 	for b in host.props:
 		if not is_instance_valid(b):continue
 		var k:String=str(b.get_meta("animator_id",""))
@@ -289,12 +358,14 @@ func _freeze_actor(id:int)->void:
 	host.recovery.frozen.erase(id);host.recovery.shot_reactions.erase(id)
 	host.runtime.walk(id,0.0,0.0,host.yaw);host.runtime.task(id,"stop");host._clear_native_follow(id)
 	host.runtime.animated(id,1)
-	host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
+	host.runtime.native_hazard(id,0,0);host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
 func enter()->void:
 	if host.runtime==null:return
 	if not entered:
+		if project_path==SAVE_PATH:new_project()
 		prior_running=host.running;prior_follow=host.follow;prior_free_move=host.free_move
-	entered=true;playing=false;host.running=false;host.taxi_drive=false;host.free_move=true;host.follow=false
+	entered=true;playing=false;host.running=false;host.taxi_drive=false;host.free_move=false;host.follow=false;tool_name="Pose"
+	if workspace!=null:workspace.refresh_tools()
 	bindings.clear();live.clear();frozen_before.clear();frozen_actor_before.clear()
 	_register_all();_refresh_tracks();layout();_note("Pose editing • add keys at the playhead")
 func leave()->void:
@@ -308,10 +379,11 @@ func leave()->void:
 			var id:int=b["id"]
 			if bool(frozen_actor_before.get(k,false)):host.recovery.frozen[id]=host.runtime.part_frames(id);host.runtime.animated(id,1)
 			else:
-				host.runtime.animated(id,0)
+				host.runtime.animated(id,0);host.runtime.reaction_flags(id,host._effective_reaction_flags())
 				if not host.runtime.is_dead(id):host.runtime.task(id,"balance" if not host.runtime.is_fallen(id) else "relax")
 		elif b["type"]=="prop" and is_instance_valid(b["node"]):b["node"].freeze=bool(b["node"].get_meta("map_geometry",false)) or bool(frozen_before.get(k,false))
 	entered=false;dragging=false;preview_camera=false;panel.hide();
+	if workspace!=null:workspace.hide_all()
 	if overlay!=null:overlay.clear()
 	host.running=prior_running;host.follow=prior_follow;host.free_move=prior_free_move
 	for n in cameras.values():
@@ -322,7 +394,7 @@ func before_map_change()->void:
 	if entered and (dirty or save_pending):save()
 	_release_all_muscles()
 	if overlay!=null:overlay.clear()
-	playing=false;dragging=false;live.clear();tracks.clear();bindings.clear();cache.clear();initial.clear();frozen_before.clear()
+	playing=false;dragging=false;live.clear();tracks.clear();bindings.clear();cache.clear();initial.clear();frozen_before.clear();undo_stack.clear();redo_stack.clear()
 	for n in cameras.values():
 		if is_instance_valid(n):n.queue_free()
 	cameras.clear();camera_key="";target_key="";playhead=0.0;save_pending=false;next_id=1
@@ -353,13 +425,20 @@ func _select_track(index:int)->void:
 	else:part_picker.add_item("Whole object",0)
 	part=clampi(part,0,maxi(0,part_picker.item_count-1));part_picker.select(part)
 	_refresh_keys();_update_overlay()
+func range_label(key:Dictionary)->String:
+	if key.kind=="reaction":
+		var event:Dictionary=key.get("event",{})
+		if event.get("type","")=="gta":return "GTA: "+str(event.task)
+		if not event.is_empty():return str(event.get("type","reaction")).capitalize()
+		return str(key.get("message","reaction")).get_slice(" ",0)
+	return "Full Euphoria" if key.get("task","")=="full euphoria" else str(key.get("task","Physics"))
 func _refresh_keys()->void:
 	if not is_instance_valid(key_view):return
 	if is_instance_valid(lanes):lanes.queue_redraw()
 	key_view.clear()
 	if tracks.has(target_key):
 		for k in tracks[target_key]["keys"]:
-			key_view.add_item("%05.2fs   %s"%[float(k["t"]),("muscle · "+MUSCLE_NAMES[_muscle_policy(k)] if k["kind"]=="muscle" else str(k["kind"]))+(" → %.2fs / %s"%[_range_end(target_key,k),str(k.get("task",""))] if _is_range(k) else " / %d parts"%k.get("parts",range(21)).size())]);key_view.set_item_metadata(key_view.item_count-1,float(k["t"]))
+			key_view.add_item("%05.2fs   %s"%[float(k["t"]),("muscle · "+MUSCLE_NAMES[_muscle_policy(k)] if k["kind"]=="muscle" else str(k["kind"]))+(" → %.2fs / %s"%[_range_end(target_key,k),range_label(k)] if _is_range(k) else " / %d parts"%k.get("parts",range(21)).size())]);key_view.set_item_metadata(key_view.item_count-1,float(k["t"]))
 func _is_range(key:Dictionary)->bool:return str(key.get("kind","")) in ["physics","reaction"]
 func _is_pose(key:Dictionary)->bool:return str(key.get("kind","")) in ["pose","muscle"]
 func _insert(kind:String,task:String="",message:String="")->void:
@@ -369,12 +448,14 @@ func _insert(kind:String,task:String="",message:String="")->void:
 	stop()
 	var value:Variant=_capture(target_key)
 	if value==null:return
+	remember()
+	if frame_mode:playhead=snappedf(playhead,1.0/edit_fps)
 	var keys:Array=tracks[target_key]["keys"]
 	var prior_parts:Array=[]
 	for i in range(keys.size()-1,-1,-1):
 		if absf(float(keys[i]["t"])-playhead)<0.008 and str(keys[i]["kind"])==kind:
 			if kind in ["pose","muscle"]:prior_parts=keys[i].get("parts",range(21)).duplicate()
-	var row:Dictionary={"t":playhead,"kind":kind,"value":value,"task":task,"message":message}
+	var row:Dictionary={"t":playhead,"kind":kind,"value":value,"task":task,"message":message,"stepped":frame_mode}
 	if kind in ["pose","muscle"] and bindings[target_key]["type"]=="actor":
 		var parts:Array=edited_parts.get(target_key,[]).duplicate()
 		if whole_pose.button_pressed:
@@ -391,11 +472,12 @@ func _insert(kind:String,task:String="",message:String="")->void:
 		row["parts"]=parts;edited_parts.erase(target_key)
 	elif kind!="pose":
 		row["end"]=minf(length,playhead+physics_duration.value)
+		if not event_data.is_empty():row["event"]=event_data.duplicate(true)
 		if row["end"]<=playhead:_note("Move playhead before the end of the timeline");return
 		physics_serial+=1
 		row["uid"]=physics_serial
 	for i in range(keys.size()-1,-1,-1):
-		if absf(float(keys[i]["t"])-playhead)<0.008 and str(keys[i]["kind"])==kind:keys.remove_at(i)
+		if absf(float(keys[i]["t"])-playhead)<0.008 and str(keys[i]["kind"])==kind and kind!="reaction":keys.remove_at(i)
 	keys.append(row);keys.sort_custom(func(a,b):return float(a["t"])<float(b["t"]))
 	_changed(playhead);_note("%s key at %.2fs"%[MUSCLE_NAMES[muscle_mode]+" muscle" if kind=="muscle" else kind,playhead])
 func add_pose()->void:_insert("pose")
@@ -416,8 +498,9 @@ func delete_key()->void:
 	if not tracks.has(target_key):return
 	var indices:PackedInt32Array=key_view.get_selected_items()
 	if indices.is_empty():return
+	remember()
 	var removed:Dictionary=tracks[target_key]["keys"][indices[0]]
-	tracks[target_key]["keys"].remove_at(indices[0]);_changed(float(removed["t"]))
+	tracks[target_key]["keys"].remove_at(indices[0]);_changed(0.0 if _is_range(removed) else float(removed["t"]))
 func _camera_node(k:String,t:Transform3D)->Node3D:
 	var node:=Node3D.new();node.name="Cinematic_"+k;host.add_child(node);node.global_transform=t
 	var m:=MeshInstance3D.new();var box:=BoxMesh.new();box.size=Vector3(0.18,0.14,0.23);m.mesh=box
@@ -458,7 +541,7 @@ func _range_end(k:String,key:Dictionary)->float:
 	return length
 func resize_range(k:String,key:Dictionary,edge:int,t:float)->void:
 	if recording or not tracks.has(k) or float(key["t"])>=length:return
-	var step:float=1.0/FRAME_RATE
+	var step:float=1.0/edit_fps if frame_mode else 1.0/FRAME_RATE
 	t=snappedf(clampf(t,0.0,length),step)
 	var end:float=_range_end(k,key)
 	var changed_at:float=minf(t,float(key["t"]) if edge==0 else end)
@@ -467,10 +550,74 @@ func resize_range(k:String,key:Dictionary,edge:int,t:float)->void:
 	tracks[k]["keys"].sort_custom(func(a,b):return float(a["t"])<float(b["t"]))
 	_changed(changed_at);_note("Physics %.2f–%.2fs"%[float(key["t"]),float(key["end"])])
 func _active_range(k:String,t:float)->Dictionary:
-	var result:Dictionary={}
+	var result:Dictionary={};var reaction:Dictionary={}
 	for key in tracks[k]["keys"]:
-		if _is_range(key) and float(key["t"])<=t+0.00001 and t<_range_end(k,key)-0.00001:result=key
-	return result
+		if _is_range(key) and float(key["t"])<=t+0.00001 and t<_range_end(k,key)-0.00001:
+			if key["kind"]=="physics":result=key
+			elif reaction.is_empty():reaction=key
+	return reaction if result.is_empty() else result
+func _behavior_project()->bool:
+	for track in tracks.values():
+		for row in track["keys"]:
+			if row.kind=="reaction" or row.get("task","")=="full euphoria":return true
+	return false
+func _report_behavior(k:String,uid:Variant,rc:int,action:String)->void:
+	if rc>=0:return
+	var key:=k+":"+str(uid)+":"+action
+	if behavior_errors.has(key):return
+	behavior_errors[key]=str(host.runtime.last_error());_note(action+" rejected: "+str(host.runtime.last_error()));print("ANIMATOR BEHAVIOR REJECTED ",key," ",behavior_errors[key])
+func _set_physics_task(k:String,task:String)->void:
+	if bindings[k].type!="actor":return
+	var id:int=bindings[k].id
+	if host.runtime.is_dead(id):return
+	if task=="full euphoria" or task.is_empty():
+		host.runtime.reaction_flags(id,511)
+		host.runtime.network_enable(id,1);host.runtime.network_lock(id,0);host.runtime.native_hazard(id,1,1)
+		_report_behavior(k,task,host.runtime.task(id,"balance"),"Full Euphoria")
+	else:
+		host.runtime.native_hazard(id,0,0);host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
+		var native_task: String="relax" if task=="free physics" else task
+		if task=="fire" and host.fire_system!=null:host.fire_system.ignite(id)
+		else:_report_behavior(k,task,host.runtime.task(id,native_task),task)
+	active_task[k]=task
+func _dispatch_reaction(k:String,row:Dictionary)->void:
+	var id:int=bindings[k].id;var ev:Dictionary=row.get("event",{});var rc:int=0
+	var typ:String=ev.get("type","");var msg:String=row.get("message","")
+	if typ=="shot":
+		var at:Vector3=ev.point
+		if ev.has("local_point"):
+			var f:PackedFloat32Array=host.runtime.part_frames(id);var j:int=ev.part
+			var n:Vector3=host.recovery._p(f,j)+host.recovery._q(f,j)*ev.local_point;at=Vector3(n.x,n.z,-n.y)
+		rc=host.runtime.shot(id,int(ev.part),at,ev.direction,float(ev.strength))
+	elif typ=="sever":rc=host.runtime.sever(id,int(ev.part),ev.point,Vector3.ZERO)
+	elif typ=="gta":
+		var index:int=int(ev.get("index",0))
+		if ev.task=="car door":
+			var target:Dictionary=bindings.get(ev.get("target_track",""),{})
+			if target.is_empty() or not is_instance_valid(target.get("node")):_report_behavior(k,row.get("uid",row.t),-1,"Missing taxi target");return
+			index=host._taxi_box_index(target.node)
+			if index<0:_report_behavior(k,row.get("uid",row.t),-1,"Taxi outside native collision budget");return
+		rc=host.runtime.gta_context(id,str(ev.task),ev.point,ev.direction,index,float(ev.get("value",1.0)))
+	elif not msg.is_empty():rc=host.runtime.message(id,msg)
+	_report_behavior(k,row.get("uid",row.t),rc,typ if not typ.is_empty() else msg)
+func _reaction_tick(k:String,t:float)->void:
+	if bindings[k].type!="actor":return
+	var id:int=bindings[k].id;var old:Dictionary=reaction_live.get(k,{});var now:Dictionary={}
+	for row in tracks[k]["keys"]:
+		if row.kind!="reaction" or float(row.t)>t+.00001 or t>=_range_end(k,row)-.00001:continue
+		var uid:Variant=row.get("uid",str(row.t)+str(row.get("message","")));now[uid]=row
+	for uid in old:
+		if now.has(uid):continue
+		var msg:String=old[uid].get("message","");var name:String=msg.get_slice(" ",0)
+		if not name.is_empty() and msg.contains("start=true"):
+			var same:=false
+			for row in now.values():
+				if str(row.get("message","")).get_slice(" ",0)==name:same=true;break
+			if not same:_report_behavior(k,uid,host.runtime.message(id,name+" start=false"),name+" stop")
+		if old[uid].get("event",{}).get("task","")=="tase":host.runtime.gta_context(id,"tase",Vector3.ZERO,Vector3.ZERO,0,0.0)
+	for uid in now:
+		if not old.has(uid):_dispatch_reaction(k,now[uid])
+	reaction_live[k]=now
 func _sample(k:String,t:float)->Dictionary:
 	var physics:Dictionary=_active_range(k,t)
 	if not physics.is_empty():return physics
@@ -479,6 +626,7 @@ func _sample(k:String,t:float)->Dictionary:
 	for b in tracks[k]["keys"]:
 		if b["kind"]!="pose" or float(b["t"])<float(a["t"])-0.00001:continue
 		if float(b["t"])>t+0.00001:
+			if bool(a.get("stepped",false)):return a
 			var r:float=clampf((t-float(a["t"]))/maxf(0.00001,float(b["t"])-float(a["t"])),0,1)
 			return {"kind":"pose","value":_interpolate(k,a["value"],b["value"],r),"t":t}
 		a=b
@@ -566,6 +714,7 @@ func _apply(k:String,value:Variant,prev:Variant=null,dt:float=0.0)->void:
 		var id:int=b["id"]
 		if not host.agents.has(id):return
 		host.runtime.animated(id,1)
+		host.runtime.native_hazard(id,0,0);host.runtime.network_enable(id,0)
 		host.recovery._apply(id,value,prev if prev is PackedFloat32Array else PackedFloat32Array(),dt)
 	elif is_instance_valid(b["node"]) and value is Transform3D:
 		var node:Node3D=b["node"]
@@ -578,19 +727,13 @@ func _physics_start(k:String,key:Dictionary,prev:Variant)->void:
 		if host.fire_system!=null:host.fire_system.forget(id)
 		if f.size()!=147:return
 		var states:PackedFloat32Array=host.recovery._state_array(f,prev if prev is PackedFloat32Array else PackedFloat32Array(),1.0/FRAME_RATE)
-		# Fresh native actor on authored physics boundary, never while live grab is active.
-		var intact:bool=not host.runtime.is_dead(id)
-		for j in range(1,21):
-			if host.runtime.is_severed(id,j):intact=false
-		if not intact or host.runtime.handoff(id,states)<0:host.runtime.animated(id,0)
 		_release_muscle(k)
-		host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
+		if host.runtime.handoff(id,states)<0:
+			host.runtime.animated(id,0);_report_behavior(k,key.get("uid",key.t),-1,"Physics handoff")
+		host.runtime.native_hazard(id,0,0);host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
 		host.runtime.task(id,"stop")
-		var task:String=str(key.get("task",""))
-		if task=="free physics":host.runtime.task(id,"relax")
-		elif task=="fire" and host.fire_system!=null:host.fire_system.ignite(id)
-		elif not task.is_empty():host.runtime.task(id,task)
-		if not str(key.get("message","")).is_empty():host.runtime.message(id,str(key["message"]))
+		_set_physics_task(k,"full euphoria" if key.kind=="reaction" else str(key.get("task","")))
+		_reaction_tick(k,float(key.t))
 	elif b["type"]=="prop" and is_instance_valid(b["node"]):
 		var p:RigidBody3D=b["node"]
 		if bool(p.get_meta("map_geometry",false)):p.freeze=true;return
@@ -604,7 +747,8 @@ func _physics_start(k:String,key:Dictionary,prev:Variant)->void:
 func seek(t:float)->void:
 	if not entered or recording:return
 	_release_all_muscles()
-	playing=false;play_button.text="▶";playhead=clampf(t,0,length);owed=0;live.clear();end_hold.clear();dragging=false
+	if frame_mode:t=snappedf(t,1.0/edit_fps)
+	reaction_live.clear();active_task.clear();playing=false;play_button.text="▶";playhead=clampf(t,0,length);owed=0;live.clear();end_hold.clear();dragging=false
 	_register_all()
 	var frame:int=roundi(playhead*FRAME_RATE)
 	for k in bindings:
@@ -620,6 +764,11 @@ func seek(t:float)->void:
 			value=cache[k][frame]
 		elif (sample["kind"]!="pose" or _loop_owned(k)) and cache.has(k):
 			var frames:Dictionary=cache[k];value=frames.get(frame,frames.get(frame-1,frames.get(frame-2,value)))
+		if bindings[k].type=="actor" and frame==0 and value is PackedFloat32Array:
+			var id:int=bindings[k].id;var broken:bool=host.runtime.is_dead(id)
+			for j in range(1,21):
+				if host.runtime.is_severed(id,j):broken=true
+			if broken:host.runtime.handoff(id,host.recovery._state_array(value,PackedFloat32Array(),1.0/FRAME_RATE))
 		_apply(k,value)
 		if sample["kind"]!="pose" and not cache.has(k):
 			# An uncached scrub is an editing preview, not a physics simulation.
@@ -632,13 +781,14 @@ func seek(t:float)->void:
 	_update_time();_update_overlay();_note("Scrub %.2fs • physics preview uses recorded samples"%playhead)
 func _update_time()->void:
 	if not is_instance_valid(timeline):return
-	updating=true;timeline.set_value_no_signal(playhead);updating=false;time_label.text="%.2f / %.2fs"%[playhead,length];play_button.text="Ⅱ" if playing else "▶"
+	updating=true;timeline.set_value_no_signal(playhead);updating=false;time_label.text=("Frame %d / %d · %d FPS"%[roundi(playhead*edit_fps),ceili(length*edit_fps),edit_fps] if frame_mode else "%.2f / %.2fs"%[playhead,length]);play_button.text="Ⅱ" if playing else "▶"
 	if is_instance_valid(lanes):lanes.queue_redraw()
 func toggle_play()->void:
 	if not entered or recording:return
 	if playing:stop();return
 	# Physics is evaluated forward from zero so no skipped reaction events.
-	seek(0.0);end_hold.clear();playing=true;owed=0.0;last_frame=0;muscle_error="";replaying_prefix=_cached_frame(0);_update_overlay()
+	seek(0.0);end_hold.clear();playing=true;owed=0.0;last_frame=0;muscle_error="";replaying_prefix=_cached_frame(0) and not _behavior_project();behavior_errors.clear();_update_overlay()
+	if _behavior_project():cache.clear()
 	if host.map_maker!=null:host.map_maker.reset_motion()
 	for k in bindings:
 		if replaying_prefix:continue
@@ -655,7 +805,7 @@ func stop(reset_play:bool=true)->void:
 	if not entered:return
 	if recording:cancel_export();return
 	var was_playing:bool=playing
-	playing=false;live.clear();owed=0.0;_release_all_muscles()
+	playing=false;live.clear();reaction_live.clear();active_task.clear();owed=0.0;_release_all_muscles()
 	if host.map_maker!=null:host.map_maker.release_pins()
 	if was_playing:dirty=true;save_pending=true;save_delay=0.5
 	for k in bindings:
@@ -669,7 +819,7 @@ func tick(dt:float)->void:
 	if host.map_maker!=null and not playing:host.map_maker.tick(dt,false)
 	var old_keys:Array=bindings.keys();_register_all()
 	if recording and old_keys!=bindings.keys():_finish_export(false);return
-	if old_keys!=bindings.keys():_refresh_tracks();_changed()
+	if old_keys!=bindings.keys():undo_stack.clear();redo_stack.clear();_refresh_tracks();_changed()
 	if save_pending:
 		save_delay-=dt
 		if save_delay<=0.0 and not playing:save()
@@ -678,10 +828,12 @@ func tick(dt:float)->void:
 		owed=minf(owed+dt,0.05)
 		while owed>=1.0/FRAME_RATE-0.000001 and playing:
 			var old_time:float=playhead;playhead=minf(length,playhead+1.0/FRAME_RATE);last_frame=roundi(playhead*FRAME_RATE)
-			if _cached_frame(last_frame):
+			if _cached_frame(last_frame) and not _behavior_project():
 				_replay_frame(last_frame);replaying_prefix=true;owed-=1.0/FRAME_RATE
 				if recording and last_frame>=record_frame*int(FRAME_RATE/record_fps):record_due=true;break
-				if playhead>=length-0.0001:stop();_note("Recorded physics replay finished");break
+				if playhead>=length-0.0001:
+					if not recording:stop();_note("Recorded physics replay finished")
+					break
 				continue
 			if replaying_prefix:
 				# The edited suffix starts from the recorded boundary, with reconstructed velocities.
@@ -700,12 +852,16 @@ func tick(dt:float)->void:
 					end_hold[k]={"t":playhead,"kind":"pose","value":prev}
 				var sample:Dictionary=_sample(k,playhead)
 				if sample["kind"]!="pose":
-					if not live.has(k) or absf(float(live[k])-float(sample["t"]))>0.001:
-						if sample["kind"]=="reaction" and live.has(k) and bindings[k]["type"]=="actor":
-							host.runtime.message(int(bindings[k]["id"]),str(sample["message"]));live[k]=float(sample["t"])
-						else:_apply(k,sample["value"],prev,1.0/FRAME_RATE);_physics_start(k,sample,prev)
+					if not live.has(k):
+						_apply(k,sample["value"],prev,1.0/FRAME_RATE);_physics_start(k,sample,prev)
+					else:
+						var task:String="full euphoria" if sample.kind=="reaction" else str(sample.get("task",""))
+						if active_task.get(k,"")!=task:_set_physics_task(k,task)
+						live[k]=float(sample.t)
+					_reaction_tick(k,playhead)
 				else:
-					live.erase(k);_release_muscle(k);_apply(k,sample["value"],prev,1.0/FRAME_RATE)
+					if live.has(k):_reaction_tick(k,playhead)
+					live.erase(k);active_task.erase(k);reaction_live.erase(k);_release_muscle(k);_apply(k,sample["value"],prev,1.0/FRAME_RATE)
 			for k in live:
 				var range_key:Dictionary=_active_range(k,playhead)
 				if not range_key.is_empty():
@@ -727,7 +883,7 @@ func tick(dt:float)->void:
 	_update_overlay()
 func camera_tick()->void:
 	if not entered:return
-	var cinema:bool=preview_camera or recording or (playing and use_cinematic)
+	var cinema:bool=recording or (tool_name!="Camera" and (preview_camera or (playing and use_cinematic)))
 	for k in cameras:
 		cameras[k].visible=not recording and not (cinema and k==camera_key)
 	if cinema and cameras.has(camera_key):host.cam.global_transform=cameras[camera_key].global_transform
@@ -762,7 +918,7 @@ func _edit_actor(k:String,base:PackedFloat32Array,move:Vector3,axis:Vector3,angl
 	_apply(k,out);host._update_homer(id);_update_overlay()
 func _manual(axis:Vector3,rotate:bool)->void:
 	if recording or not entered or not bindings.has(target_key):return
-	stop();var val:Variant=_capture(target_key)
+	stop();remember();var val:Variant=_capture(target_key)
 	var amount:float=step_input.value
 	if val is PackedFloat32Array:_edit_actor(target_key,val,Vector3.ZERO if rotate else axis*amount,axis if rotate else Vector3.ZERO,amount*PI/2.0 if rotate else 0.0,pose_mode==1)
 	elif val is Transform3D:
@@ -771,10 +927,12 @@ func _manual(axis:Vector3,rotate:bool)->void:
 		_apply(target_key,val)
 	dirty=true;save_pending=true;save_delay=0.5;_note("Pose changed • add a pose key to record")
 func pick(from:Vector3,dir:Vector3)->bool:
+	pointer_empty=false
 	if recording:return true
 	if not entered or host.tool in ["Remove","Place","Blast","Shoot","Push"]:return false
-	if playing:stop()
+	if playing:pointer_empty=true;return true
 	_register_all()
+	if workspace!=null and workspace.try_gizmo(from,dir):return true
 	var best:float=50.0;var picked:="";var point:=Vector3.ZERO;var picked_part:=0
 	for k in bindings:
 		var b:Dictionary=bindings[k]
@@ -790,19 +948,28 @@ func pick(from:Vector3,dir:Vector3)->bool:
 	if not hit.is_empty() and from.distance_to(hit["position"])<best:
 		for k in bindings:
 			if bindings[k].get("node")==hit["collider"]:picked=k;point=hit["position"];best=from.distance_to(point);break
-	if picked.is_empty():return true
+	if picked.is_empty():pointer_empty=true;return true
 	target_key=picked;_refresh_tracks();part=picked_part;part_picker.select(clampi(part,0,part_picker.item_count-1))
 	_update_overlay()
 	if cameras.has(picked):camera_key=picked
+	if tool_name=="Behavior":workspace.pick_behavior(point,dir);return true
+	if tool_name=="Dismember":
+		if bindings[picked]["type"]=="actor" and part>0:
+			event_data={"type":"sever","part":part,"point":point};_insert("reaction","full euphoria");event_data.clear()
+		return true
+	if tool_name in ["Move","Rotate"]:return true
 	if host.tool=="Grab":
-		dragging=true;drag_start=_capture(picked);drag_point=point;drag_origin=point;host.drag_depth=best
+		remember();dragging=true;drag_start=_capture(picked);drag_point=point;drag_origin=point;host.drag_depth=best
 	return true
 func drag_to(p:Vector3)->void:
 	if not dragging or not bindings.has(target_key):return
+	if workspace!=null and workspace.drag_gizmo(p):return
 	var delta:Vector3=(p-drag_origin).limit_length(12.0)
 	if drag_start is Transform3D:
 		var t:Transform3D=drag_start;t.origin+=delta;_apply(target_key,t);return
 	if not drag_start is PackedFloat32Array:return
+	if tool_name=="Puppeteer" and part>0:
+		_puppet(p);return
 	if pose_mode in [1,2] or part==0:_edit_actor(target_key,drag_start,delta,Vector3.ZERO,0.0,pose_mode==1);return
 	var id:int=bindings[target_key]["id"];var r:Array=host.agents[id]["rig"]
 	# Rotate the selected subtree around its actual native joint anchor.
@@ -811,7 +978,19 @@ func drag_to(p:Vector3)->void:
 	var u:Vector3=(drag_point-origin).normalized();var v:Vector3=(p-origin).normalized()
 	var axis:Vector3=u.cross(v)
 	if axis.length_squared()>0.000001:_edit_actor(target_key,drag_start,Vector3.ZERO,axis.normalized(),u.angle_to(v))
+func _puppet(p:Vector3)->void:
+	var id:int=bindings[target_key]["id"];var rig:Array=host.agents[id]["rig"]
+	var blocked:Array=[]
+	for j in range(1,rig.size()):
+		if host.runtime.is_severed(id,j):blocked.append(j)
+	var result:Dictionary=Puppeteer.solve(rig,drag_start,part,_native(drag_point),_native(p),blocked)
+	_apply(target_key,result.pose);host._update_homer(id)
+	var parts:Array=edited_parts.get(target_key,[])
+	for j in result.parts:
+		if not parts.has(j):parts.append(j)
+	edited_parts[target_key]=parts;_update_overlay()
 func end_drag()->void:
+	if workspace!=null:workspace.finish_gizmo()
 	if dragging:
 		dirty=true;save_pending=true;save_delay=0.5;_note("Pose edited • add pose key")
 	dragging=false;drag_start=null
@@ -822,38 +1001,48 @@ func save()->void:
 		var b:Dictionary=bindings[k];var row:Dictionary={"key":k,"type":b["type"],"value":_capture(k)}
 		if b["type"]=="actor":
 			var id:int=b["id"];var a:Dictionary=host.agents[id]
-			row["body"]=a.get("body","Average");row["role"]=a.get("role","Homer");row["health"]=a.get("health",200.0);row["team"]=a.get("team",0);row["custom"]=a.get("custom",PackedFloat32Array())
+			row["model"]=a.get("character_model","Homer");row["body"]=a.get("body","Average");row["role"]=a.get("role","Homer");row["health"]=a.get("health",200.0);row["team"]=a.get("team",0);row["custom"]=a.get("custom",PackedFloat32Array())
 		elif b["type"]=="prop":
 			row["kind"]=b["node"].get_meta("kind","Crate");row["weapon_index"]=b["node"].get_meta("weapon_index",-1)
 			if host.map_maker!=null:row["map_object"]=host.map_maker.describe(b["node"])
 		objects.append(row)
-	var file:=FileAccess.open(SAVE_PATH+".tmp",FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://animations"))
+	var file:=FileAccess.open(project_path+".tmp",FileAccess.WRITE)
 	if file==null:_note("Could not write animation file");return
-	file.store_var({"version":2,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(SAVE_PATH+".tmp"),ProjectSettings.globalize_path(SAVE_PATH))!=OK:_note("Animation save could not be finalized");return
-	save_pending=false;dirty=false;_note("Saved persistent animation to user data")
-func load_saved()->void:
+	file.store_var({"version":2,"title":project_title,"editor_camera":host.cam.global_transform,"camera_target":host.target,"camera_yaw":host.yaw,"camera_pitch":host.pitch,"camera_distance":host.distance,"frame_mode":frame_mode,"edit_fps":edit_fps,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(project_path+".tmp"),ProjectSettings.globalize_path(project_path))!=OK:_note("Animation save could not be finalized");return
+	save_pending=false;dirty=false;_note("Saved "+project_title)
+	if workspace!=null:workspace.capture_thumbnail()
+func load_saved(stage_override:String="")->void:
 	if recording:return
-	if not entered or not FileAccess.file_exists(SAVE_PATH):_note("No saved animation");return
-	var file:=FileAccess.open(SAVE_PATH,FileAccess.READ)
+	if not entered or not FileAccess.file_exists(project_path):_note("No saved animation");return
+	var file:=FileAccess.open(project_path,FileAccess.READ)
 	if file==null:return
 	var data:Variant=file.get_var(false);file.close()
 	if not data is Dictionary or data.get("version") not in [1,2] or not data.get("objects") is Array or not data.get("tracks") is Dictionary:_note("Invalid animation file");return
 	_release_all_muscles()
 	if overlay!=null:overlay.clear()
-	playing=false;dragging=false;live.clear();cache.clear();bindings.clear();tracks.clear();initial.clear();frozen_before.clear();frozen_actor_before.clear()
+	playing=false;dragging=false;live.clear();cache.clear();bindings.clear();tracks.clear();initial.clear();frozen_before.clear();frozen_actor_before.clear();undo_stack.clear();redo_stack.clear()
 	for n in cameras.values():
 		if is_instance_valid(n):n.queue_free()
 	cameras.clear();host.loading_animator_scene=true
 	if host.map_maker!=null:host.map_maker.before_map_change()
 	host._clear_props()
 	for id in host.agents.keys():host.selected=id;host._remove_homer()
-	host.sandbox.clear();host._set_stage(str(data.get("map","Room")))
+	host.sandbox.clear()
+	if stage_override.begins_with("Custom: ") and is_instance_valid(host.frontend) and host.frontend.editor.ensure_maker():
+		if not host.map_maker._read("user://maps/"+stage_override.trim_prefix("Custom: ")+".dmap.json",false):host._set_stage(str(data.get("map","Room")))
+	else:host._set_stage(stage_override if not stage_override.is_empty() else str(data.get("map","Room")))
 	next_id=int(data.get("next_id",1));tracks=data["tracks"].duplicate(true);edited_parts.clear()
+	physics_serial=0
+	for track in tracks.values():
+		for row in track["keys"]:physics_serial=maxi(physics_serial,int(row.get("uid",0)))
 	for row in data["objects"]:
 		var k:String=str(row["key"]);var val:Variant=row["value"]
 		if row["type"]=="actor" and val is PackedFloat32Array and val.size()==147:
+			var old_model:String=host.selected_model;host.select_character_model(str(row.get("model","Homer")))
 			var id:int=host.sandbox.spawn(str(row.get("role","Homer")),Vector3.ZERO,str(row.get("body","Average")),int(row.get("team",0)),row.get("custom",PackedFloat32Array()))
+			host.select_character_model(old_model)
 			if id>=0:
 				host.agents[id]["animator_id"]=k
 				host.agents[id]["health"]=clampf(float(row.get("health",200.0)),0.0,200.0)
@@ -872,12 +1061,16 @@ func load_saved()->void:
 	initial=data.get("initial",{}).duplicate(true);cache=data.get("cache",{}).duplicate(true);length=clampf(float(data.get("length",10)),1,120);timeline.max_value=length;duration_input.set_value_no_signal(length);camera_key=str(data.get("camera",""));playhead=0.0
 	onion_previous.set_pressed_no_signal(bool(data.get("onion_previous",true)));onion_next.set_pressed_no_signal(bool(data.get("onion_next",true)))
 	muscle_mode=_muscle_policy(data);_refresh_muscle_buttons()
+	project_title=str(data.get("title","Saved animation"));edit_fps=int(data.get("edit_fps",30));set_frame_mode(bool(data.get("frame_mode",false)))
+	if workspace!=null:workspace.title_edit.text=project_title
+	if data.has("editor_camera"):
+		host.target=data.get("camera_target",host.target);host.yaw=float(data.get("camera_yaw",host.yaw));host.pitch=float(data.get("camera_pitch",host.pitch));host.distance=float(data.get("camera_distance",host.distance));host.cam.global_transform=data.editor_camera
 	_refresh_tracks();_update_time();save_pending=false;dirty=false;_note("Restored scene and animation keys")
 
 func start_export()->void:
 	if not entered or recording:return
 	if not is_instance_valid(host.render_view):_note("Render viewport unavailable");return
-	var clean:String=record_name.text.strip_edges().validate_filename()
+	var clean:String=project_title.strip_edges().validate_filename()
 	if clean.is_empty():clean="animation"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://videos"))
 	record_path="user://videos/"+clean+".mp4"
@@ -929,3 +1122,39 @@ func copy_video_dialog()->void:
 		_note("Video copied: "+destination if result==OK else "Copy failed: destination not writable")
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free);dialog.popup_centered_ratio(0.85)
+
+# Motion-only export: native part transforms converted to Godot/Blender Y-up BVH.
+func _bvh_joint(rig:Array,indices:Array[int],i:int,depth:int)->String:
+	indices.append(i)
+	var indent:String="  ".repeat(depth);var name:String=str(rig[i].get("name","Part%d"%i)).replace(" ","_")
+	var out:String=indent+("ROOT " if i==0 else "JOINT ")+name+"\n"+indent+"{\n"+indent+"  OFFSET 0 0 0\n"+indent+"  CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation\n"
+	var child_count:int=0
+	for j in range(1,rig.size()):
+		if int(rig[j]["parent"])==i:out+=_bvh_joint(rig,indices,j,depth+1);child_count+=1
+	if child_count==0:out+=indent+"  End Site\n"+indent+"  {\n"+indent+"    OFFSET 0 0.03 0\n"+indent+"  }\n"
+	return out+indent+"}\n"
+func export_bvh()->void:
+	if recording or playing or not bindings.has(target_key) or bindings[target_key]["type"]!="actor":_note("Select an actor and stop playback before BVH export");return
+	var k:String=target_key;var rig:Array=host.agents[bindings[k]["id"]]["rig"]
+	var order:Array[int]=[];var hierarchy:String=_bvh_joint(rig,order,0,0)
+	var count:int=ceili(length*edit_fps)+1
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://animations/exports"))
+	var path:String="user://animations/exports/"+project_title.validate_filename()+"_"+k+".bvh"
+	var file:=FileAccess.open(path,FileAccess.WRITE)
+	if file==null:_note("BVH export failed");return
+	file.store_string("HIERARCHY\n"+hierarchy+"MOTION\nFrames: %d\nFrame Time: %.9f\n"%[count,1.0/edit_fps])
+	var conversion:=Basis(Vector3.RIGHT,-PI/2)
+	var fallback:Variant=initial.get(k,_capture(k))
+	for frame in range(count):
+		var t:float=minf(length,float(frame)/edit_fps);var sample:Dictionary=_sample(k,t)
+		var f:Variant=cache.get(k,{}).get(roundi(t*FRAME_RATE),sample.get("value",fallback))
+		if not f is PackedFloat32Array or f.size()!=147:f=fallback
+		var values:=PackedStringArray()
+		for i in order:
+			var pos:Vector3=host.recovery._p(f,i);var q:Quaternion=host.recovery._q(f,i)
+			if i>0:
+				var parent:int=rig[i]["parent"];var parent_q:Quaternion=host.recovery._q(f,parent);pos=parent_q.inverse()*(pos-host.recovery._p(f,parent));q=(parent_q.inverse()*q).normalized()
+			pos=conversion*pos;var e:Vector3=(conversion*Basis(q)*conversion.inverse()).get_euler(EULER_ORDER_ZXY)*180.0/PI
+			for n in [pos.x,pos.y,pos.z,e.z,e.x,e.y]:values.append("%.6f"%n)
+		file.store_line(" ".join(values))
+	file.close();_note("BVH exported: "+ProjectSettings.globalize_path(path))

@@ -45,6 +45,8 @@ var cards:Dictionary={}
 var menu_buttons:Dictionary={}
 var launch_map:String="Room"
 var launch_mode:int=0
+var animation_launch_path:String=""
+var animation_export:String=""
 var launched:bool=false
 var busy:bool=false
 var elapsed:float=0.0
@@ -83,7 +85,7 @@ func setup(studio,config)->void:
 	var hint:=Label.new();hint.text="Tap Homer to push" if hero.native_available() else "Native physics unavailable";hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hint.add_theme_color_override("font_color",Color(0.40,0.45,0.51));left.add_child(hint);hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);hint.offset_top=-36;hint.offset_bottom=-12
 	panel=VBoxContainer.new();panel.add_theme_constant_override("separation",12);root.add_child(panel);panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=0.49;panel.offset_left=0;panel.offset_right=-32;panel.offset_top=46;panel.offset_bottom=-30
 	tabs=HFlowContainer.new();tabs.add_theme_constant_override("h_separation",4);tabs.add_theme_constant_override("v_separation",4);panel.add_child(tabs)
-	for name in ["Maps","Servers","Settings","Credits","Updates"]:
+	for name in ["Maps","Animator","Servers","Settings","Credits","Updates"]:
 		var button:=_button(tabs,name.to_upper(),_switch_tab.bind(name));button.toggle_mode=true;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;menu_buttons[name]=button
 	var line:=HSeparator.new();panel.add_child(line)
 	content=VBoxContainer.new();content.size_flags_vertical=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",10);panel.add_child(content)
@@ -121,6 +123,7 @@ func _switch_tab(tab:String)->void:
 	for child in content.get_children():content.remove_child(child);child.queue_free()
 	match tab:
 		"Maps":_maps()
+		"Animator":_animation_gallery()
 		"Servers":_servers()
 		"Settings":_settings()
 		"Credits":_credits()
@@ -308,6 +311,12 @@ func _launch()->void:
 			overlay.hide();busy=false;host.frontend_input_blocked=false;selected_label.text="Unable to load custom map.";return
 	else:host._set_stage(launch_map)
 	settings.apply(host);host._set_session(launch_mode)
+	if launch_mode==3 and active_tab=="Animator":
+		if animation_launch_path.is_empty():host.animator.new_project();host.animator.enter()
+		else:host.animator.project_path=animation_launch_path;host.animator.load_saved()
+		if animation_export=="mp4":host.animator.start_export()
+		elif animation_export=="bvh":host.animator.export_bvh()
+		animation_export=""
 	launched=true;previous_running=true;_enter_game()
 	# Keep the overlay on screen until the first rendered map frame exists.
 	root.show();for_menu_children(false)
@@ -324,7 +333,7 @@ func _resume()->void:
 func _enter_game()->void:
 	for prop in froze_props:
 		if is_instance_valid(prop):prop.freeze=bool(froze_props[prop])
-	froze_props.clear();hero.set_menu_active(false);hero_view.render_target_update_mode=SubViewport.UPDATE_DISABLED;host.frontend_active=false;host.hud.show();host.render_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;host.running=previous_running;host._update_layout()
+	froze_props.clear();hero.set_menu_active(false);hero_view.render_target_update_mode=SubViewport.UPDATE_DISABLED;host.frontend_active=false;host.hud.show();host.render_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;host.running=previous_running and host.session_mode!=3;host._update_layout()
 func _hero_input(event:InputEvent,zone:Control)->void:
 	if busy or not root.visible:return
 	if (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
@@ -441,3 +450,33 @@ func _host_lan(mode:int=5)->void:
 	await _launch()
 	lan_launching=false
 	host.lan.start_world();host._set_status(host.lan.status)
+
+func _animation_gallery()->void:
+	_label(content,"ANIMATION PROJECTS",23)
+	var holder:=_scroll(content);var grid:=GridContainer.new();grid.columns=3;holder.add_child(grid)
+	var new_card:=_button(grid,"＋\nNEW ANIMATION",_open_animation.bind("",""));new_card.custom_minimum_size=Vector2(146,126)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://animations"))
+	var paths:Array[String]=[]
+	for f in DirAccess.get_files_at("user://animations"):
+		if f.ends_with(".dat"):paths.append("user://animations/"+f)
+	if FileAccess.file_exists("user://delirium-animation-v1.dat"):paths.append("user://delirium-animation-v1.dat")
+	for path in paths:
+		var file:=FileAccess.open(path,FileAccess.READ)
+		if file==null:continue
+		var data:Variant=file.get_var(false);file.close()
+		if not data is Dictionary:continue
+		var name:String=str(data.get("title","Legacy animation"));var card:=VBoxContainer.new();grid.add_child(card);card.custom_minimum_size=Vector2(146,126)
+		var preview:=_button(card,"",_open_animation.bind(path,""));preview.custom_minimum_size=Vector2(146,90)
+		if FileAccess.file_exists(path+".png"):
+			var img:=Image.load_from_file(path+".png");preview.icon=ImageTexture.create_from_image(img);preview.expand_icon=true
+		else:preview.text="Animation"
+		var row:=HBoxContainer.new();card.add_child(row);var text:=Label.new();text.text=name;text.tooltip_text=name;text.add_theme_font_size_override("font_size",14);text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;text.clip_text=true;text.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(text)
+		var more:=MenuButton.new();more.text="⋮";row.add_child(more);var menu:PopupMenu=more.get_popup();menu.add_item("Export MP4",0);menu.add_item("Export BVH (Blender)",1);menu.add_item("Delete project",2);menu.id_pressed.connect(_animation_action.bind(path))
+	selected_label=_label(content,"Choose a project or create a new animation.",15)
+func _animation_action(id:int,path:String)->void:
+	if id==0:_open_animation(path,"mp4")
+	elif id==1:_open_animation(path,"bvh")
+	else:
+		var dialog:=ConfirmationDialog.new();dialog.dialog_text="Delete this saved animation?";root.add_child(dialog);dialog.confirmed.connect(func():DirAccess.remove_absolute(ProjectSettings.globalize_path(path));DirAccess.remove_absolute(ProjectSettings.globalize_path(path+".png"));_switch_tab("Animator"));dialog.popup_centered()
+func _open_animation(path:String,export_kind:String)->void:
+	animation_launch_path=path;animation_export=export_kind;launch_mode=3;_launch()

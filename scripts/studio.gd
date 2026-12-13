@@ -1809,6 +1809,10 @@ func _unhandled_input(event:InputEvent) -> void:
 		var click_pos:Vector2=sandbox.player_tools.center_screen() if _wants_mouse_capture() else event.position
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			mouse_down=true
+			if session_mode==3 and animator!=null:
+				animator.pointer_empty=false
+				if mobile_hud.visible and mobile_hud.hit(event.position)=="Move":
+					touch_stick=mobile_hud.movement(event.position);animator_mouse_stick=true;return
 			if sandbox!=null and sandbox.player_tools.equipped():sandbox.player_tools.set_fire(true)
 			else:_begin_pointer(click_pos)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -1818,12 +1822,15 @@ func _unhandled_input(event:InputEvent) -> void:
 			if _holding():_phys_distance(change)
 			else:distance=clampf(distance+change,1.5,20.0)
 
+var animator_mouse_stick:=false
 func _desktop_owned_input(event:InputEvent)->bool:
 	# Button ownership is independent. Capture release/motion even outside the view.
 	if OS.has_feature("mobile") or event.device==-1:return false
 	if event is InputEventMouseButton and not event.pressed:
 		if event.button_index==MOUSE_BUTTON_LEFT and mouse_down:
 			mouse_down=false
+			if animator_mouse_stick:
+				animator_mouse_stick=false;touch_stick=Vector2.ZERO;mobile_hud.release_move();return true
 			if sandbox!=null:sandbox.player_tools.fire_held=false
 			if queued_pointer:release_after_pick=true
 			else:_end_pointer()
@@ -1833,7 +1840,11 @@ func _desktop_owned_input(event:InputEvent)->bool:
 			return true
 	if event is InputEventMouseMotion and (mouse_down or orbit_mouse):
 		# Update the held tool pointer first; orbit refreshes the ray in the new view.
+		if animator_mouse_stick:
+			touch_stick=mobile_hud.movement(event.position);return true
 		if mouse_down:pointer=event.position
+		if session_mode==3 and animator!=null and mouse_down and not queued_pointer and not _holding() and (animator.pointer_empty or animator.tool_name=="Camera" or animator.playing):
+			_orbit_touch(event.relative);return true
 		if orbit_mouse:_orbit_touch(event.relative)
 		elif mouse_down:_refresh_grab_target()
 		return true
@@ -2177,7 +2188,7 @@ func _notification(what:int)->void:
 		if gesture_wheel != null: gesture_wheel.close_wheel()
 		if skate!=null:skate.reset_touch()
 		if catalog!=null:catalog.cancel()
-		mouse_down=false;orbit_mouse=false
+		mouse_down=false;orbit_mouse=false;animator_mouse_stick=false
 		view_touches.clear();control_touches.clear();move_touch=-1;touch_stick=Vector2.ZERO;stick=Vector2.ZERO;taxi_handbrake=false
 		if mobile_hud!=null:
 			mobile_hud.reset_controls()
@@ -2198,7 +2209,8 @@ func _begin_pointer(pos:Vector2) -> void:
 func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 	if runtime == null or tool == "Camera": return
 	if map_maker!=null and map_maker.pick(from,direction):return
-	if session_mode==3 and animator!=null and animator.pick(from,direction):return
+	if session_mode==3 and animator!=null:
+		animator.pick(from,direction);return
 	var closest := 100.0
 	var best_id := -1
 	var best_part := -1
@@ -2607,7 +2619,7 @@ func _update_layout() -> void:
 	bottom_panel.visible = drawn_ui==null and not ui_hidden
 	if desktop_bottom_controls!=null:desktop_bottom_controls.visible=not mobile
 	if sandbox_toolbar!=null:sandbox_toolbar.visible=player_mode and not ui_hidden and not mobile
-	if mobile_stats!=null:mobile_stats.visible=mobile and not ui_hidden
+	if mobile_stats!=null:mobile_stats.visible=mobile and not ui_hidden and session_mode!=3
 	if agent_label!=null:agent_label.visible=not mobile
 	if status!=null:status.visible=not mobile
 	if restore_ui_button != null: restore_ui_button.visible = ui_hidden
@@ -2632,11 +2644,14 @@ func _update_layout() -> void:
 	render_image.offset_bottom=0 if drawn_ui!=null else -bottom_h
 	bottom_panel.offset_top=-bottom_h
 	if mobile_hud!=null:
-		mobile_hud.offset_left=left_w
+		var anim_cam:bool=session_mode==3 and animator!=null and animator.entered and animator.tool_name=="Camera"
+		mobile_hud.joystick_only=session_mode==3
+		mobile_hud.offset_left=72 if anim_cam else left_w
 		mobile_hud.offset_top=top_h
 		mobile_hud.offset_right=0
-		mobile_hud.offset_bottom=-bottom_h
+		mobile_hud.offset_bottom=-maxf(bottom_h,255.0) if anim_cam else -bottom_h
 		mobile_hud.visible=(session_mode!=4 or free_move) and touch_hud and (free_move or taxi_drive or (player_mode and not ui_hidden and not drawer.visible))
+		if session_mode==3:mobile_hud.visible=anim_cam and not ui_hidden and not drawer.visible
 		mobile_hud.freecam_mode=free_move
 		mobile_hud.taxi_mode=taxi_drive
 		mobile_hud.physical_mode=session_mode==2
@@ -2646,7 +2661,7 @@ func _update_layout() -> void:
 	if mobile_menu_button!=null:mobile_menu_button.text="Close" if dock_visible else "Menu"
 	if mobile_mode_button!=null:mobile_mode_button.text="Mode: "+SESSION_NAMES[session_mode]
 	if wide_spawn:catalog.update_layout()
-	if drawn_ui!=null:drawn_ui.layout(ui_root,ui_hidden)
+	if drawn_ui!=null:drawn_ui.layout(ui_root,ui_hidden or session_mode==3)
 	if animator!=null:animator.layout()
 	if skate!=null:skate.layout()
 	call_deferred("_resize_render")
@@ -2666,6 +2681,8 @@ func _set_fps(value:int) -> void:
 	Engine.max_fps=value
 
 func _toggle_camera() -> void:
+	if session_mode==3 and animator!=null:
+		animator.choose_tool("Camera");return
 	_cancel_physical_controls()
 	if player_mode and sandbox!=null and not taxi_drive:
 		if not free_move and not sandbox.player_tools.first_person:
@@ -3793,7 +3810,7 @@ func _open_main_menu()->void:
 		_set_status("Stop recording before returning to the main menu.");return
 	if gesture_wheel!=null:gesture_wheel.close_wheel()
 	if catalog!=null:catalog.cancel()
-	_end_pointer();mouse_down=false;orbit_mouse=false;control_touches.clear();view_touches.clear();move_touch=-1;touch_stick=Vector2.ZERO;stick=Vector2.ZERO
+	_end_pointer();mouse_down=false;orbit_mouse=false;animator_mouse_stick=false;control_touches.clear();view_touches.clear();move_touch=-1;touch_stick=Vector2.ZERO;stick=Vector2.ZERO
 	if mobile_hud!=null:mobile_hud.reset_controls()
 	frontend.show_menu()
 
@@ -4131,7 +4148,7 @@ func _set_session(next:int)->void:
 	_cancel_click_walk()
 	if catalog!=null:catalog.cancel()
 	_end_pointer()
-	mouse_down=false;orbit_mouse=false;sandbox_drag_look=false
+	mouse_down=false;orbit_mouse=false;animator_mouse_stick=false;sandbox_drag_look=false
 	view_touches.clear();control_touches.clear();touch_stick=Vector2.ZERO;move_touch=-1
 	if mobile_hud!=null:mobile_hud.reset_controls()
 	sandbox.brain.reset_manual()
@@ -4160,7 +4177,7 @@ func _set_session(next:int)->void:
 		dock_visible=false
 		_mode_notice("Skate 3: loading native engine…")
 	elif next==3:
-		_set_tool("Grab");animator.enter();_open_named("Animator")
+		_set_tool("Grab");animator.enter();dock_visible=false
 	elif player_mode:
 		free_move=false;follow=true
 		_adopt_player()
