@@ -768,6 +768,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		nodes.append(visual)
 	for part_index in range(nodes.size()):
 		nodes[part_index].set_meta("flow_index",part_index)
+		nodes[part_index].set_meta("flow_actor",id)
 		nodes[part_index].set_meta("flow_part",actor_rig[part_index])
 	agents[id] = {"root":root,"nodes":nodes,"face":face.create(root) if face != null else [],"health":200.0,"body":body,"team":team,"rig":actor_rig,"custom":custom.duplicate()}
 	agents[id]["character_model"]=model
@@ -2367,7 +2368,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 			hit_marks[best_id]={"point":point,"time":face_clock}
 			if impact_fx!=null:impact_fx.emit(point,-direction,14)
 			_voxel_hit(best_id,best_part,point,direction)
-			if injuries!=null:injuries.hit(best_id,best_part,point,injuries.weapon_damage(sandbox.weapon_damage(weapon_idx) if weapon_idx>=0 else shot_force*0.25,sandbox.weapon_power(weapon_idx) if weapon_idx>=0 else shot_force),true)
+			if injuries!=null:injuries.firearm_hit(best_id,best_part,point,sandbox.weapon_damage(weapon_idx) if weapon_idx>=0 else shot_force*0.25,sandbox.weapon_power(weapon_idx) if weapon_idx>=0 else shot_force)
 			return
 		var unlimited:bool=infinite_health and (sandbox==null or not sandbox.brain.physical(best_id))
 		var hp:float=200.0 if unlimited else float(agents[best_id]["health"])
@@ -2388,7 +2389,10 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 				if not unlimited:agents[best_id]["health"]=left
 		else:
 			if runtime.shot(best_id,best_part,point,direction,shot_force)>=0:local_damage=20.0
-		if injuries!=null:injuries.hit(best_id,best_part,point,injuries.weapon_damage(local_damage,sandbox.weapon_power(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force),best_part!=12)
+		if injuries!=null and local_damage>0.0:
+			var tissue_damage:float=local_damage
+			if best_part==12:tissue_damage=sandbox.weapon_damage(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force*0.25
+			injuries.firearm_hit(best_id,best_part,point,tissue_damage,sandbox.weapon_power(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force)
 		hit_marks[best_id]={"point":point,"time":face_clock}
 		if impact_fx != null:impact_fx.emit(point,-direction,14)
 		_voxel_hit(best_id,best_part,point,direction)
@@ -5131,7 +5135,7 @@ func _separation_marks(id:int,added:int,all_cut:int)->void:
 			var extent:float=float(d["radius"])+float(d["half"])*absf(outward.y)
 			var point:Vector3=node.to_global(outward*(extent+0.025));var direction:Vector3=-(node.global_basis*outward).normalized()
 			if voxel_enabled and voxel_damage!=null:voxel_damage.hit(node,d,point,direction,2.0)
-			if impact_fx!=null and impact_fx.poly:impact_fx.track_wound(node,point,direction*-1.0,d,2.8)
+			if impact_fx!=null and impact_fx.poly:impact_fx.track_wound(node,point,direction*-1.0,d,2.8,true)
 
 func _player_special(action:String)->void:
 	if session_mode==5 and action=="Box guard" and offboard_sandbox!=null:

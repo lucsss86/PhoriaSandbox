@@ -2,6 +2,7 @@ extends RefCounted
 ## Host injury ledger + opt-in native muscle targets. Never starts/stops ShotTask,
 ## swaps agents, sets animation transforms, or issues recovery during a native task.
 const CAPACITY: Array[float] = [160.0,100.0,80.0,55.0,100.0,80.0,55.0,390.0,390.0,390.0,390.0,85.0,80.0,95.0,80.0,65.0,45.0,95.0,80.0,65.0,45.0]
+const Fighters=preload("res://scripts/team_fighters.gd")
 const PARENT: Array[int]=[-1,0,1,2,0,4,5,0,7,8,9,10,11,10,13,14,15,10,17,18,19]
 var host
 var states:Dictionary={}
@@ -10,7 +11,7 @@ var clock:float=0.0
 var enabled:bool=true
 func _init(studio)->void:host=studio
 func register(id:int)->void:
-	states[id]={"hp":PackedFloat32Array(CAPACITY),"cuts":0,"pending":{},"pain":0.0,"point":Vector3.ZERO,"part":-1,"local":Vector3.ZERO,"settled":0.0,"phase":"","elapsed":0.0,"phase_at":0.0,"retry":0.0,"poll":0.0,"fatal":false,"relaxed":false,"guarded":true,"last_vy":0.0,"last_land":-10.0}
+	states[id]={"hp":PackedFloat32Array(CAPACITY),"cuts":0,"pending":{},"pain":0.0,"point":Vector3.ZERO,"part":-1,"local":Vector3.ZERO,"settled":0.0,"phase":"","elapsed":0.0,"phase_at":0.0,"retry":0.0,"poll":0.0,"fatal":false,"relaxed":false,"guarded":true,"last_vy":0.0,"last_land":-10.0,"bleed_rate":0.0,"bleed_total":0.0}
 func forget(id:int)->void:
 	states.erase(id);pulses.erase(id)
 func health(id:int,part:int)->float:
@@ -30,7 +31,7 @@ func mobility(id:int)->float:
 	if left<=0.12 or right<=0.12 or not usable(id,3) or not usable(id,6):return 0.0
 	return lerpf(0.40,1.0,minf(left,right))
 func owns(id:int)->bool:
-	return states.has(id) and str(states[id]["phase"]) in ["Pain curl","Muscle rise","Wound guard"]
+	return states.has(id) and str(states[id]["phase"]) in ["Pain curl","Muscle rise","Wound guard","Separation distress"]
 func _native_busy(id:int)->bool:
 	return host.runtime.task_running(id) or host.recovery.shot_locked(id) or host.freefall_actors.has(id) or host._awareness_busy(id) or host._native_owns(id) or host.recovery.frozen.has(id) or host.drag_id==id or host.recovery.rising(id) or host.recovery.active(id) or host.recovery.action_states.has(id) or float(host.recovery.native_reaction_hold.get(id,0.0))>0.0
 func _ai(id:int)->bool:
@@ -56,6 +57,36 @@ func before_hit(id:int)->void:
 func weapon_damage(amount:float,power:float)->float:
 	# Game-only local injury scaling, separate from native health and shot force.
 	return amount*lerpf(0.85,2.2,clampf((power-12.0)/88.0,0.0,1.0))
+# Game balance only: use the existing authored weapon stats, not lethal HP overrides.
+func firearm_hit(id:int,part:int,point:Vector3,damage:float,power:float)->void:
+	var amount:float=weapon_damage(damage,power)
+	if part==12:amount*=1.35
+	add_bleeding(id,amount)
+	hit(id,part,point,amount,true)
+func can_bleed_out(id:int)->bool:
+	if host.sandbox==null or not host.agents.has(id) or id==host.sandbox.hero:return false
+	var role:String=str(host.sandbox.roles.get(id,"Homer"))
+	if Fighters.PROFILES.has(role) or role in ["Hero","Controlled Homer","Mutated Homer","Distorted Homer"] or host.monsters.relentless(id):return false
+	return host.sandbox.brain.living.has(id) or role in ["Homer AI","Civilian","Cop","Bandit","SWAT","Criminal","Terrorist","Bomber"]
+func add_bleeding(id:int,amount:float)->void:
+	if not can_bleed_out(id) or not is_finite(amount) or amount<=0.0 or not host.sandbox._alive(id):return
+	if not states.has(id):register(id)
+	var s:Dictionary=states[id]
+	# Abstract health-per-second gameplay units. Minor injuries settle; repeated
+	# severe injuries accumulate. Independent of decorative blood particles.
+	s["bleed_rate"]=minf(12.0,float(s.get("bleed_rate",0.0))+clampf(amount*0.10,0.1,7.0))
+func _bleed_tick(id:int,s:Dictionary,dt:float)->void:
+	if not can_bleed_out(id) or not host.sandbox._alive(id):
+		s["bleed_rate"]=0.0;return
+	var rate:float=float(s.get("bleed_rate",0.0))
+	if rate<=0.0:return
+	var loss:float=minf(float(host.agents[id]["health"]),rate*dt)
+	host.agents[id]["health"]=maxf(0.0,float(host.agents[id]["health"])-loss)
+	s["bleed_total"]=float(s.get("bleed_total",0.0))+loss
+	if rate<2.0:s["bleed_rate"]=maxf(0.0,rate-dt*0.12)
+	if float(host.agents[id]["health"])<=0.0:
+		s["bleed_rate"]=0.0
+		host.sandbox.brain.finalize_death(id)
 func lasting_wound(id:int)->float:
 	if not states.has(id):return 0.0
 	var s:Dictionary=states[id]
@@ -94,7 +125,16 @@ func _sync_cuts(id:int,s:Dictionary)->void:
 	var mask:int=0;var hp:PackedFloat32Array=s["hp"]
 	for i in range(1,21):
 		if host.runtime.is_severed(id,i):mask|=1<<i;hp[i]=0.0;s["pending"].erase(i)
+	var added:int=mask & ~int(s.get("cuts",0))
 	s["hp"]=hp;s["cuts"]=mask
+	if added!=0 and (mask&(1<<12))==0:
+		add_bleeding(id,45.0)
+		if can_bleed_out(id) and host.sandbox._alive(id):
+			for part in range(1,21):
+				if (added&(1<<part))==0 or (mask&(1<<PARENT[part]))!=0:continue
+				s["stump"]=part;break
+			s["distress_until"]=clock+12.0;s["distress_next"]=clock;s["distress_line"]=0
+			s["pain"]=1.0;s["guarded"]=false
 	if (mask&(1<<12))!=0:
 		s["fatal"]=true;host.agents[id]["health"]=0.0
 		if not host.runtime.is_dead(id):
@@ -144,10 +184,26 @@ func prepare(dt:float)->void:
 		if not states.has(id):register(id)
 		var s:Dictionary=states[id]
 		s["pain"]=maxf(0.0,float(s["pain"])-dt*0.035)
+		_bleed_tick(id,s,dt)
 		_landing(id,s)
 		if clock>=float(s["poll"]):
 			s["poll"]=clock+0.20;_sync_cuts(id,s)
 		if not s["pending"].is_empty():_pending_cut(id,s)
+		if clock<float(s.get("distress_until",0.0)) and can_bleed_out(id) and host.sandbox._alive(id) and host.sandbox.ai_enabled:
+			var brain=host.sandbox.brain
+			if clock>=float(s.get("distress_next",0.0)):
+				var lines:Array=["Ah! Please, stop!", "It hurts! Help me!", "Please... make it stop...", "Ah... I need help..."]
+				var line:int=int(s.get("distress_line",0))
+				if brain.cortex.eligible(id):
+					brain.cortex.mind(id)["pain_speech_until"]=brain.cortex.clock+3.5
+					brain.cortex.speak(id,"pain",lines[mini(line,lines.size()-1)],true)
+				s["distress_line"]=line+1;s["distress_next"]=clock+3.6
+			if enabled and not _native_busy(id):
+				if brain.actions.has(id):brain.finish(id)
+				brain.emotions.release(id);brain._stop_learned(id)
+				if not _other_owner(id):
+					s["phase"]="Separation distress";_label(id,"Severe injury / guarding");continue
+		if s["phase"]=="Separation distress":s["phase"]="";s["settled"]=0.0
 		if host.monsters.relentless(id) or not enabled or not _ai(id) or host.runtime.is_dead(id) or float(host.agents[id]["health"])<=0.0 or _native_busy(id) or _other_owner(id):
 			s["phase"]="";s["settled"]=0.0;continue
 		if clock<float(s["retry"]):continue
@@ -206,7 +262,7 @@ func before_step(dt:float)->void:
 		if f.size()!=147:continue
 		var out:PackedFloat32Array=f.duplicate()
 		var weight:float=0.0;var lower:float=0.0
-		if s["phase"] in ["Pain curl","Wound guard"]:
+		if s["phase"] in ["Pain curl","Wound guard","Separation distress"]:
 			var brain=host.sandbox.brain
 			var chest:Vector3=brain._p(f,10);var pelvis:Vector3=brain._p(f,0)
 			var side:Vector3=(brain._p(f,18)-brain._p(f,14)).normalized()
@@ -214,13 +270,21 @@ func before_step(dt:float)->void:
 			var part:int=int(s["part"])
 			if part>=0 and usable(id,part):
 				var node:Node3D=host.agents[id]["nodes"][part];target=node.to_global(s["local"])
+			if s["phase"]=="Separation distress":
+				var cut:int=int(s.get("stump",-1))
+				if cut>0 and cut<PARENT.size() and usable(id,PARENT[cut]):
+					var parent:int=PARENT[cut];var rig:Array=host.agents[id]["rig"]
+					var offset:Array=rig[cut].get("anchor_parent",[0,0,0])
+					var node:Node3D=host.agents[id]["nodes"][parent]
+					target=node.to_global(Vector3(offset[0],offset[1],offset[2]))
+					target+=side*sin(clock*7.0)*0.025
 			for upper in [14,18]:
 				if usable(id,upper) and usable(id,upper+2):brain._arm_pose(out,f,upper,target+side*(0.07 if upper==18 else -0.07),side*(1.0 if upper==18 else -1.0))
-			if s["phase"]=="Pain curl":
+			if s["phase"]=="Pain curl" or (s["phase"]=="Separation distress" and host.runtime.is_fallen(id)):
 				for upper in [1,4]:
-					if usable(id,upper) and usable(id,upper+2):brain._arm_pose(out,f,upper,pelvis+(brain._p(f,upper+2)-pelvis)*0.42,Vector3.UP)
+					if usable(id,upper) and usable(id,upper+2):brain._arm_pose(out,f,upper,pelvis+(brain._p(f,upper+2)-pelvis)*(0.42+0.07*sin(clock*6.0+upper)),Vector3.UP)
 				lower=0.32*mobility(id)
-			weight=0.45
+			weight=0.56 if s["phase"]=="Separation distress" else 0.45
 		else:
 			# Original get-up animation supplies joint targets ONLY; native solver
 			# retains contacts, mass, gravity, and muscle limits. Never repositions body.

@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## A separate editor frontend over the actual native map world; never runs gameplay while editing.
 const UI=preload("res://scripts/editor_theme.gd")
+const Exchange=preload("res://scripts/map_exchange.gd")
 const FlyPad=preload("res://scripts/editor_fly_pad.gd")
 const OutlineUI=preload("res://scripts/experimental_ui.gd")
 var outline_rail:PanelContainer
@@ -73,20 +74,24 @@ var place_valid:bool=false
 var place_at:=Vector3.ZERO
 var placement_material:StandardMaterial3D
 var rotation_history:bool=false
+var export_busy:=false
+var classic_theme:Theme
+var experimental_theme:Theme
+var editor_glass:Array[ColorRect]=[]
 func setup(studio,frontend)->void:
 	host=studio;menu=frontend;maker=host.map_maker;layer=101
-	root=Control.new();root.theme=UI.theme();add_child(root);root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.hide()
+	root=Control.new();classic_theme=UI.theme();root.theme=classic_theme;add_child(root);root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.hide()
 	view=TextureRect.new();view.texture=host.render_view.get_texture();view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;view.stretch_mode=TextureRect.STRETCH_SCALE;view.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.add_child(view);view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	GlassUI.capture(root,view)
 	input_zone=Control.new();root.add_child(input_zone);input_zone.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);input_zone.gui_input.connect(_view_input)
 	var header:=_panel(root,Vector4(0,0,1,0),Vector4(12,10,-12,68));outline_header=header;var h:=HBoxContainer.new();header.add_child(h)
 	var title:=Label.new();title.text="DELIRIUM  /  MAP EDITOR";title.add_theme_font_size_override("font_size",18);h.add_child(title)
 	name_field=LineEdit.new();name_field.placeholder_text="Map name";name_field.size_flags_horizontal=Control.SIZE_EXPAND_FILL;h.add_child(name_field);name_field.text_changed.connect(func(v):maker.name_edit.text=v;dirty=true)
-	_btn(h,"Save",_save);_btn(h,"Play / Test",_test);_btn(h,"Maps",_exit_request)
+	_btn(h,"Save",_save);_btn(h,"Export",_export_dialog);_btn(h,"Play / Test",_test);_btn(h,"Maps",_exit_request)
 	var rail:=_panel(root,Vector4(0,0,0,1),Vector4(12,82,76,-184));outline_rail=rail;var tools:=VBoxContainer.new();rail.add_child(tools)
 	for entry in ["Select","Move","Rotate","Scale","Freecam","Lock","Undo","Redo","Delete"]:
 		var b:=_btn(tools,"",_tool.bind(entry));b.icon=load("res://assets/ui/editor/tool_"+entry.to_lower()+".svg");b.expand_icon=true;b.tooltip_text=entry;b.custom_minimum_size=Vector2(44,44);UI.tool_style(b);GlassUI.tool_button(b,entry);outline_buttons.append(b)
-	var right:=_panel(root,Vector4(1,0,1,1),Vector4(-250,82,-12,-12));outline_props=right;var rv:=VBoxContainer.new();right.add_child(rv);_label(rv,"PROPERTIES",18)
+	var right:=_panel(root,Vector4(1,0,1,1),Vector4(-250,82,-12,-12));outline_props=right;right.grow_horizontal=Control.GROW_DIRECTION_BEGIN;var rv:=VBoxContainer.new();right.add_child(rv);_label(rv,"PROPERTIES",18)
 	status=_label(rv,"Select or add a block",13);status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var sc:=ScrollContainer.new();sc.size_flags_vertical=Control.SIZE_EXPAND_FILL;sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;rv.add_child(sc)
 	inspect=VBoxContainer.new();inspect.size_flags_horizontal=Control.SIZE_EXPAND_FILL;sc.add_child(inspect)
@@ -145,7 +150,7 @@ func open_map(saved:String="")->void:
 func _show()->void:
 	active=true;testing=false;test_button.hide();maker.enabled=true;maker.standalone=true;host.frontend_active=true;host.frontend_input_blocked=false;host.running=false;host._cancel_physical_controls();host.hud.hide();menu.root.hide();menu.hero.set_menu_active(false);menu.hero_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	host.render_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;grid_before=host.grid_visual.visible;host.grid_visual.show();host.target=Vector3(0,0.7,0);host.yaw=0.72;host.pitch=0.54;host.distance=12.0;host._update_camera()
-	name_field.text=maker.name_edit.text;root.show();host.has_floor_point=false;_freeze();_resize();_sync();set_physics_process(true)
+	Exchange.restore_camera(host,{"camera":maker.saved_camera});name_field.text=maker.name_edit.text;root.show();host.has_floor_point=false;_freeze();_resize();_sync();set_physics_process(true)
 func _freeze()->void:
 	for b in host.props:
 		if is_instance_valid(b):
@@ -160,6 +165,7 @@ func _apply_outline()->void:
 	var on:bool=bool(host.presentation_settings.values.get("experimental_ui",false))
 	if on!=outline_active:
 		outline_active=on
+		_apply_editor_skin(on)
 		for b in outline_buttons:
 			if on:
 				var st:Dictionary={"art":b.icon,"max":b.get_theme_constant("icon_max_width"),"min":b.custom_minimum_size}
@@ -174,7 +180,7 @@ func _apply_outline()->void:
 		if on:
 			outline_rail.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 			outline_rail.anchor_left=1;outline_rail.anchor_right=1;outline_rail.offset_left=-51;outline_rail.offset_right=-12
-			outline_props.offset_left=-312;outline_props.offset_right=-72;outline_bottom.offset_left=12;outline_bottom.offset_right=-326;outline_header.offset_right=-70
+			outline_props.offset_left=-356;outline_props.offset_right=-72;outline_bottom.offset_left=12;outline_bottom.offset_right=-370;outline_header.offset_right=-70
 		else:
 			outline_rail.remove_theme_stylebox_override("panel");outline_rail.anchor_left=0;outline_rail.anchor_right=0;outline_rail.offset_left=12;outline_rail.offset_right=76
 			outline_props.offset_left=-250;outline_props.offset_right=-12;outline_bottom.offset_left=90;outline_bottom.offset_right=-264;outline_header.offset_right=-12;outline_rail.modulate.a=1;outline_rail.show();outline_open=true
@@ -200,6 +206,7 @@ func _category(cat:String)->void:
 	for kind in names:
 		var b:=_btn(category_cards,kind,_spawn.bind(kind));b.custom_minimum_size=Vector2(108,66);var icon_path:String="res://assets/ui/editor/"+str(kind).to_lower().replace(" ","_")+".svg";b.icon=load(icon_path) if ResourceLoader.exists(icon_path) else (load("res://assets/ui/editor/box.svg") if ResourceLoader.exists("res://assets/ui/editor/box.svg") else null);b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP;b.expand_icon=true
 		b.set_meta("place_kind",kind);placement_cards.append(b)
+		b.tooltip_text="Drag into the world or tap to place: "+str(kind)
 func _fly_hold(action:String,on:bool)->void:
 	if on:fly_held[action]=true
 	else:fly_held.erase(action)
@@ -222,7 +229,8 @@ func _fly_tick(dt:float)->void:
 	var travel:Vector3=(host.cam.global_basis.x*x-host.cam.global_basis.z*z+Vector3.UP*y).limit_length(1.0)
 	if travel.length_squared()>0.00001:
 		host.cam.global_position+=travel*fly_speed*dt*(2.5 if PCBindings.down("sprint") else 1.0);_camera_target()
-func _snapshot()->Dictionary:return maker._map_data().duplicate(true)
+func _snapshot()->Dictionary:
+	var data:Dictionary=maker._map_data().duplicate(true);data.thumbnail="";return data
 func _history()->void:
 	undo_stack.append(_snapshot())
 	if undo_stack.size()>24:undo_stack.pop_front()
@@ -331,7 +339,7 @@ func _placement_tick(dt:float)->void:
 	if is_instance_valid(place_preview):
 		if axis.length_squared()>0.001:place_preview.global_rotate(axis.normalized(),axis.length()*dt*2.1)
 		var local:Vector2=view.get_global_transform_with_canvas().affine_inverse()*place_screen
-		var valid_screen:bool=local.x>(12 if outline_active else 80) and local.x<view.size.x-(312 if outline_active else 250) and local.y>70 and local.y<view.size.y-172
+		var valid_screen:bool=local.x>(12 if outline_active else 80) and local.x<outline_props.position.x and local.y>70 and local.y<view.size.y-172
 		place_valid=false
 		if valid_screen:
 			var ray:Array=_ray(local);var hit:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ray[0],ray[0]+ray[1]*180.0))
@@ -351,12 +359,12 @@ func _placement_tick(dt:float)->void:
 		maker.selected.global_rotate(axis.normalized(),axis.length()*dt*2.1);_sync();maker._edited()
 	else:rotation_history=false
 func _input(e:InputEvent)->void:
-	if not active:return
+	if not active or export_busy:return
 	if is_instance_valid(rotate_pad) and rotate_pad.consume(e):get_viewport().set_input_as_handled();return
 	if _placement_event(e):get_viewport().set_input_as_handled();return
 	if is_instance_valid(fly_pad) and fly_pad.consume(e):get_viewport().set_input_as_handled()
 func _view_input(e:InputEvent)->void:
-	if not active:return
+	if not active or export_busy:return
 	if e is InputEventMouseButton:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:host.cam.global_position+=-host.cam.global_basis.z*(1.2 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1.2);_camera_target()
 		elif e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT] and e.device!=-1:pending.append(["down" if e.pressed else "up",e.position,e.button_index==MOUSE_BUTTON_RIGHT])
@@ -367,7 +375,7 @@ func _view_input(e:InputEvent)->void:
 	elif e is InputEventScreenDrag and pointer_id==e.index:pending.append(["move",e.position,false])
 	input_zone.accept_event()
 func _physics_process(_dt:float)->void:
-	if not active:return
+	if not active or export_busy:return
 	_fly_tick(_dt)
 	_placement_tick(_dt)
 	host._prop_ao_tick(_dt)
@@ -448,9 +456,51 @@ func _save()->bool:
 	if safe.is_empty():status.text="Enter a map name";return false
 	if safe!=saved_name and FileAccess.file_exists(maker.FOLDER+safe+".dmap.json"):
 		status.text="Name already exists. Choose another name.";return false
-	maker.name_edit.text=safe;DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(maker.FOLDER))
+	maker.name_edit.text=safe;maker.saved_thumbnail=Exchange.preview(host) if DisplayServer.get_name()!="headless" else maker.saved_thumbnail;DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(maker.FOLDER))
 	if not maker._write(maker._path()):status.text="Save failed";return false
 	saved_name=safe;dirty=false;status.text="Saved • "+safe;return true
+func _apply_editor_skin(on:bool)->void:
+	if experimental_theme==null:
+		experimental_theme=menu.dark_catalog_theme.duplicate(true) as Theme
+		for cls in ["PanelContainer","Panel"]:
+			var panel_style:=StyleBoxFlat.new();panel_style.bg_color=Color(0.035,0.035,0.045,0.70);panel_style.border_color=Color(0.7,0.7,0.72,0.25);panel_style.set_border_width_all(1);panel_style.set_content_margin_all(8)
+			experimental_theme.set_stylebox("panel",cls,panel_style)
+		for region in [outline_header,outline_props,outline_bottom]:
+			var plate:=ColorRect.new();plate.mouse_filter=Control.MOUSE_FILTER_IGNORE;plate.show_behind_parent=true
+			var mat:=ShaderMaterial.new();mat.shader=preload("res://assets/ui/glass/backdrop.gdshader");mat.set_shader_parameter("corner",0.0);mat.set_shader_parameter("blur_px",10.0);plate.material=mat
+			region.add_child(plate,false,Node.INTERNAL_MODE_FRONT);plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);plate.resized.connect(func():mat.set_shader_parameter("dimensions",plate.size.max(Vector2.ONE)));editor_glass.append(plate)
+	root.theme=experimental_theme if on else classic_theme
+	for spin in axis_values+[inspect.get_child(1)]:
+		if spin is SpinBox:
+			var edit:LineEdit=spin.get_line_edit()
+			for key in ["normal","read_only","focus"]:
+				if on:edit.add_theme_stylebox_override(key,experimental_theme.get_stylebox(key,"LineEdit"))
+				else:edit.remove_theme_stylebox_override(key)
+			if on:edit.add_theme_color_override("font_color",Color.WHITE)
+			else:edit.remove_theme_color_override("font_color")
+	for plate in editor_glass:plate.visible=on and GlassUI.enabled
+	_refresh_editor_glass(root,on)
+	_refresh_editor_glass.call_deferred(root,on)
+func _refresh_editor_glass(node:Node,on:bool)->void:
+	var glass:=node.get_node_or_null("FrostedBackdrop")
+	if glass!=null:glass.visible=not on and GlassUI.enabled
+	for child in node.get_children():_refresh_editor_glass(child,on)
+func _export_dialog()->void:
+	if export_busy or not active:return
+	var safe:=name_field.text.strip_edges().validate_filename()
+	if safe.is_empty():status.text="Enter a map name";return
+	export_busy=true;_cancel_placement();maker.name_edit.text=safe
+	var pose:=Exchange.camera(host)
+	var was_visible:bool=is_instance_valid(gizmo) and gizmo.visible
+	if is_instance_valid(gizmo):gizmo.hide()
+	if DisplayServer.get_name()!="headless":
+		await get_tree().process_frame;await RenderingServer.frame_post_draw
+	var data:Dictionary=maker._map_data();data.camera=pose;data.thumbnail=Exchange.preview(host)
+	if is_instance_valid(gizmo):gizmo.visible=was_visible
+	var dialog:=FileDialog.new();dialog.title="Export portable map";dialog.access=FileDialog.ACCESS_FILESYSTEM;dialog.file_mode=FileDialog.FILE_MODE_SAVE_FILE;dialog.filters=PackedStringArray(["*.phoriamap ; Phoria map"]);dialog.current_dir=ProjectSettings.globalize_path("user://");dialog.current_file=safe+Exchange.EXT
+	root.add_child(dialog);dialog.file_selected.connect(func(path:String):
+		status.text="Exported • "+safe if Exchange.export_map(path,data) else "Map export failed";export_busy=false;dialog.queue_free())
+	dialog.canceled.connect(func():export_busy=false;dialog.queue_free());dialog.popup_centered_ratio(0.85)
 func _test()->void:
 	if not _save():return
 	test_data=_snapshot();mode=menu.launch_mode;_hide_editor()

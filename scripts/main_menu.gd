@@ -1,5 +1,6 @@
 extends CanvasLayer
 ## Frontend controller. Gameplay world and existing UI are suspended behind this layer.
+const Exchange=preload("res://scripts/map_exchange.gd")
 const Editor=preload("res://scripts/dedicated_editor.gd")
 var editor
 const Homer=preload("res://scripts/menu_homer.gd")
@@ -52,6 +53,9 @@ var busy:bool=false
 var elapsed:float=0.0
 var intro_done:bool=false
 var ui_theme:Theme
+var dark_catalog_theme:Theme
+var catalog_backdrop:ColorRect
+var catalog_dark:bool=false
 var save_pending:bool=false
 var save_clock:float=0.0
 var previous_running:bool=true
@@ -84,6 +88,7 @@ func setup(studio,config)->void:
 	var subtitle:=Label.new();subtitle.text="S A N D B O X";subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;subtitle.add_theme_font_size_override("font_size",23);words.add_child(subtitle)
 	var hint:=Label.new();hint.text="Tap Homer to push" if hero.native_available() else "Native physics unavailable";hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hint.add_theme_color_override("font_color",Color(0.40,0.45,0.51));left.add_child(hint);hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);hint.offset_top=-36;hint.offset_bottom=-12
 	panel=VBoxContainer.new();panel.add_theme_constant_override("separation",12);root.add_child(panel);panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=0.49;panel.offset_left=0;panel.offset_right=-32;panel.offset_top=46;panel.offset_bottom=-30
+	_build_catalog_skin()
 	tabs=HFlowContainer.new();tabs.add_theme_constant_override("h_separation",4);tabs.add_theme_constant_override("v_separation",4);panel.add_child(tabs)
 	for name in ["Maps","Animator","Servers","Settings","Credits","Updates"]:
 		var button:=_button(tabs,name.to_upper(),_switch_tab.bind(name));button.toggle_mode=true;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;menu_buttons[name]=button
@@ -110,6 +115,49 @@ func _theme()->Theme:
 	for name in ["tab_selected","tab_hovered","tab_unselected","tab_disabled"]:t.set_stylebox(name,"TabContainer",_style(Color(0.83,0.91,1.0) if name=="tab_selected" else Color(0.91,0.93,0.95)))
 	t.set_stylebox("slider","HSlider",_style(Color(0.80,0.84,0.89)));t.set_stylebox("grabber_area","HSlider",_style(ACCENT,true));t.set_stylebox("grabber_area_highlight","HSlider",_style(ACCENT,true))
 	return t
+func _build_catalog_skin()->void:
+	# Same original panel, anchors, spacing, cards and actions. Only skin changes.
+	dark_catalog_theme=ui_theme.duplicate(true) as Theme
+	for cls in ["Label","Button","OptionButton","CheckButton","TabContainer","LineEdit","MenuButton","PopupMenu","CheckBox"]:
+		for key in ["font_color","font_hover_color","font_pressed_color","font_selected_color","font_focus_color","font_unselected_color"]:
+			dark_catalog_theme.set_color(key,cls,Color(0.96,0.96,0.96))
+		dark_catalog_theme.set_color("font_disabled_color",cls,Color(0.55,0.55,0.57))
+	for cls in ["Button","OptionButton","CheckButton","TabContainer","HSlider","LineEdit","MenuButton","PopupMenu","CheckBox","PanelContainer","Panel"]:
+		var keys:Array=dark_catalog_theme.get_stylebox_list(cls)
+		if cls in ["LineEdit","MenuButton"]:keys=["normal","hover","pressed","focus","read_only","disabled"]
+		elif cls in ["PopupMenu","PanelContainer","Panel"]:keys=["panel","hover"]
+		elif cls=="CheckBox":keys=["normal","hover","pressed","hover_pressed","disabled"]
+		for key in keys:
+			var original:StyleBox=dark_catalog_theme.get_stylebox(key,cls)
+			if original is StyleBoxEmpty:continue
+			var style:StyleBoxFlat=original.duplicate() as StyleBoxFlat if original is StyleBoxFlat else StyleBoxFlat.new()
+			if style.has_meta("glass_blur"):style.remove_meta("glass_blur")
+			style.set_corner_radius_all(1);style.shadow_size=0
+			style.bg_color=Color(0.14,0.14,0.16,0.62)
+			if key in ["pressed","hover_pressed","tab_selected","grabber_area","grabber_area_highlight"]:style.bg_color=Color(0.40,0.43,0.46,0.72)
+			elif key in ["hover","tab_hovered"]:style.bg_color=Color(0.28,0.28,0.30,0.70)
+			style.border_color=Color(0.8,0.8,0.82,0.25)
+			dark_catalog_theme.set_stylebox(key,cls,style)
+	catalog_backdrop=ColorRect.new();catalog_backdrop.name="ExperimentalCatalogGradient";catalog_backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(catalog_backdrop);root.move_child(catalog_backdrop,panel.get_index())
+	catalog_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);catalog_backdrop.anchor_left=0.42
+	var material:=ShaderMaterial.new();material.shader=preload("res://assets/ui/experimental_exact/frontend_catalog.gdshader");material.set_shader_parameter("scene_source",hero_view.get_texture());catalog_backdrop.material=material
+	_apply_catalog_skin()
+func _refresh_catalog_glass(node:Node)->void:
+	# The experimental panel has one background shader, not overlapping blur per card.
+	if node is Control:
+		var glass:Node=node.get_node_or_null("FrostedBackdrop")
+		if is_instance_valid(glass):glass.visible=not catalog_dark and GlassUI.enabled
+		elif not catalog_dark and (node is Button or node is PanelContainer or node is Panel or node is TabContainer or node is LineEdit):GlassUI._attach(node)
+	for child in node.get_children():_refresh_catalog_glass(child)
+func _apply_catalog_skin()->void:
+	if not is_instance_valid(catalog_backdrop):return
+	catalog_dark=bool(settings.values.get("experimental_ui",false))
+	panel.theme=dark_catalog_theme if catalog_dark else null
+	catalog_backdrop.visible=catalog_dark
+	catalog_backdrop.material.set_shader_parameter("blur_enabled",GlassUI.enabled)
+	_refresh_catalog_glass(panel)
+	_refresh_catalog_glass.call_deferred(panel)
 func _button(parent:Control,title:String,action:Callable)->Button:
 	var b:=Button.new();b.text=title;b.custom_minimum_size.y=42;b.focus_mode=Control.FOCUS_NONE;b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND;parent.add_child(b);b.pressed.connect(action);return b
 func _label(parent:Control,title:String,sz:int=18)->Label:
@@ -128,6 +176,7 @@ func _switch_tab(tab:String)->void:
 		"Settings":_settings()
 		"Credits":_credits()
 		"Updates":_updates()
+	_apply_catalog_skin()
 func _maps()->void:
 	mode=OptionButton.new();mode.custom_minimum_size.y=44;content.add_child(mode)
 	for i in range(host.SESSION_NAMES.size()):
@@ -141,7 +190,7 @@ func _maps()->void:
 	var new_card:=_button(grid,"＋\nNEW MAP",func():editor.open_map());new_card.custom_minimum_size=Vector2(90,120);new_card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for i in range(names.size()):
 		var name:String=names[i];var card:=Button.new();card.custom_minimum_size=Vector2(90,120);card.size_flags_horizontal=Control.SIZE_EXPAND_FILL;card.toggle_mode=true;card.focus_mode=Control.FOCUS_NONE;card.tooltip_text="Playroom" if name=="Room" else name;grid.add_child(card)
-		var preview:=TextureRect.new();var preview_path:String="res://assets/ui/map_previews/playroom_expanded.png" if i==0 else ("res://assets/ui/map_previews/%02d.svg"%i if i<MAPS.size() else "");preview.texture=load(preview_path) if ResourceLoader.exists(preview_path) else null;preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(preview);preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);preview.offset_left=6;preview.offset_top=6;preview.offset_right=-6;preview.offset_bottom=-35
+		var preview:=TextureRect.new();var preview_path:String="res://assets/ui/map_previews/playroom_expanded.png" if i==0 else ("res://assets/ui/map_previews/%02d.svg"%i if i<MAPS.size() else "");preview.texture=Exchange.texture_for(name.trim_prefix("Custom: ")) if name.begins_with("Custom: ") else (load(preview_path) if ResourceLoader.exists(preview_path) else null);preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(preview);preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);preview.offset_left=6;preview.offset_top=6;preview.offset_right=-6;preview.offset_bottom=-35
 		var caption:=Label.new();caption.text="Playroom" if name=="Room" else name.trim_prefix("Custom: ");caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;caption.add_theme_font_size_override("font_size",14);caption.clip_text=true;caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;caption.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(caption);caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);caption.offset_top=-33;caption.offset_bottom=-4
 		var marker:=ColorRect.new();marker.color=ACCENT;marker.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(marker);marker.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT);marker.offset_left=-30;marker.offset_top=-5;marker.offset_right=-5;marker.offset_bottom=-1;marker.name="SelectedMark"
 		cards[name]=card;card.pressed.connect(_select_map.bind(name))
@@ -168,7 +217,7 @@ func _settings()->void:
 	categories.add_theme_constant_override("h_separation",6)
 	categories.add_theme_constant_override("v_separation",6)
 	content.add_child(categories)
-	for group in settings.GROUPS.keys()+["PC Bindings","Music"]:
+	for group in settings.GROUPS.keys()+["PC Bindings","Music","Mods"]:
 		var name:String=str(group)
 		var button:=_button(categories,name,_show_settings_category.bind(name))
 		button.toggle_mode=true
@@ -191,12 +240,17 @@ func _settings()->void:
 	_button(content,"Reset preferences to defaults",func():settings.reset();launch_map=str(settings.values.map);launch_mode=int(settings.values.mode);settings.save();_apply_preferences();_switch_tab("Settings"))
 	if launched:_button(content,"Resume game",_resume)
 func _show_settings_category(group:String)->void:
-	if not is_instance_valid(settings_rows) or (group not in ["Music","PC Bindings"] and not settings.GROUPS.has(group)):return
+	if not is_instance_valid(settings_rows) or (group not in ["Music","PC Bindings","Mods"] and not settings.GROUPS.has(group)):return
 	for name in settings_category_buttons:
 		settings_category_buttons[name].set_pressed_no_signal(name==group)
 	for child in settings_rows.get_children():
 		settings_rows.remove_child(child)
 		child.queue_free()
+	if group=="Mods":
+		_label(settings_rows,"Map mods",22)
+		_label(settings_rows,"Import a .phoriamap package into your Maps catalog. Existing maps are not overwritten.",15)
+		_button(settings_rows,"Import map…",_import_map_dialog)
+		return
 	if group=="PC Bindings":
 		var panel=preload("res://scripts/pc_binding_panel.gd").new();settings_rows.add_child(panel);panel.setup();settings_scroll.set_deferred("scroll_vertical",0);return
 	if group=="Music":
@@ -225,6 +279,17 @@ func _show_settings_category(group:String)->void:
 	if group=="Physics":
 		_label(settings_rows,"Native parameter inspectors and per-actor tuning remain available in the in-game Physics and Parameters tabs.",15)
 	settings_scroll.set_deferred("scroll_vertical",0)
+func _import_map_dialog()->void:
+	if not editor.ensure_maker():return
+	var d:=FileDialog.new();d.title="Import map";d.access=FileDialog.ACCESS_FILESYSTEM;d.file_mode=FileDialog.FILE_MODE_OPEN_FILE;d.filters=PackedStringArray(["*.phoriamap ; Phoria map"]);d.current_dir=ProjectSettings.globalize_path("user://")
+	root.add_child(d);d.file_selected.connect(func(path:String):
+		var result:=Exchange.import_map(path,host.map_maker)
+		if result.ok:
+			_switch_tab("Maps");_select_map(result.name.insert(0,"Custom: "));selected_label.text=result.message
+		else:
+			var notice:=AcceptDialog.new();notice.dialog_text=result.message;root.add_child(notice);notice.confirmed.connect(notice.queue_free);notice.canceled.connect(notice.queue_free);notice.popup_centered()
+		d.queue_free())
+	d.canceled.connect(d.queue_free);d.popup_centered_ratio(0.85)
 func _graphics_page(page:String)->void:
 	graphics_page=page;_show_settings_category("Graphics")
 func _choose_graphics_style(index:int)->void:
@@ -264,7 +329,7 @@ func _native_flag(on:bool,index:int)->void:
 func _change(key:String,value:Variant)->void:
 	settings.values[key]=value;save_pending=true;save_clock=0.0;_apply_preferences()
 func _apply_preferences()->void:
-	settings.apply(host);hero.refresh();settings.apply_filter(hero_image);root.get_node("Background").color=settings.background();hero_view.msaa_3d=Viewport.MSAA_4X if bool(settings.graphics_value("msaa")) else Viewport.MSAA_DISABLED
+	settings.apply(host);_apply_catalog_skin();hero.refresh();settings.apply_filter(hero_image);root.get_node("Background").color=settings.background();hero_view.msaa_3d=Viewport.MSAA_4X if bool(settings.graphics_value("msaa")) else Viewport.MSAA_DISABLED
 func _credits()->void:
 	var v:=_scroll(content);_label(v,"DELIRIUM SANDBOX",32);_label(v,"Original Delirium project — PVCPC\nIndependent Godot sandbox adaptation\nNative physics and animation research\nSkate 3 and GTA IV are separate original works. This project is not endorsed by their publishers.",19);_label(v,"Engine: Godot 4\nThird-party licenses and source notes are included in the project archive.",17)
 	if launched:_button(content,"Resume game",_resume)
@@ -350,6 +415,7 @@ func _resize_homer()->void:
 func _responsive()->void:
 	if root.size.x<980:ui_theme.default_font_size=15;panel.offset_right=-16
 	else:ui_theme.default_font_size=18;panel.offset_right=-32
+	if dark_catalog_theme!=null:dark_catalog_theme.default_font_size=ui_theme.default_font_size
 func _process(dt:float)->void:
 	if host!=null and host.lan!=null and is_instance_valid(host.lan.internet):
 		host.lan.internet.browser_open=active_tab=="Servers" and is_instance_valid(root) and root.visible

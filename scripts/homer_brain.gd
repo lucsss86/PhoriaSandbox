@@ -673,7 +673,12 @@ func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:f
 			reacted=true;heavy_contact_until[target]=time+1.25
 		else:host.recovery.cancel_melee_interrupt(target)
 	_damage(target,damage*(0.22 if guard else 1.0),source,hit,reacted,part,true)
-	if host.impact_fx!=null:host.impact_fx.emit_blunt(hit,-impulse.normalized(),hand_speed)
+	if host.impact_fx!=null:
+		host.impact_fx.emit_blunt(hit,-impulse.normalized(),hand_speed)
+		host.impact_fx.wound_impact(target,part,hit,-impulse.normalized(),impulse.length()*0.08)
+	if hard and host.damage_mode and host.injuries!=null and host.agents.has(source) and sandbox.roles.get(source,"")=="Distorted Homer" and sandbox._alive(target):
+		# Exceptional game attack damage follows the actual registered contact.
+		host.injuries.hit(target,part,hit,damage*2.0,true)
 	return guard
 
 func blade_contact(target:int,part:int,hit:Vector3,impulse:Vector3,speed:float,damage:float,source:int,move:String,blade:Vector3)->void:
@@ -688,7 +693,9 @@ func blade_contact(target:int,part:int,hit:Vector3,impulse:Vector3,speed:float,d
 		var rig:Array=host.agents[target].get("rig",host.rig)
 		var result:Dictionary=host.voxel_damage.hit(node,rig[part],hit,direction,clampf(speed*0.22,0.7,2.4),"pierce" if piercing else "cut",blade)
 		if result.has("exit") and host.impact_fx!=null:host.impact_fx.emit(result.exit,direction,5)
-	if alive:_damage(target,damage,source,hit,true,part,false)
+	if alive:
+		if host.injuries!=null:host.injuries.add_bleeding(target,damage)
+		_damage(target,damage,source,hit,true,part,false)
 	elif host.injuries!=null:host.injuries.hit(target,part,hit,damage*0.45,true)
 	# Existing native separation API, gated by the game's damage option and
 	# actual contact near a rig joint, not arbitrary limb removal.
@@ -709,6 +716,7 @@ func blade_contact(target:int,part:int,hit:Vector3,impulse:Vector3,speed:float,d
 				var factor:float=1.65 if role in ["Axe","Berserk"] else 1.35 if role=="Katana" else 1.0
 				var amount:float=damage*factor+speed*4.0
 				if joint_part in [7,8,9,10,11]:amount*=0.35
+				if joint_part==12:amount*=1.25
 				host.injuries.hit(target,joint_part,hit,amount,true)
 	if alive and host.runtime.is_severed(target,12):fatal_hit(target,hit,true)
 	elif sandbox._alive(target) and impulse.length()>22.0 and not host.runtime.is_severed(target,part) and not host.recovery.shot_locked(target) and not host.runtime.task_running(target):
@@ -1079,7 +1087,7 @@ func _armed_light_hit(victim:int,source:int,weapon:int,part:int,point:Vector3,di
 	var local_damage:float=host.injuries.weapon_damage(damage,force)
 	if old-damage<55.0 or host.injuries.health(victim,part)*host.injuries.CAPACITY[part]-local_damage<host.injuries.CAPACITY[part]*.30:return false
 	host.runtime.impulse(victim,part,point,dir*force)
-	host.injuries.hit(victim,part,point,local_damage,true)
+	host.injuries.firearm_hit(victim,part,point,damage,force)
 	host.agents[victim].health=old-damage;host.hit_marks[victim]={"point":point,"time":host.face_clock}
 	sandbox.brains[victim]["last_attacker"]=source;sandbox.brains[victim]["living_last_severe"]=false
 	living.profiles[victim]["combat_target"]=source;living.profiles[victim]["combat_until"]=time+12.0
@@ -1140,7 +1148,7 @@ func _shoot_ray(id:int,weapon:int,f:PackedFloat32Array,aim:Vector3=Vector3.ZERO)
 		host.hit_marks[victim]={"point":point,"time":host.face_clock}
 		if host.impact_fx!=null:host.impact_fx.emit(point,-dir,14)
 		host._voxel_hit(victim,part,point,dir)
-		if host.injuries!=null:host.injuries.hit(victim,part,point,host.injuries.weapon_damage(sandbox.weapon_damage(weapon),sandbox.weapon_power(weapon)),true)
+		if host.injuries!=null:host.injuries.firearm_hit(victim,part,point,sandbox.weapon_damage(weapon),sandbox.weapon_power(weapon))
 		return true
 	if host.monsters.relentless(victim) and host.monsters.bullet_hit(victim,part,point,dir,sandbox.weapon_damage(weapon),sandbox.weapon_power(weapon),id):
 		cortex.social.record_own(id,victim,"shot");cortex.social.shot_pain(victim,id,sandbox.weapon_damage(weapon));cortex.social.witness(victim,id,point,false);return true
@@ -1167,12 +1175,12 @@ func _shoot_ray(id:int,weapon:int,f:PackedFloat32Array,aim:Vector3=Vector3.ZERO)
 		if old>hp:cortex.social.record_own(id,victim,"shot")
 		if hp>0.0:cortex.social.shot_pain(victim,id,maxf(0.0,old-hp))
 		cortex.social.witness(victim,id,point,hp<=0.0)
-		if host.injuries!=null:host.injuries.hit(victim,part,point,host.injuries.weapon_damage(maxf(0.0,old-hp),sandbox.weapon_power(weapon)),part!=12)
-		host.agents[victim]["health"]=hp;host.hit_marks[victim]={"point":point,"time":host.face_clock}
+		if host.injuries!=null:host.injuries.firearm_hit(victim,part,point,sandbox.weapon_damage(weapon) if part==12 else maxf(0.0,old-hp),sandbox.weapon_power(weapon))
+		host.agents[victim]["health"]=0.0 if host.runtime.is_severed(victim,12) else hp;host.hit_marks[victim]={"point":point,"time":host.face_clock}
 		if sandbox.brains.has(victim):sandbox.brains[victim]["last_attacker"]=id;sandbox.brains[victim]["living_last_severe"]=true
 		if host.impact_fx!=null:host.impact_fx.emit(point,-dir,14)
 		host._voxel_hit(victim,part,point,dir)
-		if part==12:fatal_hit(victim,point)
+		if part==12:fatal_hit(victim,point,host.runtime.is_severed(victim,12))
 	else:host._set_status("Native weapon shot failed: "+str(host.runtime.last_error()))
 	return true
 func _prop_shot(body:RigidBody3D,point:Vector3,force:Vector3)->void:
@@ -2032,21 +2040,35 @@ func _pair_action(id:int,target:int,a:Dictionary,f:PackedFloat32Array,tf:PackedF
 		_arm_pose(target_pose,tf,18,place+side*0.08,side)
 		gesture_drive(target,target_pose,0.85)
 	# Game-only compliant wrist / upper-body contact, no transform pinning.
-	var touch:int=0
+	var touch:int=0;var monster_hold:bool=bool(a.get("monster_hold",false))
+	if monster_hold:
+		var toward:Vector3=host.runtime.center(target)-host.runtime.center(id);toward.y=0.0
+		if toward.length()>0.76 and host.recovery.feet_supported(id,f):
+			locomotion.drive(id,Vector2(0.0,clampf((toward.length()-0.76)*0.7,0.0,0.6)),atan2(-toward.x,-toward.z),false,f,false)
 	for i in range(2):
 		var upper:int=14 if i==0 else 18;var hand:int=upper+2;var other:int=16 if i==0 else 20
 		if host.runtime.is_severed(id,hand) or host.runtime.is_severed(target,other):continue
-		var goal:=_p(tf,other) if a["kind"]=="Arrest" else at+(_p(tf,other)-at)*0.36
+		var goal:=_p(tf,other) if a["kind"]=="Arrest" or monster_hold else at+(_p(tf,other)-at)*0.36
 		_arm_pose(out,f,upper,goal,Vector3.DOWN)
 		var pos:=_p(f,hand);var gap:Vector3=goal-pos
+		if monster_hold and gap.length()<0.65 and gap.length()>0.025:
+			var reach:Vector3=(gap*28.0).limit_length(12.0)*dt
+			host.runtime.impulse(id,hand,pos,reach);host.runtime.impulse(id,upper,_p(f,upper),-reach)
 		if gap.length()<0.20:
 			touch+=1
 			var j:Vector3=(gap*65.0).limit_length(18.0)*dt
 			host.runtime.impulse(id,hand,pos,j);host.runtime.impulse(target,other,goal,-j)
 	gesture_drive(id,out,0.92)
+	if monster_hold and touch<2:a["contact"]=0.0
 	if touch==2:
 		a["contact"]=float(a["contact"])+dt
 		if a["kind"]=="Arrest" and sandbox.brains.has(target):sandbox.brains[target]["arrested_until"]=time+2.0
+		elif monster_hold and not bool(a["started"]) and float(a["contact"])>0.35:
+			a["started"]=true
+			if host.damage_mode and host.injuries!=null:
+				var part:int=16 if rng.randf()<0.5 else 20
+				if not host.runtime.is_severed(target,part):host.injuries.hit(target,part,_p(tf,part),host.injuries.CAPACITY[part],true)
+			finish(id)
 		elif a["kind"]=="Grapple hold" and not bool(a.get("standoff",false)) and not bool(a["started"]) and float(a["contact"])>0.35:a["started"]=true;_damage(target,9.0,id,at)
 		elif a["kind"]=="Suplex" and not bool(a["started"]) and float(a["contact"])>0.25:
 			a["started"]=true

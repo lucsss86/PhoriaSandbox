@@ -200,6 +200,7 @@ func _category(name:String)->void:
 		_exp_button(menu_rows,"Graphics","",_settings_subpage.bind("Graphics"),false,true)
 		_exp_button(menu_rows,"Music","",_settings_subpage.bind("Music"),false,true)
 		_exp_button(menu_rows,"Game Mode","",_settings_subpage.bind("Game Mode"),false,true)
+		_exp_button(menu_rows,"Mods","",func():_close_menu();host._open_main_menu();host.frontend._switch_tab("Settings");host.frontend._show_settings_category("Mods"),false,true)
 		_exp_button(menu_rows,"Back to main menu","",func():_close_menu();host._open_main_menu(),false,true)
 		_exp_button(menu_rows,"Touch layout","",func():_close_menu();host.mobile_hud.begin_edit(),false,true)
 	elif name=="Commands":

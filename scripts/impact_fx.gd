@@ -6,6 +6,10 @@ const LIFE := 6.0
 const POOL_LIFE := 40.0
 const POLY_POOL_LIFE := 180.0
 const MAX_WOUNDS := 48
+const CUT_FLOW_TIME := 28.0
+const WOUND_FX_BUDGET := 12
+var wound_budget:int=WOUND_FX_BUDGET
+var contact_clock:float=0.0
 const JET_DURATION := 0.62
 const RUNOFF_DURATION := 5.0
 const JET_LENGTH_MAX := 0.24
@@ -156,7 +160,7 @@ func emit_blunt(at:Vector3,normal:Vector3,speed:float)->void:
 		tween.tween_property(spark,"scale",Vector3.ONE*0.15,0.18)
 	tween.tween_property(mat,"albedo_color:a",0.0,0.18)
 	tween.chain().tween_callback(root.queue_free)
-func track_wound(node:Node3D,point:Vector3,direction:Vector3,part:Dictionary={},strength:float=1.0)->void:
+func track_wound(node:Node3D,point:Vector3,direction:Vector3,part:Dictionary={},strength:float=1.0,separation:bool=false)->void:
 	if not poly or not enabled or not is_instance_valid(node):return
 	var effect:float=maxf(strength,1.8 if str(part.get("name","")).to_lower().contains("neck") else 1.0)
 	surface_flow.start(node,part,point,wound_profile(0.0).y)
@@ -164,20 +168,26 @@ func track_wound(node:Node3D,point:Vector3,direction:Vector3,part:Dictionary={},
 	var local:Vector3=node.to_local(point)
 	for w in wounds:
 		if w.body.get_ref()==node and Vector3(w.local).distance_to(local)<0.035:
-			w.jet=duration;w.duration=duration;w.power=maxf(effect,float(w.get("power",1.0)));w.age=0.0;w.next=0.0;w.flow_next=0.0;return
+			w.jet=duration;w.duration=duration;w.power=maxf(effect,float(w.get("power",1.0)));w.age=0.0;w.next=0.0;w.flow_next=0.0;w["separation"]=separation or bool(w.get("separation",false));return
 	if wounds.size()>=MAX_WOUNDS:wounds.pop_front()
-	wounds.append({"body":weakref(node),"local":local,"dir":node.global_basis.inverse()*direction.normalized(),"age":0.0,"next":0.0,"jet":duration,"duration":duration,"power":effect,"part":part,"flow_next":0.08})
+	wounds.append({"body":weakref(node),"local":local,"dir":node.global_basis.inverse()*direction.normalized(),"age":0.0,"next":0.0,"jet":duration,"duration":duration,"power":effect,"part":part,"flow_next":0.08,"separation":separation,"contact":false,"speed":0.0,"last_stamp":Vector3.INF,"impact_at":0.0})
 func clear_wound(node:Node3D)->void:
 	for i in range(wounds.size()-1,-1,-1):
 		if wounds[i].body.get_ref()==node:wounds.remove_at(i)
 	surface_flow.clear_part(node)
 func _drips(dt:float)->void:
-	for i in range(wounds.size()-1,-1,-1):
-		var w:Dictionary=wounds[i];var node:Variant=w.body.get_ref()
+	var sources:Array=wounds.duplicate()
+	if sources.size()>1:
+		var offset:int=phase%sources.size()
+		sources=sources.slice(offset)+sources.slice(0,offset)
+	for w in sources:
+		var node:Variant=w.body.get_ref()
 		w.age=float(w.age)+dt;w.next=float(w.next)-dt;w.flow_next=float(w.flow_next)-dt
-		if not is_instance_valid(node):wounds.remove_at(i);continue
+		if not is_instance_valid(node):wounds.erase(w);continue
 		# Toggling effects does not destroy a persistent wound source.
 		if not poly or not enabled:continue
+		if bool(w.get("separation",false)) and float(w.age)>=CUT_FLOW_TIME:
+			wounds.erase(w);continue
 		var power:float=float(w.get("power",1.0))
 		var duration:float=float(w.get("duration",JET_DURATION))
 		var age:float=float(w.age)
@@ -188,13 +198,13 @@ func _drips(dt:float)->void:
 			if age>RUNOFF_DURATION:w.flow_next=lerpf(0.45,0.78,smoothstep(RUNOFF_DURATION,35.0,age))
 			surface_flow.start(node,w.part,node.to_global(w.local),profile.y)
 		w.jet=maxf(0.0,duration-age)
-		if w.next<=0.0:
+		if w.next<=0.0 and wound_budget>0:
 			var at:Vector3=node.to_global(w.local)
 			var direction:Vector3=(node.global_basis*Vector3(w.dir)).normalized()
 			if direction.length_squared()<0.01:direction=Vector3.DOWN
 			if float(w.jet)>0.0:
 				w.next=lerpf(0.075,0.028,profile.x)
-				var count:int=clampi(ceili(lerpf(1.0,3.0,profile.x)*sqrt(power)),1,7)
+				var count:int=mini(wound_budget,clampi(ceili(lerpf(1.0,3.0,profile.x)*sqrt(power)),1,7));wound_budget-=count
 				var length:float=lerpf(0.024,JET_LENGTH_MAX*sqrt(power),profile.x)
 				emit(at+direction*(length*0.42),direction,count)
 				for k in range(maxi(0,drops.size()-count),drops.size()):
@@ -206,7 +216,14 @@ func _drips(dt:float)->void:
 			else:
 				var runoff:float=1.0-smoothstep(JET_DURATION,RUNOFF_DURATION,float(w.age))
 				w.next=lerpf(profile.z,0.10,runoff)+randf()*lerpf(0.12,0.025,runoff)
-				if w.part.is_empty():_surface_drip(at+Vector3.DOWN*0.018,Vector3.DOWN,1,lerpf(0.36,1.05,runoff),profile.w)
+				if bool(w.get("separation",false)):
+					# Finite visual source, independent of the NPC health ledger.
+					var fade:float=1.0-smoothstep(5.0,CUT_FLOW_TIME,age)
+					w.next=lerpf(0.20,0.065,fade)
+					var count:int=mini(wound_budget,2 if fade>0.35 else 1);wound_budget-=count
+					_surface_drip(at+Vector3.DOWN*0.018,direction,count,lerpf(0.45,1.2,fade),lerpf(0.08,0.22,fade))
+				elif w.part.is_empty():
+					wound_budget-=1;_surface_drip(at+Vector3.DOWN*0.018,Vector3.DOWN,1,lerpf(0.36,1.05,runoff),profile.w)
 				# A live route produces droplets at its exit without bypassing connected surfaces.
 func _ensure_poly_splats()->void:
 	if not poly_splats.is_empty():return
@@ -281,9 +298,64 @@ func _tracks(dt:float)->void:
 					tr.charge=float(tr.charge)*0.67;tr.last=p
 			if float(tr.charge)>0.05:active[key]=tr
 	tracks=active
+# Reuse native contact and velocity queries; never infer impacts from camera motion.
+func wound_impact(id:int,part:int,point:Vector3,direction:Vector3,strength:float)->void:
+	if not poly or not enabled or wound_budget<=0:return
+	for w in wounds:
+		var node:Variant=w.body.get_ref()
+		if not is_instance_valid(node) or int(node.get_meta("flow_actor",-1))!=id or int(node.get_meta("flow_index",-1))!=part:continue
+		if float(w.get("impact_at",0.0))>contact_clock or strength<1.0:continue
+		var count:int=mini(wound_budget,clampi(roundi(strength),1,6));wound_budget-=count
+		w["impact_at"]=contact_clock+0.18
+		emit(point,direction,count)
+		break
+func _wound_contacts(dt:float)->void:
+	contact_clock+=dt
+	if not poly or not enabled or wounds.is_empty():return
+	var rt:Variant=owner.get("runtime");var agents:Variant=owner.get("agents")
+	if rt==null or not agents is Dictionary:return
+	var frames:Dictionary={};var motion:Dictionary={};var supported:Dictionary={};var stamp_count:int=0
+	for w in wounds:
+		var node:Variant=w.body.get_ref()
+		if not is_instance_valid(node):continue
+		var id:int=int(node.get_meta("flow_actor",-1));var part:int=int(node.get_meta("flow_index",-1))
+		if not agents.has(id) or part<0 or part>=21:continue
+		if not frames.has(id):frames[id]=rt.part_frames(id);motion[id]=rt.part_motion(id)
+		var f:PackedFloat32Array=frames[id];var m:PackedFloat32Array=motion[id]
+		if f.size()!=147 or m.size()!=126:continue
+		var velocity:=Vector3(m[part*6],m[part*6+2],-m[part*6+1]);var speed:float=velocity.length()
+		var touching:bool=rt.contact(id,part)
+		var pos:=Vector3(f[part*7],f[part*7+2],-f[part*7+1])
+		var q:=Quaternion(Vector3.RIGHT,-PI*0.5)*Quaternion(f[part*7+3],f[part*7+4],f[part*7+5],f[part*7+6]).normalized()
+		var point:Vector3=pos+q*Vector3(w.local)
+		var prior:float=float(w.get("speed",0.0))
+		if touching and (not bool(w.get("contact",false)) or prior-speed>1.5):
+			wound_impact(id,part,point,Vector3.UP,maxf(prior-speed,prior*0.45))
+		w["contact"]=touching;w["speed"]=speed
+		var drag_contact:bool=touching
+		if not touching and (owner.get("drag_id")==id or rt.is_fallen(id)):
+			if not supported.has(id):
+				supported[id]=false
+				for support_part in [0,3,6,7,8,9,10,12,16,20]:
+					if rt.contact(id,support_part) and not rt.is_severed(id,support_part):supported[id]=true;break
+			drag_contact=bool(supported[id]) and not rt.is_severed(id,part)
+		if not pools or not drag_contact or stamp_count>=4 or speed<0.15:
+			w["last_stamp"]=Vector3.INF;continue
+		# Trail follows contacting wounded parts, even without a pre-existing pool.
+		var last:Vector3=w.get("last_stamp",Vector3.INF)
+		if not last.is_finite():w["last_stamp"]=point;continue
+		var move:Vector3=point-last;move.y=0.0
+		if move.length()<0.075:continue
+		if move.length()>0.8:w["last_stamp"]=point;continue
+		var hit:Dictionary=_ray(owner.get_world_3d().direct_space_state,point+Vector3.UP*0.2,point-Vector3.UP*(0.35 if touching else 0.65))
+		if not hit.is_empty() and Vector3(hit.normal).y>0.5:
+			_stamp(hit.position,hit.normal,move,true);stamp_count+=1
+		w["last_stamp"]=point
 func tick(dt:float)->void:
 	perf.rays=0;perf.pool_candidates=0;perf.active_particles=0;perf.settled_particles=0
 	phase+=1
+	wound_budget=WOUND_FX_BUDGET
+	_wound_contacts(dt)
 	_drips(dt)
 	surface_flow.tick(dt,_surface_drip,poly and enabled)
 	if drops.is_empty():

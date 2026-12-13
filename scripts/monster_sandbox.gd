@@ -227,7 +227,11 @@ func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->bool:
 		b["move"]=Vector2.ZERO;b["run"]=false;brain._face_target(id,host.runtime.part_frames(id),q)
 		if brain.time>=float(b.get("next_attack",0.0)):
 			b["next_attack"]=brain.time+(.55 if ability=="Runner" else 1.0)
-			if ability=="Grappler" and enemy!=host.sandbox.hero and rng.randf()<.45:brain.gesture(id,"Tackle",enemy)
+			if role=="Distorted Homer" and enemy!=host.sandbox.hero and rng.randf()<(.45 if ability=="Grappler" else .18):
+				brain.gesture(id,"Grapple hold",enemy)
+				if brain.actions.has(id) and brain.actions[id].kind=="Grapple hold":
+					brain.actions[id]["monster_hold"]=true;brain.actions[id]["duration"]=2.4
+			elif ability=="Grappler" and enemy!=host.sandbox.hero and rng.randf()<.45:brain.gesture(id,"Tackle",enemy)
 			else:brain.attack(id,enemy,"Punch",["Left","Right","Down"][rng.randi_range(0,2)],1.0)
 		return true
 	if not brain.fear_enabled or (spiders.is_empty() and humanoids.is_empty()):return false

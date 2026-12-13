@@ -1,6 +1,9 @@
 extends RefCounted
 ## Editable scene objects share Godot prop bodies and native NM collision proxies.
 const FOLDER="user://maps/"
+const Exchange=preload("res://scripts/map_exchange.gd")
+var saved_camera:Dictionary={}
+var saved_thumbnail:String=""
 const Construction=preload("res://scripts/construction_catalog.gd")
 const SHAPES=["Box","Sphere","Cylinder","Ramp","Spike","Damage block","Range target","Sandbox turret","Platform","Taxi","Map block","Wall","Floor","Ceiling","Pillar","Stairs","Doorway","Window wall"]
 var host
@@ -484,14 +487,11 @@ func _map_data()->Dictionary:
 		if is_instance_valid(b):objects.append(describe(b))
 	for w in welds:
 		if is_instance_valid(w["a"]) and is_instance_valid(w["b"]):links.append([_id(w["a"]),_id(w["b"])])
-	return {"format":"delirium-map","version":1,"name":name_edit.text.strip_edges(),"stage":host.stage,"objects":objects,"welds":links,"next_id":next_id}
+	return {"format":"delirium-map","version":1,"name":name_edit.text.strip_edges(),"stage":host.stage,"objects":objects,"welds":links,"next_id":next_id,"camera":Exchange.camera(host),"thumbnail":saved_thumbnail}
 func _path()->String:
 	var safe:String=name_edit.text.strip_edges().validate_filename();return FOLDER+(safe if not safe.is_empty() else "My map")+".dmap.json"
 func _write(path:String)->bool:
-	var file:=FileAccess.open(path+".tmp",FileAccess.WRITE)
-	if file==null:_note("Map write failed");return false
-	file.store_string(JSON.stringify(_map_data(),"\t"));file.close()
-	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".tmp"),ProjectSettings.globalize_path(path))!=OK:_note("Map save failed");return false
+	if not Exchange.write_json(path,_map_data()):_note("Map save failed");return false
 	_note("Map saved: "+ProjectSettings.globalize_path(path));return true
 func save_map()->void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(FOLDER))
@@ -513,10 +513,19 @@ func _is_vec(v:Variant)->bool:
 	return true
 func _valid_row(row:Variant)->bool:
 	if not row is Dictionary:return false
+	if not row.get("kind") is String or not row.get("id") is String:return false
+	for k in ["mass","gravity","power","weapon"]:
+		if row.has(k) and (not (row[k] is int or row[k] is float) or not is_finite(float(row[k]))):return false
+	if row.has("color"):
+		if not row.color is Array or row.color.size()!=4:return false
+		for c in row.color:
+			if not (c is int or c is float) or not is_finite(float(c)):return false
 	for k in ["position","rotation","size"]:
 		if not _is_vec(row.get(k,null)):return false
 	var m:Variant=row.get("motion",{})
 	if not m is Dictionary:return false
+	for k in ["mode","axis","seconds","speed"]:
+		if m.has(k) and (not (m[k] is int or m[k] is float) or not is_finite(float(m[k]))):return false
 	for k in ["a","b"]:
 		if m.has(k) and (not m[k] is Dictionary or not _is_vec(m[k].get("position",null)) or not _is_vec(m[k].get("rotation",null))):return false
 	var points:Variant=m.get("waypoints",[])
@@ -533,7 +542,12 @@ func _read(path:String,open_panel:bool=true)->bool:
 	var data:Variant=JSON.parse_string(f.get_as_text());f.close()
 	if not data is Dictionary or data.get("format","")!="delirium-map" or int(data.get("version",0))!=1 or not data.get("objects",null) is Array or data["objects"].size()>host.MAX_PROPS:_note("Invalid or oversized map");return false
 	return restore_data(data,open_panel)
-func restore_data(data:Dictionary,open_panel:bool=false)->bool:
+func validate_map_data(data:Dictionary)->bool:
+	if data.get("format","")!="delirium-map" or data.get("version",0)!=1 or not data.get("objects") is Array or data.objects.size()>host.MAX_PROPS:return false
+	if not data.get("stage") is String or data.stage not in host.MainMenu.MAPS:return false
+	if not data.get("name","") is String or not data.get("welds",[]) is Array:return false
+	if data.get("welds",[]).size()>host.MAX_PROPS*2:return false
+	if data.has("next_id") and (not (data.next_id is int or data.next_id is float) or not is_finite(float(data.next_id)) or float(data.next_id)>100000000):return false
 	var ids:Dictionary={};var sections:int=0;var taxis:int=0
 	for row in data["objects"]:
 		if not _valid_row(row):_note("Invalid object record");return false
@@ -543,6 +557,9 @@ func restore_data(data:Dictionary,open_panel:bool=false)->bool:
 		if row.get("kind","")=="Taxi":taxis+=1
 		if not row.get("motion",{}) is Dictionary:_note("Invalid motion record");return false
 	if sections>64 or taxis>4:_note("Map exceeds native collision / taxi budget");return false
+	return true
+func restore_data(data:Dictionary,open_panel:bool=false)->bool:
+	if not validate_map_data(data):return false
 	if host.session_mode not in [0,3]:host._set_session(0)
 	var stage:String=str(data.get("stage","Room"));host._set_stage(stage)
 	var created:Dictionary={};next_id=maxi(1,int(data.get("next_id",1)))
@@ -554,6 +571,8 @@ func restore_data(data:Dictionary,open_panel:bool=false)->bool:
 		for link in links:
 			if link is Array and link.size()==2 and created.has(str(link[0])) and created.has(str(link[1])):_create_weld(created[str(link[0])],created[str(link[1])])
 	name_edit.text=str(data.get("name","My map"))
+	saved_camera=data.get("camera",{}) if Exchange.camera_valid(data.get("camera")) else {}
+	saved_thumbnail=str(data.get("thumbnail",""))
 	if open_panel:host._open_named("Map maker")
 	refresh();_edited();_note("Loaded %d/%d objects"%[created.size(),data["objects"].size()])
 	return created.size()==data["objects"].size()
@@ -569,7 +588,7 @@ func export_dialog()->void:_dialog(true)
 func import_dialog()->void:_dialog(false)
 func before_map_change()->void:
 	release_pins();turret_times.clear()
-	selected=null;weld_source=null;dragging=false;last_hit.clear();next_id=1
+	selected=null;weld_source=null;dragging=false;last_hit.clear();next_id=1;saved_camera.clear();saved_thumbnail=""
 	for w in welds:
 		if is_instance_valid(w["joint"]):w["joint"].queue_free()
 	welds.clear();_outline_tick()
