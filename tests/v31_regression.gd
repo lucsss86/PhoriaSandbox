@@ -17,20 +17,8 @@ func run()->void:
 	host.frontend.hide();host.frontend_active=false
 	host.set_physics_process(false);host.sandbox.ai_enabled=false;host.selected_model="Homer"
 	var music=root.get_node("MusicManager");music.stop()
-	check(music.default_tracks.size()==20,"20 built-in OST tracks")
-	for id in music.default_tracks:
-		var stream:AudioStream=music._track_audio(id)
-		check(stream!=null and stream.get_length()>30.0,"readable packed audio "+id)
-	music.options.default_fade=3.0
-	check(music.default_fade_gain(0,100)==0.0 and music.default_fade_gain(50,100)==1.0 and music.default_fade_gain(100,100)==0.0,"fade envelope at both song edges")
-	music.options.default_ost=true;music.options.enabled=true
-	music.context="menu";var queue:Array=music._pool();music.set_context(false);music.combat_event()
-	check(queue==music._pool(),"default OST does not change for gameplay/combat")
-	var gaps:Dictionary={}
-	for i in range(12):
-		music.current=music.default_tracks[0];music._finished();gaps[music.gap_left]=true
-		check(music.gap_left>=10 and music.gap_left<=40,"bounded randomized pause")
-	check(gaps.size()>1,"fresh random pauses")
+	check(not DirAccess.dir_exists_absolute("res://assets/ost"),"bundled OST removed")
+	check(not music.options.has("default_ost"),"custom music is the available music source")
 	music.current="";music.options.enabled=false
 	var ui=host.drawn_ui;host.presentation_settings.values.experimental_ui=true;host._update_layout();ui._close_menu()
 	ui._toggle_tool_tuning("Push tuning")

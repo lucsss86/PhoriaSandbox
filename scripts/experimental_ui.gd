@@ -51,6 +51,9 @@ var bold_font:Font
 var style_queue:Array[Node]=[]
 var style_pending:Dictionary={}
 var style_worker_running:=false
+var style_cursor:int=0
+static var shell_cache:Dictionary={}
+static var white_cache:Dictionary={}
 var tuning_panel:PanelContainer
 var tuning_slot:VBoxContainer
 var tuning_page:Control
@@ -63,7 +66,8 @@ static func outline(active:bool=false,round_button:bool=false,flat:bool=false)->
 	var s:=StyleBoxFlat.new();s.bg_color=Color(1,1,1,0.19) if active else Color(0.12,0.15,0.19,0.19 if not flat else 0.0)
 	s.set_border_width_all(0 if flat else 1);s.border_color=Color(1,1,1,0.91);s.set_corner_radius_all(100 if round_button else 1);s.content_margin_left=6;s.content_margin_right=6;s.content_margin_top=3;s.content_margin_bottom=3;return s
 static func shell(name:String)->Texture2D:
-	return load("res://assets/ui/experimental_exact/"+name+".png") as Texture2D
+	if not shell_cache.has(name):shell_cache[name]=load("res://assets/ui/experimental_exact/"+name+".png") as Texture2D
+	return shell_cache[name]
 # Faint white circular analog, as in the supplied reference. Hit geometry is unchanged by movement.
 static func draw_round_stick(canvas:CanvasItem,at:Vector2,r:float,v:Vector2,alpha:float=1.0)->void:
 	canvas.draw_circle(at,r,Color(1,1,1,.14*alpha),true,-1,true)
@@ -102,6 +106,10 @@ func _skin(b:Button,round_button:bool=false,flat:bool=false)->void:
 	b.add_theme_font_override("font",bold_font);b.focus_mode=Control.FOCUS_NONE;b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 static func white_art(source:Texture2D,crop:bool=true)->Texture2D:
 	if source==null:return null
+	# Cache immutable imported art only; dynamic ImageTextures must refresh.
+	var cacheable:bool=source is CompressedTexture2D
+	var key:String=str(source.get_instance_id())+":"+str(crop)
+	if cacheable and white_cache.has(key):return white_cache[key].texture
 	var im:=source.get_image()
 	if im==null or im.is_empty():return source
 	im.convert(Image.FORMAT_RGBA8)
@@ -111,7 +119,11 @@ static func white_art(source:Texture2D,crop:bool=true)->Texture2D:
 	if crop:
 		var bounds:=im.get_used_rect()
 		if bounds.has_area():im=im.get_region(bounds)
-	return ImageTexture.create_from_image(im)
+	var texture:=ImageTexture.create_from_image(im)
+	if cacheable:
+		if white_cache.size()>=64:white_cache.erase(white_cache.keys()[0])
+		white_cache[key]={"source":source,"texture":texture}
+	return texture
 func _glyph_texture(art:String)->Texture2D:return white_art(_art(art))
 func _exp_button(parent:Control,label:String,art:String,fn:Callable,round_button:bool=false,flat:bool=false,tuning:String="")->Button:
 	var b:=Button.new();b.text=label;b.tooltip_text=label;b.custom_minimum_size=Vector2(0,26);parent.add_child(b);_skin(b,round_button,flat);b.add_theme_font_size_override("font_size",13)
@@ -359,12 +371,15 @@ func _restyle_tree(node:Node)->void:
 	if not style_worker_running:
 		style_worker_running=true;_drain_styles.call_deferred()
 func _drain_styles()->void:
-	while not style_queue.is_empty():
+	while style_cursor<style_queue.size():
 		for i in range(12):
-			if style_queue.is_empty():break
-			var node:Variant=style_queue.pop_front();style_pending.erase(node)
+			if style_cursor>=style_queue.size():break
+			var node:Variant=style_queue[style_cursor];style_cursor+=1;style_pending.erase(node)
 			if is_instance_valid(node) and not node.is_queued_for_deletion() and enabled():_style_node(node)
 		await host.get_tree().process_frame
+	style_queue.clear();style_cursor=0
+	for node in restyled.keys():
+		if not is_instance_valid(node) or node.is_queued_for_deletion():restyled.erase(node)
 	style_worker_running=false
 func _style_node(node:Node)->void:
 	if not node.child_entered_tree.is_connected(_restyle_tree):node.child_entered_tree.connect(_restyle_tree)
@@ -417,7 +432,7 @@ func _style_node(node:Node)->void:
 		restyled[c]=saved
 	for child in node.get_children():_restyle_tree(child)
 func _restore_styles()->void:
-	style_queue.clear();style_pending.clear()
+	style_queue.clear();style_cursor=0;style_pending.clear()
 	for c in restyled:
 		if not is_instance_valid(c):continue
 		var saved:Dictionary=restyled[c];c.theme=saved.theme;c.custom_minimum_size=saved.min

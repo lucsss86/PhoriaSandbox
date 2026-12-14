@@ -2658,9 +2658,9 @@ func _update_layout() -> void:
 	var actual_dock:float=minf(dock_width,available_width*0.62) if mobile else dock_width
 	var wide_spawn:bool=drawer.visible and catalog!=null and catalog.expanded and drawer_tabs.current_tab==tab_index.get("Spawn",-1)
 	var rail_w:float=0.0
-	if drawn_ui!=null and not ui_hidden:
-		drawn_ui.layout(ui_root,ui_hidden)
-		rail_w=drawn_ui.rail_width;top_h=drawn_ui.header_height;bottom_h=drawn_ui.tab_height
+	if drawn_ui!=null:
+		drawn_ui.layout(ui_root,ui_hidden or session_mode==3)
+		if not ui_hidden:rail_w=drawn_ui.rail_width;top_h=drawn_ui.header_height;bottom_h=drawn_ui.tab_height
 	var inset_spawn:bool=wide_spawn and drawn_ui!=null and drawn_ui.enabled()
 	if wide_spawn:actual_dock=available_width*0.90 if inset_spawn else maxf(available_width*0.91-rail_w,actual_dock)
 	var left_w := rail_w+(actual_dock if drawer.visible else 0.0)
@@ -2698,7 +2698,6 @@ func _update_layout() -> void:
 	if mobile_menu_button!=null:mobile_menu_button.text="Close" if dock_visible else "Menu"
 	if mobile_mode_button!=null:mobile_mode_button.text="Mode: "+SESSION_NAMES[session_mode]
 	if wide_spawn:catalog.update_layout()
-	if drawn_ui!=null:drawn_ui.layout(ui_root,ui_hidden or session_mode==3)
 	if animator!=null:
 		if animator.workspace!=null:animator.workspace.update_visual_skin()
 		animator.layout()
@@ -3626,8 +3625,10 @@ func _launch_prop() -> void:
 	var direction:Vector3=(runtime.center(selected)-p.global_position).normalized()
 	p.linear_velocity=direction*7.0+Vector3.UP*0.5
 
+var static_map_batches:Node3D
 func _set_stage(which:String) -> void:
 	if lan!=null and (lan.ready_for_clients or lan.world_ready):_set_status("Leave the LAN room before changing maps");return
+	if is_instance_valid(static_map_batches):static_map_batches.clear()
 	_sdk_clear_animals();monsters.clear()
 	if sandbox_meat!=null:sandbox_meat.clear()
 	taxi_player_health=-1.0
@@ -3837,6 +3838,9 @@ func _refresh_showcase_floor()->void:
 	if is_instance_valid(cam):cam.far=(160.0 if OS.has_feature("mobile") else 320.0) if floor_extent>100.0 else (180.0 if OS.has_feature("mobile") else (260.0 if district else 180.0))
 	if presentation_settings!=null:presentation_settings.style_world(self)
 	if is_instance_valid(key_light):_refresh_shadow_mode()
+	if not is_instance_valid(static_map_batches):
+		static_map_batches=preload("res://scripts/static_map_batches.gd").new();add_child(static_map_batches)
+	static_map_batches.rebuild(self)
 
 func _initialize_frontend()->void:
 	if not is_instance_valid(hud):return
@@ -4534,6 +4538,11 @@ func _draw_bones(id:int,nodes:Array)->void:
 			part.add_child(_debug_mesh(cone,red));part.add_child(_debug_mesh(cone,red));part.add_child(_debug_mesh(sphere,yellow))
 	var root:Node3D=bone_meshes[id];root.show()
 	var parts:Array=agents[id].get("rig",rig);var joints:Array[Vector3]=[]
+	# One pass through topology replaces a full parent scan for every bone.
+	var has_child:=PackedByteArray();has_child.resize(parts.size())
+	for part in parts:
+		var parent:int=int(part.get("parent",-1))
+		if parent>=0 and parent<has_child.size():has_child[parent]=1
 	for i in range(nodes.size()):
 		var p:Dictionary=parts[i];var a:Array=p.get("anchor",[0,0,0]);var point:Vector3=nodes[i].transform*Vector3(a[0],a[1],a[2]) if i>0 else nodes[i].position
 		joints.append(point)
@@ -4549,9 +4558,7 @@ func _draw_bones(id:int,nodes:Array)->void:
 		if ped_colors!=0 or skeleton_style==2:c=tint
 		var par:int=int(parts[i]["parent"]) if i>0 else -1
 		if par>=0 and runtime.is_severed(id,i) and not runtime.is_severed(id,par):par=-1
-		var leaf:=true
-		for p in parts:
-			if p.get("parent")!=null and int(p["parent"])==i:leaf=false;break
+		var leaf:bool=has_child[i]==0
 		var tip:Vector3=nodes[i].position*2.0-joints[i]
 		if muscle:
 			if par>=0 and par<joints.size():

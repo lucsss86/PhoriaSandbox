@@ -150,9 +150,13 @@ func _refresh_catalog_glass(node:Node)->void:
 		if is_instance_valid(glass):glass.visible=not catalog_dark and GlassUI.enabled
 		elif not catalog_dark and (node is Button or node is PanelContainer or node is Panel or node is TabContainer or node is LineEdit):GlassUI._attach(node)
 	for child in node.get_children():_refresh_catalog_glass(child)
-func _apply_catalog_skin()->void:
+var catalog_skin_stamp:int=-1
+func _apply_catalog_skin(force:bool=false)->void:
 	if not is_instance_valid(catalog_backdrop):return
-	catalog_dark=bool(settings.values.get("experimental_ui",false))
+	var dark:bool=bool(settings.values.get("experimental_ui",false))
+	var stamp:int=int(dark)*2+int(GlassUI.enabled)
+	if not force and stamp==catalog_skin_stamp:return
+	catalog_skin_stamp=stamp;catalog_dark=dark
 	panel.theme=dark_catalog_theme if catalog_dark else null
 	catalog_backdrop.visible=catalog_dark
 	catalog_backdrop.material.set_shader_parameter("blur_enabled",GlassUI.enabled)
@@ -176,7 +180,7 @@ func _switch_tab(tab:String)->void:
 		"Settings":_settings()
 		"Credits":_credits()
 		"Updates":_updates()
-	_apply_catalog_skin()
+	_apply_catalog_skin(true)
 func _maps()->void:
 	mode=OptionButton.new();mode.custom_minimum_size.y=44;content.add_child(mode)
 	for i in range(host.SESSION_NAMES.size()):
