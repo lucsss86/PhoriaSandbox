@@ -164,6 +164,13 @@ var contact_shadow_height:float=1.0
 var render_scale:=0.65 if OS.has_feature("mobile") else 1.0
 var box_cache_count:=-1
 var prop_box_packets:Dictionary={}
+# Static collision prefix is reused until the exact transforms or extents change.
+# Native collision order, precision and dynamic packets are unchanged.
+var static_box_signature:Array=[]
+var static_box_data:=PackedFloat32Array()
+var static_box_spins:=PackedFloat32Array()
+var static_box_kinds:=PackedFloat32Array()
+var static_box_masses:=PackedFloat32Array()
 var box_cache:PackedFloat32Array=PackedFloat32Array()
 var box_cache_spins:PackedFloat32Array=PackedFloat32Array()
 var box_cache_kinds:PackedFloat32Array=PackedFloat32Array()
@@ -1155,10 +1162,14 @@ func _apply_native_box_impulses()->void:
 		if not is_instance_valid(p) or p.freeze:continue
 		var j:int=i*6;var impulse:=Vector3(f[j],f[j+2],-f[j+1]);var torque:=Vector3(f[j+3],f[j+5],-f[j+4])
 		if not impulse.is_finite() or not torque.is_finite():continue
+		# Exact zero is a no-op and must not wake sleeping props. No epsilon is used.
+		if impulse==Vector3.ZERO and torque==Vector3.ZERO:continue
 		var row:Array=totals.get(p,[Vector3.ZERO,Vector3.ZERO]);row[0]+=impulse;row[1]+=torque;totals[p]=row
 	for p in totals:
 		if not is_instance_valid(p) or p.freeze:continue
-		p.apply_central_impulse(totals[p][0]);p.apply_torque_impulse(totals[p][1])
+		var impulse:Vector3=totals[p][0];var torque:Vector3=totals[p][1]
+		if impulse!=Vector3.ZERO:p.apply_central_impulse(impulse)
+		if torque!=Vector3.ZERO:p.apply_torque_impulse(torque)
 func _bounded_prop_contacts(dt:float)->void:
 	if dynamic_box_ready:_apply_native_box_impulses();return
 	var movable:Array[RigidBody3D]=[]
@@ -1212,21 +1223,39 @@ func _bounded_prop_contacts(dt:float)->void:
 	for p in pushes:
 		if is_instance_valid(p) and not p.freeze:p.apply_central_impulse(Vector3(pushes[p]).limit_length(p.mass*0.22))
 
+func _refresh_static_box_packets()->void:
+	var entries:Array=[] if native_static_mesh else static_boxes
+	var dirty:bool=entries.size()!=static_box_signature.size()
+	if not dirty:
+		for i in range(entries.size()):
+			var entry:Dictionary=entries[i];var node:Node3D=entry["node"];var prior:Array=static_box_signature[i]
+			if node.get_instance_id()!=prior[0] or node.global_transform!=prior[1] or entry["half"]!=prior[2]:
+				dirty=true;break
+	if not dirty:return
+	static_box_signature.clear()
+	static_box_data=PackedFloat32Array();static_box_spins=PackedFloat32Array()
+	static_box_kinds=PackedFloat32Array();static_box_masses=PackedFloat32Array()
+	for entry in entries:
+		var node:Node3D=entry["node"];var t:Transform3D=node.global_transform;var half:Vector3=entry["half"]
+		static_box_signature.append([node.get_instance_id(),t,half])
+		_append_box(static_box_data,t,half,Vector3.ZERO)
+		static_box_spins.append_array(PackedFloat32Array([0,0,0]))
+		static_box_kinds.append(1.0)
+		static_box_masses.append_array(PackedFloat32Array([0,0,0,0,0,0,0]))
+
 func _sync_boxes() -> void:
 	if runtime == null: return
 	for id in taxi_holds.keys():
 		var h:Dictionary=taxi_holds[id]
 		if not is_instance_valid(h["car"]) or _taxi_box_index(h["car"])!=int(h["index"]):_release_taxi_hold(id)
-	var data := PackedFloat32Array()
-	var spins := PackedFloat32Array()
-	var kinds := PackedFloat32Array()
-	var masses:=PackedFloat32Array();var owners:Array=[]
+	_refresh_static_box_packets()
+	# Explicit copies leave the cached prefix immutable when dynamic boxes append.
+	var data:PackedFloat32Array=static_box_data.duplicate()
+	var spins:PackedFloat32Array=static_box_spins.duplicate()
+	var kinds:PackedFloat32Array=static_box_kinds.duplicate()
+	var masses:PackedFloat32Array=static_box_masses.duplicate()
+	var owners:Array=[];owners.resize(kinds.size())
 	var supported:bool=_native_mass_supported()
-	for entry in ([] if native_static_mesh else static_boxes):
-		_append_box(data,entry["node"].global_transform,entry["half"],Vector3.ZERO)
-		spins.append_array(PackedFloat32Array([0,0,0]))
-		kinds.append(1.0)
-		masses.append_array(PackedFloat32Array([0,0,0,0,0,0,0]));owners.append(null)
 	var live_packets:Dictionary={}
 	for p in props:
 		if not is_instance_valid(p):continue
@@ -1564,8 +1593,8 @@ func _physics_process(delta:float) -> void:
 			for id in agents:
 				if agents[id].get("native_fitted",false):sandbox.brain._custom_body_rise(id,1.0/60.0)
 		_sync_native_network()
-		var native_start:=Time.get_ticks_usec()
 		if sandbox!=null:sandbox.brain.cortex.perception.before_step()
+		var native_start:=Time.get_ticks_usec()
 		var result: int = runtime.step()
 		native_us+=Time.get_ticks_usec()-native_start
 		if injuries!=null:injuries.after_step()
@@ -4495,9 +4524,10 @@ func _draw_bones(id:int,nodes:Array)->void:
 		else:actor.custom_model_node.visible=not xray
 		var proxy_debug:bool=ghost and shell>0.02
 		for n in nodes:
-			n.visible=true
-			n.layers=int(n.get_meta("custom_proxy_layers",1)) if proxy_debug else 0
-			n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if not n.visible:n.visible=true
+			var wanted_layers:int=int(n.get_meta("custom_proxy_layers",1)) if proxy_debug else 0
+			if n.layers!=wanted_layers:n.layers=wanted_layers
+			if n.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	else:
 		for n in nodes:
 			if n.visible!=(not xray or ghost):n.visible=not xray or ghost

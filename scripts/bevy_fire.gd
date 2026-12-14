@@ -4,6 +4,9 @@ const FlameShader=preload("res://assets/fire/flame.gdshader")
 const SmokeShader=preload("res://assets/fire/smoke.gdshader")
 const MAX_SOURCES=16
 const VOXEL=0.07
+const QUAD_UVS=[Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)]
+const QUAD_INDICES=[0,1,2,0,2,3]
+const CUBE_FACES=[[Vector3.UP,Vector3.RIGHT,Vector3.BACK,1.0],[-Vector3.UP,Vector3.RIGHT,Vector3.BACK,0.45],[Vector3.RIGHT,Vector3.BACK,Vector3.UP,0.8],[-Vector3.RIGHT,Vector3.BACK,Vector3.UP,0.8],[Vector3.BACK,Vector3.RIGHT,Vector3.UP,0.65],[-Vector3.BACK,Vector3.RIGHT,Vector3.UP,0.65]]
 var host
 var pits:Dictionary={}
 var burning:Dictionary={}
@@ -171,13 +174,12 @@ func step(dt:float)->void:
 		if float(p["age"])>=float(p["life"]):continue
 		if float(p["kind"])==0.5:p["v"]=(p["v"]+Vector3(rng.randf_range(-1.0,1.0),rng.randf_range(-0.3,0.6),rng.randf_range(-1.0,1.0))*4.0*dt)*(1.0-0.6*dt)
 		p["at"]+=p["v"]*dt;kept.append(p)
-	particles=kept.slice(maxi(0,kept.size()-limit))
+	particles=kept if kept.size()<=limit else kept.slice(kept.size()-limit)
 func _quad(mesh:SurfaceTool,at:Vector3,x:Vector3,y:Vector3,w:float,h:float,c:Color,shade:float=-1.0)->void:
-	var corners:Array[Vector2]=[Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(0,1)]
-	for i in [0,1,2,0,2,3]:
-		var uv:Vector2=corners[i];mesh.set_color(c);mesh.set_uv(uv if shade<0.0 else Vector2(shade,0.0));mesh.add_vertex(at+x*(uv.x-0.5)*w+y*uv.y*h)
+	for i in QUAD_INDICES:
+		var uv:Vector2=QUAD_UVS[i];mesh.set_color(c);mesh.set_uv(uv if shade<0.0 else Vector2(shade,0.0));mesh.add_vertex(at+x*(uv.x-0.5)*w+y*uv.y*h)
 func _cube(mesh:SurfaceTool,at:Vector3,s:float,c:Color)->void:
-	for face in [[Vector3.UP,Vector3.RIGHT,Vector3.BACK,1.0],[-Vector3.UP,Vector3.RIGHT,Vector3.BACK,0.45],[Vector3.RIGHT,Vector3.BACK,Vector3.UP,0.8],[-Vector3.RIGHT,Vector3.BACK,Vector3.UP,0.8],[Vector3.BACK,Vector3.RIGHT,Vector3.UP,0.65],[-Vector3.BACK,Vector3.RIGHT,Vector3.UP,0.65]]:
+	for face in CUBE_FACES:
 		var n:Vector3=face[0];var x:Vector3=face[1];var y:Vector3=face[2];_quad(mesh,at+n*s*0.5-y*s*0.5,x,y,s,s,c,face[3])
 func render()->void:
 	if host.cam==null:return
@@ -200,7 +202,10 @@ func render()->void:
 				var off:float=((i+0.5)/count*2.0-1.0)*r*0.75;var w:float=(2.0*r/count*1.8+0.3)*(0.6+0.4*k)*(1.0-0.35*absf(off)/maxf(r,0.001))
 				_quad(f,at+side*off-Vector3.UP*0.03,side,Vector3.UP,w,w*1.4,Color(0.0,fposmod(j*0.137+i*0.311,1.0),0.25/1.5,k));nf+=1
 	# Back-to-front smoke ordering, additive flame order is immaterial.
-	var sorted:Array=particles.duplicate();sorted.sort_custom(func(a,b):return eye.distance_squared_to(a["at"])>eye.distance_squared_to(b["at"]))
+	var sorted:Array=particles.duplicate()
+	# Preserve the exact comparator and ordering, calculate the distance once.
+	for p in sorted:p["_render_distance_squared"]=eye.distance_squared_to(p["at"])
+	sorted.sort_custom(func(a,b):return float(a["_render_distance_squared"])>float(b["_render_distance_squared"]))
 	for p in sorted:
 		var t:float=float(p["age"])/float(p["life"]);var kind:float=p["kind"];var s:float=p["size"];var at:Vector3=p["at"];var c:=Color(t,p["seed"],kind/1.5,p["k"])
 		if kind>=1.0:

@@ -63,6 +63,7 @@ func attach(id:int,ref:Dictionary)->bool:
  for eye in actor.face:eye.queue_free()
  actor.face=[];actor["native_endorphin"]=true;actor["custom_model_node"]=mi;actor["custom_skeleton"]=sk
  actor["physical_binding_state"]=state;actor["endorphin_cut_mask"]=0
+ actor.erase("endorphin_visual_frames")
  actor["player_idle_state"]=Idle.fresh();actor.player_idle_state.source="gta4";actor.player_idle_state.endorphin_idle=true
  M.fit_actor_definition(actor,host.runtime,id,host.rig,ref)
  return true
@@ -123,6 +124,12 @@ func update(id:int,actor:Dictionary,frames:PackedFloat32Array)->void:
  var mask:int=0
  for i in range(1,21):
   if host.runtime.is_severed(id,i):mask|=1<<i
- if mask!=actor.endorphin_cut_mask:
+ var cut_changed:bool=mask!=actor.endorphin_cut_mask
+ if cut_changed:
   actor.custom_model_node.mesh=_group_mesh(mask);actor.endorphin_cut_mask=mask
+ # Do not resubmit 63 bone transforms for an identical native packet.
+ # Still poll the native cut mask on every update, including stationary bodies.
+ if not cut_changed and frames==actor.get("endorphin_visual_frames",PackedFloat32Array()):return
+ if frames.size()!=147:return
  B.drive(actor.custom_skeleton,frames,actor.physical_binding_state)
+ actor["endorphin_visual_frames"]=frames

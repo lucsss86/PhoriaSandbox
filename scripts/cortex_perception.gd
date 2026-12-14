@@ -207,25 +207,33 @@ func before_step()->void:
 	if not sandbox.ai_enabled:return
 	var moving:Array=[]
 	for prop in host.props:
-		if is_instance_valid(prop) and prop.has_meta("half") and not prop.has_meta("held_grip") and _velocity(prop).length_squared()>.64:moving.append(prop)
+		if not is_instance_valid(prop) or not prop.has_meta("half") or prop.has_meta("held_grip"):continue
+		var velocity:Vector3=_velocity(prop)
+		if velocity.length_squared()<=.64:continue
+		var reach:float=Vector3(prop.get_meta("half")).length()+1.6
+		# All actors read the same pre-step snapshot: reuse the broad-phase inputs.
+		moving.append({"prop":prop,"position":prop.global_position,"reach_squared":reach*reach,"velocity":velocity})
 	if moving.is_empty():return
 	_start_sample()
 	for id in sandbox.brains:
 		if not cortex.eligible(id):continue
 		var p:Vector3=host.runtime.center(id);var nearby:Array=[]
-		for prop in moving:
-			var reach:float=Vector3(prop.get_meta("half")).length()+1.6
-			if p.distance_squared_to(prop.global_position)<reach*reach:nearby.append(prop)
+		for entry in moving:
+			if p.distance_squared_to(entry.position)<float(entry.reach_squared):nearby.append(entry)
 		if nearby.is_empty():continue
 		var f:PackedFloat32Array=_pose(id);var motion:PackedFloat32Array=host.runtime.part_motion(id)
 		if f.size()!=147 or motion.size()!=126:continue
 		var best:Dictionary={};var best_score:float=0.0
-		for prop in nearby:
+		var severed:=PackedInt32Array();severed.resize(21);severed.fill(-1)
+		var recent:Dictionary=last_contacts.get(id,{})
+		for entry in nearby:
+			var prop:RigidBody3D=entry.prop
 			var key:int=prop.get_instance_id()
-			if cortex.clock<float(last_contacts.get(id,{}).get(key,0)):continue
-			var pv:Vector3=_velocity(prop)
+			if cortex.clock<float(recent.get(key,0)):continue
+			var pv:Vector3=entry.velocity
 			for part in CONTACT_PARTS:
-				if host.runtime.is_severed(id,part):continue
+				if severed[part]<0:severed[part]=int(host.runtime.is_severed(id,part))
+				if severed[part]!=0:continue
 				var at:Vector3=brain._p(f,part);var point:Vector3=_nearest(prop,at);var delta:Vector3=at-point;var gap:float=delta.length()
 				var radius:float=clampf(float(host.agents[id].rig[part].get("radius",.08)),.035,.25)
 				if gap>radius+.16:continue

@@ -58,7 +58,7 @@ func _init(engine, definition:Array, gta1040:bool=false) -> void:
 	if not wilma_idle_clip.is_empty():clips["wilma_idle"]=wilma_idle_clip
 func _packed_clip(name:String)->PackedFloat32Array:
 	if frame_cache.has(name):
-		frame_lru.erase(name);frame_lru.append(name)
+		if frame_lru.is_empty() or frame_lru.back()!=name:frame_lru.erase(name);frame_lru.append(name)
 		return frame_cache[name]
 	var entry:Dictionary=clips[name]
 	clip_bank.seek(int(entry["offset"]))
@@ -82,22 +82,25 @@ func _put(f:PackedFloat32Array,p:Vector3,q:Quaternion)->void:
 func _sample(name:String,phase:float)->PackedFloat32Array:
 	var a:PackedFloat32Array
 	var b:PackedFloat32Array
+	var a_offset:int=0;var b_offset:int=0
 	var x:float
 	if clip_bank!=null and name!="wilma_idle":
 		var count:int=int(clips[name]["frame_count"])
 		x=clampf(phase,0,1)*(count-1)
 		var packed:PackedFloat32Array=_packed_clip(name)
 		if packed.size()!=count*FRAME_WORDS:return PackedFloat32Array()
-		var first:int=floori(x)*FRAME_WORDS;var second:int=mini(floori(x)+1,count-1)*FRAME_WORDS
-		a=packed.slice(first,first+FRAME_WORDS);b=packed.slice(second,second+FRAME_WORDS)
+		# Packed arrays are shared for reading: avoid two frame slices each sample.
+		a=packed;b=packed
+		a_offset=floori(x)*N;b_offset=mini(floori(x)+1,count-1)*N
 	else:
 		var frames:Array=clips[name]["frames"]
 		x=clampf(phase,0,1)*(frames.size()-1)
 		a=PackedFloat32Array(frames[floori(x)])
 		b=PackedFloat32Array(frames[mini(floori(x)+1,frames.size()-1)])
-	var f:=PackedFloat32Array()
+	var f:=PackedFloat32Array();f.resize(FRAME_WORDS)
 	var fraction:float=fmod(x,1.0)
-	for i in range(N): _put(f,_p(a,i).lerp(_p(b,i),fraction),_q(a,i).slerp(_q(b,i),fraction).normalized())
+	for i in range(N):
+		_write(f,i,_p(a,a_offset+i).lerp(_p(b,b_offset+i),fraction),_q(a,a_offset+i).slerp(_q(b,b_offset+i),fraction).normalized())
 	return f
 # Retarget only shared male clips. Live poses and native transform packets already
 # use the actor's geometry, so they only need a joint-consistency check.

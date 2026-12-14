@@ -434,8 +434,6 @@ func tick(dt:float)->void:
 			perf.settled_particles=int(perf.settled_particles)+1
 			if bool(d.get("poly",false)) and float(d.age)>=1.0 and life-float(d.age)>1.0 and not bool(d.get("scale_dirty",false)):continue
 			d["scale_dirty"]=false
-			var spread:=0.35+0.65*(1.0-pow(1.0-clampf((float(d["age"])-0.3)/1.2,0,1),2.0))
-			var k:=SPLAT*spread*(0.35 if not pools else 1.0)*clampf(life-float(d["age"]),0.05,1)*sqrt(float(d.get("volume",1.0)))
 			if bool(d.get("poly",false)):
 				var shape:Vector3=d.get("shape",Vector3(POLY_SPREAD,1,POLY_SPREAD))
 				var settle:float=lerpf(0.75,1.0,smoothstep(0.0,0.24,float(d.age)))
@@ -454,7 +452,10 @@ func tick(dt:float)->void:
 							if normal.y>0.65:_move_pool(d,surface.position+normal*0.004)
 							else:node.position=surface.position+normal*0.004
 			else:
-				node.scale=Vector3(k,k,k)
+				var spread:=0.35+0.65*(1.0-pow(1.0-clampf((float(d["age"])-0.3)/1.2,0,1),2.0))
+				var k:=SPLAT*spread*(0.35 if not pools else 1.0)*clampf(life-float(d["age"]),0.05,1)*sqrt(float(d.get("volume",1.0)))
+				var scale_now:=Vector3(k,k,k)
+				if node.scale!=scale_now:node.scale=scale_now
 	_tracks(dt)
 func clear()->void:
 	for d in drops:_recycle(d["node"])

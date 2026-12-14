@@ -51,7 +51,7 @@ func _read_block(at:int)->PackedFloat32Array:
 	@warning_ignore("integer_division")
 	var key:int=at/CHUNK_FLOATS
 	if frame_cache.has(key):
-		frame_lru.erase(key);frame_lru.append(key)
+		if frame_lru.is_empty() or frame_lru.back()!=key:frame_lru.erase(key);frame_lru.append(key)
 		return frame_cache[key]
 	var offset:int=key*CHUNK_FLOATS*4
 	var count:int=mini(CHUNK_FLOATS*4,pose_file.get_length()-offset)
