@@ -8,6 +8,10 @@ const CATALOG={"human":[.49,.25,.055,.73,.83,.88,.78],"slender":[.49,.25,.055,.7
 static func xyz(p:Vector3)->Array:return [p.x,p.y,p.z]
 static func point(a:Array)->Vector3:return Vector3(a[0],a[1],a[2])
 static func eligible(data:Dictionary)->bool:
+	if data.get("universal_rig",false) and not data.get("mapping_report",[]).is_empty():
+		var usable:int=0
+		for report in data.mapping_report:usable=maxi(usable,int(report.named))
+		if usable<4:return true
 	if not data.hints.is_empty():return false
 	for s in data.surfaces:
 		if not s.get("original",{}).is_empty():return false

@@ -13,6 +13,28 @@ var cache:Dictionary={}
 var order:Array[String]=[]
 static func fresh()->Dictionary:
 	return {"settle":0.0,"age":0.0,"owned":false,"accepted":0,"weight":0.0,"cooldown":0.0}
+static func tuning(d:Dictionary)->Dictionary:
+	var values:Dictionary={"enabled":true,"upright":0.75,"strength":0.75,"arms":0.65,"head":0.18}
+	for key in d.get("posture_tuning",{}):
+		if values.has(key):values[key]=d.posture_tuning[key]
+	return values
+static func valid_tuning(v:Variant)->bool:
+	if not v is Dictionary:return false
+	for key in v:
+		if key=="enabled":
+			if not v[key] is bool:return false
+		elif key in ["upright","strength","arms","head"]:
+			if not (v[key] is float or v[key] is int) or not is_finite(float(v[key])) or float(v[key])<0 or float(v[key])>1:return false
+		else:return false
+	return true
+static func configure(d:Dictionary,reference:Array,endorphin:bool=false)->Dictionary:
+	var state:=fresh();var mode:String=str(d.get("idle_mode","auto"))
+	state.posture=tuning(d);state.universal_idle=int(d.get("rig_mapping_version",0))>=7 and bool(state.posture.enabled)
+	state.source="gta4" if mode=="gta4" or (mode=="auto" and state.universal_idle) else "player"
+	state.endorphin_idle=endorphin and mode=="gta4"
+	if arm_profile(d):state.arm_reference=reference
+	return state
+static func masked(state:Dictionary)->bool:return bool(state.get("endorphin_idle",false)) or bool(state.get("universal_idle",false))
 static func finite_packet(f:PackedFloat32Array)->bool:
 	if f.size()!=147:return false
 	for x in f:
@@ -34,7 +56,13 @@ static func put(f:PackedFloat32Array,i:int,at:Vector3,rot:Quaternion)->void:
 # on the newer mapping paths receive the anatomical arm retargeting profile.
 static func arm_profile(d:Dictionary)->bool:
 	var version:int=int(d.get("rig_mapping_version",0))
-	if version not in [5,6] or d.get("bones",[]).size()!=21:return false
+	if d.get("bones",[]).size()!=21:return false
+	if version>=7:
+		for i in range(1,21):
+			var delta:Vector3=Author.point(d.bones[i])-Author.point(d.bones[Author.PARENTS[i]])
+			if not delta.is_finite() or delta.length()<.005:return false
+		return true
+	if version not in [5,6]:return false
 	if version==6 and d.get("body_template","") not in ["human","slender"]:return false
 	var b:Array=d.bones
 	var h:float=Author.point(b[12]).y-minf(Author.point(b[3]).y,Author.point(b[6]).y)
@@ -149,7 +177,7 @@ func target(rig:Array,actual:PackedFloat32Array,time:float,prepared:Dictionary={
 	return out
 # Endorphin's fitted spine is longer and its rest neck has a rearward bias.
 # Correct the actual native muscle targets, not the rendered skeleton.
-static func endorphin_upright(out:PackedFloat32Array,actual:PackedFloat32Array,rig:Array)->void:
+static func endorphin_upright(out:PackedFloat32Array,actual:PackedFloat32Array,rig:Array,gain:float=1.0,head_follow:float=0.18)->void:
 	var side:=p(actual,4)-p(actual,1)
 	side.z=0.0
 	if side.length_squared()<0.0001:return
@@ -169,7 +197,7 @@ static func endorphin_upright(out:PackedFloat32Array,actual:PackedFloat32Array,r
 		var goal:=q(out,i)
 		var direction:Vector3=(goal*axis).normalized()
 		var pitch:float=atan2(direction.dot(forward),maxf(direction.z,0.001))
-		var want:float=clampf(pitch,deg_to_rad(1.0)+correction,deg_to_rad(12.0))
+		var want:float=lerpf(pitch,clampf(pitch,deg_to_rad(1.0)+correction,deg_to_rad(12.0)),clampf(gain,0,1))
 		var lateral:float=clampf(direction.dot(side),-0.15,0.15)
 		var desired:Vector3=(Vector3.BACK*cos(want)+forward*sin(want)+side*lateral).normalized()
 		var corrected:Quaternion=(Quaternion(direction,desired)*goal).normalized()
@@ -180,7 +208,7 @@ static func endorphin_upright(out:PackedFloat32Array,actual:PackedFloat32Array,r
 	var rest_head:Quaternion=(yaw*Quaternion(float(v[0]),float(v[1]),float(v[2]),float(v[3])).normalized()).normalized()
 	var animated_head:=q(out,12)
 	var angle:float=rest_head.angle_to(animated_head)
-	var head:Quaternion=rest_head.slerp(animated_head,minf(0.18,deg_to_rad(6.0)/maxf(angle,0.0001))).normalized()
+	var head:Quaternion=rest_head.slerp(animated_head,minf(head_follow,deg_to_rad(6.0)/maxf(angle,0.0001))).normalized()
 	put(out,12,p(out,12),head)
 	# Reconnect the full packet using the fitted native anchors.
 	for i in range(1,21):
@@ -192,7 +220,7 @@ static func endorphin_upright(out:PackedFloat32Array,actual:PackedFloat32Array,r
 static func stop_layer(rt,id:int,state:Dictionary)->void:
 	# The masked upper-body layer has its own native target path. Clear it
 	# when handing control back; do not clear a newer foreign owner.
-	if state.get("endorphin_idle",false) and rt.has_method("stable_combat"):
+	if masked(state) and rt.has_method("stable_combat"):
 		rt.stable_pose(id,PackedFloat32Array(),0.0,0.0,0.0)
 	Author.stop_idle(rt,id)
 func tick(rt,id:int,rig:Array,state:Dictionary,actual:PackedFloat32Array,eligible:bool,busy:bool,dt:float=DT)->bool:
@@ -209,19 +237,22 @@ func tick(rt,id:int,rig:Array,state:Dictionary,actual:PackedFloat32Array,eligibl
 		state.cycle=cycle(rig,str(state.get("source","player")))
 		if state.cycle.is_empty():state.erase("cycle");state.cooldown=1.0;return false
 	state.age=float(state.age)+dt
-	var f:=target(rig,actual,float(state.age),state.cycle,state.get("arm_reference",[]) if state.get("source","player")=="gta4" else [],1.0 if state.get("endorphin_idle",false) else 0.0)
+	var f:=target(rig,actual,float(state.age),state.cycle,state.get("arm_reference",[]) if state.get("source","player")=="gta4" else [],1.0 if state.get("endorphin_idle",false) else float(state.get("posture",{}).get("upright",0.0)) if state.get("universal_idle",false) else 0.0)
 	if not finite_packet(f):
 		if state.owned:stop_layer(rt,id,state)
 		state.owned=false;state.weight=0.0;state.settle=0.0;state.cooldown=0.5
 		return false
 	if state.get("endorphin_idle",false):endorphin_upright(f,actual,rig)
+	elif state.get("universal_idle",false):endorphin_upright(f,actual,rig,float(state.posture.upright),float(state.posture.head))
 	state.weight=move_toward(float(state.weight),1.0,dt/(0.30 if state.get("endorphin_idle",false) else 0.65))
 	var w:float=smoothstep(0.0,1.0,float(state.weight))
 	var ok:bool=false
-	if state.get("endorphin_idle",false) and rt.has_method("stable_combat"):
+	if masked(state) and rt.has_method("stable_combat"):
 		var mask:=PackedFloat32Array();mask.resize(21)
-		for i in range(7,13):mask[i]=w
-		for i in range(13,21):mask[i]=0.65*w
+		var strength:float=float(state.get("posture",{}).get("strength",1.0)) if state.get("universal_idle",false) else 1.0
+		var arms:float=float(state.get("posture",{}).get("arms",.65)) if state.get("universal_idle",false) else .65
+		for i in range(7,13):mask[i]=strength*w
+		for i in range(13,21):mask[i]=arms*w
 		ok=rt.stable_combat(id,f,mask,2,.12)>=0
 	else:
 		ok=rt.soft_idle(id,f,0.62*w,0.045*w,0.30,0.92)>=0 if rt.has_method("soft_idle") else rt.stable_pose(id,f,0.52*w,0.0,0.25*w)>=0

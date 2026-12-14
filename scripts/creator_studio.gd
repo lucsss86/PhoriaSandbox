@@ -41,6 +41,8 @@ var test_player_state:Dictionary={}
 var test_player_rig:Array=[]
 var test_idle_time:float=0.0
 var test_idle_owned:bool=false
+var test_quality_label:Label
+var test_quality_clock:float=0.0
 var host
 var mods
 var kind:String="character"
@@ -203,7 +205,7 @@ func _open_catalog_entry(id:String)->bool:
 	var d:Dictionary=mods.entries[id].duplicate(true)
 	var buf:=FileAccess.get_file_as_bytes(Mods.ROOT+"/"+id+"/model.glb")
 	var v:int=int(d.get("rig_mapping_version",0))
-	var imported:Dictionary=mods.load_model(buf,kind,v>=3,v>=4,v>=5,v>=6)
+	var imported:Dictionary=mods.load_model(buf,kind,v>=3,v>=4,v>=5,v>=6,v>=7)
 	if imported.is_empty():_text(mods.error);return false
 	if kind=="character" and not Author.weights_match(d,imported):_text("Saved mesh assignments do not match model");return false
 	# Do not auto-rig on reopen: retain authored joints, skin overrides, idle and collisions.
@@ -252,9 +254,9 @@ func load_bytes(buf:PackedByteArray,display_name:String,extended:bool=true,compa
 	var bounds:AABB=data.bounds
 	if kind=="character":
 		if extended:
-			draft.rig_mapping_version=6 if data.get("surface_anatomy",false) else (5 if not Mods.Intelligence.Arch.landmarks(data.hints).is_empty() else (4 if compat else 3))
+			draft.rig_mapping_version=7 if data.get("universal_rig",false) else 6 if data.get("surface_anatomy",false) else (5 if not Mods.Intelligence.Arch.landmarks(data.hints).is_empty() else (4 if compat else 3))
 			draft.semantic_rig=Mods.Intelligence.Arch.landmarks(data.hints).is_empty() and Mods.Intelligence.use_semantic(data.hints) and (not compat or Mods.Intelligence.compatibility_profile(data.hints).is_empty())
-		_fit_intelligent();draft.weight=77.0;focus=Vector3.UP*0.85;distance=3.5
+		_fit_intelligent();draft.weight=77.0;focus=Vector3(0,bounds.get_center().y,0);distance=maxf(3.5,bounds.size.y*2.0)
 	else:
 		draft.boxes=[{"center":Mods.arr(bounds.get_center()),"size":Mods.arr(bounds.size.max(Vector3.ONE*0.02))}];draft.mass=12.0;draft.friction=0.8;draft.bounce=0.1;focus=bounds.get_center();distance=maxf(2.0,bounds.size.length()*2.5)
 	grid_node.position.y=bounds.position.y if kind=="object" else 0.0
@@ -290,10 +292,13 @@ func _refresh()->void:
 	elif mode=="Idle" and kind=="character":
 		_idle_tools()
 	elif mode=="Auto Rig":
-		_toggle("V3.6 learned anatomy (experimental)",draft.get("region_fit",false),_region_fit_toggle);_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_button(details,"Audit deformation",_rig_quality);_button(details,"Fit and inspect collisions",_set_mode.bind("Body Binding"));_note("V3.6 partitions the five torso regions with a trained classifier; V3.5 remains available for comparison. Other regions use the original source/geometry fitting. Review all 21 parts and simulate before saving.")
+		_toggle("V3.6 learned anatomy (experimental)",draft.get("region_fit",false),_region_fit_toggle);_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_button(details,"Audit deformation",_rig_quality);_button(details,"Fit and inspect collisions",_set_mode.bind("Body Binding"));_note("V7 combines source joints, hierarchy checks and learned joint proposals with geometry fitting. Uncertain joints need review. Existing saved models change only when re-rigged.")
+		for report in data.get("mapping_report",[]):_note("Source mapping: %d named, %d inferred; %d required joints need review." % [report.named,report.inferred.size(),report.missing.size()])
 	elif mode=="Simulate":
 		_button(details,"Start simulation",_start_test);_button(details,"Push / impulse",_push_test);_button(details,"Reset test",_stop_test);if kind=="character":_toggle("Live fitted collisions",live_collision_overlay,_live_collision_toggle)
 		_note("Native Euphoria test for characters; isolated Godot physics for objects.")
+		if kind=="character":
+			test_quality_label=Label.new();test_quality_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;test_quality_label.text="Preview stopped.";details.add_child(test_quality_label)
 	elif kind=="character":
 		var check:=CheckBox.new();check.text="Mirror X";check.button_pressed=mirror;check.toggled.connect(func(on):mirror=on);details.add_child(check)
 		var p:Vector3=Mods.v((pose_points if _posing() else draft.bones)[selected])
@@ -410,7 +415,11 @@ func _region_fit_toggle(on:bool)->void:
 	_record();draft.region_fit=on;_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh()
 	_text("V3.6 anatomical fitting enabled" if on else "V3.5 anatomical fitting restored")
 func _auto_rig()->void:
-	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence %s: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % ["V3.6" if draft.region_fit else "V3.5",result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
+	if int(draft.get("rig_mapping_version",0))<7:
+		var imported:Dictionary=mods.load_model(bytes,"character")
+		if imported.is_empty():_text(mods.error);return
+		data=imported;draft.rig_mapping_version=7
+	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence %s: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % ["V7" if int(draft.get("rig_mapping_version",0))>=7 else "V3.6" if draft.region_fit else "V3.5",result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
 func _rig_quality()->void:
 	if data.is_empty() or kind!="character":return
 	var mesh: ArrayMesh=mods.make_mesh(data,draft.bones,draft)
@@ -622,7 +631,7 @@ func _save()->bool:
 	if not ok:_text(mods.error);return false
 	editing_id=draft.id;_refresh();_text("Saved to the "+("Models" if kind=="character" else "Objects")+" catalog.");return true
 func _start_test()->void:
-	_stop_test();_update_visibility()
+	_stop_test();_update_visibility();test_quality_clock=0.0
 	if kind=="object":
 		grid_node.position.y=0.0
 		var floor_body:=StaticBody3D.new();floor_body.name="TestFloor";stage.add_child(floor_body);var c:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=Vector3(12,.1,12);c.shape=shape;c.position.y=-.05;floor_body.add_child(c)
@@ -678,10 +687,7 @@ func _stop_test()->void:
 func _prepare_player_idle(binding_ref:Dictionary={})->void:
 	var temp:Dictionary={"rig":host.rig.duplicate(true)}
 	Mods.fit_actor_definition(temp,test_runtime,test_id,host.rig,binding_ref)
-	test_player_rig=temp.rig;test_player_state=Mods.IdleDriver.fresh()
-	test_player_state.source="gta4" if draft.get("idle_mode")=="gta4" else "player"
-	test_player_state.endorphin_idle=Mods.endorphin_source(data.hints) and draft.get("idle_mode")=="gta4"
-	if Mods.IdleDriver.arm_profile(draft):test_player_state.arm_reference=host.rig
+	test_player_rig=temp.rig;test_player_state=Mods.IdleDriver.configure(draft,host.rig,Mods.endorphin_source(data.hints))
 	test_runtime.task(test_id,"balance")
 func _physics_process(_dt:float)->void:
 	if test_runtime==null or test_id<0 or not is_instance_valid(pose_skeleton):return
@@ -702,6 +708,13 @@ func _physics_process(_dt:float)->void:
 		elif test_idle_owned:
 			Author.stop_idle(test_runtime,test_id);test_idle_owned=false
 	test_runtime.step()
+	test_quality_clock+=_dt
+	if test_quality_clock>=.25 and is_instance_valid(test_quality_label):
+		test_quality_clock=0.0
+		var packet:PackedFloat32Array=test_runtime.part_frames(test_id)
+		if not Mods.IdleDriver.finite_packet(packet):test_quality_label.text="Invalid native pose. Stop and review joints and collisions."
+		elif test_runtime.is_fallen(test_id):test_quality_label.text="Fallen: reset after an impulse, or review proportions and collisions if this happens at rest."
+		else:test_quality_label.text="Native balance active. Idle posture: "+("following" if test_idle_owned else "waiting for stable support")
 	if live_collision_overlay:_update_live_collisions()
 	if not test_bound.is_empty():Binding.drive(pose_skeleton,test_runtime.part_frames(test_id),test_bound)
 	else:Mods.apply_native_pose(test_runtime,test_id,pose_skeleton,draft.bones)
@@ -853,12 +866,19 @@ func _end_drag()->void:
 func _set_idle_mode(index:int)->void:
 	_record();draft.idle_mode=["auto","player","authored","native","gta4"][index]
 	_text("Idle source: "+str(draft.idle_mode))
+func _posture_property(value:Variant,key:String)->void:
+	_record();draft.posture_tuning=Mods.IdleDriver.tuning(draft);draft.posture_tuning[key]=value
 func _idle_tools()->void:
+	if int(draft.get("rig_mapping_version",0))>=7:
+		var posture:Dictionary=Mods.IdleDriver.tuning(draft)
+		_toggle("Adaptive fitted posture",bool(posture.enabled),_posture_property.bind("enabled"))
+		for key in ["upright","strength","arms","head"]:
+			_number({"upright":"Upright correction","strength":"Torso idle strength","arms":"Arm relaxation","head":"Head animation follow"}[key],float(posture[key]),0,1,_posture_property.bind(key))
 	var choice:=OptionButton.new()
 	for label in ["Automatic (player / authored)","Sandbox Player idle","Authored pose A / B","Native balance only","GTA IV authored idle"]:choice.add_item(label)
 	choice.select(maxi(0,["auto","player","authored","native","gta4"].find(draft.get("idle_mode","auto"))))
 	choice.item_selected.connect(_set_idle_mode);details.add_child(choice)
-	_note("Player idle uses the actual standing animation retargeted to the fitted Euphoria rig. Native balance and reactions retain control.")
+	_note("Automatic fitted posture adapts the standing cycle to your body proportions. Upright, torso, arms and head controls affect native muscle targets; balance and reactions retain control. Restart the preview after tuning.")
 	var p:Vector3=Mods.v(pose_points[selected])
 	for i in range(3):_number(["X","Y","Z"][i],p[i],-8,8,_set_axis.bind(i))
 	_number("Bone twist (degrees)",rad_to_deg(float(pose_twists[selected])),-180,180,_set_twist)

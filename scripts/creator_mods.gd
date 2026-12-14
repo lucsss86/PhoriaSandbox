@@ -39,7 +39,7 @@ func valid(d:Variant)->bool:
 		if not d.get("bones") is Array or d.bones.size()!=21:return false
 		for b in d.bones:
 			if not finite_vec(b):return false
-		if not Author.valid(d) or not Binding.valid(d):return false
+		if not Author.valid(d) or not Binding.valid(d) or not IdleDriver.valid_tuning(d.get("posture_tuning",{})):return false
 		if d.has("auto_collision_fit") and not d.auto_collision_fit is bool:return false
 		if d.has("region_fit") and not d.region_fit is bool:return false
 		if d.get("idle_mode","auto") not in ["auto","player","authored","native","gta4"]:return false
@@ -56,7 +56,7 @@ func valid(d:Variant)->bool:
 		if not (d.get("bounce") is float or d.get("bounce") is int) or not is_finite(float(d.bounce)) or d.bounce<0 or d.bounce>1:return false
 	else:return false
 	return true
-func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true)->Dictionary:
+func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true,universal:bool=true)->Dictionary:
 	error=""
 	if bytes.size()<20 or bytes.size()>MAX_BYTES or bytes.slice(0,4).get_string_from_ascii()!="glTF":error="Use a self-contained GLB, up to 32 MB.";return {}
 	# Reject external resources and excessive declarations before calling the importer.
@@ -77,8 +77,8 @@ func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool
 	if doc.append_from_buffer(bytes,"",state)!=OK:error="GLB import failed";return {}
 	var root:Node=doc.generate_scene(state)
 	if root==null:error="No scene in GLB";return {}
-	var surfaces:Array=[];var hints:Dictionary={}
-	_collect(root,Transform3D.IDENTITY,surfaces,hints,extended and kind=="character",compat and extended and kind=="character",advanced and compat and extended and kind=="character")
+	var surfaces:Array=[];var hints:Dictionary={};var mapping_reports:Array=[]
+	_collect(root,Transform3D.IDENTITY,surfaces,hints,extended and kind=="character",compat and extended and kind=="character",advanced and compat and extended and kind=="character",universal and kind=="character",mapping_reports)
 	root.free()
 	if surfaces.is_empty():error="No triangle mesh found";return {}
 	var yaw:float=Intelligence.canonical_yaw(hints,compat) if extended and kind=="character" else 0.0
@@ -101,22 +101,34 @@ func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool
 			if first:bounds=AABB(p,Vector3.ZERO);first=false
 			else:bounds=bounds.expand(p)
 	if actual>MAX_VERTICES or bounds.size.length()<0.001:error="Invalid model dimensions or vertex count";return {}
-	var scale:float=1.75/maxf(bounds.size.y,0.01) if kind=="character" else 1.0/maxf(1.0,bounds.size.length()/8.0)
+	var normalization_height:float=bounds.size.y
+	if universal and kind=="character" and hints.has("rigx_12") and hints.has("rigx_11") and hints.has("rigx_3") and hints.has("rigx_6"):
+		var head:Vector3=hints.rigx_12;var neck:Vector3=hints.rigx_11
+		var feet:float=minf(Vector3(hints.rigx_3).y,Vector3(hints.rigx_6).y)
+		var span:float=head.y-feet
+		if span>.001:
+			var anatomy_height:float=span*1.065+clampf(head.distance_to(neck)*.8,span*.04,span*.18)
+			# Oversized hats/held accessories must not shrink the actual body into the floor.
+			if bounds.size.y>anatomy_height*1.18:normalization_height=anatomy_height
+	var scale:float=1.75/maxf(normalization_height,0.01) if kind=="character" else 1.0/maxf(1.0,bounds.size.length()/8.0)
 	var center:=bounds.get_center();center.y=bounds.position.y if kind=="character" else center.y
 	for surface in surfaces:
 		var a:Array=surface.a;var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
 		for i in range(pts.size()):pts[i]=(pts[i]-center)*scale
 		a[Mesh.ARRAY_VERTEX]=pts
 	for key in hints:hints[key]=(hints[key]-center)*scale
-	var result:Dictionary={"surfaces":surfaces,"bounds":AABB((bounds.position-center)*scale,bounds.size*scale),"hints":hints,"extended_rig":extended and kind=="character","canonical_yaw":yaw,"compat_mapping":compat and extended and kind=="character"}
+	var result:Dictionary={"surfaces":surfaces,"bounds":AABB((bounds.position-center)*scale,bounds.size*scale),"hints":hints,"extended_rig":extended and kind=="character","canonical_yaw":yaw,"anatomical_normalization":normalization_height!=bounds.size.y,"universal_rig":universal and kind=="character","compat_mapping":compat and extended and kind=="character"}
+	if universal and kind=="character":result.mapping_report=mapping_reports
 	result.surface_anatomy=surface_anatomy and advanced and kind=="character" and Intelligence.Surface.eligible(result)
 	return result
-func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:bool,compat:bool,advanced:bool)->void:
+func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:bool,compat:bool,advanced:bool,universal:bool=false,mapping_reports:Array=[])->void:
 	var tr:=parent
 	if node is Node3D:tr=parent*node.transform
 	if node is Skeleton3D:
 		if advanced:
-			var profile:=Intelligence.Arch.profile(node)
+			var report:Dictionary=Intelligence.joint_profile(node) if universal else {}
+			var profile:Dictionary=report.mapping if universal else Intelligence.Arch.profile(node)
+			if universal:mapping_reports.append({"named":report.named,"inferred":report.inferred,"missing":report.missing,"ready":report.ready})
 			for role_id in profile:hints["rigx_"+str(role_id)]=tr*node.get_bone_global_rest(profile[role_id]).origin
 		for i in range(node.get_bone_count()):hints[str(node.get_bone_name(i)).to_lower()]=tr*node.get_bone_global_rest(i).origin
 	if node is MeshInstance3D and node.mesh!=null:
@@ -125,7 +137,7 @@ func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:b
 			var a:Array=node.mesh.surface_get_arrays(s);var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
 			if pts.is_empty():continue
 			var sk:=node.get_node_or_null(node.skeleton) as Skeleton3D
-			var architecture:=Intelligence.Arch.profile(sk) if advanced and sk!=null else {}
+			var architecture:Dictionary=(Intelligence.joint_profile(sk).mapping if universal else Intelligence.Arch.profile(sk)) if advanced and sk!=null else {}
 			var baked:bool=not architecture.is_empty() and Intelligence.Arch.bake(node,a,sk,tr)
 			if not baked:
 				for i in range(pts.size()):pts[i]=tr*pts[i]
@@ -141,7 +153,7 @@ func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:b
 			if node_name.begins_with("body_"):
 				var part_index:int=int(node_name.trim_prefix("body_"))
 				if part_index>=0 and part_index<21:hints["phoria_body_"+str(part_index)]=tr*node.mesh.get_aabb().get_center()
-	for child in node.get_children():_collect(child,tr,out,hints,extended,compat,advanced)
+	for child in node.get_children():_collect(child,tr,out,hints,extended,compat,advanced,universal,mapping_reports)
 # Keep source recognition at the importer boundary so older rig-intelligence
 # scripts do not cause a parse-time failure in every dependent Studio script.
 static func endorphin_source(hints:Dictionary)->bool:
@@ -325,7 +337,7 @@ func import_mod(path:String)->String:
 	if files.size()!=2 or not files.has("manifest.json") or not files.has("model.glb"):pack.close();error="Only manifest.json and model.glb are allowed";return ""
 	var d:Variant=JSON.parse_string(pack.read_file("manifest.json").get_string_from_utf8());var bytes:=pack.read_file("model.glb");pack.close()
 	if not valid(d):error="Invalid mod manifest";return ""
-	var imported:=load_model(bytes,d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6)
+	var imported:=load_model(bytes,d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6,int(d.get("rig_mapping_version",0))>=7)
 	if imported.is_empty():return ""
 	if d.type=="character" and not Author.weights_match(d,imported):error="Mesh assignments do not match imported model";return ""
 	# Import as a new local entry rather than overwriting the existing mod.
@@ -334,7 +346,7 @@ func import_mod(path:String)->String:
 func resources(id:String)->Dictionary:
 	if cache.has(id):return cache[id]
 	if not entries.has(id):return {}
-	var d:Dictionary=entries[id];var data:=load_model(FileAccess.get_file_as_bytes(ROOT+"/"+id+"/model.glb"),d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6)
+	var d:Dictionary=entries[id];var data:=load_model(FileAccess.get_file_as_bytes(ROOT+"/"+id+"/model.glb"),d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6,int(d.get("rig_mapping_version",0))>=7)
 	if data.is_empty():return {}
 	if d.type=="character" and not Author.weights_match(d,data):error="Mesh assignments do not match model";return {}
 	var res:Dictionary={"mesh":make_mesh(data,d.get("bones",[]),d),"bounds":data.bounds,"endorphin_source":endorphin_source(data.hints)}
@@ -386,10 +398,7 @@ func attach_character(host,id:int,key:String,binding_ref:Dictionary={})->bool:
 	_setup_team_materials(a,mi,d)
 	var idle_mode:String=str(d.get("idle_mode","auto"))
 	if idle_mode in ["auto","player","gta4"] and (idle_mode!="auto" or d.get("idle",{}).is_empty()):
-		a["player_idle_state"]=IdleDriver.fresh()
-		a.player_idle_state.source="gta4" if idle_mode=="gta4" else "player"
-		a.player_idle_state.endorphin_idle=res.get("endorphin_source",false) and idle_mode=="gta4"
-		if IdleDriver.arm_profile(d):a.player_idle_state.arm_reference=host.rig
+		a["player_idle_state"]=IdleDriver.configure(d,host.rig,res.get("endorphin_source",false))
 	elif idle_mode!="native" and not d.get("idle",{}).is_empty():
 		a["custom_idle"]=d.idle.duplicate(true);a["custom_idle_bind"]=Author.bind_body_idle(host.runtime,id) if Binding.enabled(d) else Author.bind_idle(host.runtime,id,d.bones);a["custom_idle_owned"]=false
 	return true

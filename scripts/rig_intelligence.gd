@@ -1,5 +1,6 @@
 extends RefCounted
 ## Offline, deterministic anatomical fitting. No external model or network required.
+const JointMapper=preload("res://scripts/rig_joint_mapper.gd")
 const Surface=preload("res://scripts/rig_surface_anatomy.gd")
 const Arch=preload("res://scripts/rig_architectures.gd")
 const Compat=preload("res://scripts/rig_compatibility.gd")
@@ -40,6 +41,7 @@ static func legacy_role(name:String)->int:
 # Extended production-rig recognition. Auxiliary joints may transfer skin
 # influence but may never replace primary anatomical landmarks.
 static func semantic_role(name:String,aux:bool=false)->int:
+	if not aux and JointMapper.auxiliary(name):return -1
 	var k:=name.to_lower().get_slice(":",name.count(":")).replace("-","_").replace(".","_").replace(" ","_")
 	var t:=k.split("_",false)
 	if t.is_empty():return -1
@@ -149,7 +151,10 @@ static func original_weights(node:MeshInstance3D,a:Array,extended:bool=true,comp
 		map.append(Arch.part(sk,b,reverse) if not architecture.is_empty() else source_part(sk,b,extended,profile))
 	return {"map":map,"ids":a[Mesh.ARRAY_BONES],"weights":a[Mesh.ARRAY_WEIGHTS]}
 static func fit(data:Dictionary,seed:Array)->Dictionary:
-	if data.get("surface_anatomy",false):return Surface.fit(data,seed)
+	if data.get("surface_anatomy",false):
+		var surface_result:Dictionary=Surface.fit(data,seed)
+		if data.get("universal_rig",false):surface_result.review=21
+		return surface_result
 	var b:Array=seed.duplicate(true);var named:Dictionary={}
 	for k in data.hints:
 		var i:int=legacy_role(k)
@@ -165,8 +170,16 @@ static func fit(data:Dictionary,seed:Array)->Dictionary:
 	var profile:=compatibility_profile(data.hints) if data.get("compat_mapping",false) else {}
 	var arch:=Arch.landmarks(data.hints)
 	if not arch.is_empty():profile=arch
+	if data.get("universal_rig",false):
+		for i in range(21):
+			if data.hints.has("rigx_"+str(i)):profile[i]=data.hints["rigx_"+str(i)]
 	if not profile.is_empty():named=profile
 	var bounds:AABB=data.bounds;var h:float=bounds.size.y;var cx:float=bounds.get_center().x
+	# Source scene roots are sometimes elevated control pivots rather than hips.
+	if data.get("universal_rig",false) and named.has(0) and named.has(1) and named.has(4):
+		var hips:Vector3=(Vector3(named[1])+Vector3(named[4]))*.5
+		if absf(Vector3(named[0]).y-hips.y)>h*.07:named[0]=hips
+
 	# Fit horizontal cross sections from real vertices, not the global arm span.
 	var pts:=PackedVector3Array()
 	for s in data.surfaces:
@@ -232,11 +245,13 @@ static func fit(data:Dictionary,seed:Array)->Dictionary:
 		for i in range(1,21):
 			if data.hints.has("phoria_body_"+str(i)) and data.hints.has("phoria_body_"+str(P[i])):
 				b[i]=xyz(Vector3(data.hints["phoria_body_"+str(P[i])]).lerp(data.hints["phoria_body_"+str(i)],0.5))
-	if not profile.is_empty():Compat.fill_missing_core(named,b)
+	if not profile.is_empty() and Compat.complete(named):Compat.fill_missing_core(named,b)
 	var issues:Array=[]
 	for i in range(1,21):
 		if point(b[i]).distance_to(point(b[P[i]]))<.008:issues.append(i);b[i]=seed[i]
-	return {"bones":b,"named":named.size(),"vertices":pts.size(),"review":issues.size()}
+	var missing:int=0
+	for report in data.get("mapping_report",[]):missing+=report.missing.size()
+	return {"bones":b,"named":named.size(),"vertices":pts.size(),"review":issues.size()+missing,"mapping_report":data.get("mapping_report",[])}
 static func segment_distance(p:Vector3,a:Vector3,b:Vector3)->float:
 	var d:Vector3=b-a
 	return p.distance_squared_to(a+d*clampf((p-a).dot(d)/maxf(d.length_squared(),.0000001),0,1))
@@ -409,3 +424,18 @@ static func neutral_joints(bones:Array)->Array:
 			var l:=Vector3(side*.06,-.98,-.13).normalized()*knee.distance_to(ankle)
 			result[start+1]=xyz(hip+u);result[start+2]=xyz(hip+u+l)
 	return result
+
+static func joint_profile(sk:Skeleton3D)->Dictionary:
+	if sk.has_meta("rig_v7_profile"):return sk.get_meta("rig_v7_profile")
+	var known:Dictionary=Arch.profile(sk)
+	if known.is_empty():
+		for i in range(sk.get_bone_count()):
+			var name:String=str(sk.get_bone_name(i))
+			if JointMapper.auxiliary(name):continue
+			var r:int=legacy_role(name)
+			if r<0:r=Compat.role(name)
+			if r<0:r=JointMapper.named_role(name)
+			if r<0:r=semantic_role(name)
+			if r>=0 and not known.has(r):known[r]=i
+	var result:=JointMapper.resolve(sk,known)
+	sk.set_meta("rig_v7_profile",result);return result
