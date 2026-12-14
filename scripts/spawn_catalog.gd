@@ -101,7 +101,7 @@ func set_catalog_skin(on:bool)->void:
 	catalog_skin=on;catalog_title.text="SPAWN CATALOG" if expanded or not on else "Categories";strip_id=-2;strip_owner=null;strip_button=null
 	category_bar.visible=not on;npc_bar.visible=not on and NPC_TABS.has(category)
 	primary_strip.visible=on;secondary_strip.visible=on and NPC_TABS.has(category)
-	_category(category)
+	if is_instance_valid(item_grid):item_grid.columns=3 if expanded else 2
 func strip_input(event:InputEvent)->bool:
 	if not catalog_skin or not is_instance_valid(panel) or not panel.is_visible_in_tree():strip_id=-2;return false
 	var id:int=-2;var pos:=Vector2.ZERO;var pressed:=false;var moving:=false

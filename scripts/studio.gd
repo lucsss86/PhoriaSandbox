@@ -1601,7 +1601,7 @@ func _update_actor_lod()->void:
 
 func _wants_mouse_capture()->bool:
 	if sandbox!=null and sandbox.brain.cortex.active():return false
-	return not OS.has_feature("mobile") and not DisplayServer.get_name()=="headless" and session_mode==5 and player_mode and not sandbox_free_cursor and not frontend_active and not frontend_input_blocked and not dock_visible and not (drawn_ui!=null and drawn_ui.enabled() and drawn_ui.menu_open) and not (gesture_wheel!=null and gesture_wheel.visible) and not (is_instance_valid(mobile_hud) and mobile_hud.editing) and not (is_instance_valid(player_vitals) and player_vitals.death_active)
+	return not OS.has_feature("mobile") and not DisplayServer.get_name()=="headless" and session_mode==5 and player_mode and not sandbox_free_cursor and not frontend_active and not frontend_input_blocked and not dock_visible and not (drawn_ui!=null and drawn_ui.enabled() and (drawn_ui.menu_open or drawn_ui.tool_tuning_open())) and not (gesture_wheel!=null and gesture_wheel.visible) and not (is_instance_valid(mobile_hud) and mobile_hud.editing) and not (is_instance_valid(player_vitals) and player_vitals.death_active)
 func _sync_sandbox_mouse()->void:
 	if OS.has_feature("mobile"):return
 	if _wants_mouse_capture():

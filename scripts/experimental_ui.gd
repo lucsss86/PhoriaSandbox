@@ -1,5 +1,5 @@
 extends "res://scripts/drawn_ui.gd"
-## Optional outline HUD. The classic HUD and all original action handlers remain intact.
+## Default outline HUD. Preferences can still select the classic HUD.
 const SPEEDS=[0.1,0.25,0.5,1.0,1.25,1.5,2.0]
 const MAIN_TOOLS=["Grab","Push","Shoot","Spawn","Walk","Remove"]
 var layer:Control
@@ -17,6 +17,7 @@ var tab_buttons_catalog:Dictionary={}
 var content_slot:VBoxContainer
 var back_row:HBoxContainer
 var page_title:Label
+var embedded_page:Control
 var drawer_home:Node
 var drawer_home_index:=0
 var selected_catalog_tab:="Scene"
@@ -47,6 +48,16 @@ var menu_tween:Tween
 var menu_fraction:=0.0
 var enabled_now:=false
 var bold_font:Font
+var style_queue:Array[Node]=[]
+var style_pending:Dictionary={}
+var style_worker_running:=false
+var tuning_panel:PanelContainer
+var tuning_slot:VBoxContainer
+var tuning_page:Control
+var tuning_home:Node
+var tuning_home_index:=0
+var tuning_tool:=""
+var tuning_title:Label
 func enabled()->bool:return host.session_mode!=3 and host.presentation_settings!=null and bool(host.presentation_settings.values.get("experimental_ui",false))
 static func outline(active:bool=false,round_button:bool=false,flat:bool=false)->StyleBoxFlat:
 	var s:=StyleBoxFlat.new();s.bg_color=Color(1,1,1,0.19) if active else Color(0.12,0.15,0.19,0.19 if not flat else 0.0)
@@ -102,13 +113,25 @@ static func white_art(source:Texture2D,crop:bool=true)->Texture2D:
 		if bounds.has_area():im=im.get_region(bounds)
 	return ImageTexture.create_from_image(im)
 func _glyph_texture(art:String)->Texture2D:return white_art(_art(art))
-func _exp_button(parent:Control,label:String,art:String,fn:Callable,round_button:bool=false,flat:bool=false)->Button:
+func _exp_button(parent:Control,label:String,art:String,fn:Callable,round_button:bool=false,flat:bool=false,tuning:String="")->Button:
 	var b:=Button.new();b.text=label;b.tooltip_text=label;b.custom_minimum_size=Vector2(0,26);parent.add_child(b);_skin(b,round_button,flat);b.add_theme_font_size_override("font_size",13)
 	if not art.is_empty():
 		b.icon=_glyph_texture(art);b.expand_icon=true;b.text="";b.add_theme_constant_override("icon_max_width",22);b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_CENTER
+	var press:Dictionary={"active":false,"long":false,"serial":0}
+	if not tuning.is_empty():
+		b.tooltip_text=label+" — hold for tuning"
+		b.button_down.connect(func():
+			press.active=true;press.long=false;press.serial=int(press.serial)+1
+			var serial:int=int(press.serial)
+			host.get_tree().create_timer(long_press_seconds).timeout.connect(func():
+				if is_instance_valid(b) and b.is_visible_in_tree() and bool(press.active) and serial==int(press.serial):
+					press.long=true;_toggle_tool_tuning(tuning)))
+		b.button_up.connect(func():press.active=false)
+		b.mouse_exited.connect(func():press.active=false)
 	b.pressed.connect(func():
+		if bool(press.long):return
 		if is_instance_valid(click_audio):click_audio.play()
-		fn.call();refresh())
+		_close_tool_tuning();fn.call();refresh())
 	return b
 func _label(parent:Control,value:String,sz:int)->Label:
 	var l:=Label.new();l.text=value;l.add_theme_font_override("font",bold_font);l.add_theme_font_size_override("font_size",sz);l.add_theme_color_override("font_color",Color.WHITE);parent.add_child(l);return l
@@ -148,11 +171,12 @@ func build(root:Control)->void:
 		host.running=not host.running)
 	exp_controls.Pause.add_theme_font_size_override("font_size",25)
 	for name in MAIN_TOOLS:
-		exp_tools[name]=_exp_button(layer,name,name,_tool.bind(name),true);exp_tools[name].toggle_mode=true
+		exp_tools[name]=_exp_button(layer,name,name,_tool.bind(name),true,false,{"Grab":"Grab tuning","Shoot":"Gun tuning"}.get(name,""));exp_tools[name].toggle_mode=true
 	for key in exp_controls:exact_button(exp_controls[key],str(key).to_lower())
 	for i in range(MAIN_TOOLS.size()):exact_button(exp_tools[MAIN_TOOLS[i]],"rail_"+str(i))
 	speed_panel=PanelContainer.new();layer.add_child(speed_panel);speed_panel.add_theme_stylebox_override("panel",panel_style.duplicate());speed_rows=VBoxContainer.new();speed_panel.add_child(speed_rows)
 	for rate in SPEEDS:_exp_button(speed_rows,str(rate)+"×","",_speed.bind(float(rate)),false,true)
+	_build_tool_tuning()
 	_category("Settings");speed_panel.hide();menu_panel.hide();refresh()
 func _camera()->void:
 	if host.sandbox!=null and host.sandbox.player_tools.first_person:
@@ -165,12 +189,14 @@ func _speed(rate:float)->void:
 func _toggle_speed()->void:
 	speed_open=not speed_open;refresh()
 func _toggle_rail()->void:
+	_close_tool_tuning()
 	tools_open=not tools_open
 	if rail_tween!=null and rail_tween.is_valid():rail_tween.kill()
 	rail_tween=layer.create_tween();rail_tween.tween_method(_rail_progress,slide,1.0 if tools_open else 0.0,0.23).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 func _rail_progress(value:float)->void:
 	slide=value;_positions()
 func _toggle_menu()->void:
+	_close_tool_tuning()
 	menu_open=not menu_open
 	if menu_open:
 		host._cancel_physical_controls();host.dock_visible=false;_category(category);host._update_layout()
@@ -186,14 +212,15 @@ func _close_menu()->void:
 func _open_from_menu(name:String)->void:
 	if name=="Animator":
 		_close_menu();host._toggle_animator();return
-	_category("Tabs");_select_catalog_tab(name)
+	selected_catalog_tab=name;_category("Tabs")
 func _command(fn:Callable)->void:
 	fn.call();refresh()
 func _clear_rows()->void:
 	for n in menu_rows.get_children():menu_rows.remove_child(n);n.queue_free()
 	menu_scroll.set_deferred("scroll_vertical",0)
 func _category(name:String)->void:
-	_restore_drawer();category=name;settings_page="";strip_pointer=-2
+	if name!="Tabs":_restore_drawer()
+	category=name;settings_page="";strip_pointer=-2
 	for c in menu_tabs:menu_tabs[c].set_pressed_no_signal(c==name)
 	_clear_rows();back_row.hide();menu_category_row.show();brand_title.text="Menu";tab_strip.visible=name=="Tabs";menu_scroll.show();content_slot.hide()
 	if name=="Settings":
@@ -217,6 +244,7 @@ func _category(name:String)->void:
 	for b in menu_rows.get_children():
 		if b is Button:b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 func _build_catalog_strip()->void:
+	if tab_buttons_catalog.size()==host.tab_index.size():return
 	for n in tab_strip_row.get_children():tab_strip_row.remove_child(n);n.queue_free()
 	tab_buttons_catalog.clear()
 	for name in host.tab_index:
@@ -241,18 +269,22 @@ func route_tab(index:int)->bool:
 	if not menu_open:
 		menu_open=true;menu_fraction=1.0
 		if menu_tween!=null and menu_tween.is_valid():menu_tween.kill()
-	_category("Tabs");_select_catalog_tab(name);_positions();host._update_layout();return true
+	selected_catalog_tab=name;_category("Tabs");_positions();host._update_layout();return true
 func _mount_tab(name:String)->void:
 	if not host.tab_index.has(name):return
-	_restore_styles()
+	_close_tool_tuning()
 	if host.catalog!=null and host.catalog.expanded:host.catalog.set_expanded(false)
-	if drawer_home==null:
-		drawer_home=host.drawer_tabs.get_parent();drawer_home_index=host.drawer_tabs.get_index()
-		host.drawer_tabs.reparent(content_slot,false)
+	var page:Control=host.drawer_tabs.get_tab_control(host.tab_index[name])
+	if drawer_home!=page:
+		_restore_drawer()
+		# Move only this page's scroll area. Reparenting the complete tab container
+		# invalidates themes and layout for every settings page and spawn card.
+		embedded_page=page.get_child(0);drawer_home=page;drawer_home_index=embedded_page.get_index()
+		embedded_page.reparent(content_slot,false)
 		if host.catalog!=null and is_instance_valid(host.catalog.expand_button):
 			spawn_expand_visible=host.catalog.expand_button.visible;host.catalog.expand_button.show()
-	menu_scroll.hide();content_slot.show();host.drawer_tabs.show()
-	if host.catalog!=null:host.catalog.set_catalog_skin(name=="Spawn")
+	menu_scroll.hide();content_slot.show();embedded_page.show()
+	if host.catalog!=null:host.catalog.set_catalog_skin(true)
 	var spawn_page:bool=name=="Spawn" and category=="Tabs"
 	menu_category_row.visible=not spawn_page;brand_title.text="Spawn" if spawn_page else "Menu"
 	tab_strip.visible=category=="Tabs" and not spawn_page
@@ -260,15 +292,15 @@ func _mount_tab(name:String)->void:
 		back_row.show();page_title.text="Back to tabs"
 	in_menu_route=true;host._open_tab(host.tab_index[name]);in_menu_route=false
 	host.dock_visible=false;host.drawer.hide()
-	var page:Control=host.drawer_tabs.get_tab_control(host.drawer_tabs.current_tab)
-	if is_instance_valid(page):_restyle_tree(page)
+	_restyle_tree(embedded_page)
 	host._update_layout()
 func _restore_drawer()->void:
-	_restore_styles()
-	if is_instance_valid(drawer_home) and is_instance_valid(host.drawer_tabs):
-		host.drawer_tabs.reparent(drawer_home,false);drawer_home.move_child(host.drawer_tabs,drawer_home_index);drawer_home=null
+	if not enabled():_restore_styles()
+	if is_instance_valid(drawer_home) and is_instance_valid(embedded_page):
+		embedded_page.reparent(drawer_home,false);drawer_home.move_child(embedded_page,drawer_home_index)
 		if host.catalog!=null and is_instance_valid(host.catalog.expand_button):host.catalog.expand_button.visible=spawn_expand_visible
-	if host.catalog!=null and not host.catalog.expanded:host.catalog.set_catalog_skin(false)
+	drawer_home=null;embedded_page=null
+	if host.catalog!=null and not host.catalog.expanded and not enabled():host.catalog.set_catalog_skin(false)
 	if is_instance_valid(content_slot):content_slot.hide()
 func embedded()->bool:return is_instance_valid(drawer_home)
 func _settings_back()->void:
@@ -309,7 +341,7 @@ func _change_graphics(value:Variant,key:String)->void:
 	else:host.presentation_settings.apply_graphics(host)
 	host.presentation_settings.save()
 func _graphics_section(name:String)->void:
-	_restore_styles();graphics_page=name;_graphics_settings()
+	graphics_page=name;_graphics_settings()
 func _graphics_style(index:int)->void:
 	host.presentation_settings.select_style(index);host.presentation_settings.save();host.presentation_settings.apply_graphics(host);_graphics_section("Style")
 func _catalog_theme()->Theme:
@@ -322,6 +354,20 @@ func _catalog_theme()->Theme:
 	var popup:=outline(false,false,false);popup.bg_color=Color(.10,.11,.13,.98);t.set_stylebox("panel","PopupMenu",popup)
 	return t
 func _restyle_tree(node:Node)->void:
+	if not is_instance_valid(node) or restyled.has(node) or style_pending.has(node):return
+	style_pending[node]=true;style_queue.append(node)
+	if not style_worker_running:
+		style_worker_running=true;_drain_styles.call_deferred()
+func _drain_styles()->void:
+	while not style_queue.is_empty():
+		for i in range(12):
+			if style_queue.is_empty():break
+			var node:Variant=style_queue.pop_front();style_pending.erase(node)
+			if is_instance_valid(node) and not node.is_queued_for_deletion() and enabled():_style_node(node)
+		await host.get_tree().process_frame
+	style_worker_running=false
+func _style_node(node:Node)->void:
+	if not node.child_entered_tree.is_connected(_restyle_tree):node.child_entered_tree.connect(_restyle_tree)
 	if node is Control and not restyled.has(node):
 		var c:=node as Control;var saved:Dictionary={"theme":c.theme,"min":c.custom_minimum_size,"colors":{},"styles":{},"fonts":{},"sizes":{},"backdrops":{}}
 		for internal in c.get_children(true):
@@ -370,6 +416,7 @@ func _restyle_tree(node:Node)->void:
 		restyled[c]=saved
 	for child in node.get_children():_restyle_tree(child)
 func _restore_styles()->void:
+	style_queue.clear();style_pending.clear()
 	for c in restyled:
 		if not is_instance_valid(c):continue
 		var saved:Dictionary=restyled[c];c.theme=saved.theme;c.custom_minimum_size=saved.min
@@ -451,6 +498,11 @@ func _positions()->void:
 		var b:Button=exp_tools[MAIN_TOOLS[i]];var reveal:float=clampf(slide*1.6-float(i)*0.12,0,1);b.visible=reveal>0.02;b.modulate.a=reveal
 		_place_exp(b,Vector2(w-74*k,(77+63*i*reveal)*k),Vector2(74,63)*k)
 		b.add_theme_constant_override("icon_max_width",maxi(10,roundi(20*k)))
+	if is_instance_valid(tuning_panel) and tuning_panel.visible:
+		var anchor:Button=exp_tools.get(tuning_tool,exp_tools.Grab)
+		var width:float=minf(270.0,maxf(170.0,w-anchor.size.x-18.0))
+		tuning_panel.size=Vector2(width,minf(350.0,h-16.0))
+		tuning_panel.position=Vector2(maxf(4.0,anchor.position.x-width-8.0),clampf(anchor.position.y,8.0,maxf(8.0,h-tuning_panel.size.y-8.0)))
 	speed_panel.position=Vector2(w-158*k,79*k);speed_panel.size=Vector2(72,0);speed_panel.visible=speed_open
 func layout(root:Control,is_hidden:bool)->void:
 	if not is_instance_valid(layer):super.layout(root,is_hidden);return
@@ -460,9 +512,9 @@ func layout(root:Control,is_hidden:bool)->void:
 		if menu_tween!=null and menu_tween.is_valid():menu_tween.kill()
 		if rail_tween!=null and rail_tween.is_valid():rail_tween.kill()
 		slide=1.0 if tools_open else 0.0
-		_restore_drawer();layer.hide();menu_open=false;menu_fraction=0;speed_open=false;super.layout(root,is_hidden or host.session_mode==3);return
+		_close_tool_tuning();_restore_drawer();layer.hide();menu_open=false;menu_fraction=0;speed_open=false;super.layout(root,is_hidden or host.session_mode==3);return
 	overlay.hide();layer.visible=not is_hidden and not expanded_spawn_skin;rail_width=0.0;header_height=0.0;tab_height=0.0
-	if is_hidden:_restore_drawer();menu_open=false;menu_fraction=0;speed_open=false
+	if is_hidden:_close_tool_tuning();_restore_drawer();menu_open=false;menu_fraction=0;speed_open=false
 	_positions();refresh()
 func _sync_expanded_spawn()->void:
 	if not is_instance_valid(host.drawer) or host.catalog==null or host.catalog.panel==null:return
@@ -477,17 +529,11 @@ func _sync_expanded_spawn()->void:
 	else:
 		_restore_styles();expanded_spawn_skin=false
 		if drawer_original_style!=null:host.drawer.add_theme_stylebox_override("panel",drawer_original_style)
-		if not embedded():host.catalog.set_catalog_skin(false)
+		if not embedded() and not enabled():host.catalog.set_catalog_skin(false)
 func refresh()->void:
 	if (embedded() and enabled() and menu_open) or expanded_spawn_skin:
-		var page:Control=host.drawer_tabs.get_tab_control(host.drawer_tabs.current_tab)
+		var page:Control=embedded_page if embedded() else host.drawer_tabs.get_tab_control(host.drawer_tabs.current_tab)
 		if is_instance_valid(page):_restyle_tree(page)
-		for c in restyled:
-			if is_instance_valid(c):
-				for internal in c.get_children(true):
-					if internal is Control and internal.is_in_group("glass_backdrops"):
-						if not restyled[c].backdrops.has(internal):restyled[c].backdrops[internal]=internal.visible
-						internal.hide()
 	if not is_instance_valid(layer) or not enabled():super.refresh();return
 	if not enabled_now:return
 	exp_controls.Menu.text="+";exp_controls.Menu.tooltip_text="Close menu" if menu_open else "Open menu";exp_controls.Reveal.text="⌃" if tools_open else "⌄";exp_controls.Speed.text=str(host.speed)+"×"
@@ -500,6 +546,35 @@ func refresh()->void:
 func covers(pos:Vector2)->bool:
 	if not enabled():return super.covers(pos)
 	if not is_instance_valid(layer) or not layer.is_visible_in_tree():return false
-	for b in exp_controls.values()+exp_tools.values()+[menu_panel,speed_panel]:
+	for b in exp_controls.values()+exp_tools.values()+[menu_panel,speed_panel,tuning_panel]:
 		if b.is_visible_in_tree() and Rect2(Vector2.ZERO,b.size).has_point(b.get_global_transform_with_canvas().affine_inverse()*pos):return true
 	return false
+
+# Borrow the real tuning page: callbacks, weapon choices and values stay shared.
+func _build_tool_tuning()->void:
+	tuning_panel=PanelContainer.new();tuning_panel.name="CompactToolTuning";layer.add_child(tuning_panel)
+	var bg:=outline();bg.bg_color=Color(.06,.075,.09,.96);bg.set_content_margin_all(8);tuning_panel.add_theme_stylebox_override("panel",bg)
+	var col:=VBoxContainer.new();tuning_panel.add_child(col)
+	var header:=HBoxContainer.new();col.add_child(header)
+	tuning_title=_label(header,"",14);tuning_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_exp_button(header,"×","",_close_tool_tuning)
+	tuning_slot=VBoxContainer.new();tuning_slot.size_flags_vertical=Control.SIZE_EXPAND_FILL;col.add_child(tuning_slot)
+	tuning_panel.hide()
+func _toggle_tool_tuning(name:String)->void:
+	if tuning_panel.visible and tuning_tool==("Grab" if name=="Grab tuning" else "Shoot"):
+		_close_tool_tuning();return
+	_close_tool_tuning();_close_menu();speed_open=false
+	tuning_tool="Grab" if name=="Grab tuning" else "Shoot"
+	_tool(tuning_tool)
+	var page:Control=host.drawer_tabs.get_tab_control(host.tab_index[name])
+	tuning_page=page.get_child(0);tuning_home=tuning_page.get_parent();tuning_home_index=tuning_page.get_index()
+	tuning_page.reparent(tuning_slot,false);tuning_page.show();tuning_page.custom_minimum_size=Vector2.ZERO
+	tuning_title.text="Grab tuning" if tuning_tool=="Grab" else "Gun tuning"
+	tuning_panel.show();_restyle_tree(tuning_page);_positions()
+func _close_tool_tuning()->void:
+	if is_instance_valid(tuning_home) and is_instance_valid(tuning_page):
+		tuning_page.reparent(tuning_home,false);tuning_home.move_child(tuning_page,tuning_home_index)
+	tuning_home=null;tuning_page=null;tuning_tool=""
+	if is_instance_valid(tuning_panel):tuning_panel.hide()
+
+func tool_tuning_open()->bool:return is_instance_valid(tuning_panel) and tuning_panel.visible

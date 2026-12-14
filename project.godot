@@ -1,6 +1,8 @@
 ; Delirium Studio — native solver required, no substitute physics.
 config_version=5
 [application]
+
+config/version="v3.0"
 config/name="Delirium - By PVCPC"
 config/icon="res://assets/delirium-icon.png"
 boot_splash/show_image=false
@@ -20,6 +22,8 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/handheld/orientation=6
 [rendering]
+
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=0

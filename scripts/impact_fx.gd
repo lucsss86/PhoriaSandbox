@@ -264,10 +264,12 @@ func _stamp(at:Vector3,normal:Vector3,heading:Vector3,dragging:bool)->void:
 	_ensure_poly_splats()
 	var node:=_acquire();node.mesh=poly_splats[randi()%8];node.material_override=pool_material;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.global_position=at+normal*0.004
-	node.global_basis=_impact_basis(heading,normal)
-	var shape:=Vector3(0.035,1.0,0.11) if dragging else Vector3(0.035,1.0,0.065)
+	node.global_basis=_impact_basis(heading.rotated(normal,randf_range(-0.20,0.20)) if dragging else heading,normal)
+	# Unequal width/length and a small lateral offset avoid repeated mirrored tracks.
+	if dragging:node.global_position+=heading.normalized().cross(normal)*randf_range(-0.006,0.006)
+	var shape:=Vector3(randf_range(0.012,0.023),1.0,randf_range(0.035,0.075)) if dragging else Vector3(0.035,1.0,0.065)
 	node.scale=shape
-	drops.append({"node":node,"v":Vector3.ZERO,"age":0.0,"landed":true,"poly":true,"volume":0.30 if dragging else 0.18,"normal":normal,"trail":true,"drag":dragging,"shape":shape})
+	drops.append({"node":node,"v":Vector3.ZERO,"age":0.0,"landed":true,"poly":true,"volume":0.10 if dragging else 0.18,"normal":normal,"trail":true,"drag":dragging,"shape":shape})
 func _tracks(dt:float)->void:
 	if not poly or not enabled or not pools:tracks.clear();return
 	track_clock+=dt
@@ -280,7 +282,7 @@ func _tracks(dt:float)->void:
 	for id in agents:
 		var f:PackedFloat32Array=runtime.part_frames(id)
 		if f.size()!=147:continue
-		for part in [3,6,0]:
+		for part in [3,6]:
 			if part==0 and not runtime.is_fallen(id):continue
 			if runtime.is_severed(id,part) or not runtime.contact(id,part):continue
 			var p:=Vector3(f[part*7],f[part*7+2],-f[part*7+1])
@@ -314,7 +316,7 @@ func _wound_contacts(dt:float)->void:
 	if not poly or not enabled or wounds.is_empty():return
 	var rt:Variant=owner.get("runtime");var agents:Variant=owner.get("agents")
 	if rt==null or not agents is Dictionary:return
-	var frames:Dictionary={};var motion:Dictionary={};var supported:Dictionary={};var stamp_count:int=0
+	var frames:Dictionary={};var motion:Dictionary={};var stamp_count:int=0
 	for w in wounds:
 		var node:Variant=w.body.get_ref()
 		if not is_instance_valid(node):continue
@@ -332,25 +334,22 @@ func _wound_contacts(dt:float)->void:
 		if touching and (not bool(w.get("contact",false)) or prior-speed>1.5):
 			wound_impact(id,part,point,Vector3.UP,maxf(prior-speed,prior*0.45))
 		w["contact"]=touching;w["speed"]=speed
-		var drag_contact:bool=touching
-		if not touching and (owner.get("drag_id")==id or rt.is_fallen(id)):
-			if not supported.has(id):
-				supported[id]=false
-				for support_part in [0,3,6,7,8,9,10,12,16,20]:
-					if rt.contact(id,support_part) and not rt.is_severed(id,support_part):supported[id]=true;break
-			drag_contact=bool(supported[id]) and not rt.is_severed(id,part)
-		if not pools or not drag_contact or stamp_count>=4 or speed<0.15:
+		# A supported torso must never smear from an unwounded or raised limb.
+		if not pools or not touching or stamp_count>=2 or speed<0.22 or contact_clock<float(w.get("smear_at",0.0)):
+			if not touching:w["last_stamp"]=Vector3.INF
+			continue
+		var hit:Dictionary=_ray(owner.get_world_3d().direct_space_state,point+Vector3.UP*0.025,point-Vector3.UP*0.065)
+		if hit.is_empty() or Vector3(hit.normal).y<0.65 or point.distance_to(Vector3(hit.position))>0.075:
 			w["last_stamp"]=Vector3.INF;continue
-		# Trail follows contacting wounded parts, even without a pre-existing pool.
+		var floor_point:Vector3=hit.position
 		var last:Vector3=w.get("last_stamp",Vector3.INF)
-		if not last.is_finite():w["last_stamp"]=point;continue
-		var move:Vector3=point-last;move.y=0.0
-		if move.length()<0.075:continue
-		if move.length()>0.8:w["last_stamp"]=point;continue
-		var hit:Dictionary=_ray(owner.get_world_3d().direct_space_state,point+Vector3.UP*0.2,point-Vector3.UP*(0.35 if touching else 0.65))
-		if not hit.is_empty() and Vector3(hit.normal).y>0.5:
-			_stamp(hit.position,hit.normal,move,true);stamp_count+=1
-		w["last_stamp"]=point
+		if not last.is_finite():w["last_stamp"]=floor_point;continue
+		var move:Vector3=floor_point-last;move.y=0.0
+		if move.length()>0.8:w["last_stamp"]=floor_point;continue
+		if move.length()<float(w.get("smear_spacing",0.14)):continue
+		_stamp(floor_point,hit.normal,move,true);stamp_count+=1
+		w["last_stamp"]=floor_point;w["smear_spacing"]=randf_range(0.12,0.23);w["smear_at"]=contact_clock+randf_range(0.14,0.26)
+
 func tick(dt:float)->void:
 	perf.rays=0;perf.pool_candidates=0;perf.active_particles=0;perf.settled_particles=0
 	phase+=1
