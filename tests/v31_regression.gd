@@ -7,6 +7,14 @@ func _initialize()->void:run.call_deferred()
 func run()->void:
 	var host=load("res://main.tscn").instantiate();root.add_child(host)
 	for i in range(12):await process_frame
+	if not is_instance_valid(host.frontend):host._initialize_frontend()
+	for i in range(4):await process_frame
+	check(host.frontend.cards.size()>=36,"frontend creates all 36 built-in map cards")
+	for name in host.MainMenu.MAPS:
+		check(host.frontend.cards.has(name),"map card visible: "+name)
+	host.frontend._switch_tab("Settings");host.frontend._switch_tab("Maps")
+	check(host.frontend.cards.size()>=36,"map cards survive switching away and back")
+	host.frontend.hide();host.frontend_active=false
 	host.set_physics_process(false);host.sandbox.ai_enabled=false;host.selected_model="Homer"
 	var music=root.get_node("MusicManager");music.stop()
 	check(music.default_tracks.size()==20,"20 built-in OST tracks")

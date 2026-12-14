@@ -183,7 +183,8 @@ func _maps()->void:
 		if i!=1:mode.add_item(host.SESSION_NAMES[i].to_upper(),i)
 	mode.select(mode.get_item_index(launch_mode));mode.item_selected.connect(func(i):launch_mode=mode.get_item_id(i);settings.values.mode=launch_mode;settings.save())
 	var holder:=_scroll(content);var grid:=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",11);grid.add_theme_constant_override("v_separation",11);holder.add_child(grid);cards.clear()
-	var names:Array[String]=MAPS.duplicate()
+	var names:Array[String]=[]
+	names.assign(MAPS)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://maps/"))
 	for f in DirAccess.get_files_at("user://maps/"):
 		if f.ends_with(".dmap.json"):names.append("Custom: "+f.trim_suffix(".dmap.json"))
