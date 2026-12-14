@@ -5,7 +5,8 @@ const ROOT = "user://music_library/"
 const CFG = "user://delirium_music.cfg"
 const FORMATS = ["mp3", "ogg", "wav"]
 const LIMIT = 64 * 1024 * 1024
-var options:Dictionary = {"enabled":true,"menu":true,"normal":true,"fight":true,"mode":0,"volume":0.65,"gap":3.0,"shuffle":true,"repeat":true,"interrupt":true,"hold":12.0}
+var default_tracks:Array[String]=[]
+var options:Dictionary = {"default_ost":true,"default_fade":3.0,"default_gap_min":10.0,"default_gap_max":40.0,"enabled":true,"menu":true,"normal":true,"fight":true,"mode":0,"volume":0.65,"gap":3.0,"shuffle":true,"repeat":true,"interrupt":true,"hold":12.0}
 var tracks:Dictionary = {}
 var saved_playlists:Dictionary = {}
 var lists:Dictionary = {"menu":[],"normal":[],"fight":[]}
@@ -34,6 +35,7 @@ func _ready()->void:
 	add_child(player)
 	player.finished.connect(_finished)
 	_load()
+	_load_default_ost()
 	_apply_volume()
 func _load()->void:
 	var cfg:=ConfigFile.new()
@@ -56,12 +58,38 @@ func _load()->void:
 func save()->void:
 	var cfg:=ConfigFile.new()
 	for key in options:cfg.set_value("settings",key,options[key])
-	cfg.set_value("library","tracks",tracks)
+	var imported:Dictionary={}
+	for id in tracks:
+		if not bool(tracks[id].get("builtin",false)):imported[id]=tracks[id]
+	cfg.set_value("library","tracks",imported)
 	for lane in lists:cfg.set_value("playlists",lane,lists[lane])
 	cfg.set_value("playlists","saved",saved_playlists)
 	cfg.save(CFG)
 func _safe_id(id:String)->bool:
 	return id==id.get_file() and id.get_extension().to_lower() in FORMATS and id.length()>4 and not id.contains("..") and not id.contains("/") and not id.contains("\\")
+func _load_default_ost()->void:
+	var path:String="res://assets/ost/default.ost"
+	if not FileAccess.file_exists(path):return
+	var manifest:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not manifest is Dictionary:return
+	for row in manifest.get("tracks",[]):
+		if not row is Dictionary:continue
+		var id:String=str(row.get("id",""));var pack:String=str(row.get("pack",""))
+		if not _safe_id(id) or pack!=pack.get_file() or not FileAccess.file_exists("res://assets/ost/"+pack):continue
+		var entry:Dictionary=row.duplicate();entry.builtin=true;entry.pack="res://assets/ost/"+pack
+		tracks[id]=entry;default_tracks.append(id)
+func _track_audio(id:String)->AudioStream:
+	if not bool(tracks.get(id,{}).get("builtin",false)):return _audio(ROOT+id)
+	var bytes:=PackedByteArray()
+	var pieces:Array=tracks[id].get("pieces",[str(tracks[id].pack).get_file()])
+	for piece in pieces:
+		if str(piece)!=str(piece).get_file():return null
+		var zip:=ZIPReader.new()
+		if zip.open("res://assets/ost/"+str(piece))!=OK:return null
+		bytes.append_array(zip.read_file(str(tracks[id].entry)));zip.close()
+	if bytes.is_empty():return null
+	var stream:=AudioStreamMP3.new();stream.data=bytes
+	return stream
 func _audio(path:String)->AudioStream:
 	match path.get_extension().to_lower():
 		"mp3":return AudioStreamMP3.load_from_file(path)
@@ -95,12 +123,12 @@ func import_bytes(data:PackedByteArray,name:String,lane:String)->String:
 	assign(id,lane,true)
 	return ""
 func assign(id:String,lane:String,on:bool)->void:
-	if not tracks.has(id) or not lists.has(lane):return
+	if not tracks.has(id) or bool(tracks[id].get("builtin",false)) or not lists.has(lane):return
 	if on and not lists[lane].has(id):lists[lane].append(id)
 	elif not on:lists[lane].erase(id)
 	finished_cycle=false;save();changed.emit()
 func delete_track(id:String)->void:
-	if not tracks.has(id) or not _safe_id(id):return
+	if not tracks.has(id) or bool(tracks[id].get("builtin",false)) or not _safe_id(id):return
 	if current==id:_reset_playback()
 	var err:int=DirAccess.remove_absolute(ProjectSettings.globalize_path(ROOT+id))
 	if err!=OK and FileAccess.file_exists(ROOT+id):
@@ -130,25 +158,37 @@ func move_track(id:String,lane:String,offset:int)->void:
 	var j:int=clampi(i+offset,0,arr.size()-1)
 	arr.remove_at(i);arr.insert(j,id);save();changed.emit()
 func rename_track(id:String,new_name:String)->void:
-	if tracks.has(id) and not new_name.strip_edges().is_empty():
+	if tracks.has(id) and not bool(tracks[id].get("builtin",false)) and not new_name.strip_edges().is_empty():
 		tracks[id]["name"]=new_name.strip_edges().left(160);save();changed.emit()
 func set_option(key:String,value:Variant)->void:
 	if not options.has(key):return
 	options[key]=value;save();_apply_volume()
-	if key in ["enabled","menu","normal","fight","mode","repeat"]:
+	if key in ["enabled","menu","normal","fight","mode","repeat","default_ost"]:
 		finished_cycle=false
 		if not _pool().has(current) and not current.is_empty():_reset_playback()
 	changed.emit()
+func default_fade_gain(position:float,length:float)->float:
+	var seconds:float=maxf(0.0,float(options.default_fade))
+	if seconds<=0.0:return 1.0
+	seconds=minf(seconds,length*.25)
+	return clampf(minf(position/maxf(.001,seconds),(length-position)/maxf(.001,seconds)),0.0,1.0)
 func _apply_volume()->void:
-	player.volume_db=-80.0 if float(options.volume)<=0.0 else linear_to_db(float(options.volume))
+	var gain:float=float(options.volume)
+	if player.stream!=null and bool(tracks.get(current,{}).get("builtin",false)):
+		gain*=default_fade_gain(player.get_playback_position(),player.stream.get_length())
+	player.volume_db=-80.0 if gain<=0.0001 else linear_to_db(gain)
 func combat_event()->void:
 	if context!="menu":fight_until=Time.get_ticks_msec()+int(float(options.hold)*1000.0)
 func set_context(menu:bool)->void:
 	var new_context:String="menu" if menu else "game"
 	if context!=new_context:
-		context=new_context;fight_until=0;finished_cycle=false;played.clear();_reset_playback();changed.emit()
+		context=new_context;fight_until=0
+		if not bool(options.default_ost):
+			finished_cycle=false;played.clear();_reset_playback()
+		changed.emit()
 func _pool()->Array:
 	if not options.enabled:return []
+	if bool(options.default_ost):return default_tracks.duplicate()
 	if context=="menu":return lists.menu.duplicate() if options.menu else []
 	var normal:Array=lists.normal.duplicate() if options.normal else []
 	var fight:Array=lists.fight.duplicate() if options.fight else []
@@ -164,9 +204,13 @@ func _pool()->Array:
 func _reset_playback()->void:
 	player.stop();player.stream=null;current="";gap_left=0.0;manual_preview=false
 func _finished()->void:
-	last=current;current="";player.stream=null;manual_preview=false;gap_left=float(options.gap);changed.emit()
+	var builtin:bool=bool(tracks.get(current,{}).get("builtin",false))
+	last=current;current="";player.stream=null;manual_preview=false
+	gap_left=randf_range(minf(float(options.default_gap_min),float(options.default_gap_max)),maxf(float(options.default_gap_min),float(options.default_gap_max))) if builtin else float(options.gap)
+	changed.emit()
 func _process(delta:float)->void:
 	if paused or stopped:return
+	_apply_volume()
 	var pool:Array=_pool()
 	var stamp:String=str(pool)
 	if stamp!=pool_stamp:
@@ -186,11 +230,11 @@ func _process(delta:float)->void:
 	play_track(next,false)
 func play_track(id:String,preview:bool=true)->void:
 	if not tracks.has(id) or not options.enabled:return
-	var audio:AudioStream=_audio(ROOT+id)
+	var audio:AudioStream=_track_audio(id)
 	if audio==null:played.append(id);gap_left=1.0;return
 	player.stop();player.stream=audio;current=id;last=id;manual_preview=preview
 	if not played.has(id):played.append(id)
-	paused=false;stopped=false;finished_cycle=false;player.stream_paused=false;player.play();changed.emit()
+	paused=false;stopped=false;finished_cycle=false;player.stream_paused=false;_apply_volume();player.play();changed.emit()
 func toggle_pause()->void:
 	if stopped:stopped=false;finished_cycle=false;changed.emit();return
 	paused=not paused;player.stream_paused=paused;changed.emit()

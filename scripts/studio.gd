@@ -176,6 +176,7 @@ var fill_light: DirectionalLight3D
 var grid_visual: MeshInstance3D
 var scene_nodes: Array[Node3D] = []
 var stage := "Room"
+const PlayroomMaps=preload("res://scripts/playroom_maps.gd")
 const ExpandedPlayroom=preload("res://scripts/expanded_playroom.gd")
 var playroom_floor:ShaderMaterial
 var recovery
@@ -687,6 +688,11 @@ func _load_wilma()->bool:
 	wilma_rig=parsed.build
 	return true
 
+func _default_spawn_position(slot:int=0)->Vector3:
+	# The clear forecourt stays in front of every Playroom-family ramp.
+	if stage=="Room" or stage in PlayroomMaps.NAMES:
+		return Vector3(float(slot%8)*1.25,0.015,12.0+float(slot/8)*1.6)
+	return Vector3(0,0.015,0) if slot==0 else Vector3(1.1+float(slot%12)*1.1,0.015,-0.7-float(slot/12)*1.5)
 func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String="Average", team:int=0, custom:PackedFloat32Array=PackedFloat32Array()) -> void:
 	if sandbox!=null and role_internal.is_empty():
 		sandbox.spawn("Homer",at,body,team,custom)
@@ -695,7 +701,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	if agents.size() >= MAX_AGENTS-(1 if taxi_player_health>=0.0 else 0):
 		_set_status("Native actor safety capacity reached")
 		return
-	var pos := Vector3(0,0.015,0) if agents.is_empty() else Vector3(1.1 + float(agents.size()%12)*1.1,0.015,-0.7-float(agents.size()/12)*1.5)
+	var pos:Vector3=_default_spawn_position(agents.size())
 	if at.is_finite(): pos = at + Vector3.UP*0.015
 	var model:String=selected_model
 	if role_internal in ["Mutated Homer","Distorted Homer"] and not (creator_mods.entries.has(model) and PhysicalBinding.enabled(creator_mods.entries[model])):model="Homer"
@@ -928,7 +934,7 @@ func _update_homer(id:int) -> void:
 		var mark:Dictionary=hit_marks.get(id,{})
 		var pain:float=maxf(clampf(1.0-(face_clock-float(mark.get("time",-100.0)))/1.5,0,1),injuries.pain(id) if injuries!=null else 0.0)
 		face.update(agents[id]["face"],nodes[12].transform,agents[id].get("rig",rig)[12],float(agents[id].get("rig",rig)[12]["radius"]),runtime.velocity(id),(runtime.is_dead(id) or float(agents[id]["health"])<=0.0),face_clock+id*1.7,pain,mark.get("point",Vector3.ZERO),not mark.is_empty() and face_clock-float(mark.get("time",-100.0))<2.5,mood,emotion)
-		if _xray_actor(id) and _debug_shell_alpha(id)<=0.02:
+		if (_xray_actor(id) or (show_bones and skeleton_style==1)) and _debug_shell_alpha(id)<=0.02:
 			for eye in agents[id]["face"]:eye.hide()
 
 func _can_add_prop(extra:int=1)->bool:
@@ -1356,6 +1362,11 @@ func _sync_native_network()->void:
 	# The SDK independently preempts its network for native tasks/leashes/shot.
 	var enabled:bool=bool(awareness_options.get("native_network",true)) and _delirium_awareness_active()
 	for id in agents:
+		if float(agents[id]["health"])<=0.0 or runtime.is_dead(id):
+			var transitioning:bool=sandbox!=null and sandbox.brain.fatal_motion.has(id)
+			runtime.native_hazard(id,0,0);runtime.network_enable(id,0)
+			runtime.network_lock(id,0 if transitioning else 1)
+			continue
 		var foreign:bool=float(agents[id]["health"])<=0.0 or _skate_owns(id) or _native_owns(id) or drag_id==id or taxi_holds.has(id) or gta_task_holds.has(id) or freefall_actors.has(id) or runtime.is_dead(id) or (offboard_sandbox!=null and offboard_sandbox.physical_actor==id and offboard_sandbox.pose_applied)
 		foreign=foreign or (fire_system!=null and fire_system.active(id)) or (injuries!=null and injuries.owns(id)) or native_following.has(id) or native_walk_aim.has(id)
 		if recovery!=null:foreign=foreign or recovery.active(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or recovery.action_states.has(id) or recovery.aim_states.has(id)
@@ -2372,7 +2383,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 			_voxel_hit(best_id,best_part,point,direction)
 			if injuries!=null:injuries.firearm_hit(best_id,best_part,point,sandbox.weapon_damage(weapon_idx) if weapon_idx>=0 else shot_force*0.25,sandbox.weapon_power(weapon_idx) if weapon_idx>=0 else shot_force)
 			return
-		var unlimited:bool=infinite_health and (sandbox==null or not sandbox.brain.physical(best_id))
+		var unlimited:bool=infinite_health and best_part!=12 and (sandbox==null or not sandbox.brain.physical(best_id))
 		var hp:float=200.0 if unlimited else float(agents[best_id]["health"])
 		var local_damage:float=0.0
 		if best_part==12 and sandbox!=null and not unlimited:
@@ -3109,6 +3120,7 @@ func _build_ui() -> void:
 	var scenes := GridContainer.new(); scenes.columns=2; world_tab.add_child(scenes)
 	for item in [[CityMap.NAME,CityMap.NAME],[RadicalPark.NAME,RadicalPark.NAME],["Sky towers XL","Sky towers XL"],["Mega ramps XL","Mega ramps XL"],["Ramp complex XL","Ramp complex XL"],["Showcase plaza","Showcase plaza"],["Industrial yard","Industrial yard"],["Tower and stairs","Tower and stairs"],["Large city block","Large city block"],["Training campus","Training campus"],["Metro district XL","Metro district XL"],["Freight terminal XL","Freight terminal XL"],["Adventure campus XL","Adventure campus XL"],["Construct Complex XL","Construct Complex XL"],["Canal Works XL","Canal Works XL"],["Playroom","Room"],["Big stairs","Stairs"],["Rooftop","High ledge"],["Low wall","Low wall"],["Railing","Railing"],["Street","Street"],["High ledge","High ledge"],["Wall","Wall"],["Ledge","Ledge"],["Obstacle course","Obstacle course"],["Ramp","Ramp"],["Delirium Skate District","Delirium Skate District"],["Skate park geometry","Skate park geometry"],["Empty","Empty"]]:
 		_button(scenes,item[0],_set_stage.bind(item[1]))
+	for name in PlayroomMaps.NAMES:_button(scenes,name,_set_stage.bind(name))
 	_info(world_tab,"XL maps use a 200 m floor and native static-mesh collisions. Original Bevy maps are not bundled.")
 	_slider(world_tab,"Prop foot grip",0.0,1.5,prop_traction,func(v):prop_traction=v)
 	_heading(world_tab,"PEOPLE & VEHICLES")
@@ -3322,7 +3334,7 @@ func _build_ui() -> void:
 	weapon_picker=OptionButton.new();gun_tab.add_child(weapon_picker);weapon_picker.add_item("Custom impulse",-1)
 	weapon_picker.item_selected.connect(func(i):weapon_idx=weapon_picker.get_item_id(i))
 	_check(gun_tab,"Native shot task: reduced impact force",reduced_shot_force,func(on):reduced_shot_force=on)
-	_check(gun_tab,"Unlimited health",true,func(on):infinite_health=on)
+	_check(gun_tab,"Unlimited body-hit health",true,func(on):infinite_health=on)
 	_check(gun_tab,"Health-based limb separation",damage_mode,func(on):damage_mode=on)
 	_heading(gun_tab,"PHYSICAL AIM / AUDIO")
 	_check(gun_tab,"Allow two-handed support",gun_two_hands,func(on):gun_two_hands=on)
@@ -3637,13 +3649,14 @@ func _set_stage(which:String) -> void:
 	if city!=null:city.clear();city=null
 	actor_lod.clear();lod_next=0.0
 	stage=which
-	_set_floor_extent(ExpandedPlayroom.EXTENT if which=="Room" else (400.0 if which==CityMap.NAME else (120.0 if which=="Construct Complex XL" else (200.0 if which.ends_with(" XL") else 100.0))))
+	_set_floor_extent(PlayroomMaps.FLOOR_EXTENT if which in PlayroomMaps.NAMES else ExpandedPlayroom.EXTENT if which=="Room" else (400.0 if which==CityMap.NAME else (120.0 if which=="Construct Complex XL" else (200.0 if which.ends_with(" XL") else 100.0))))
 	for n in scene_nodes:
 		remove_child(n)
 		n.queue_free()
 	scene_nodes.clear();static_boxes.clear()
 	if morpheme != null: morpheme.clear_props()
 	var mat := _material(Color(0.72,0.74,0.78))
+	if which in PlayroomMaps.NAMES:PlayroomMaps.new(self).build(which)
 	match which:
 		CityMap.NAME:
 			city=CityMap.new(self);city.build()
@@ -3804,7 +3817,7 @@ func _refresh_showcase_floor()->void:
 	var district:bool=stage==SkatePark.NAME
 	# Exact Mobile floor materials: original center plus standard-material extensions.
 	floor_visual.material_override=floor_material
-	if stage=="Room":
+	if stage=="Room" or stage in PlayroomMaps.NAMES:
 		if playroom_floor==null:playroom_floor=ExpandedPlayroom.grid(Color("888e93"),Color("55595e"))
 		floor_visual.material_override=playroom_floor
 	floor_visual.visible=stage!="Construct Complex XL"
@@ -3813,7 +3826,7 @@ func _refresh_showcase_floor()->void:
 		floor_visual.material_override=_material(Color(.32,.36,.38) if stage==RadicalPark.NAME else Color(.47,.49,.43))
 		# Offset only the visible base in the city, not native or Godot collision.
 		if stage==CityMap.NAME:floor_visual.position.y=-.12
-	if is_instance_valid(grid_visual):grid_visual.visible=show_grid and stage!="Room" and stage!=CityMap.NAME and stage!=RadicalPark.NAME and stage!="Construct Complex XL"
+	if is_instance_valid(grid_visual):grid_visual.visible=show_grid and stage!="Room" and stage not in PlayroomMaps.NAMES and stage!=CityMap.NAME and stage!=RadicalPark.NAME and stage!="Construct Complex XL"
 	for entry in static_boxes:
 		var n:Node3D=entry["node"]
 		if n.has_meta("skate_floor_extension"):
@@ -4152,7 +4165,7 @@ func _adopt_player()->void:
 	if taxi_drive:return
 	if agents.has(sandbox.hero):
 		selected=sandbox.hero;return
-	var at:=Vector3.ZERO
+	var at:Vector3=_default_spawn_position()
 	for id in agents:
 		if runtime.center(id).distance_to(at)<1.8:at.x+=1.8
 	var id:int=sandbox.spawn("Hero" if session_mode==5 else "Controlled Homer",at)
@@ -4460,9 +4473,10 @@ func _debug_mesh(mesh:Mesh,mat:Material)->MeshInstance3D:
 func _muscle_segment(n:MeshInstance3D,a:Vector3,b:Vector3)->void:
 	var d:=b-a
 	if d.length()<0.0001:n.hide();return
-	var w:=clampf(d.length()*0.14,0.015,0.05)
+	var w:=clampf(d.length()*0.24,0.022,0.075)
+	var length:float=maxf(0.005,d.length()-0.045)
 	# Original room uses NEG_Y to point down the tapered segment.
-	n.transform=Transform3D(Basis(Quaternion(Vector3.DOWN,d.normalized()))*Basis.from_scale(Vector3(w,d.length(),w)),(a+b)*0.5)
+	n.transform=Transform3D(Basis(Quaternion(Vector3.DOWN,d.normalized()))*Basis.from_scale(Vector3(w,length,w)),(a+b)*0.5)
 	n.show()
 
 func _draw_bones(id:int,nodes:Array)->void:
@@ -4511,8 +4525,8 @@ func _draw_bones(id:int,nodes:Array)->void:
 		var mat:=_debug_material(Color.WHITE);mat.vertex_color_use_as_albedo=true
 		var lines:=_debug_mesh(ImmediateMesh.new(),mat);lines.name="Lines";group.add_child(lines)
 		var sphere:=SphereMesh.new();sphere.radius=1.0;sphere.height=2.0;sphere.radial_segments=8;sphere.rings=4
-		var cone:=CylinderMesh.new();cone.top_radius=0.5;cone.bottom_radius=1.0;cone.height=1.0;cone.radial_segments=10;cone.rings=1
-		var red:=_debug_material(Color(0.7,0.1,0.08));var yellow:=_debug_material(Color(1.0,0.8,0.1))
+		var cone:=CylinderMesh.new();cone.top_radius=0.72;cone.bottom_radius=1.0;cone.height=1.0;cone.radial_segments=4;cone.rings=1
+		var red:=_debug_material(Color(0.84,0.025,0.012));var yellow:=_debug_material(Color(1.0,0.86,0.025))
 		for i in range(nodes.size()):
 			var part:=Node3D.new();group.add_child(part)
 			part.add_child(_debug_mesh(sphere,_debug_material(Color.WHITE)))
@@ -4540,9 +4554,11 @@ func _draw_bones(id:int,nodes:Array)->void:
 			if p.get("parent")!=null and int(p["parent"])==i:leaf=false;break
 		var tip:Vector3=nodes[i].position*2.0-joints[i]
 		if muscle:
-			if par>=0 and par<joints.size():_muscle_segment(segment,joints[par],joints[i])
+			if par>=0 and par<joints.size():
+				_muscle_segment(segment,joints[par],joints[i])
+				if i in [7,8,9,10]:segment.scale*=Vector3(5.0,1.0,2.0)
 			if leaf and par>=0:_muscle_segment(end_seg,joints[i],tip)
-			joint_ball.position=joints[i];joint_ball.scale=Vector3.ONE*0.03;joint_ball.show()
+			joint_ball.position=joints[i];joint_ball.scale=Vector3.ONE*0.025;joint_ball.show()
 			continue
 		if par>=0 and par<joints.size():
 			mesh.surface_set_color(tint);mesh.surface_add_vertex(joints[par]);mesh.surface_add_vertex(joints[i])

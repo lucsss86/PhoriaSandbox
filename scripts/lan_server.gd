@@ -145,7 +145,7 @@ func _peer_disconnected(peer_id:int)->void:
 	guests.erase(peer_id);remote_inputs.erase(peer_id)
 func _spawn_guest(peer_id:int)->int:
 	var saved:int=host.selected
-	var at:=Vector3(float(guests.size()+1)*1.8,0,1.5)
+	var at:Vector3=host._default_spawn_position(guests.size()+1)
 	var id:int=host.sandbox.spawn("LAN guest",at)
 	if id>=0:host.agents[id]["lan_guest"]=peer_id;host.agents[id]["health"]=200.0
 	if host.agents.has(saved):host.selected=saved

@@ -2,7 +2,7 @@ extends Control
 ## Dedicated animation chrome; existing Animator remains simulation and key owner.
 const UI=preload("res://scripts/editor_theme.gd")
 const Gizmo=preload("res://scripts/creator_transform_gizmo.gd")
-const MAPS=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL","Living City XXL","Radical Skate Park XL","Construct Complex XL","Canal Works XL"]
+const MAPS=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL","Living City XXL","Radical Skate Park XL","Construct Complex XL","Canal Works XL"]+preload("res://scripts/playroom_maps.gd").NAMES
 var a
 var host
 var setup_complete:=false

@@ -395,12 +395,12 @@ func _hit(id:int,attack:Dictionary)->void:
 		if weapon>=0:
 			var result:float=-1.0
 			if part==12:
-				if studio.runtime.shot(other,part,q,d.normalized(),studio.shot_force)>=0:result=0.0
+				result=brain.weapon_reaction(other,weapon,part,q,d.normalized(),hp,studio.shot_force,true)
 			else:result=studio.runtime.reaction_shot(other,weapon,part,q,d.normalized(),hp,studio.shot_force) if studio.reduced_shot_force else studio.runtime.weapon_shot(other,weapon,part,q,d.normalized(),hp)
 			if result>=0:
 				if studio.injuries!=null:studio.injuries.hit(other,part,q,studio.injuries.weapon_damage(maxf(0.0,hp-result),weapon_power(weapon)),part!=12)
 				hp=result
-				if part==12:brain.fatal_hit(other,q)
+				if part==12:brain.fatal_hit(other,q,false,part,d.normalized())
 			if studio.impact_fx!=null:studio.impact_fx.emit(q,-d.normalized(),14)
 			studio._voxel_hit(other,part,q,d.normalized())
 	studio.agents[other]["health"]=hp

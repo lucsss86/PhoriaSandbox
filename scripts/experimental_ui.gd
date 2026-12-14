@@ -171,7 +171,7 @@ func build(root:Control)->void:
 		host.running=not host.running)
 	exp_controls.Pause.add_theme_font_size_override("font_size",25)
 	for name in MAIN_TOOLS:
-		exp_tools[name]=_exp_button(layer,name,name,_tool.bind(name),true,false,{"Grab":"Grab tuning","Shoot":"Gun tuning"}.get(name,""));exp_tools[name].toggle_mode=true
+		exp_tools[name]=_exp_button(layer,name,name,_tool.bind(name),true,false,{"Grab":"Grab tuning","Shoot":"Gun tuning","Push":"Push tuning"}.get(name,""));exp_tools[name].toggle_mode=true
 	for key in exp_controls:exact_button(exp_controls[key],str(key).to_lower())
 	for i in range(MAIN_TOOLS.size()):exact_button(exp_tools[MAIN_TOOLS[i]],"rail_"+str(i))
 	speed_panel=PanelContainer.new();layer.add_child(speed_panel);speed_panel.add_theme_stylebox_override("panel",panel_style.duplicate());speed_rows=VBoxContainer.new();speed_panel.add_child(speed_rows)
@@ -566,15 +566,15 @@ func _build_tool_tuning()->void:
 	tuning_slot=VBoxContainer.new();tuning_slot.size_flags_vertical=Control.SIZE_EXPAND_FILL;col.add_child(tuning_slot)
 	tuning_panel.hide()
 func _toggle_tool_tuning(name:String)->void:
-	if tuning_panel.visible and tuning_tool==("Grab" if name=="Grab tuning" else "Shoot"):
+	if tuning_panel.visible and tuning_tool=={"Grab tuning":"Grab","Gun tuning":"Shoot","Push tuning":"Push"}.get(name,"Grab"):
 		_close_tool_tuning();return
 	_close_tool_tuning();_close_menu();speed_open=false
-	tuning_tool="Grab" if name=="Grab tuning" else "Shoot"
+	tuning_tool={"Grab tuning":"Grab","Gun tuning":"Shoot","Push tuning":"Push"}.get(name,"Grab")
 	_tool(tuning_tool)
 	var page:Control=host.drawer_tabs.get_tab_control(host.tab_index[name])
 	tuning_page=page.get_child(0);tuning_home=tuning_page.get_parent();tuning_home_index=tuning_page.get_index()
 	tuning_page.reparent(tuning_slot,false);tuning_page.show();tuning_page.custom_minimum_size=Vector2.ZERO
-	tuning_title.text="Grab tuning" if tuning_tool=="Grab" else "Gun tuning"
+	tuning_title.text=name
 	tuning_panel.show();_restyle_tree(tuning_page);_positions()
 func _close_tool_tuning()->void:
 	if is_instance_valid(tuning_home) and is_instance_valid(tuning_page):

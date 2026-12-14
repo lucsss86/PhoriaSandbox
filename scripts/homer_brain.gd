@@ -31,6 +31,7 @@ var health_seen:Dictionary={}
 var cut_seen:Dictionary={}
 var dying:Dictionary={}
 var fatal_motion:Dictionary={}
+var last_fatal_variant:int=-1
 const FATAL_DROP=0
 const FATAL_STUMBLE=1
 const FATAL_CURL=2
@@ -732,6 +733,12 @@ func blade_contact(target:int,part:int,hit:Vector3,impulse:Vector3,speed:float,d
 # Preserve the native shot impulse and initial localized response, but keep
 # game health and native reaction health separate for a bounded fatal transition.
 func weapon_reaction(id:int,weapon:int,part:int,point:Vector3,dir:Vector3,hp:float,force_override:float=0.0,force_fatal:bool=false)->float:
+	if force_fatal:
+		# weapon_shot can kill the native controller immediately on head hits,
+		# bypassing the staged terminal poses. Keep its localized physical impact.
+		var force:float=force_override if force_override>0.0 else sandbox.weapon_power(weapon)
+		if force<=0.0:force=host.shot_force
+		return 0.0 if host.runtime.shot(id,part,point,dir,force)>=0 else -1.0
 	if not force_fatal and (weapon<0 or hp>sandbox.weapon_damage(weapon)):
 		return host.runtime.reaction_shot(id,weapon,part,point,dir,hp,force_override) if force_override>0.0 else host.runtime.weapon_shot(id,weapon,part,point,dir,hp)
 	var damage:float=sandbox.weapon_damage(weapon)
@@ -773,16 +780,22 @@ func fatal_hit(id:int,point:Vector3,head_lost:bool=false,hit_part:int=-1,directi
 	if host.awareness_controller!=null:host.awareness_controller.interrupt(id)
 	host.recovery.shot_reactions.erase(id);host.recovery.blunt_reactions.erase(id)
 	host.recovery.aim_states.erase(id);host.freefall_actors.erase(id)
-	host.runtime.animated(id,0);host.runtime.network_lock(id,1)
+	host.runtime.animated(id,0);host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
 	var f:PackedFloat32Array=host.runtime.part_frames(id)
 	if head_lost or f.size()!=147:finalize_death(id);return
 	var part:int=hit_part if hit_part>=0 and hit_part<21 else _fatal_part(id,f,point)
 	if host.runtime.is_severed(id,part):part=_fatal_part(id,f,point)
 	var supported:bool=host.recovery.feet_supported(id,f) and not host.runtime.is_fallen(id)
-	var variants:Array[int]=[FATAL_DROP,FATAL_STIFF,FATAL_STUMBLE,FATAL_CURL] if supported else [FATAL_DROP,FATAL_CURL,FATAL_STIFF]
+	var variants:Array=[FATAL_DROP,FATAL_STIFF,FATAL_STUMBLE,FATAL_CURL] if supported else [FATAL_DROP,FATAL_CURL,FATAL_STIFF]
 	# Head hits favor curling; the other variants still occur.
 	if part==12:variants.append(FATAL_CURL)
 	var variant:int=variant_override if variant_override>=FATAL_DROP and variant_override<=FATAL_STIFF else variants[rng.randi_range(0,variants.size()-1)]
+	if variant_override<0 and variant==last_fatal_variant:
+		var alternatives:Array[int]=[]
+		for choice in variants:
+			if choice!=last_fatal_variant:alternatives.append(choice)
+		variant=alternatives[rng.randi_range(0,alternatives.size()-1)]
+	last_fatal_variant=variant
 	if variant==FATAL_DROP:finalize_death(id);return
 	var duration:float=0.0;var release_at:float=0.0
 	match variant:
@@ -830,7 +843,8 @@ func finalize_death(id:int)->void:
 	host.recovery.aim_states.erase(id);host.recovery.shot_reactions.erase(id)
 	if host.recovery.frozen.has(id):host.recovery.freeze(id,false)
 	host._release_native_authority(id);host.freefall_actors.erase(id)
-	host.runtime.network_lock(id,1)
+	host.runtime.network_enable(id,0);host.runtime.network_lock(id,1)
+	host.runtime.pose_target(id,PackedFloat32Array())
 	host.runtime.animated(id,0);host.runtime.walk(id,0.0,0.0,0.0)
 	host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 	host.runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
@@ -853,6 +867,7 @@ func fatal_tick(dt:float)->void:
 	for id in fatal_motion.keys():
 		if not host.agents.has(id):fatal_motion.erase(id);continue
 		if host.runtime.is_dead(id):finalize_death(id);continue
+		host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
 		var d:Dictionary=fatal_motion[id];d.age=float(d.age)+maxf(0.0,dt)
 		var age:float=float(d.age);var duration:float=float(d.duration)
 		if age>=duration or host.runtime.is_severed(id,12):
@@ -1510,6 +1525,7 @@ func tick(dt:float,player_move:Vector2)->void:
 	var decide:bool=decision_clock>=0.18
 	if decide:decision_clock=0.0
 	for id in sandbox.roles.keys():
+		if not sandbox._alive(id):continue
 		if host.offboard_sandbox!=null and host.offboard_sandbox.holds_physical_pose(id):continue
 		var fitted:bool=host.agents.get(id,{}).get("native_fitted",false)
 		if fitted and custom_rise.has(id):continue # Studio ticks fitted recovery once, after gameplay owners.

@@ -393,7 +393,7 @@ func background_tick()->void:
 	invalidate_session()
 	# Room geometry is exactly what is already loaded in the host, not a park
 	# selected on the user's behalf. On enter the real actor is remounted.
-	if host.runtime.skate_open(asset_root_cache,geo[0],geo[1],Vector3(0,0.1,0),0.0):
+	if host.runtime.skate_open(asset_root_cache,geo[0],geo[1],host._default_spawn_position()+Vector3.UP*0.1,0.0):
 		warm_stage=host.stage;warm_geometry=key;warm_signature=_geometry_signature();warm_pending=true;preload_status="Warming native Skate: "+warm_stage
 	else:preload_status="Native preload unavailable: "+str(host.runtime.last_error())
 func enter()->bool:
@@ -401,7 +401,7 @@ func enter()->bool:
 	if is_instance_valid(original_hud):original_hud.prepare_assets();original_hud.reset_session()
 	if host.runtime==null or not host.runtime.skate_ready():
 		_label("Skate 3 assets converted; native Skate library must be built before playing.");return false
-	var at:=Vector3.ZERO
+	var at:Vector3=host._default_spawn_position()
 	if host.lan!=null and host.lan.skate_room:at.x=host.lan.skate_spawn_offset
 	for id in host.agents:
 		if host.runtime.center(id).distance_to(at)<1.8:at.x+=1.8
