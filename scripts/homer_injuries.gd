@@ -39,7 +39,7 @@ func _ai(id:int)->bool:
 func uses_animated_rise(id:int)->bool:
 	# Average rigs can use the existing original Delirium clips. Damaged or
 	# custom rigs retain the native muscle recovery route instead of forcing a clip.
-	if not host.agents.has(id) or host.agents[id].get("body","Average")!="Average" or mobility(id)<0.82:return false
+	if not host.agents.has(id) or (host.agents[id].get("body","Average")!="Average" and not host.monsters.humanoids.has(id)) or mobility(id)<0.82:return false
 	for part in [0,1,2,3,4,5,6,7,8,9,10,11,12]:
 		if not usable(id,part):return false
 	return host.recovery.clips.has("front") and host.recovery.clips.has("back")

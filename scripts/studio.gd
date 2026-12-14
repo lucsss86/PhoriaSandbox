@@ -191,6 +191,7 @@ var exact_character := false
 var character_profile := "gta1040"
 var face
 var impact_fx
+var impact_response
 var voxel_damage
 var floating_weapon
 var floating_aim:=true
@@ -478,6 +479,7 @@ func _ready() -> void:
 					break
 	face = Face.new()
 	impact_fx = ImpactFX.new(self)
+	impact_response=preload("res://scripts/impact_response.gd").new(self)
 	voxel_damage=VoxelDamage.new()
 	injuries=Injuries.new(self)
 	floating_weapon=FloatingWeapon.new();add_child(floating_weapon);floating_weapon.hide()
@@ -1577,7 +1579,7 @@ func _physics_process(delta:float) -> void:
 				if not player_mode:recovery.action_tick(id,1.0/60.0)
 				var pose_override: PackedFloat32Array = PackedFloat32Array()
 				# Original clip playback owns recovery. Morpheme is advisory only.
-				var result_recovery: String = recovery.tick(id,1.0/60.0,auto_recovery and (injuries==null or injuries.mobility(id)>0.0) and (injuries==null or not injuries.enabled or not injuries._ai(id) or injuries.uses_animated_rise(id)) and agents[id].get("body","Average")=="Average" and float(agents[id]["health"])>0.0 and not (_delirium_awareness_active() and awareness_controller.supported(id)),drag_id==id,pose_override)
+				var result_recovery: String = recovery.tick(id,1.0/60.0,auto_recovery and (injuries==null or injuries.mobility(id)>0.0) and (injuries==null or not injuries.enabled or not injuries._ai(id) or injuries.uses_animated_rise(id)) and (agents[id].get("body","Average")=="Average" or monsters.humanoids.has(id)) and float(agents[id]["health"])>0.0 and (monsters.humanoids.has(id) or not (_delirium_awareness_active() and awareness_controller.supported(id))),drag_id==id,pose_override)
 				if result_recovery != "": _set_status("Homer %d: %s" % [id,result_recovery])
 		_freefall_tick(1.0/60.0)
 		_hazard_tick(1.0/60.0)
@@ -1595,7 +1597,9 @@ func _physics_process(delta:float) -> void:
 		_sync_native_network()
 		if sandbox!=null:sandbox.brain.cortex.perception.before_step()
 		var native_start:=Time.get_ticks_usec()
+		if impact_response!=null:impact_response.before_step(1.0/60.0)
 		var result: int = runtime.step()
+		if impact_response!=null:impact_response.after_step(1.0/60.0)
 		native_us+=Time.get_ticks_usec()-native_start
 		if injuries!=null:injuries.after_step()
 		if sandbox!=null:sandbox.player_tools.after_native_step(voluntary_step)
@@ -2366,6 +2370,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		if tool in ["Push","Shoot","Melee"]:
 			if sandbox!=null:sandbox.brain.cortex.perception.mark(prop,sandbox.hero,"push" if tool!="Shoot" else "shot")
 			if tool=="Shoot" and map_maker!=null:map_maker.range_hit(prop)
+			if tool=="Shoot" and impact_response!=null:impact_response.emit_hit(object_hit.position,object_hit.normal,"generic",4)
 			if tool=="Shoot" and sandbox!=null and weapon_idx>=0:sandbox.brain._prop_shot(prop,object_hit.position,direction*sandbox.weapon_power(weapon_idx))
 			else:prop.apply_central_impulse(direction*strength*0.35)
 		elif tool == "Look":
@@ -2409,6 +2414,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 			runtime.impulse(best_id,best_part,point,direction*(sandbox.weapon_power(weapon_idx) if weapon_idx>=0 else shot_force))
 			hit_marks[best_id]={"point":point,"time":face_clock}
 			if impact_fx!=null:impact_fx.emit(point,-direction,14)
+			if impact_response!=null:impact_response.emit_hit(point,-direction,"body",4)
 			_voxel_hit(best_id,best_part,point,direction)
 			if injuries!=null:injuries.firearm_hit(best_id,best_part,point,sandbox.weapon_damage(weapon_idx) if weapon_idx>=0 else shot_force*0.25,sandbox.weapon_power(weapon_idx) if weapon_idx>=0 else shot_force)
 			return
@@ -2437,6 +2443,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 			injuries.firearm_hit(best_id,best_part,point,tissue_damage,sandbox.weapon_power(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force)
 		hit_marks[best_id]={"point":point,"time":face_clock}
 		if impact_fx != null:impact_fx.emit(point,-direction,14)
+		if impact_response!=null:impact_response.emit_hit(point,-direction,"body",4)
 		_voxel_hit(best_id,best_part,point,direction)
 		if sandbox!=null and not unlimited and float(agents[best_id]["health"])<=0.0:sandbox.brain.fatal_hit(best_id,point,runtime.is_severed(best_id,12),best_part,direction)
 	elif tool == "Melee":
@@ -3470,7 +3477,8 @@ func _build_ui() -> void:
 	_slider(av,"Ambient light",0.05,1.0,0.60,func(v):environment.ambient_light_energy=v)
 	_info(av,"OpenGL ES Compatibility · mobile safe defaults. Full desktop graphics features are not available in this renderer.")
 	_heading(av,"AUDIO")
-	for name in ["Original sound bank","Fire / impact audio","Ambient themes"]: _not_ported(av,name)
+	for name in ["Original sound bank","Ambient themes"]: _not_ported(av,name)
+	_button(av,"Sound effect credits",func():_mode_notice(FileAccess.get_file_as_string("res://assets/sfx/CREDITS.md")))
 	var inspect := _tab("Inspect")
 	_heading(inspect,"NATIVE RUNTIME DIAGNOSTICS")
 	_info(inspect,"Open Delirium++ 0.9.3 • native network states, support, arm placement, shield request and ownership. ABI version is separate from core version.")
@@ -3657,6 +3665,7 @@ func _launch_prop() -> void:
 var static_map_batches:Node3D
 func _set_stage(which:String) -> void:
 	if lan!=null and (lan.ready_for_clients or lan.world_ready):_set_status("Leave the LAN room before changing maps");return
+	if impact_response!=null:impact_response.clear()
 	if is_instance_valid(static_map_batches):static_map_batches.clear()
 	_sdk_clear_animals();monsters.clear()
 	if sandbox_meat!=null:sandbox_meat.clear()
@@ -5358,3 +5367,4 @@ func _sdk_animal_restore_stand()->void:
 	var id:int=sdk_animals.keys().back()
 	runtime.animal_move(id,Vector3.ZERO)
 	_set_status(str(runtime.animal_upstream_task(id,"stand")))
+

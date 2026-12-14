@@ -25,6 +25,8 @@ func spawn(kind:String,at:Vector3)->int:
 	var id:int=host.sandbox.spawn(kind,at,"Custom",0,custom)
 	if id<0:return -1
 	humanoids[id]=true
+	# Measure the scaled SDK body once so get-up clips reconnect at its real joints.
+	if host.agents[id].rig[0].get("model_slot","")!="fitted":host.creator_mods.fit_actor_definition(host.agents[id],host.runtime,id,host.rig)
 	host.agents[id]["monster_ability"]=ability
 	host.agents[id]["health"]=520.0 if kind=="Mutated Homer" else 280.0
 	host.runtime.muscle_strength(id,host.strength_scale*(1.35 if ability=="Heavy" else 1.10))

@@ -7,7 +7,20 @@ var rng:=RandomNumberGenerator.new()
 var streams:Dictionary={}
 var last_shot:Dictionary={}
 var live:Array[Node3D]=[]
-func _init(studio)->void:host=studio;rng.randomize()
+var flash_pool:Array[Node3D]=[]
+var flash_meshes:Array[CylinderMesh]=[]
+var flash_materials:Array[StandardMaterial3D]=[]
+func _init(studio)->void:
+	host=studio;rng.randomize()
+	for i in range(2):
+		var mesh:=CylinderMesh.new();mesh.top_radius=0;mesh.bottom_radius=.35;mesh.height=1.8 if i==0 else .95;mesh.radial_segments=5;mesh.rings=1;flash_meshes.append(mesh)
+		var mat:=StandardMaterial3D.new();mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mat.albedo_color=Color(1,.57,.16,.86) if i==0 else Color(1,.96,.72,.94);mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD;flash_materials.append(mat)
+	for i in range(4):_new_flash()
+func _new_flash()->Node3D:
+	var node:=Node3D.new();host.add_child(node)
+	for i in range(2):
+		var part:=MeshInstance3D.new();part.mesh=flash_meshes[i];part.material_override=flash_materials[i];part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.add_child(part)
+	var light:=OmniLight3D.new();light.light_color=Color(1,.68,.32);light.omni_range=2.1;light.shadow_enabled=false;node.add_child(light);node.hide();flash_pool.append(node);return node
 static func family(name:String)->String:
 	match Grip.resolve_model(name):
 		"ak47","sniper":return "rifle"
@@ -27,26 +40,29 @@ func pulse(id:int)->float:
 	return maxf(0.0,0.15-(Time.get_ticks_msec()*0.001-float(last_shot.get(id,-100.0))))
 func forget(id:int)->void:last_shot.erase(id)
 func clear()->void:
-	last_shot.clear()
-	for node in live:
-		if is_instance_valid(node):node.queue_free()
-	live.clear()
+	last_shot.clear();live.clear()
+	for node in flash_pool:
+		if is_instance_valid(node):
+			var old:Tween=node.get_meta("flash_tween") if node.has_meta("flash_tween") else null
+			if old!=null and old.is_valid():old.kill()
+			node.hide()
 func flash(id:int,origin:Vector3,dir:Vector3,weapon_name:String)->void:
-	if dir.length_squared()<0.01:return
-	last_shot[id]=Time.get_ticks_msec()*0.001
+	if dir.length_squared()<.01:return
+	last_shot[id]=Time.get_ticks_msec()*.001
 	for i in range(live.size()-1,-1,-1):
-		if not is_instance_valid(live[i]):live.remove_at(i)
-	if live.size()>=20:live.pop_front().queue_free()
-	var node:=Node3D.new();host.add_child(node);node.global_transform=Transform3D(Grip.aim_basis(dir),origin);live.append(node)
-	var magnitude:float=float({"pistol":0.15,"smg":0.18,"rifle":0.25,"shotgun":0.32,"heavy":0.38}.get(family(weapon_name),0.15))*rng.randf_range(0.85,1.2)
-	# Two crossed tapered emissive cones, a short luminous core and fading local light.
+		if not is_instance_valid(live[i]) or not live[i].visible:live.remove_at(i)
+	var node:Node3D=null
+	for candidate in flash_pool:
+		if not candidate.visible:node=candidate;break
+	if node==null:node=live.pop_front() if live.size()>=20 else _new_flash()
+	var old:Tween=node.get_meta("flash_tween") if node.has_meta("flash_tween") else null
+	if old!=null and old.is_valid():old.kill()
+	node.show();node.scale=Vector3.ONE;node.global_transform=Transform3D(Grip.aim_basis(dir),origin);live.append(node)
+	var magnitude:float=float({"pistol":.15,"smg":.18,"rifle":.25,"shotgun":.32,"heavy":.38}.get(family(weapon_name),.15))*rng.randf_range(.85,1.2)
 	for i in range(2):
-		var mesh:=CylinderMesh.new();mesh.top_radius=0.0;mesh.bottom_radius=magnitude*0.35;mesh.height=magnitude*(1.8 if i==0 else 0.95);mesh.radial_segments=5;mesh.rings=1
-		var instance:=MeshInstance3D.new();instance.mesh=mesh;instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material:=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.albedo_color=Color(1.0,0.57,0.16,0.86) if i==0 else Color(1.0,0.96,0.72,0.94);material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
-		instance.material_override=material;node.add_child(instance);instance.rotation.x=-PI/2.0;instance.rotation.z=rng.randf_range(-0.3,0.3);instance.position.z=-mesh.height*0.5
-	var light:=OmniLight3D.new();light.light_color=Color(1.0,0.68,0.32);light.light_energy=1.8;light.omni_range=2.1;light.shadow_enabled=false;node.add_child(light)
-	var tween:Tween=node.create_tween().set_parallel(true);tween.tween_property(node,"scale",Vector3(0.15,0.15,0.42),0.085);tween.tween_property(light,"light_energy",0.0,0.065);tween.chain().tween_callback(node.queue_free)
+		var part:MeshInstance3D=node.get_child(i);part.scale=Vector3.ONE*magnitude;part.rotation=Vector3(-PI/2,0,rng.randf_range(-.3,.3));part.position=Vector3(0,0,-flash_meshes[i].height*magnitude*.5)
+	var light:OmniLight3D=node.get_child(2);light.light_energy=1.8
+	var tween:Tween=node.create_tween().set_parallel(true);node.set_meta("flash_tween",tween);tween.tween_property(node,"scale",Vector3(.15,.15,.42),.085);tween.tween_property(light,"light_energy",0,.065);tween.chain().tween_callback(node.hide)
 func _sound_profile(family_name:String,variant:int)->AudioStreamWAV:
 	var sr:int=22050
 	var duration:float=float({"pistol":0.26,"smg":0.22,"rifle":0.34,"shotgun":0.43,"heavy":0.50}.get(family_name,0.28))
@@ -68,10 +84,4 @@ func _sound_profile(family_name:String,variant:int)->AudioStreamWAV:
 	var wav:=AudioStreamWAV.new();wav.format=AudioStreamWAV.FORMAT_16_BITS;wav.mix_rate=sr;wav.stereo=false;wav.data=bytes
 	return wav
 func audio(origin:Vector3,family_name:String,volume:float)->void:
-	var variant:int=rng.randi_range(0,2)
-	var path:String="procedural:"+family_name+":"+str(variant)
-	if not streams.has(path):streams[path]=_sound_profile(family_name,variant)
-	var audio_stream:AudioStream=streams[path]
-	if audio_stream==null:return
-	var player:=AudioStreamPlayer3D.new();player.stream=audio_stream;player.volume_db=volume;player.pitch_scale=rng.randf_range(0.96,1.04);player.unit_size=5.0;player.max_distance=65.0
-	host.add_child(player);player.global_position=origin;player.finished.connect(player.queue_free);player.play()
+	if host.impact_response!=null:host.impact_response.sounds.play(family_name,origin,volume)

@@ -31,6 +31,8 @@ var aim_states:Dictionary={}
 var frozen: Dictionary = {}
 var last_states:Dictionary = {}
 var native_reaction_hold:Dictionary={}
+var clearance_shapes:Dictionary={}
+var clearance_query:=PhysicsShapeQueryParameters3D.new()
 var assistance := 1.35 # retained for older UI; clip mode is not a muscle rise
 const N := 21
 func _init(engine, definition:Array, gta1040:bool=false) -> void:
@@ -122,8 +124,15 @@ func _load_male_asset_rotations()->bool:
 func _fitted(id:int)->bool:
 	var local:Array=actor_rigs.get(id,[])
 	return local.size()==N and local[0].get("model_slot","")=="fitted"
+func _scaled_rig(id:int)->bool:
+	var local:Array=actor_rigs.get(id,[])
+	if local.size()!=N:return false
+	for i in [0,1,4,10,14,18]:
+		if _vec(local[i].frame.pos).distance_squared_to(_vec(rig[i].frame.pos))>.000001:return true
+	return false
+func _retargeted(id:int)->bool:return _wilma(id) or _fitted(id) or _scaled_rig(id)
 func _connected_pose(id:int,f:PackedFloat32Array)->PackedFloat32Array:
-	if not (_wilma(id) or _fitted(id)) or f.size()!=N*7 or has_cuts(id):return f
+	if not _retargeted(id) or f.size()!=N*7 or has_cuts(id):return f
 	var local:Array=actor_rigs[id]
 	var out:=f.duplicate()
 	for i in range(1,N):
@@ -136,7 +145,7 @@ func _sample_actor(id:int,name:String,phase:float)->PackedFloat32Array:
 	if _wilma(id) and name in ["wilma_idle","idle","civilian_idle","bandit_idle","cop_idle"] and not wilma_idle_clip.is_empty():
 		return _connected_pose(id,_sample("wilma_idle",phase))
 	var f:=_sample(name,phase)
-	if not (_wilma(id) or _fitted(id)) or f.size()!=N*7 or not _load_male_asset_rotations():return f
+	if not _retargeted(id) or f.size()!=N*7 or not _load_male_asset_rotations():return f
 	var local:Array=actor_rigs[id]
 	var out:=f.duplicate()
 	for i in range(N):
@@ -225,8 +234,11 @@ func recovery_clear(id:int,f:PackedFloat32Array)->bool:
 	for i in range(N):
 		if i>0 and runtime.is_severed(id,i):continue
 		var n:Vector3=_p(f,i);var at:=Vector3(n.x,n.z,-n.y)
-		var shape:=SphereShape3D.new();shape.radius=maxf(.025,float(local_rig[i]["radius"])*.60)
-		var query:=PhysicsShapeQueryParameters3D.new();query.shape=shape;query.transform=Transform3D(Basis.IDENTITY,at);query.collision_mask=1
+		var radius:float=maxf(.025,float(local_rig[i]["radius"])*.60)
+		if not clearance_shapes.has(radius):
+			var cached:=SphereShape3D.new();cached.radius=radius;clearance_shapes[radius]=cached
+		var shape:SphereShape3D=clearance_shapes[radius]
+		var query:PhysicsShapeQueryParameters3D=clearance_query;query.shape=shape;query.transform=Transform3D(Basis.IDENTITY,at);query.collision_mask=1;query.exclude=[]
 		if _fitted(id):
 			# The fitted collision hull may touch the floor even when the small interior probe
 			# overlaps its surface. Exclude only the supporting walkable collider, never walls.
@@ -668,3 +680,4 @@ func set_aim(id:int,clip:String,heading:float,dt:float)->void:
 	if not aim_states.has(id) or aim_states[id]["clip"]!=clip:aim_states[id]={"clip":clip,"t":0.0,"heading":heading}
 	aim_states[id]["t"]=minf(float(aim_states[id]["t"])+dt,float(clips[clip]["duration"]))
 	aim_states[id]["heading"]=heading
+

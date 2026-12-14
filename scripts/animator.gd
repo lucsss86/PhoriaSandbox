@@ -493,6 +493,8 @@ func select_timeline_key(k:String,i:int,scrub:bool=true)->void:
 	if target_key!=k:target_key=k;_refresh_tracks()
 	selected_key_track=k;selected_key=tracks[k]["keys"][i]
 	if scrub:seek(float(selected_key["t"]))
+	if Directed.TYPES.has(selected_key.get("event",{}).get("type","")):
+		directed.quick_mode=true;directed.load_selected();tool_name="Behavior";workspace.refresh_tools()
 	_refresh_keys();_note("Selected %s at %.2fs • Delete key removes this item"%[range_label(selected_key) if _is_range(selected_key) else selected_key.kind,float(selected_key.t)])
 func _is_range(key:Dictionary)->bool:return str(key.get("kind","")) in ["physics","reaction"]
 func _is_pose(key:Dictionary)->bool:return str(key.get("kind","")) in ["pose","muscle"]
@@ -702,6 +704,13 @@ func _dispatch_reaction(k:String,row:Dictionary)->void:
 	elif not msg.is_empty():rc=host.runtime.message(id,msg)
 	_report_behavior(k,row.get("uid",row.t),rc,typ if not typ.is_empty() else msg)
 func _reaction_tick(k:String,t:float)->void:
+	if bindings[k].type=="prop":
+		var old_rows:Dictionary=reaction_live.get(k,{});var rows:Dictionary={}
+		for row in tracks[k]["keys"]:
+			if row.kind!="reaction" or float(row.t)>t+.00001 or t>=_range_end(k,row)-.00001:continue
+			var uid:Variant=row.get("uid",str(row.t));rows[uid]=row
+			if not old_rows.has(uid):directed.dispatch_prop(k,row)
+		reaction_live[k]=rows;directed.tick_prop(k,rows,t);return
 	if bindings[k].type!="actor":return
 	var id:int=bindings[k].id;var old:Dictionary=reaction_live.get(k,{});var now:Dictionary={}
 	for row in tracks[k]["keys"]:
@@ -847,6 +856,7 @@ func _physics_start(k:String,key:Dictionary,prev:Variant)->void:
 			if q.w<0.0:q=Quaternion(-q.x,-q.y,-q.z,-q.w)
 			p.angular_velocity=(q.get_axis()*q.get_angle()*FRAME_RATE).limit_length(15.0) if absf(q.w)<0.99999 else Vector3.ZERO
 	live[k]=float(key["t"])
+	if b.type=="prop":_reaction_tick(k,float(key.t))
 func seek(t:float)->void:
 	if not entered or recording:return
 	directed.release_all();_release_all_muscles()
@@ -1037,6 +1047,7 @@ func pick(from:Vector3,dir:Vector3)->bool:
 	if not entered or host.tool in ["Remove","Place","Blast","Shoot","Push"]:return false
 	if playing:pointer_empty=true;return true
 	_register_all()
+	if directed!=null and directed.try_handle(from,dir):return true
 	if workspace!=null and workspace.try_gizmo(from,dir):return true
 	var best:float=50.0;var picked:="";var point:=Vector3.ZERO;var picked_part:=0
 	for k in bindings:
@@ -1338,3 +1349,4 @@ func export_bvh()->void:
 			for n in [pos.x,pos.y,pos.z,e.z,e.x,e.y]:values.append("%.6f"%n)
 		file.store_line(" ".join(values))
 	file.close();_note("BVH exported: "+ProjectSettings.globalize_path(path)+( " + cinematic glTF" if not cinematic_path.is_empty() else ""))
+

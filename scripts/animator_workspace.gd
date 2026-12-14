@@ -63,6 +63,9 @@ var buttons:Dictionary={}
 var tool_slots:Dictionary={}
 var gizmo=Gizmo.new()
 var rail_hidden:=false
+var action_toggle:Button
+var action_toolbar:PanelContainer
+var action_open:=false
 var picked_point:=Vector3.ZERO
 var picked_dir:=Vector3.FORWARD
 var picked_part:=0
@@ -174,6 +177,12 @@ func setup(anim,root:Control)->void:
 		var b:=button(slot,"",a.choose_tool.bind(spec[0]));b.tooltip_text=spec[0];b.custom_minimum_size=Vector2.ZERO;b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);b.toggle_mode=true;buttons[spec[0]]=b
 		UI.tool_style(b);GlassUI.tool_button(b,"Grab" if spec[0]=="Pose" else spec[0]);b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		var tex:=TextureRect.new();tex.name="Artwork";tex.texture=load(spec[1]);tex.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;tex.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;tex.mouse_filter=Control.MOUSE_FILTER_IGNORE;b.add_child(tex);tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);tex.offset_left=5;tex.offset_right=-5;tex.offset_top=5;tex.offset_bottom=-5
+	action_toggle=button(self,"▸",func():action_open=not action_open;action_toggle.text="◂" if action_open else "▸";layout());action_toggle.tooltip_text="Drag / Push / Walk keys";action_toggle.custom_minimum_size=Vector2(24,30)
+	action_toolbar=panel();var action_rows:=VBoxContainer.new();action_toolbar.add_child(action_rows)
+	for spec in [[2,"Grab"],[0,"Push"],[1,"Walk"]]:
+		var action_button:=button(action_rows,"",func():pass);action_button.custom_minimum_size=Vector2(48,46);action_button.tooltip_text="Drag key — hold to tune" if spec[1]=="Grab" else str(spec[1])+" key — hold to tune";UI.tool_style(action_button)
+		var art:=TextureRect.new();art.texture=load("res://assets/ui/polished/exact_"+str(spec[1])+".png");art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;art.mouse_filter=Control.MOUSE_FILTER_IGNORE;action_button.add_child(art);art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);art.offset_left=6;art.offset_right=-6;art.offset_top=6;art.offset_bottom=-6
+		action_button.button_down.connect(a.directed.begin_hold.bind(int(spec[0])));action_button.button_up.connect(a.directed.end_hold)
 	var toggle_slot:=Control.new();toggle_slot.custom_minimum_size=Vector2(55,28);toggle_slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;v.add_child(toggle_slot)
 	toggle=button(toggle_slot,"−",func():rail_hidden=not rail_hidden;tools.visible=not rail_hidden;toggle.text="+" if rail_hidden else "−";layout());toggle.tooltip_text="Hide / show toolbar";toggle.custom_minimum_size=Vector2.ZERO;toggle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);UI.tool_style(toggle);GlassUI.tool_button(toggle,"Animator collapse");
 	for color in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:toggle.add_theme_color_override(color,UI.INK)
@@ -215,6 +224,7 @@ func setup(anim,root:Control)->void:
 	context_button=button(iv,"Pick target surface",func():context_pending=true;context_selected=false;a._note("Pick a world target"));context_button.hide()
 	a.directed.setup(self,iv)
 	behavior.item_selected.connect(func(i:int):
+		a.directed.quick_mode=false
 		ledge_button.visible=behavior.get_item_text(i)=="Ledge grab";ledge_pending=false;ledge_selected=false;context_pending=false;context_selected=false;context_track=""
 		_select_behavior(i))
 	button(iv,"Add behavior",add_behavior)
@@ -300,6 +310,7 @@ func layout()->void:
 	header.position=Vector2(8,8);header.size=Vector2(w-16,43)
 	var rail_h:float=clampf((h-206-62-28-8*tool_slots.size())/float(tool_slots.size()),21,48)
 	for slot in tool_slots.values():slot.custom_minimum_size=Vector2(55,rail_h)
+	action_toggle.position=Vector2(69,62);action_toggle.size=Vector2(24,30);action_toolbar.position=Vector2(98,62);action_toolbar.size=Vector2(55,0);action_toolbar.visible=action_open and not a.recording and not a.preview_camera
 	rail.position=Vector2(10,62);rail.reset_size();rail.size=Vector2(55,0)
 	spawn.position=Vector2(maxf(80,w*.5-190),h-251);spawn.size=Vector2(0,36)
 	shelf.reset_size();shelf.size=Vector2(w-98,shelf.size.y);shelf.position=Vector2(82,h-257-shelf.size.y);shelf.visible=shelf_open
@@ -312,13 +323,13 @@ func layout()->void:
 func refresh_tools()->void:
 	if not setup_complete:return
 	for k in buttons:buttons[k].set_pressed_no_signal(a.freecam_enabled if k=="Camera" else k==a.tool_name)
-	inspector.visible=a.tool_name=="Behavior"
+	inspector.visible=a.tool_name=="Behavior" and not a.directed.quick_mode
 	if lamp_panel!=null:lamp_panel.visible=a.tool_name=="Lamp"
 	if sky_panel!=null:sky_panel.visible=sky_open
 	if a.tool_name in ["Lamp","Behavior"] and sky_open:sky_open=false;sky_panel.hide()
 func covers(p:Vector2)->bool:
 	if not setup_complete or not visible:return false
-	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel,export_panel]:
+	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel,export_panel,action_toggle,action_toolbar]:
 		if n.is_visible_in_tree() and n.get_global_rect().has_point(p):return true
 	return false
 func pick_behavior(point:Vector3,dir:Vector3)->void:
@@ -369,6 +380,7 @@ func add_behavior()->void:
 		a.event_data={"type":"gta","task":task,"point":point,"direction":direction,"index":0,"target_track":context_track if context_selected else "","value":amount};a._insert("reaction","full euphoria");a.event_data.clear()
 	else:a._insert("reaction","full euphoria",chosen+" start=true "+behavior_params.text.strip_edges())
 func _process(_dt:float)->void:
+	if a.directed!=null:a.directed.ui_tick()
 	if not setup_complete or not visible:return
 	if legacy_delete_control:_refresh_legacy_delete_control()
 	if a.tool_name=="Lamp" and light_selection!=a.target_key:refresh_lamp()
@@ -540,3 +552,4 @@ func update_export_panel()->void:
 	export_detail.text=("Frame %d / %d · %d FPS"%[a.record_frame,a.record_count,a.record_fps]) if busy else (a.record_path.get_file()+(" · saved to Movies" if not a.export_gallery_uri.is_empty() else "") if saved else a.export_error)
 	export_cancel.visible=busy;export_save.visible=saved;export_share.visible=saved;export_close.visible=not busy
 	export_panel.reset_size();export_panel.position=Vector2(size.x-export_panel.size.x-8,maxf(60,a.panel.position.y-export_panel.size.y-8))
+
