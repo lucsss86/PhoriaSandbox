@@ -40,7 +40,19 @@ func run()->void:
 	puff=impact.clouds[posmod(impact.cloud_cursor-1,impact.clouds.size())]
 	check(puff.color_ramp==impact.dust_ramp and puff.lifetime>1,"object contact retains dust")
 	h.sandbox.weapon_fx.audio(Vector3(0,1,14),"pistol",-18)
-	check(not h.sandbox.weapon_fx.streams.is_empty(),"original gun sound profile restored")
+	var gun_voice:AudioStreamPlayer3D=null
+	for voice in impact.sounds.voices:
+		if voice.bus==impact.sounds.gun_bus_name:gun_voice=voice;break
+	check(gun_voice!=null and gun_voice.stream is AudioStreamOggVorbis,"updated recorded gun sound restored")
+	if gun_voice!=null:
+		check(is_equal_approx(gun_voice.volume_db,-13.0),"gun recording gain raised by 5 dB")
+		check(gun_voice.attenuation_filter_cutoff_hz==18000 and gun_voice.attenuation_filter_db==-6,"gun transients retain high frequencies")
+	check(impact.sounds.gun_eq.get_band_gain_db(4)==4.0 and impact.sounds.gun_reverb.wet<impact.sounds.reverb.wet,"gun crack emphasized and reverb reduced")
+	impact.emit_hit(Vector3(0,1,14),Vector3.UP,"wood",4)
+	var object_voice:AudioStreamPlayer3D=null
+	for voice in impact.sounds.voices:
+		if voice.bus==impact.sounds.bus_name and voice.stream in impact.sounds.bank.wood:object_voice=voice;break
+	check(object_voice!=null and object_voice.attenuation_filter_cutoff_hz==5000,"impact voices retain original filtering")
 	var colliders:int=h.static_boxes.size();var props:int=h.props.size()
 	h.presentation_settings.values.optimized_rendering=true;h.static_map_batches.rebuild(h)
 	check(h.static_map_batches.optimized and h.static_map_batches.stats.cell_size==h.static_map_batches.OPTIMIZED_CELL_SIZE,"camera-frustum chunks enabled")

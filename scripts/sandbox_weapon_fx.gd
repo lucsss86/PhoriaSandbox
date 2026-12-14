@@ -84,10 +84,4 @@ func _sound_profile(family_name:String,variant:int)->AudioStreamWAV:
 	var wav:=AudioStreamWAV.new();wav.format=AudioStreamWAV.FORMAT_16_BITS;wav.mix_rate=sr;wav.stereo=false;wav.data=bytes
 	return wav
 func audio(origin:Vector3,family_name:String,volume:float)->void:
-	var variant:int=rng.randi_range(0,2)
-	var path:String="procedural:"+family_name+":"+str(variant)
-	if not streams.has(path):streams[path]=_sound_profile(family_name,variant)
-	var audio_stream:AudioStream=streams[path]
-	if audio_stream==null:return
-	var player:=AudioStreamPlayer3D.new();player.stream=audio_stream;player.volume_db=volume;player.pitch_scale=rng.randf_range(0.96,1.04);player.unit_size=5.0;player.max_distance=65.0
-	host.add_child(player);player.global_position=origin;player.finished.connect(player.queue_free);player.play()
+	if host.impact_response!=null:host.impact_response.sounds.play(family_name,origin,volume)
