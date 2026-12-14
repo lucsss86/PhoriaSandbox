@@ -1,5 +1,5 @@
 extends Control
-## Screen-aligned XYZ rotation, independent of the placement/grab pointer.
+## Fixed world XYZ rotation, independent of camera and placement/grab pointer.
 signal freeze_requested
 var experimental:=false
 var show_freeze:=true
@@ -64,8 +64,8 @@ func consume(e:InputEvent)->bool:
 		if finger==-1:finger=-2;kind=0;axis=Vector3.ZERO;queue_redraw();return true
 	elif e is InputEventMouseMotion and e.device!=-1 and finger==-1:_update_vector(_local(e.position));return true
 	return false
-func world_axis(camera:Camera3D)->Vector3:
-	return (camera.global_basis.x*axis.x+camera.global_basis.y*axis.y-camera.global_basis.z*axis.z).limit_length(1.0)
+func world_axis(_camera:Camera3D)->Vector3:
+	return axis.limit_length(1.0)
 func _draw()->void:
 	if experimental:
 		var wh:=Vector2(175,177)*exact_scale

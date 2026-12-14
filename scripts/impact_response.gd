@@ -8,6 +8,8 @@ var objects:Dictionary={}
 var clouds:Array[CPUParticles3D]=[]
 var clock:float=0.0
 var cloud_cursor:int=0
+var mist_ramp:Gradient
+var dust_ramp:Gradient
 var ray:=PhysicsRayQueryParameters3D.new()
 var counts:Dictionary={"body_impacts":0,"object_impacts":0,"landings":0}
 func _init(studio)->void:
@@ -15,6 +17,8 @@ func _init(studio)->void:
 	var material:=StandardMaterial3D.new();material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED;material.albedo_texture=preload("res://assets/showcase/impact_smoke.svg");material.vertex_color_use_as_albedo=true
 	var quad:=QuadMesh.new();quad.size=Vector2.ONE;quad.material=material
 	var ramp:=Gradient.new();ramp.set_color(0,Color(.63,.62,.59,.32));ramp.add_point(.35,Color(.67,.66,.63,.25));ramp.set_color(ramp.get_point_count()-1,Color(.7,.69,.67,0))
+	mist_ramp=Gradient.new();mist_ramp.set_color(0,Color(.65,.015,.025,.65));mist_ramp.add_point(.35,Color(.48,.008,.015,.32));mist_ramp.set_color(mist_ramp.get_point_count()-1,Color(.35,0,.01,0))
+	dust_ramp=ramp
 	var curve:=Curve.new();curve.add_point(Vector2(0,.35));curve.add_point(Vector2(.4,1));curve.add_point(Vector2(1,1.65))
 	for i in range(8):
 		var puff:=CPUParticles3D.new();puff.amount=12;puff.lifetime=1.05;puff.one_shot=true;puff.explosiveness=.95;puff.emitting=false;puff.mesh=quad;puff.direction=Vector3.UP;puff.spread=75;puff.gravity=Vector3(0,.55,0);puff.initial_velocity_min=.25;puff.initial_velocity_max=.8;puff.damping_min=.8;puff.damping_max=1.4;puff.scale_amount_min=.18;puff.scale_amount_max=.4;puff.scale_amount_curve=curve;puff.color_ramp=ramp;puff.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;host.add_child(puff);clouds.append(puff)
@@ -51,8 +55,20 @@ func _object_contact(_other:Node,prop:RigidBody3D)->void:
 	emit_hit(at,normal,kind,speed);counts.object_impacts+=1
 func emit_hit(at:Vector3,normal:Vector3,kind:String="body",speed:float=4.0)->void:
 	if not at.is_finite():return
-	sounds.play(kind,at,clampf(-27.0+speed*1.3,-26,-9),.94 if kind=="body" else 1.0)
-	var puff:CPUParticles3D=clouds[cloud_cursor];cloud_cursor=(cloud_cursor+1)%clouds.size();puff.global_position=at+normal*.06;puff.direction=(normal+Vector3.UP*.5).normalized();puff.restart();puff.emitting=true
+	var body:bool=kind=="body"
+	sounds.play(kind,at,clampf(-27.0+speed*1.3,-26,-9)+(4.0 if body else 0.0),.94 if body else 1.0)
+	if body and (host.impact_fx==null or not host.impact_fx.enabled):return
+	var puff:CPUParticles3D=clouds[cloud_cursor];cloud_cursor=(cloud_cursor+1)%clouds.size()
+	# Reset each reused emitter so object dust never inherits body mist settings.
+	if body:
+		puff.color_ramp=mist_ramp;puff.amount=8;puff.lifetime=.28;puff.gravity=Vector3(0,-.6,0);puff.scale_amount_min=.045;puff.scale_amount_max=.12;puff.initial_velocity_min=.18;puff.initial_velocity_max=.55
+		if speed>=7.0:host.impact_fx.emit(at,normal,clampi(roundi((speed-5.0)*.6),2,7))
+	else:
+		puff.color_ramp=_dust_ramp();puff.amount=12;puff.lifetime=1.05;puff.gravity=Vector3(0,.55,0);puff.scale_amount_min=.18;puff.scale_amount_max=.4;puff.initial_velocity_min=.25;puff.initial_velocity_max=.8
+	puff.global_position=at+normal*.06;puff.direction=(normal+Vector3.UP*.5).normalized();puff.restart();puff.emitting=true
+func _dust_ramp()->Gradient:
+	return dust_ramp
+
 func _damage(id:int,height:float,at:Vector3)->void:
 	var fraction:float=fall_fraction(height)
 	if fraction<=0 or host.runtime.is_dead(id) or float(host.agents[id].health)<=0:return

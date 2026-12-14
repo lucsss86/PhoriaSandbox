@@ -27,8 +27,20 @@ func run()->void:
 		check(lost==0 if height<4 else lost>hp*.04 and lost<hp*.09,"real fall damage and one landing")
 		var landed:float=h.agents[id].health;step(90);check(is_equal_approx(landed,float(h.agents[id].health)),"resting contact does not repeat damage")
 		reset_actors()
-	check(impact.clouds.size()==8 and impact.sounds.bank.size()==8,"smoke and recorded sound banks initialized")
-	check(impact.sounds.bank.pistol[0] is AudioStreamOggVorbis,"gun uses recording, not runtime synthesis")
+	check(impact.clouds.size()==8 and impact.sounds.bank.size()==8,"pooled impact effects and sound banks initialized")
+	var pad=load("res://scripts/rotation_pad.gd").new();pad.axis=Vector3(.4,.7,.2)
+	var original:Vector3=pad.world_axis(h.cam);var camera_saved:Basis=h.cam.basis
+	h.cam.basis=Basis.from_euler(Vector3(.8,1.7,.3));check(pad.world_axis(h.cam).is_equal_approx(original) and original.is_equal_approx(pad.axis),"rotation axes stay fixed when view rotates");h.cam.basis=camera_saved;pad.free()
+	impact.emit_hit(Vector3(0,1,14),Vector3.UP,"body",4)
+	var puff=impact.clouds[posmod(impact.cloud_cursor-1,impact.clouds.size())]
+	check(puff.color_ramp==impact.mist_ramp and puff.lifetime<.4 and puff.scale_amount_max<.15,"body hit emits small red mist")
+	var count:int=h.impact_fx.drops.size();impact.emit_hit(Vector3(0,1,14),Vector3.UP,"body",12)
+	check(h.impact_fx.drops.size()>count,"large body impact emits blood droplets")
+	impact.emit_hit(Vector3(0,1,14),Vector3.UP,"wood",4)
+	puff=impact.clouds[posmod(impact.cloud_cursor-1,impact.clouds.size())]
+	check(puff.color_ramp==impact.dust_ramp and puff.lifetime>1,"object contact retains dust")
+	h.sandbox.weapon_fx.audio(Vector3(0,1,14),"pistol",-18)
+	check(not h.sandbox.weapon_fx.streams.is_empty(),"original gun sound profile restored")
 	var colliders:int=h.static_boxes.size();var props:int=h.props.size()
 	h.presentation_settings.values.optimized_rendering=true;h.static_map_batches.rebuild(h)
 	check(h.static_map_batches.optimized and h.static_map_batches.stats.cell_size==h.static_map_batches.OPTIMIZED_CELL_SIZE,"camera-frustum chunks enabled")
