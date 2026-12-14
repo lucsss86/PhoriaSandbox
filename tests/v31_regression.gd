@@ -88,7 +88,7 @@ func run()->void:
 	for id in host.bone_meshes:
 		for mesh in host.bone_meshes[id].find_children("*","MeshInstance3D",true,false):
 			check(is_equal_approx(mesh.material_override.albedo_color.a,.4),"muscle overlay opacity preserved")
-			if mesh.mesh is CylinderMesh and mesh.visible:muscle_segments+=1
+			if mesh.mesh is ArrayMesh and mesh.visible:muscle_segments+=1
 		break
 	check(muscle_segments>0,"muscle segments render with a null root parent")
 	print("V31 RESULT ","FAIL" if failed else "PASS");quit(1 if failed else 0)

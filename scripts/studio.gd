@@ -4474,14 +4474,7 @@ func _debug_mesh(mesh:Mesh,mat:Material)->MeshInstance3D:
 	var n:=MeshInstance3D.new();n.mesh=mesh;n.material_override=mat;n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
-func _muscle_segment(n:MeshInstance3D,a:Vector3,b:Vector3)->void:
-	var d:=b-a
-	if d.length()<0.0001:n.hide();return
-	var w:=clampf(d.length()*0.24,0.022,0.075)
-	var length:float=maxf(0.005,d.length()-0.045)
-	# Original room uses NEG_Y to point down the tapered segment.
-	n.transform=Transform3D(Basis(Quaternion(Vector3.DOWN,d.normalized()))*Basis.from_scale(Vector3(w,length,w)),(a+b)*0.5)
-	n.show()
+const ReferenceMuscles=preload("res://scripts/muscle_reference.gd")
 
 func _draw_bones(id:int,nodes:Array)->void:
 	var xray:=_xray_actor(id)
@@ -4492,6 +4485,9 @@ func _draw_bones(id:int,nodes:Array)->void:
 		agents[id]["debug_shell"]=shell
 		_apply_body_palette(id)
 	var actor:Dictionary=agents[id]
+	if show_bones and skeleton_style==1 and shell<=.02:
+		for detail in actor.get("face",[]):
+			if is_instance_valid(detail):detail.hide()
 	var imported:bool=(actor.has("custom_skeleton") and is_instance_valid(actor.get("custom_model_node"))) or actor.has("als_skin")
 	if imported:
 		# Keep attachment children (weapons, effects) alive without rendering Homer proxies.
@@ -4529,13 +4525,16 @@ func _draw_bones(id:int,nodes:Array)->void:
 		var mat:=_debug_material(Color.WHITE);mat.vertex_color_use_as_albedo=true
 		var lines:=_debug_mesh(ImmediateMesh.new(),mat);lines.name="Lines";group.add_child(lines)
 		var sphere:=SphereMesh.new();sphere.radius=1.0;sphere.height=2.0;sphere.radial_segments=8;sphere.rings=4
+		var joint_sphere:=SphereMesh.new();joint_sphere.radius=1.0;joint_sphere.height=2.0;joint_sphere.radial_segments=16;joint_sphere.rings=8
 		var cone:=CylinderMesh.new();cone.top_radius=0.72;cone.bottom_radius=1.0;cone.height=1.0;cone.radial_segments=4;cone.rings=1
-		var red:=_debug_material(Color(0.84,0.025,0.012));var yellow:=_debug_material(Color(1.0,0.86,0.025))
+		var red:=_debug_material(Color(.48,.002,.001));var yellow:=_debug_material(Color(1.0,.86,.015))
+		for material in [red,yellow]:material.shading_mode=BaseMaterial3D.SHADING_MODE_PER_PIXEL;material.roughness=1.0;material.metallic_specular=0.0
+		red.render_priority=1;yellow.render_priority=2
 		for i in range(nodes.size()):
 			var part:=Node3D.new();group.add_child(part)
 			part.add_child(_debug_mesh(sphere,_debug_material(Color.WHITE)))
 			part.add_child(_debug_mesh(sphere,_debug_material(Color.WHITE)))
-			part.add_child(_debug_mesh(cone,red));part.add_child(_debug_mesh(cone,red));part.add_child(_debug_mesh(sphere,yellow))
+			part.add_child(_debug_mesh(cone,red));part.add_child(_debug_mesh(cone,red));part.add_child(_debug_mesh(joint_sphere,yellow))
 	var root:Node3D=bone_meshes[id];root.show()
 	var parts:Array=agents[id].get("rig",rig);var joints:Array[Vector3]=[]
 	# One pass through topology replaces a full parent scan for every bone.
@@ -4562,11 +4561,7 @@ func _draw_bones(id:int,nodes:Array)->void:
 		var leaf:bool=has_child[i]==0
 		var tip:Vector3=nodes[i].position*2.0-joints[i]
 		if muscle:
-			if par>=0 and par<joints.size():
-				_muscle_segment(segment,joints[par],joints[i])
-				if i in [7,8,9,10]:segment.scale*=Vector3(5.0,1.0,2.0)
-			if leaf and par>=0:_muscle_segment(end_seg,joints[i],tip)
-			joint_ball.position=joints[i];joint_ball.scale=Vector3.ONE*0.025;joint_ball.show()
+			ReferenceMuscles.update(group,nodes[i],parts[i],parts)
 			continue
 		if par>=0 and par<joints.size():
 			mesh.surface_set_color(tint);mesh.surface_add_vertex(joints[par]);mesh.surface_add_vertex(joints[i])
