@@ -47,13 +47,14 @@ func setup()->void:
 		dragging=false
 		if manager.player.stream!=null:manager.player.seek(progress.value*manager.player.stream.get_length()))
 	page_picker=OptionButton.new();page_picker.fit_to_longest_item=false;add_child(page_picker)
-	for title in ["Playback & theme rules","Music library & imports","YouTube / import playlist"]:
+	for title in ["Playback & theme rules","Music library & imports","YouTube / import playlist","Default OST"]:
 		page_picker.add_item(title)
 		var page:=VBoxContainer.new();page.size_flags_horizontal=Control.SIZE_EXPAND_FILL;page.add_theme_constant_override("separation",8);add_child(page);pages.append(page)
 	page_picker.item_selected.connect(_show_page)
 	var playback:VBoxContainer=pages[0]
 	var files_page:VBoxContainer=pages[1]
 	var youtube:VBoxContainer=pages[2]
+	_build_default_ost(pages[3])
 	_check("Enable music","enabled")
 	_check("Main menu theme","menu")
 	_check("Normal gameplay themes","normal")
@@ -373,3 +374,20 @@ func _show_imported_page(index:int)->void:
 	if start>0:_button(results,"Previous tracks",func():_show_imported_page(maxi(0,start-20)))
 	if start+20<count:_button(results,"Next tracks",func():_show_imported_page(start+20))
 
+func _build_default_ost(page:VBoxContainer)->void:
+	_label(page,"DEFAULT OST",23)
+	_label(page,"14 built-in tracks (original numbers; 6, 11, 12, 13, 16 and 20 excluded) · original MP3 audio, no re-encoding · the same queue in every situation",13)
+	var enable:=CheckButton.new();enable.text="Use Default OST";enable.button_pressed=bool(manager.options.default_ost);page.add_child(enable);controls["default_ost"]=enable
+	enable.toggled.connect(func(on):manager.set_option("default_ost",on))
+	for spec in [["default_fade","Fade in / out (seconds)",0.0,10.0],["default_gap_min","Random pause: minimum seconds",0.0,120.0],["default_gap_max","Random pause: maximum seconds",0.0,180.0]]:
+		var key:String=spec[0];var title:String=spec[1]
+		var label:=_label(page,title+" · "+str(manager.options[key]),13)
+		var slider:=HSlider.new();slider.min_value=float(spec[2]);slider.max_value=float(spec[3]);slider.step=.5;slider.value=float(manager.options[key]);slider.custom_minimum_size.y=28;page.add_child(slider)
+		controls[key]=slider;slider_labels[key]=label;slider_titles[key]=title
+		slider.value_changed.connect(func(value):manager.set_option(key,value))
+	_label(page,"A fade closes each track, then a fresh random pause begins. Pause/stop and the master volume still apply.",13)
+	for id in manager.default_tracks:
+		var row:=HBoxContainer.new();page.add_child(row)
+		var info:Dictionary=manager.tracks[id]
+		var label:=_label(row,str(info.name)+" · %d:%02d"%[int(info.duration)/60,int(info.duration)%60],13);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_button(row,"Play",func():manager.play_track(id))

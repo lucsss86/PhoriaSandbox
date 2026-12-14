@@ -4541,7 +4541,8 @@ func _draw_bones(id:int,nodes:Array)->void:
 	# One pass through topology replaces a full parent scan for every bone.
 	var has_child:=PackedByteArray();has_child.resize(parts.size())
 	for part in parts:
-		var parent:int=int(part.get("parent",-1))
+		var parent_value:Variant=part.get("parent")
+		var parent:int=-1 if parent_value==null else int(parent_value)
 		if parent>=0 and parent<has_child.size():has_child[parent]=1
 	for i in range(nodes.size()):
 		var p:Dictionary=parts[i];var a:Array=p.get("anchor",[0,0,0]);var point:Vector3=nodes[i].transform*Vector3(a[0],a[1],a[2]) if i>0 else nodes[i].position

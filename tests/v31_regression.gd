@@ -17,8 +17,22 @@ func run()->void:
 	host.frontend.hide();host.frontend_active=false
 	host.set_physics_process(false);host.sandbox.ai_enabled=false;host.selected_model="Homer"
 	var music=root.get_node("MusicManager");music.stop()
-	check(not DirAccess.dir_exists_absolute("res://assets/ost"),"bundled OST removed")
-	check(not music.options.has("default_ost"),"custom music is the available music source")
+	check(music.default_tracks.size()==14,"14 selected built-in OST tracks")
+	for number in range(1,21):
+		check(music.default_tracks.has("default-ost-%02d.mp3"%number)==(number not in [6,11,12,13,16,20]),"correct OST selection %02d"%number)
+	for id in music.default_tracks:
+		var stream:AudioStream=music._track_audio(id)
+		check(stream!=null and stream.get_length()>30.0,"readable packed audio "+id)
+	music.options.default_fade=3.0
+	check(music.default_fade_gain(0,100)==0 and music.default_fade_gain(50,100)==1 and music.default_fade_gain(100,100)==0,"OST fade envelope")
+	music.options.default_ost=true;music.options.enabled=true
+	music.context="menu";var queue:Array=music._pool().duplicate();music.set_context(false);music.combat_event()
+	check(queue==music._pool(),"OST queue survives context/combat transitions")
+	var gaps:Dictionary={}
+	for i in range(12):
+		music.current=music.default_tracks[0];music._finished();gaps[music.gap_left]=true
+		check(music.gap_left>=10 and music.gap_left<=40,"random pause bounds")
+	check(gaps.size()>1,"fresh random pauses")
 	music.current="";music.options.enabled=false
 	var ui=host.drawn_ui;host.presentation_settings.values.experimental_ui=true;host._update_layout();ui._close_menu()
 	ui._toggle_tool_tuning("Push tuning")
@@ -70,8 +84,11 @@ func run()->void:
 		check(after[2]<height-.15,"headshot collapses instead of standing "+str(variant))
 		check(not host.runtime.is_balancing(id),"dead actor cannot restart balance "+str(variant))
 	host.show_bones=true;host.skeleton_style=1;host.debug_opacities[1]=.4;host._refresh_debug_views()
+	var muscle_segments:int=0
 	for id in host.bone_meshes:
 		for mesh in host.bone_meshes[id].find_children("*","MeshInstance3D",true,false):
 			check(is_equal_approx(mesh.material_override.albedo_color.a,.4),"muscle overlay opacity preserved")
+			if mesh.mesh is CylinderMesh and mesh.visible:muscle_segments+=1
 		break
+	check(muscle_segments>0,"muscle segments render with a null root parent")
 	print("V31 RESULT ","FAIL" if failed else "PASS");quit(1 if failed else 0)

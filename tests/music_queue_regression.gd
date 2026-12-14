@@ -6,7 +6,7 @@ func check(ok:bool,label:String)->void:
 func _initialize()->void:run.call_deferred()
 func run()->void:
 	var m=load("res://scripts/music_manager.gd").new();root.add_child(m);m.set_process(false)
-	m.options.enabled=true;m.options.menu=true;m.options.normal=true;m.options.fight=true
+	m.options.default_ost=false;m.options.enabled=true;m.options.menu=true;m.options.normal=true;m.options.fight=true
 	m.tracks={"a.mp3":{"name":"A"},"b.mp3":{"name":"B"},"c.mp3":{"name":"C"}}
 	m.lists={"menu":["a.mp3"],"normal":["b.mp3"],"fight":["b.mp3","c.mp3"]};m.pool_dirty=true
 	check(m._pool()==["a.mp3"],"menu playlist preserved")
@@ -21,6 +21,6 @@ func run()->void:
 	var rev:int=m.pool_revision;m.pool_dirty=true;m.options.volume=.5;m._pool()
 	check(m.pool_revision==rev,"volume changes preserve shuffle history")
 	m.options.enabled=false;check(m._pool().is_empty(),"disabled music clears queue")
-	check(not m.options.has("default_ost"),"no bundled OST mode remains")
+	check(m.default_tracks.size()==14,"selected OST restored alongside custom queues")
 	m.queue_free();await process_frame
 	print("MUSIC RESULT ","FAIL" if failed else "PASS");quit(1 if failed else 0)
