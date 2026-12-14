@@ -393,6 +393,7 @@ func _style_node(node:Node)->void:
 		if c is Button:
 			for key in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
 				saved.styles[key]=c.get_theme_stylebox(key) if c.has_theme_stylebox_override(key) else null;c.add_theme_stylebox_override(key,outline(key in ["hover","pressed","hover_pressed"],false,true))
+			saved["clip_text"]=c.clip_text;c.clip_text=true
 			saved["overrun"]=c.text_overrun_behavior;c.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			saved["alignment"]=c.alignment;c.alignment=HORIZONTAL_ALIGNMENT_CENTER if c.has_meta("spawn_preview") or c.has_meta("spawn_tab") else HORIZONTAL_ALIGNMENT_LEFT
 			saved["tooltip"]=c.tooltip_text
@@ -422,6 +423,7 @@ func _restore_styles()->void:
 		var saved:Dictionary=restyled[c];c.theme=saved.theme;c.custom_minimum_size=saved.min
 		if saved.has("wrap"):c.autowrap_mode=saved.wrap
 		if saved.has("columns"):c.columns=saved.columns
+		if saved.has("clip_text"):c.clip_text=saved.clip_text
 		if saved.has("overrun"):c.text_overrun_behavior=saved.overrun
 		if saved.has("alignment"):c.alignment=saved.alignment
 		if saved.has("tooltip"):c.tooltip_text=saved.tooltip
@@ -498,11 +500,7 @@ func _positions()->void:
 		var b:Button=exp_tools[MAIN_TOOLS[i]];var reveal:float=clampf(slide*1.6-float(i)*0.12,0,1);b.visible=reveal>0.02;b.modulate.a=reveal
 		_place_exp(b,Vector2(w-74*k,(77+63*i*reveal)*k),Vector2(74,63)*k)
 		b.add_theme_constant_override("icon_max_width",maxi(10,roundi(20*k)))
-	if is_instance_valid(tuning_panel) and tuning_panel.visible:
-		var anchor:Button=exp_tools.get(tuning_tool,exp_tools.Grab)
-		var width:float=minf(270.0,maxf(170.0,w-anchor.size.x-18.0))
-		tuning_panel.size=Vector2(width,minf(350.0,h-16.0))
-		tuning_panel.position=Vector2(maxf(4.0,anchor.position.x-width-8.0),clampf(anchor.position.y,8.0,maxf(8.0,h-tuning_panel.size.y-8.0)))
+	_position_tool_tuning()
 	speed_panel.position=Vector2(w-158*k,79*k);speed_panel.size=Vector2(72,0);speed_panel.visible=speed_open
 func layout(root:Control,is_hidden:bool)->void:
 	if not is_instance_valid(layer):super.layout(root,is_hidden);return
@@ -551,8 +549,15 @@ func covers(pos:Vector2)->bool:
 	return false
 
 # Borrow the real tuning page: callbacks, weapon choices and values stay shared.
+func _position_tool_tuning()->void:
+	if not is_instance_valid(tuning_panel) or not tuning_panel.visible:return
+	var anchor:Button=exp_tools.get(tuning_tool,exp_tools.Grab)
+	var width:float=minf(270.0,maxf(170.0,layer.size.x-anchor.size.x-18.0))
+	tuning_panel.size=Vector2(width,minf(350.0,layer.size.y-16.0))
+	tuning_panel.position=Vector2(maxf(4.0,anchor.position.x-tuning_panel.size.x-8.0),clampf(anchor.position.y,8.0,maxf(8.0,layer.size.y-tuning_panel.size.y-8.0)))
 func _build_tool_tuning()->void:
 	tuning_panel=PanelContainer.new();tuning_panel.name="CompactToolTuning";layer.add_child(tuning_panel)
+	tuning_panel.minimum_size_changed.connect(_position_tool_tuning,CONNECT_DEFERRED)
 	var bg:=outline();bg.bg_color=Color(.06,.075,.09,.96);bg.set_content_margin_all(8);tuning_panel.add_theme_stylebox_override("panel",bg)
 	var col:=VBoxContainer.new();tuning_panel.add_child(col)
 	var header:=HBoxContainer.new();col.add_child(header)

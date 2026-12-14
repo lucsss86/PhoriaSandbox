@@ -38,6 +38,9 @@ func run()->void:
 		var page:Control=host.drawer_tabs.get_tab_control(host.tab_index[name]);var original:Node=page.get_child(0)
 		ui._toggle_tool_tuning(name);await process_frame
 		check(ui.tuning_panel.visible and ui.tuning_page==original and original.get_parent()==ui.tuning_slot,name+" compact original controls")
+		for i in range(45):await process_frame
+		var rail:Button=ui.exp_tools["Grab" if name=="Grab tuning" else "Shoot"]
+		check(ui.tuning_panel.size.x<=271 and ui.tuning_panel.get_global_rect().end.x<=rail.get_global_rect().position.x-5,name+" remains compact beside the tool")
 		ui._close_tool_tuning()
 		check(original.get_parent()==page,name+" restored")
 	ui._open_from_menu("Spawn")
