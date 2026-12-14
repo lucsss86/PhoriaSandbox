@@ -196,13 +196,15 @@ func setup(anim,root:Control)->void:
 	var scroll:=ScrollContainer.new();scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;sv.add_child(scroll);shelf_items=HBoxContainer.new();scroll.add_child(shelf_items);shelf.hide()
 	inspector=panel();var iv:=VBoxContainer.new();inspector.add_child(iv)
 	var l:=Label.new();l.text="EUPHORIA BEHAVIORS";iv.add_child(l)
-	behavior=OptionButton.new();iv.add_child(behavior);behavior.custom_minimum_size.x=200;behavior.add_item("Full Euphoria");behavior.add_item("Shot reaction");behavior.add_item("Ledge grab")
+	behavior=OptionButton.new();iv.add_child(behavior);behavior.custom_minimum_size.x=200
+	for label_text in a.Directed.NAMES:behavior.add_item(label_text)
+	behavior.add_item("Full Euphoria");behavior.add_item("Shot reaction");behavior.add_item("Ledge grab")
 	for task in a.TASKS:behavior.add_item(task)
 	for task in a.GTA_TASKS:behavior.add_item("GTA: "+task)
 	populate_native_behaviors()
 	var sl:=Label.new();sl.text="Strength / force";iv.add_child(sl);strength=SpinBox.new();strength.min_value=0;strength.max_value=1000;strength.value=65;iv.add_child(strength)
 	var dl:=Label.new();dl.text="Duration (s)";iv.add_child(dl);duration=SpinBox.new();duration.min_value=0.05;duration.max_value=120;duration.step=.05;duration.value=2;iv.add_child(duration)
-	shot_direction=LineEdit.new();shot_direction.placeholder_text="Shot direction x,y,z";iv.add_child(shot_direction);shot_direction.hide()
+	shot_direction=LineEdit.new();shot_direction.placeholder_text="Direction X,Y,Z";iv.add_child(shot_direction);shot_direction.hide()
 	behavior_params=LineEdit.new();behavior_params.placeholder_text="Native parameters: key=value";iv.add_child(behavior_params);behavior_params.hide()
 	parameter_picker=OptionButton.new();iv.add_child(parameter_picker);parameter_picker.hide();parameter_picker.item_selected.connect(_parameter_selected)
 	var pr:=HBoxContainer.new();iv.add_child(pr)
@@ -211,11 +213,12 @@ func setup(anim,root:Control)->void:
 	target_label=Label.new();target_label.text="Select a character in the viewport";target_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;iv.add_child(target_label)
 	var ledge_button:=button(iv,"Pick ledge target",func():ledge_pending=true;ledge_selected=false;a._note("Select a surface for ledge grab"));ledge_button.hide()
 	context_button=button(iv,"Pick target surface",func():context_pending=true;context_selected=false;a._note("Pick a world target"));context_button.hide()
+	a.directed.setup(self,iv)
 	behavior.item_selected.connect(func(i:int):
-		ledge_button.visible=i==2;ledge_pending=false;ledge_selected=false;context_pending=false;context_selected=false;context_track=""
+		ledge_button.visible=behavior.get_item_text(i)=="Ledge grab";ledge_pending=false;ledge_selected=false;context_pending=false;context_selected=false;context_track=""
 		_select_behavior(i))
 	button(iv,"Add behavior",add_behavior)
-	build_lighting();build_export_panel();setup_complete=true;refresh_tools();hide_all()
+	build_lighting();build_export_panel();setup_complete=true;_select_behavior(0);refresh_tools();hide_all()
 func _refresh_legacy_delete_control()->void:
 	if not is_instance_valid(workspace_delete_button):return
 	var compatible:bool=a.has_method("delete_key") and a.has_method("selected_key_index")
@@ -237,14 +240,14 @@ func populate_native_behaviors()->void:
 			if not names.has(behavior_name.to_lower()):behavior.add_item(behavior_name);names[behavior_name.to_lower()]=true
 func _select_behavior(i:int)->void:
 	var behavior_name:String=behavior.get_item_text(i)
-	var is_native:bool=native_catalog.has(behavior_name) and i>=3 and behavior_name not in a.TASKS
+	var is_native:bool=native_catalog.has(behavior_name) and behavior_name not in a.Directed.NAMES+["Full Euphoria","Shot reaction","Ledge grab"] and behavior_name not in a.TASKS
 	var is_context:bool=behavior_name.begins_with("GTA: ")
-	shot_direction.visible=i==1 or is_context
+	shot_direction.visible=behavior_name=="Shot reaction" or is_context or behavior_name in a.Directed.NAMES
 	shot_direction.text=""
 	behavior_params.visible=is_native;behavior_params.text=""
 	parameter_picker.visible=is_native;parameter_value.get_parent().visible=is_native
 	context_button.visible=is_context
-	target_label.text="Pick a body part" if i==1 else "Pick a ledge surface" if i==2 else "Select a character in the viewport"
+	target_label.text="Pick a body part" if behavior_name=="Shot reaction" else "Pick a ledge surface" if behavior_name=="Ledge grab" else "Select a character in the viewport"
 	parameter_picker.clear()
 	if is_native:
 		var m:int=native_catalog[behavior_name]
@@ -254,6 +257,7 @@ func _select_behavior(i:int)->void:
 		for j in range(parameter_picker.item_count):
 			if not parameter_picker.is_item_disabled(j):parameter_picker.select(j);_parameter_selected(j);break
 	if is_context:target_label.text="Pick world target; direction defaults to camera"
+	a.directed.selection_changed()
 	inspector.reset_size();layout()
 func _parameter_selected(index:int)->void:
 	if index<0:return
@@ -318,6 +322,7 @@ func covers(p:Vector2)->bool:
 		if n.is_visible_in_tree() and n.get_global_rect().has_point(p):return true
 	return false
 func pick_behavior(point:Vector3,dir:Vector3)->void:
+	if a.directed.begin_pointer(point,dir):return
 	if not a.bindings.has(a.target_key) or a.bindings[a.target_key].type!="actor":return
 	shot_target_key=a.target_key;picked_point=point;picked_dir=dir;picked_part=a.part;target_label.text="Selected: "+str(a.part_picker.get_item_text(a.part_picker.selected));shot_direction.text="%.4f,%.4f,%.4f"%[dir.x,dir.y,dir.z];a._note("Behavior target selected: "+str(a.part))
 func pick_ledge(from:Vector3,dir:Vector3)->bool:
@@ -329,8 +334,9 @@ func add_behavior()->void:
 	if not a.bindings.has(a.target_key) or a.bindings[a.target_key]["type"]!="actor":return
 	a.physics_duration.value=duration.value
 	var chosen:String=behavior.get_item_text(behavior.selected)
-	if behavior.selected==0:a._insert("physics","full euphoria")
-	elif behavior.selected==1:
+	if chosen in a.Directed.NAMES:a.directed.add()
+	elif chosen=="Full Euphoria":a._insert("physics","full euphoria")
+	elif chosen=="Shot reaction":
 		if shot_target_key!=a.target_key or strength.value<=0:a._note("Pick a body part and positive force first");return
 		var components:PackedStringArray=shot_direction.text.split(",")
 		var direction:Vector3=picked_dir
@@ -340,7 +346,7 @@ func add_behavior()->void:
 		var f:PackedFloat32Array=host.runtime.part_frames(a.bindings[a.target_key].id)
 		var local:Vector3=host.recovery._q(f,picked_part).inverse()*(a._native(picked_point)-host.recovery._p(f,picked_part))
 		a.event_data={"type":"shot","part":picked_part,"point":picked_point,"local_point":local,"direction":direction,"strength":strength.value};a._insert("reaction","full euphoria");a.event_data.clear()
-	elif behavior.selected==2:
+	elif chosen=="Ledge grab":
 		if not ledge_selected:a._note("Pick a ledge target first");return
 		var v:Vector3=picked_point;var n:Vector3=picked_dir;var tangent:Vector3=n.cross(Vector3.UP).normalized()
 		if tangent.length()<0.01:tangent=Vector3.RIGHT
@@ -369,6 +375,7 @@ func _process(_dt:float)->void:
 	preview_button.set_pressed_no_signal(a.preview_camera)
 	update_export_panel();queue_redraw()
 func _draw()->void:
+	if setup_complete and visible:a.directed.draw_guide(self)
 	if not setup_complete or not visible or a.playing or a.preview_camera or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
 	var b:Dictionary=a.bindings[a.target_key];var p:Vector3
 	if b.type=="actor":p=host.agents[b.id].nodes[a.part].global_position

@@ -22,6 +22,8 @@ const TASKS=["free physics","balance","relax","catch","brace","highfall","fall",
 const GTA_TASKS=["balance targeted","balance aggressive","balance weak","balance melee","flinch standard","flinch melee","flinch passive","near miss","dive","script","tase","sit","car door"]
 const Puppeteer=preload("res://scripts/animator_puppeteer.gd")
 var reaction_live:Dictionary={}
+const Directed=preload("res://scripts/animator_directed.gd")
+var directed
 var behavior_errors:Dictionary={}
 var active_task:Dictionary={}
 var host
@@ -117,7 +119,7 @@ var record_camera:Transform3D
 
 func _init(studio)->void:
 	host=studio
-	if host!=null:overlay=Overlay.new(host)
+	if host!=null:overlay=Overlay.new(host);directed=Directed.new(self)
 
 func _btn(parent:Control,text_value:String,action:Callable)->Button:
 	var b:=Button.new();b.text=text_value;b.focus_mode=Control.FOCUS_NONE;b.custom_minimum_size.y=32;parent.add_child(b);b.pressed.connect(action);return b
@@ -450,6 +452,8 @@ func range_label(key:Dictionary)->String:
 	if key.kind=="reaction":
 		var event:Dictionary=key.get("event",{})
 		if event.get("type","")=="gta":return "GTA: "+str(event.task)
+		var directed_index:int=Directed.TYPES.find(event.get("type",""))
+		if directed_index>=0:return Directed.NAMES[directed_index]
 		if not event.is_empty():return str(event.get("type","reaction")).capitalize()
 		return str(key.get("message","reaction")).get_slice(" ",0)
 	return "Full Euphoria" if key.get("task","")=="full euphoria" else str(key.get("task","Physics"))
@@ -678,7 +682,9 @@ func _dispatch_reaction(k:String,row:Dictionary)->void:
 	var id:int=bindings[k].id;var ev:Dictionary=row.get("event",{});var rc:int=0
 	_reset_model_idle(id)
 	var typ:String=ev.get("type","");var msg:String=row.get("message","")
-	if typ=="shot":
+	if typ=="impulse":rc=directed.impulse(id,ev)
+	elif typ in ["walk_direction","drag_direction"]:return
+	elif typ=="shot":
 		var at:Vector3=ev.point
 		if ev.has("local_point"):
 			var f:PackedFloat32Array=host.runtime.part_frames(id);var j:int=ev.part
@@ -713,6 +719,7 @@ func _reaction_tick(k:String,t:float)->void:
 	for uid in now:
 		if not old.has(uid):_dispatch_reaction(k,now[uid])
 	reaction_live[k]=now
+	directed.tick(k,id,now,t)
 func _sample(k:String,t:float)->Dictionary:
 	var physics:Dictionary=_active_range(k,t)
 	if not physics.is_empty():return physics
@@ -842,7 +849,7 @@ func _physics_start(k:String,key:Dictionary,prev:Variant)->void:
 	live[k]=float(key["t"])
 func seek(t:float)->void:
 	if not entered or recording:return
-	_release_all_muscles()
+	directed.release_all();_release_all_muscles()
 	if frame_mode:t=snappedf(t,1.0/edit_fps)
 	reaction_live.clear();active_task.clear();playing=false;play_button.text="▶";playhead=clampf(t,0,length);owed=0;live.clear();end_hold.clear();dragging=false
 	_register_all()
@@ -901,7 +908,7 @@ func stop(reset_play:bool=true)->void:
 	if not entered:return
 	if recording:cancel_export();return
 	var was_playing:bool=playing
-	playing=false;live.clear();reaction_live.clear();active_task.clear();owed=0.0;_release_all_muscles()
+	directed.release_all();playing=false;live.clear();reaction_live.clear();active_task.clear();owed=0.0;_release_all_muscles()
 	if host.map_maker!=null:host.map_maker.release_pins()
 	if was_playing:dirty=true;save_pending=true;save_delay=0.5
 	for k in bindings:
@@ -1111,6 +1118,7 @@ func apply_static_removals()->void:
 	if not removed_static.is_empty():host._sync_static_mesh();host._sync_boxes()
 func drag_to(p:Vector3)->void:
 	if not dragging or not bindings.has(target_key):return
+	if directed.drag_pointer(p):return
 	if workspace!=null and workspace.drag_gizmo(p):return
 	var delta:Vector3=(p-drag_origin).limit_length(12.0)
 	if drag_start is Transform3D:
@@ -1138,6 +1146,7 @@ func _puppet(p:Vector3)->void:
 		if not parts.has(j):parts.append(j)
 	edited_parts[target_key]=parts;_update_overlay()
 func end_drag()->void:
+	if directed!=null and directed.end_pointer():return
 	if workspace!=null:workspace.finish_gizmo()
 	if dragging:
 		dirty=true;save_pending=true;save_delay=0.5;_note("Pose edited • add pose key")
