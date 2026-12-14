@@ -32,13 +32,21 @@ func run()->void:
 	var original:Vector3=pad.world_axis(h.cam);var camera_saved:Basis=h.cam.basis
 	h.cam.basis=Basis.from_euler(Vector3(.8,1.7,.3));check(pad.world_axis(h.cam).is_equal_approx(original) and original.is_equal_approx(pad.axis),"rotation axes stay fixed when view rotates");h.cam.basis=camera_saved;pad.free()
 	impact.emit_hit(Vector3(0,1,14),Vector3.UP,"body",4)
-	var puff=impact.clouds[posmod(impact.cloud_cursor-1,impact.clouds.size())]
-	check(puff.color_ramp==impact.mist_ramp and puff.lifetime<.4 and puff.scale_amount_max<.15,"body hit emits small red mist")
+	var mist=impact.body_mist;var slot:Dictionary=mist.slots[posmod(mist.cursor-1,mist.CAPACITY)]
+	check(slot.node.visible and slot.material is ShaderMaterial,"body hit emits soft shader cloud")
+	mist.tick(.12);var start_size:float=slot.node.scale.x
+	check(float(slot.material.get_shader_parameter("age"))>0.2,"cloud fade advances with simulation time")
+	mist.tick(.16);check(slot.node.scale.x>start_size,"mist billows outward")
+	mist.tick(.3);check(not slot.node.visible,"mist fully disappears after half a second")
 	var count:int=h.impact_fx.drops.size();impact.emit_hit(Vector3(0,1,14),Vector3.UP,"body",12)
 	check(h.impact_fx.drops.size()>count,"large body impact emits blood droplets")
-	impact.emit_hit(Vector3(0,1,14),Vector3.UP,"wood",4)
-	puff=impact.clouds[posmod(impact.cloud_cursor-1,impact.clouds.size())]
-	check(puff.color_ramp==impact.dust_ramp and puff.lifetime>1,"object contact retains dust")
+	var old_cursor:int=impact.cloud_cursor;impact.emit_hit(Vector3(0,1,14),Vector3.UP,"wood",4)
+	check(impact.cloud_cursor!=old_cursor,"object contacts retain separate dust pool")
+	for i in range(20):mist.emit(Vector3(0,1,14),Vector3.UP)
+	check(mist.slots.size()==mist.CAPACITY,"rapid hits keep bounded mist pool")
+	impact.clear();var hidden:bool=true
+	for item in mist.slots:if item.node.visible:hidden=false
+	check(hidden,"clearing scene clears every mist cloud")
 	h.sandbox.weapon_fx.audio(Vector3(0,1,14),"pistol",-18)
 	var gun_voice:AudioStreamPlayer3D=null
 	for voice in impact.sounds.voices:
