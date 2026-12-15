@@ -134,6 +134,7 @@ var help_label: Label
 var stick := Vector2.ZERO
 var stick_buttons: Dictionary = {}
 var live_ms := 0.0
+var opti_perf_hud:CanvasLayer
 var native_live_ms:=0.0
 var host_live_ms:=0.0
 var perf_clock:=0.2
@@ -1601,11 +1602,11 @@ func _physics_process(delta:float) -> void:
 				if agents[id].get("native_fitted",false):sandbox.brain._custom_body_rise(id,1.0/60.0)
 		_sync_native_network()
 		if sandbox!=null:sandbox.brain.cortex.perception.before_step()
-		var native_start:=Time.get_ticks_usec()
 		if impact_response!=null:impact_response.before_step(1.0/60.0)
+		var native_start:=Time.get_ticks_usec()
 		var result: int = runtime.step()
-		if impact_response!=null:impact_response.after_step(1.0/60.0)
 		native_us+=Time.get_ticks_usec()-native_start
+		if impact_response!=null:impact_response.after_step(1.0/60.0)
 		if injuries!=null:injuries.after_step()
 		if sandbox!=null:sandbox.player_tools.after_native_step(voluntary_step)
 		if result < 0:
@@ -3089,6 +3090,9 @@ func _apply_parameter() -> void:
 	_choose_parameter(parameter_picker.selected)
 
 func _build_ui() -> void:
+	opti_perf_hud=preload("res://scripts/opti_perf_hud.gd").new()
+	opti_perf_hud.host=self
+	add_child(opti_perf_hud)
 	var signature := SceneSignature.new()
 	signature.name = "SceneSignature"
 	add_child(signature)

@@ -49,7 +49,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: sdk
-          prefix-key: network-hazard-v1-${{ matrix.target }}
+          prefix-key: unified-opti-hazard-v1-${{ matrix.target }}
       - name: Configure baseline CPU for all native crates
         run: python game/tools/prepare_feature_sdk.py sdk
       - name: Compile current physics and Skate

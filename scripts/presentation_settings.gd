@@ -12,7 +12,7 @@ const GROUPS={
 	"Reactions": [["auto_recovery","Automatic animated get-up",true],["auto_hazard","Moving hazard awareness",true],["hazard_look","Look toward hazards",true],["hazard_brace","Extended wall protection",true],["hazard_dodge","Legacy dodge",false],["automatic_freefall","Automatic freefall",true],["freefall_height","Freefall height",1.75,0.5,8.0,0.05],["freefall_speed","Freefall speed",2.2,0.5,10.0,0.1],["injuries","AI native muscle recovery / pain",true],["gta_tase_time","Electrocution duration",2.0,0.5,10.0,0.1],["extra_flags","Native reaction flags (bitmask)",447.0,0.0,511.0,1.0]],
 	"AI": [["ai_enabled","Autonomous AI",true],["social","Social interactions",true],["fear_enabled","Fear and fleeing",true],["threats_enabled","Dynamic threat responses",true],["hearing","Hear gunfire",true],["surrender","Surrender and pleading",true],["threat_reactions","Emotional gestures",true],["gun_pickup","Weapon pickups",true],["aggression","Team aggression",0.65,0.0,1.0,0.01],["walk_pace","Physical walking pace",1.0,0.35,1.0,0.01],["emotional_memory","Emotional memories",true],["witness_reactions","Witness personalities",true],["bandit_threats","Bandit witness conflicts",true],["use_learned","Use optional walk.net",false]],
 	"Gameplay": [["blood_enabled","Blood effects",true],["voxel_enabled","Voxel damage",true],["damage_mode","Damage enabled",true],["gun_two_hands","Two-handed weapons",true],["gun_aim_strength","Weapon aim strength",0.94,0.0,1.0,0.01],["combat_pace","Combat animation pace",2.0,0.8,3.5,0.05],["shot_force","Shot impulse",140.0,10.0,800.0,5.0],["reduced_shot_force","Reduced native shot force",false],["fire_voxel","Voxel fire",true],["fire_smoke","Fire smoke",true],["fire_radius","Fire radius",1.2,0.2,1.5,0.05],["fire_duration","Burn time",6.0,2.0,30.0,0.5]],
-	"Experimental Updates": [["network_weak_brace","Network Weak Brace for object hazards",false],["optimized_rendering","Optimized rendering",false],["experimental_ui","Experimental outline UI",true],["poly_blood","Low-poly fluid effects",false],["poly_wounds","Low-poly wound marks",false]],
+	"Experimental Updates": [["network_weak_brace","Network Weak Brace for object hazards",false],["opti_full_graphics","Keep full mobile graphics",true],["opti_show_cpu","Performance overlay",false],["optimized_rendering","Optimized rendering",false],["experimental_ui","Experimental outline UI",true],["poly_blood","Low-poly fluid effects",false],["poly_wounds","Low-poly wound marks",false]],
 	"Audio": [["master_volume","Master volume",1.0,0.0,1.0,0.01],["gun_audio_db","Gun audio (dB)",-12.0,-40.0,0.0,1.0],["voice_enabled","Homer voices",true],["voice_volume","Voice volume (dB)",-12.0,-30.0,0.0,1.0]],
 	"General": [["menu_animation","Menu entrance animations",true],["homer_animation","Menu Homer wave",true]]}
 # Original Playroom 0.9.3 palette and sun; light energy is a Godot approximation.
@@ -65,6 +65,11 @@ func style_index()->int:return clampi(int(values.get("graphics_style",0)),0,2)
 func select_style(index:int)->void:
 	values.graphics_style=clampi(index,0,2);values.playroom_look=style_index()==1
 func graphics_value(key:String)->Variant:
+	var value:Variant=_graphics_value_base(key)
+	if mobile_profile and key=="render_scale" and not bool(values.get("opti_full_graphics",true)):
+		return minf(float(value),0.90)
+	return value
+func _graphics_value_base(key:String)->Variant:
 	if key=="playroom_look":return style_index()==1
 	var preset:Dictionary=PLAYROOM_DEFAULTS if style_index()==1 else PASTEL_DEFAULTS if style_index()==2 else {}
 	if preset.has(key):
@@ -169,6 +174,7 @@ func style_world(host)->void:
 			mesh.material_override=mesh.get_meta("playroom_block" if playroom else "sandbox_block")
 		if mesh!=null and mesh.has_meta("baseplate_block"):mesh.material_override=mesh.get_meta("baseplate_block")
 func apply_graphics(host)->void:
+	if is_instance_valid(host.opti_perf_hud):host.opti_perf_hud.set_enabled(bool(values.get("opti_show_cpu",false)))
 	GlassUI.set_blur_enabled(bool(graphics_value("ui_blur")))
 	lighting(host.environment,host.key_light,host.fill_light,host.floor_material)
 	style_world(host)

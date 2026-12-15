@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Apply the exact reviewed hazard ownership changes to the pinned native runtime."""
 from pathlib import Path
-import json,shutil,sys
+import json,shutil,sys,subprocess
 root=Path(__file__).resolve().parents[1];sdk=Path(sys.argv[1])
+subprocess.run([sys.executable,str(root/'tools/prepare_optiphoria.py'),str(sdk)],check=True)
 for patch in json.loads((root/'native093/network-weak-brace-patches.json').read_text()):
  p=sdk/patch['path'];s=p.read_text()
  if s.count(patch['before'])!=1:raise SystemExit('SDK source mismatch: '+patch['path'])
