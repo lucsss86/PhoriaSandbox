@@ -1,0 +1,9 @@
+{
+  "branch": "PC-NoAVX",
+  "sdk_repository": "lucsss86/Open-Delirium-PlusPlus",
+  "sdk_commit": "e27b3397c6a23454cb61134871300ad7e1bf6f58",
+  "rust_toolchain": "1.100.1",
+  "cpu": "x86-64",
+  "rustflags": "-C target-cpu=x86-64",
+  "description": "Baseline x86-64 physics and Skate; no mandatory AVX, AVX2, FMA or BMI. Same simulation sources and assets."
+}
