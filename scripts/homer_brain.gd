@@ -529,6 +529,7 @@ func _hand_grip(id:int,hand:int,at:Vector3,links:Dictionary,dt:float)->void:
 	if other>=0:host.runtime.impulse(other,part,point,-impulse)
 	elif is_instance_valid(prop) and not prop.freeze:prop.apply_impulse(-impulse,point-prop.global_position)
 func gesture(id:int,kind:String,target:int=-1,player_requested:bool=false)->void:
+	if host.fighting_disabled and kind in ["Arrest","Grapple hold","Suplex","Tackle","Grapple","Box guard"]:return
 	if not player_requested and (id==sandbox.hero or (target==sandbox.hero and kind in ["Arrest","Grapple hold","Suplex","Tackle","Grapple"] and not (kind=="Arrest" and living.is_officer(id) and threats.surrendering(target)))):return
 	if blocked(id) or actions.has(id) or restrained.has(id):return
 	if host.awareness_controller!=null:host.awareness_controller.interrupt(id)
@@ -604,6 +605,7 @@ func _fist_overlap(target:int,at:Vector3,radius:float)->PackedFloat32Array:
 			if sandbox._visible(at,point):best=gap;result=PackedFloat32Array([part,point.x,point.y,point.z])
 	return result
 func _physical_hit(id:int,a:Dictionary,f:PackedFloat32Array)->void:
+	if host.fighting_disabled:return
 	var target:int=a["target"]
 	if bool(a["hit"]):return
 	if target<0:
@@ -2148,6 +2150,7 @@ func _expression_pose(id:int,f:PackedFloat32Array,kind:String,t:float,dir:Vector
 	if not host.runtime.is_severed(id,18):_arm_pose(out,f,18,r,(-side*0.70 if kind=="Box guard" else side)-Vector3.UP)
 	gesture_drive(id,out,(0.94 if kind=="Box guard" else 0.92)*smoothstep(0.0,0.12 if kind=="Box guard" else 0.20,t),0.0,0.0,kind!="Hand mouth",true)
 func _pair_action(id:int,target:int,a:Dictionary,f:PackedFloat32Array,tf:PackedFloat32Array,dt:float)->void:
+	if host.fighting_disabled:finish(id);return
 	if tf.size()!=147 or not sandbox._alive(target) or host.recovery.shot_locked(target) or host.drag_id==target or host._awareness_busy(target) or host.runtime.center(id).distance_to(host.runtime.center(target))>1.8:finish(id);return
 	var out:PackedFloat32Array=f.duplicate();var at:=_p(tf,10)
 	if a["kind"]=="Arrest":
@@ -2200,7 +2203,7 @@ func _pair_action(id:int,target:int,a:Dictionary,f:PackedFloat32Array,tf:PackedF
 func stop_fighting()->void:
 	queued_combat.clear();focus.clear();reaction_gun_intent.clear();manual_guard=false
 	for id in actions.keys():
-		if str(actions[id].get("kind","")) in ["Punch","Team swing","Gun aim","Threaten","Box guard","Grapple hold","Suplex","Tackle","Arrest","Kick"]:finish(id)
+		if str(actions[id].get("kind","")) in ["Punch","Team swing","Gun aim","Threaten","Box guard","Grapple hold","Suplex","Tackle","Grapple","Arrest","Kick"]:finish(id)
 	for id in sandbox.brains:
 		var b:Dictionary=sandbox.brains[id];b["target"]=-1;b["last_attacker"]=-1
 		if b.has("fighter_reach_attack") or b.has("relentless_attack"):

@@ -21,6 +21,8 @@ func run()->void:
  check(not h.sandbox.brain.attack(a,b),"player/NPC punch gate")
  check(not h.sandbox.Fighters.start_attack(h.sandbox.brain,a,b,"Fighter",20,"jab"),"team attack gate")
  check(not h.sandbox.brain._gun(a,b),"NPC firearm gate")
+ h.sandbox.brain.gesture(a,"Grapple",b,true)
+ check(not h.sandbox.brain.actions.has(a),"explicit combat gesture gate")
  check(not h.sandbox.brain._melee_contact(b,10,h.runtime.center(b),Vector3(20,0,0),5.0,10.0,a),"queued melee contact gate")
  h.offboard_sandbox.owned=true;h.offboard_sandbox.melee_queued=false;h.offboard_sandbox.request_melee()
  check(not h.offboard_sandbox.melee_queued,"offboard player melee gate")
