@@ -207,6 +207,28 @@ func _state_array(f:PackedFloat32Array,previous:PackedFloat32Array,dt:float)->Pa
 			if absf(diff.w)<0.99999:ang=(diff.get_axis()*diff.get_angle()/dt).limit_length(25.0)
 		out.append_array(PackedFloat32Array([p.x,p.y,p.z,q.x,q.y,q.z,q.w,vel.x,vel.y,vel.z,ang.x,ang.y,ang.z]))
 	return out
+func _handoff_state(id:int,f:PackedFloat32Array,previous:PackedFloat32Array,dt:float)->PackedFloat32Array:
+	var pose:PackedFloat32Array=_connected_pose(id,f)
+	var before:PackedFloat32Array=_connected_pose(id,previous)
+	var state:PackedFloat32Array=_state_array(pose,before,dt)
+	# A scrub/teleport is a new placement, not a ballistic launch.
+	if before.size()==pose.size() and dt>0.0 and _p(pose,0).distance_to(_p(before,0))>maxf(0.75,dt*24.0):
+		for i in range(N):
+			for axis in range(7,13):state[i*13+axis]=0.0
+	return _safe_handoff_state(state)
+func _safe_handoff_state(state:PackedFloat32Array)->PackedFloat32Array:
+	if state.size()!=N*13:return PackedFloat32Array()
+	var out:PackedFloat32Array=state.duplicate()
+	var travel:=Vector3(out[7],out[8],out[9])
+	# Preserve coherent run/jump/fall travel, suppress discontinuous limb energy.
+	for i in range(N):
+		var j:int=i*13
+		var v:=Vector3(out[j+7],out[j+8],out[j+9])
+		v=travel+(v-travel).limit_length(2.0)
+		var spin:=Vector3(out[j+10],out[j+11],out[j+12]).limit_length(6.0)
+		out[j+7]=v.x;out[j+8]=v.y;out[j+9]=v.z
+		out[j+10]=spin.x;out[j+11]=spin.y;out[j+12]=spin.z
+	return out
 func _apply(id:int,f:PackedFloat32Array,previous:PackedFloat32Array,dt:float)->bool:
 	var state:=_state_array(_connected_pose(id,f),_connected_pose(id,previous),dt)
 	var ok:bool=runtime.animation_pose(id,state)>=0
@@ -250,14 +272,14 @@ func recovery_clear(id:int,f:PackedFloat32Array)->bool:
 func _fresh(id:int,f:PackedFloat32Array,prev:PackedFloat32Array,dt:float)->bool:
 	if has_cuts(id) or (rising(id) and not recovery_clear(id,f)):
 		last_states.erase(id);runtime.animated(id,0);return true
-	var ok:bool=runtime.handoff(id,_state_array(_connected_pose(id,f),_connected_pose(id,prev),dt))>=0
+	var ok:bool=runtime.handoff(id,_handoff_state(id,f,prev,dt))>=0
 	last_states.erase(id)
 	return ok
 func _resume_motion(id:int,f:PackedFloat32Array)->bool:
 	var state:PackedFloat32Array=last_states.get(id,PackedFloat32Array())
 	last_states.erase(id)
 	if has_cuts(id) or (rising(id) and not recovery_clear(id,f)):runtime.animated(id,0);return true
-	if state.size()==N*13:return runtime.handoff(id,state)>=0
+	if state.size()==N*13:return runtime.handoff(id,_safe_handoff_state(state))>=0
 	return _fresh(id,f,PackedFloat32Array(),0)
 # A native contact plus a walkable surface is required; zero velocity at a
 # ballistic apex is NOT ground support. The native contact flag alone can also
@@ -386,6 +408,7 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 			if not _fresh(id,f,PackedFloat32Array(),0.0):
 				cancel(id)
 				return "Get-up handoff failed"
+			runtime.task(id,"balance")
 			states.erase(id)
 			still[id]=0.0
 			cooldown[id]=0.35

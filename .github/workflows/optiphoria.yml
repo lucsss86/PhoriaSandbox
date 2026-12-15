@@ -2,7 +2,7 @@ name: OptiPhoria Android
 on:
   push:
     branches: [OptiPhoria-ARM64, OptiPhoria-ARM32]
-    paths: ['.github/workflows/optiphoria.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'native093/optiphoria*', 'tools/*optiphoria*', 'export_presets.cfg', 'project.godot']
+    paths: ['.github/workflows/optiphoria.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'native093/optiphoria*', 'native093/network-weak-brace*', 'tools/*feature*', 'tools/*optiphoria*', 'export_presets.cfg', 'project.godot']
   workflow_dispatch:
 permissions:
   contents: write
@@ -43,6 +43,7 @@ jobs:
       - name: Prepare exact SDK patches and matching app
         run: |
           python3 tools/prepare_optiphoria.py .sdk-source
+          python3 tools/prepare_feature_sdk.py .sdk-source
           python3 tools/configure_optiphoria.py "$BITS"
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -59,7 +60,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             .sdk-source/target
-          key: optiphoria-v1-${{ env.TARGET }}-${{ hashFiles('native093/optiphoria*', 'skate_native/**') }}
+          key: optiphoria-v1-${{ env.TARGET }}-${{ hashFiles('native093/optiphoria*', 'native093/network-weak-brace*', 'skate_native/**') }}
           restore-keys: optiphoria-v1-${{ env.TARGET }}-
       - name: Compile optimized native physics, Skate and C bridge
         run: |
