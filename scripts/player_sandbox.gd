@@ -321,6 +321,7 @@ func _brain(id:int)->void:
 	b["move"]=Vector2(0,move_speed) if direction.length_squared()>0.1 else Vector2.ZERO
 	if direction.length_squared()>0.1:b["heading"]=atan2(-direction.x,-direction.z)
 func _attack(id:int,enemy:int,armed:bool)->void:
+	if studio.fighting_disabled:return
 	if not armed:brain.attack(id,enemy);return
 	if brain.physical(id):
 		if armed:

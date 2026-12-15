@@ -22,6 +22,7 @@ const TAB_Y=[554.0,594.0,632.0,672.0]
 const TAB_H=[36.0,36.0,37.0,37.0]
 func _init(studio)->void:host=studio
 func _art(name:String)->Texture2D:
+	if name=="Fighting":return preload("res://assets/ui/polished/fighting.svg")
 	if name=="Body Parts":return preload("res://assets/ui/polished/exact_BodyParts.svg")
 	if name=="Tools":return preload("res://assets/ui/polished/exact_Tools.svg")
 	return load("res://assets/ui/polished/exact_"+name+".png") as Texture2D
@@ -89,6 +90,9 @@ func build(root:Control)->void:
 	controls["Pause"]=_button("Pause / resume","Pause",func():
 		if host.session_mode==3:host.animator.toggle_play()
 		else:host.running=not host.running)
+	controls["Fighting"]=_button("Disable fighting","Fighting",host.toggle_fighting)
+	controls["Fighting"].toggle_mode=true
+	controls["Fighting"].get_node("Artwork").modulate=UI.INK
 	controls["Camera"]=_button("Switch camera","Camera",host._toggle_camera)
 	controls["Mode"]=_button("Choose gamemode","Mode",host._switch_mode)
 	var mode_name:=Button.new()
@@ -114,10 +118,10 @@ func layout(root:Control,is_hidden:bool)->void:
 	overlay.visible=not hidden
 	for name in TOOL_RECTS:_place(rail_buttons[name],TOOL_RECTS[name])
 	_place(controls["Menu"],Rect2(80,0,94,35));_place(controls["Pause"],Rect2(178,0,37,35))
-	_place(controls["Camera"],Rect2(219,0,36,35));_place(controls["Mode"],Rect2(259,0,36,35))
+	_place(controls["Fighting"],Rect2(219,0,36,35));_place(controls["Camera"],Rect2(259,0,36,35));_place(controls["Mode"],Rect2(299,0,36,35))
 	var mode_name:Button=controls["ModeName"]
 	mode_name.add_theme_font_size_override("font_size",maxi(9,int(15*art_scale)))
-	_place(mode_name,Rect2(300,0,195,35))
+	_place(mode_name,Rect2(340,0,155,35))
 	var bottom_origin:float=root.size.y/art_scale-720.0
 	# Three permanent tabs fit below the Tools rail, even at minimum aspect.
 	# Parameters and every other secondary tab live exclusively inside +.
@@ -145,6 +149,9 @@ func refresh()->void:
 		if active and name not in PRIMARY_TABS:active_secondary=name
 	controls["More"].tooltip_text=("Close extra tabs" if expanded else "More tabs (+)") + (" • "+active_secondary if not active_secondary.is_empty() else "")
 	controls["Pause"].tooltip_text="Pause" if host.running else "Resume"
+	controls["Fighting"].set_pressed_no_signal(host.fighting_disabled)
+	controls["Fighting"].tooltip_text="Enable fighting" if host.fighting_disabled else "Disable fighting"
+	controls["Fighting"].get_node("Artwork").texture=preload("res://assets/ui/polished/fighting_off.svg") if host.fighting_disabled else preload("res://assets/ui/polished/fighting.svg")
 	controls["Camera"].tooltip_text="Camera: "+("Free camera" if host.free_move else "First person" if host.sandbox!=null and host.sandbox.player_tools.first_person else "Follow player")
 	controls["Mode"].tooltip_text="Choose gamemode: "+host.SESSION_NAMES[host.session_mode]
 	controls["ModeName"].text=host.SESSION_NAMES[host.session_mode]+"  ▾"

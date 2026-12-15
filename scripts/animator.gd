@@ -839,7 +839,7 @@ func _physics_start(k:String,key:Dictionary,prev:Variant)->void:
 		var id:int=b["id"];var f:PackedFloat32Array=key["value"]
 		if host.fire_system!=null:host.fire_system.forget(id)
 		if f.size()!=147:return
-		var states:PackedFloat32Array=host.recovery._state_array(f,prev if prev is PackedFloat32Array else PackedFloat32Array(),1.0/FRAME_RATE)
+		var states:PackedFloat32Array=host.recovery._handoff_state(id,f,prev if prev is PackedFloat32Array else PackedFloat32Array(),1.0/FRAME_RATE)
 		_release_muscle(k)
 		if host.runtime.handoff(id,states)<0:
 			host.runtime.animated(id,0);_report_behavior(k,key.get("uid",key.t),-1,"Physics handoff")
@@ -955,7 +955,7 @@ func tick(dt:float)->void:
 					var range_key:Dictionary=_active_range(k,playhead)
 					if range_key.is_empty() or absf(float(range_key["t"])-playhead)<0.00001:continue
 					var boundary:Dictionary=range_key.duplicate(true);boundary["value"]=_capture(k)
-					var prior:Variant=cache.get(k,{}).get(last_frame-2,boundary["value"])
+					var prior:Variant=cache.get(k,{}).get(last_frame-1,boundary["value"])
 					_physics_start(k,boundary,prior)
 				replaying_prefix=false
 			if host.map_maker!=null:host.map_maker.tick(1.0/FRAME_RATE,true)

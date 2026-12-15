@@ -245,6 +245,7 @@ func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->bool:
 			b["monster_panic_until"]=brain.time+.65;b["fear"]=1.0;b["state"]="Flee monster";brain._go(id,b,p,p+away.normalized()*8.0,true);return true
 	return false
 func reaction_fight(brain,id:int,dt:float,enemy_override:int=-1,monster:bool=true)->void:
+	if host.fighting_disabled:return
 	var b:Dictionary=host.sandbox.brains.get(id,{})
 	var p:Vector3=host.runtime.center(id);var enemy:int=_nearest(p,id) if monster else enemy_override
 	if enemy<0 or not host.sandbox._alive(enemy):return
