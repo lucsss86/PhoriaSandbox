@@ -8,7 +8,7 @@ use std::{ffi::CString,ptr,time::Instant};
 fn main(){unsafe{
  assert!(nm_unlock_own(ptr::null())>=0);
  let n=nm_own_character(ptr::null_mut(),0);assert!(n>0);
- let mut json=vec![0i8;n as usize+1];assert!(nm_own_character(json.as_mut_ptr(),json.len() as i32)>0);
+ let mut json=vec![0 as std::ffi::c_char;n as usize+1];assert!(nm_own_character(json.as_mut_ptr(),json.len() as i32)>0);
  assert!(nm_init_character(json.as_ptr())>=0);
  let build=nm_build_from_character(json.as_ptr());assert!(!build.is_null());
  let set=CString::new("*").unwrap();let variant=std::env::args().nth(1).unwrap_or_default();
