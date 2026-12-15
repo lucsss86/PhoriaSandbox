@@ -220,7 +220,7 @@ static int packet_read_only(int m){switch(m){
  case BODY_DIMS:case GUN_READY:case IS_BURNING:case SK_READY:case SK_INFO:case SK_NET_TICK:
  case CORE_VERSION:case NUMBER_SCHEMA:case PROVISIONAL:case NET_STATUS:case HAZARD_STATUS:
  case AN_COUNT:case AN_NAME:case AN_FRAMES:case AN_STATE:case STABLE_STATUS:case AN_PART_INFO:
- case DYNAMIC_BOX_SUPPORT:case RIG_POSE:case RIG_VALIDATE:case BIND_ROT_SUPPORT:return 1;
+ case DYNAMIC_BOX_SUPPORT:case RIG_POSE:case RIG_VALIDATE:case BIND_ROT_SUPPORT:case WEAK_BRACE_SUPPORT:case NATIVE_JUMPING:return 1;
  default:return 0;
 }}
 static void call(void*ud,void*instance,const void**args,i64 count,void*ret,Err*e){
