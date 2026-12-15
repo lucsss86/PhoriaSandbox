@@ -180,6 +180,7 @@ func relation(a:int,b:int)->float:
 		relationships[key]=clampf(base+rng.randf_range(-0.45,0.45),-1,1)
 	return clampf(float(relationships[key])+memory_bias(a,b),-1.0,1.0)
 func hostile(a:int,b:int)->bool:
+	if host.fighting_disabled:return false
 	if a==b:return false
 	var x:String=sandbox.roles.get(a,"");var y:String=sandbox.roles.get(b,"")
 	if (x in ["Cop","Sheriff"] and y=="Bandit") or (x=="Bandit" and y in ["Cop","Sheriff"]):return true
@@ -349,6 +350,7 @@ func _choose_clip(id:int,kind:String,direction:String="")->String:
 		if value>best:best=value;chosen=clip
 	return chosen
 func attack(id:int,target:int,kind:String="Punch",direction:String="",power:float=0.55,chain:int=0)->bool:
+	if host.fighting_disabled:return false
 	if blocked(id) or restrained.has(id):return false
 	power=clampf(power,0.15,1.0)
 	if direction.is_empty():direction=_direction_choice(id,target)
@@ -653,6 +655,7 @@ func _physical_hit(id:int,a:Dictionary,f:PackedFloat32Array)->void:
 	if host.agents.has(target):relationships[_pair(id,target)]=maxf(-1.0,float(relationships.get(_pair(id,target),0.0))-0.45)
 
 func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:float,damage:float,source:int,power:float=0.55)->bool:
+	if host.fighting_disabled:return false
 	if not sandbox._alive(target) or part<0 or part>=21 or host.runtime.is_severed(target,part):return false
 	var guard:bool=((actions.has(target) and actions[target]["kind"]=="Box guard") or (target==sandbox.hero and manual_guard and manual_active.has(target))) and part in [13,14,15,16,17,18,19,20] and energy(target)>3.0
 	if guard:_spend(target,minf(energy(target),4.0+power*5.0))
@@ -687,6 +690,7 @@ func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:f
 	return guard
 
 func blade_contact(target:int,part:int,hit:Vector3,impulse:Vector3,speed:float,damage:float,source:int,move:String,blade:Vector3)->void:
+	if host.fighting_disabled:return
 	if not host.agents.has(target) or part<0 or part>=21 or host.runtime.is_severed(target,part):return
 	var alive:bool=sandbox._alive(target)
 	var direction:Vector3=impulse.normalized()
@@ -1159,6 +1163,7 @@ func _firearm(id:int)->bool:
 	var name:String=str(host.runtime.weapon_name(weapon)).to_lower().trim_prefix("weapon_")
 	return name in ["pistol","deagle","shotgun","baretta","micro_uzi","mp5","ak47","m4","sniperrifle","m40a1","smg","sniper"]
 func _gun(id:int,target:int,threat_only:bool=false)->bool:
+	if host.fighting_disabled:return false
 	if blocked(id) or actions.has(id) or not _firearm(id) or not sandbox._alive(target) or host.runtime.is_severed(id,20) or (host.injuries!=null and not host.injuries.usable(id,20)):return false
 	living.motion.release(id);living.motion.clear_physical(id)
 	_stop_learned(id);host.runtime.walk(id,0.0,0.0,host.yaw)
@@ -1170,6 +1175,7 @@ func _gun(id:int,target:int,threat_only:bool=false)->bool:
 	if threat_only and not living.is_officer(id):living.witness_event(target,id,host.runtime.center(target),2)
 	return true
 func _fire_gun(id:int,target:int,f:PackedFloat32Array,tf:PackedFloat32Array)->bool:
+	if host.fighting_disabled:return false
 	var weapon:int=int(sandbox.role_weapon.get(id,-1))
 	if weapon<0 or not sandbox._alive(target):return false
 	var origin:Vector3=_p(f,20);var aim:Vector3=(_p(tf,10)-origin).normalized()
@@ -2190,3 +2196,14 @@ func _pair_action(id:int,target:int,a:Dictionary,f:PackedFloat32Array,tf:PackedF
 			host.runtime.impulse(target,0,_p(tf,0),Vector3.UP*95.0+away*38.0)
 			throws[target]={"source":id,"until":time+2.0,"air":false}
 			finish(id)
+
+func stop_fighting()->void:
+	queued_combat.clear();focus.clear();reaction_gun_intent.clear();manual_guard=false
+	for id in actions.keys():
+		if str(actions[id].get("kind","")) in ["Punch","Team swing","Gun aim","Threaten","Box guard","Grapple hold","Suplex","Tackle","Arrest","Kick"]:finish(id)
+	for id in sandbox.brains:
+		var b:Dictionary=sandbox.brains[id];b["target"]=-1;b["last_attacker"]=-1
+		if b.has("fighter_reach_attack") or b.has("relentless_attack"):
+			b.erase("fighter_reach_attack");b.erase("relentless_attack")
+			if host.agents.has(id):host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
+		if str(b.get("state","")) in ["Fight","Pursue","Aim"]:b["state"]="Idle";b["move"]=Vector2.ZERO
