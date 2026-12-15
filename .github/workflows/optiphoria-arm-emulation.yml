@@ -31,7 +31,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y qemu-user gcc-aarch64-linux-gnu
           qemu-aarch64 --version
-          qemu-aarch64 -cpu help
+          qemu-aarch64 -cpu help || test "$?" = 1
       - uses: actions/cache@v4
         with:
           path: |
@@ -52,19 +52,19 @@ jobs:
       - name: Run controlled ARMv8 compatibility and CPU comparison
         run: |
           set -euxo pipefail
-          # A72 is an ARMv8 compatibility surrogate, NOT a timing model of
+          # A55 matches the little-core ISA, but is NOT a timing model of
           # Redmi 13C's Cortex-A75/A55 CPUs or its Mali-G52 GPU.
           qemu-aarch64 --version > /tmp/arm-comparison/environment.txt
           lscpu >> /tmp/arm-comparison/environment.txt
-          qemu-aarch64 -L /usr/aarch64-linux-gnu -cpu cortex-a72 /tmp/arm-comparison/original original | tee /tmp/arm-comparison/original.jsonl
-          qemu-aarch64 -L /usr/aarch64-linux-gnu -cpu cortex-a72 /tmp/arm-comparison/optimized optimized | tee /tmp/arm-comparison/optimized.jsonl
+          qemu-aarch64 -L /usr/aarch64-linux-gnu -cpu cortex-a55 /tmp/arm-comparison/original original | tee /tmp/arm-comparison/original.jsonl
+          qemu-aarch64 -L /usr/aarch64-linux-gnu -cpu cortex-a55 /tmp/arm-comparison/optimized optimized | tee /tmp/arm-comparison/optimized.jsonl
           python3 - <<'PY'
           import json,statistics
           from pathlib import Path
           p=Path('/tmp/arm-comparison')
           original=[json.loads(s) for s in (p/'original.jsonl').read_text().splitlines()]
           optimized=[json.loads(s) for s in (p/'optimized.jsonl').read_text().splitlines()]
-          report={'platform':'QEMU ARMv8 Cortex-A72, Linux ABI, one explicit physics worker','redmi_13c_fps':None,'limitation':'CPU compatibility surrogate only. Not Cortex-A75/A55 cycle-accurate, not Android APK execution, no Mali GPU or thermal/memory timing model.','cases':[]}
+          report={'platform':'QEMU ARMv8 Cortex-A55, Linux ABI, one explicit physics worker','redmi_13c_fps':None,'limitation':'CPU compatibility surrogate only. Not Cortex-A75/A55 cycle-accurate, not Android APK execution, no Mali GPU or thermal/memory timing model.','cases':[]}
           for name in sorted({r['case'] for r in original}):
               a=[r for r in original if r['case']==name];b=[r for r in optimized if r['case']==name]
               am=statistics.median(r['emulated_mean_ms'] for r in a);bm=statistics.median(r['emulated_mean_ms'] for r in b)
