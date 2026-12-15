@@ -35,7 +35,9 @@ jobs:
           ref: '4b0531414fc78ea247cae9c626b3dde32a8f75d0'
           path: .sdk-source
       - name: Check source interfaces
-        run: python3 tools/preflight_arm32.py .sdk-source
+        run: |
+          python3 tools/preflight_arm32.py .sdk-source
+          python3 tools/prepare_feature_sdk.py .sdk-source
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.1
@@ -60,7 +62,7 @@ jobs:
           set -euxo pipefail
           mkdir -p /tmp/arm32-native
           cd .sdk-source
-          cargo rustc --locked -p delirium-sdk --features hybrid --release --target armv7-linux-androideabi -- -C link-arg=-Wl,-soname,libdelirium_room.so 2>&1 | tee /tmp/arm32-euphoria.log
+          cargo rustc -p delirium-sdk --features hybrid --release --target armv7-linux-androideabi -- -C link-arg=-Wl,-soname,libdelirium_room.so 2>&1 | tee /tmp/arm32-euphoria.log
           cd ..
           mkdir -p bin
           cp .sdk-source/target/armv7-linux-androideabi/release/libdelirium_physics.so bin/libdelirium_room.so
