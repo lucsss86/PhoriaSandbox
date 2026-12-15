@@ -9,7 +9,7 @@ linux.x86_64 = "res://bin/linux/libdelirium_studio.so"
 windows.x86_64 = "res://bin/windows/delirium_studio.dll"
 
 [dependencies]
-android.arm64 = {"res://bin/libdelirium_room.so": "", "res://bin/libph_euphoria_runtime.so": "", "res://bin/libdelirium_skate.so": ""}
+android.arm64 = {"res://bin/libdelirium_room.so": "", "res://bin/libdelirium_skate.so": ""}
 
 linux.x86_64 = {"res://bin/linux/libdelirium_room.so": "", "res://bin/linux/libdelirium_skate.so": ""}
 windows.x86_64 = {"res://bin/windows/delirium_physics.dll": "", "res://bin/windows/delirium_skate.dll": ""}
