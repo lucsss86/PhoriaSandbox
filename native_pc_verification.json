@@ -1,0 +1,14 @@
+{
+  "sdk_commit": "e27b3397c6a23454cb61134871300ad7e1bf6f58",
+  "cpu_target": "x86-64",
+  "build_workflow_run": 49577921144,
+  "old_runtime_non_avx_cpu_result": "SIGILL (exit -4)",
+  "new_runtime_non_avx_cpu_result": "passed",
+  "emulated_cpu": "Nehalem",
+  "physics_steps": 240,
+  "skate_steps": 120,
+  "linux_export_startup_under_emulation": "passed",
+  "windows_native_physics_and_skate_smoke": "passed",
+  "bridge_abi_required_symbols": 141,
+  "bridge_abi_missing_symbols": 0
+}

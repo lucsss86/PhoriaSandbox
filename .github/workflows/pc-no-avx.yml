@@ -2,7 +2,7 @@ name: PC baseline x86-64 (no mandatory AVX)
 on:
   push:
     branches: [PC-NoAVX]
-    paths: ['.github/workflows/pc-no-avx.yml', 'tools/*pc_baseline*', 'native_pc_baseline.json', 'bridge/**', 'skate_native/**']
+    paths: ['.github/workflows/pc-no-avx.yml', 'tools/*pc_baseline*', 'tools/verify_pc_package.py', 'native_pc_baseline.json', 'bridge/**', 'skate_native/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -68,7 +68,7 @@ jobs:
           mkdir -p native
           if [[ '${{ matrix.platform }}' == windows ]]; then
             cp sdk/target/${{ matrix.target }}/release/delirium_{physics,skate}.dll native/
-            python -c "import glob,os,shutil; [shutil.copy2(p,'native') for p in glob.glob(os.path.join(os.environ['WINDIR'],'System32','vcruntime140*.dll'))]"
+            python -c "import glob,os,shutil; [shutil.copy2(p,'native') for p in [os.path.join(os.environ['WINDIR'],'System32',n) for n in ('vcruntime140.dll','vcruntime140_1.dll')] if os.path.isfile(p)]"
           else
             cp sdk/target/${{ matrix.target }}/release/libdelirium_physics.so native/libdelirium_room.so
             cp sdk/target/${{ matrix.target }}/release/libdelirium_skate.so native/
@@ -135,3 +135,19 @@ jobs:
             out/*.zip
             out/SHA256SUMS.txt
           if-no-files-found: error
+
+  windows-startup:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeliriumSandbox-PC-NoAVX-Complete-PC-Builds
+          path: incoming
+      - name: Test complete Windows export with a fresh user profile
+        shell: bash
+        run: |
+          python -c "import zipfile; zipfile.ZipFile('incoming/DeliriumSandbox-PC-NoAVX-Windows-x64.zip').extractall('exported')"
+          python tools/verify_pc_package.py exported/DeliriumSandbox-PC-NoAVX-Windows-x64/DeliriumSandbox.exe

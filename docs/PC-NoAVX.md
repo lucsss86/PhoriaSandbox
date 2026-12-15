@@ -27,3 +27,9 @@ every GPU/driver combination or fix unrelated graphics/OS incompatibilities.
 
 Use a fresh target directory or allow Cargo to rebuild crates for the new flags.
 Do not copy the old x86-64-v3 binaries into the compatibility packages.
+
+Verification also starts the complete Windows export on a Windows runner with a
+fresh user profile (`tools/verify_pc_package.py`). The Linux packages still require
+glibc 2.39 or newer. Godot's existing operating-system and GPU requirements remain.
+The compiled portable PC libraries are included directly on this branch; the
+standard main branch's optimized libraries are not changed.
