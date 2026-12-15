@@ -54,7 +54,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             .sdk-source/target
-          key: arm32-v2-${{ matrix.component }}-1.100.1-${{ env.SDK_SOURCE }}-${{ hashFiles('skate_native/**', 'bridge/**') }}
+          key: arm32-v2-${{ matrix.component }}-1.100.1-${{ env.SDK_SOURCE }}-${{ hashFiles('skate_native/**', 'bridge/**', 'native093/optiphoria*') }}
           restore-keys: arm32-v2-${{ matrix.component }}-1.100.1-${{ env.SDK_SOURCE }}-
       - name: Compile native Euphoria and C bridge
         if: matrix.component == 'euphoria'
