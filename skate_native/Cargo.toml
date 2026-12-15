@@ -9,3 +9,8 @@ crate-type = ["cdylib"]
 [dependencies]
 skate-host = { path = "../skate-host" }
 bevy = { version = "=0.20.0", default-features = false, features = ["std", "multi_threaded", "bevy_log"] }
+
+# Bevy's Android logging needs an explicit activity backend, even though
+# Godot owns the application's window and lifecycle.
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6.1", features = ["native-activity"] }

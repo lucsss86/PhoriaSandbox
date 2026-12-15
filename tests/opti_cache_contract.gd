@@ -38,5 +38,31 @@ func run()->void:
  assert(h.selected==id);assert(h.runtime.part_frames(id)[0]>2,"Reused actor id returned stale packet")
  var control:PackedFloat32Array=h.runtime.part_frames(id);h.runtime.snapshot_cache(0)
  assert(h.runtime.part_frames(id)==control,"Cache differs from uncached SDK")
+ # Mutations invalidate immediately, including the detached transform path.
+ h.runtime.snapshot_cache(1)
+ var part:int=16
+ var point:=Vector3(control[part*7],control[part*7+2],-control[part*7+1])
+ assert(h.runtime.sever(id,part,point,Vector3(1,0,0))>=0)
+ for i in range(8):
+  h.runtime.step()
+  var detached:PackedFloat32Array=h.runtime.part_frames(id)
+  h.runtime.snapshot_cache(0)
+  assert(h.runtime.part_frames(id)==detached,"Detached part packet cache differs from SDK")
+  h.runtime.snapshot_cache(1)
+ assert(h.runtime.is_severed(id,part))
+ # Exercise settings against the real viewport and optional overlay.
+ h.presentation_settings.mobile_profile=true
+ h.presentation_settings.select_style(0)
+ h.presentation_settings.values.render_scale=1.0
+ h.presentation_settings.values.opti_full_graphics=false
+ h.presentation_settings.values.opti_show_cpu=true
+ h.presentation_settings.apply_graphics(h)
+ assert(is_equal_approx(h.render_scale,0.9))
+ assert(h.opti_perf_hud.visible and h.opti_perf_hud.is_processing())
+ h.presentation_settings.values.opti_full_graphics=true
+ h.presentation_settings.values.opti_show_cpu=false
+ h.presentation_settings.apply_graphics(h)
+ assert(is_equal_approx(h.render_scale,1.0))
+ assert(not h.opti_perf_hud.visible and not h.opti_perf_hud.is_processing())
  print("OPTI CACHE CONTRACT PASS")
  quit()
