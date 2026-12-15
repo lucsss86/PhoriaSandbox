@@ -1,4 +1,9 @@
 use delirium_physics::*;
+use delirium_physics::character::{nm_init_character,nm_build_from_character};
+unsafe extern "C" {
+ fn nm_unlock_own(profile:*const std::ffi::c_char)->i32;
+ fn nm_own_character(buf:*mut std::ffi::c_char,len:i32)->i32;
+}
 use std::{ffi::CString,ptr,time::Instant};
 fn main(){unsafe{
  assert!(nm_unlock_own(ptr::null())>=0);
