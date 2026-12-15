@@ -1,13 +1,13 @@
-name: Current Android native runtime
+name: Delirium optimized Android
 on:
   push:
-    branches: [main, Arm32Android-phoria, OptiPhoria-Emulation]
+    branches: [main, Arm32Android-phoria, DeliriumSandbox-ARM64, DeliriumSandbox-ARM32, OptiPhoria-Emulation]
     paths: ['.github/workflows/feature-android-native.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'native093/optiphoria*', 'native093/network-weak-brace*', 'tools/*feature*', 'tools/*optiphoria*', 'export_presets.cfg', 'project.godot']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: optiphoria-${{ github.ref }}
+  group: unified-android-${{ github.ref }}
   cancel-in-progress: false
 env:
   GODOT_VERSION: 4.7.2-stable
@@ -18,6 +18,10 @@ env:
   GODOT_SILENCE_ROOT_WARNING: '1'
 jobs:
   android:
+    strategy:
+      fail-fast: false
+      matrix:
+        bits: ${{ fromJSON(github.ref_name == 'main' && '[32,64]' || contains(github.ref_name, '32') && '[32]' || '[64]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -26,7 +30,7 @@ jobs:
           lfs: true
       - name: Select isolated ABI
         run: |
-          if [[ "$GITHUB_REF_NAME" == Arm32Android-phoria ]]; then
+          if [[ "${{ matrix.bits }}" == 32 ]]; then
             echo 'BITS=32' >> "$GITHUB_ENV"
             echo 'TARGET=armv7-linux-androideabi' >> "$GITHUB_ENV"
             echo 'CLANG=armv7a-linux-androideabi26-clang' >> "$GITHUB_ENV"
@@ -43,6 +47,7 @@ jobs:
       - name: Prepare exact SDK patches and matching app
         run: |
           python3 tools/prepare_feature_sdk.py .sdk-source
+          python3 tools/configure_feature_android.py "$BITS"
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.1
@@ -72,11 +77,70 @@ jobs:
           cp ".sdk-source/target/$TARGET/release/libdelirium_skate.so" bin/libdelirium_skate.so
           "$CLANG" -fPIC -O2 -ffreestanding -fno-stack-protector -fvisibility=hidden -Wall -Wextra -Werror -shared -Wl,-soname,libdelirium_studio.so -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,-rpath,'$ORIGIN' -Lbin -o bin/libdelirium_studio.so bridge/bridge.c -l:libdelirium_room.so -ldl -lm
           llvm-strip --strip-debug bin/libdelirium_room.so bin/libdelirium_studio.so bin/libdelirium_skate.so
+          python3 tools/verify_optiphoria.py "$BITS"
           for f in bin/libdelirium_{room,studio,skate}.so; do llvm-readelf -h -l -d "$f" >> /tmp/optiphoria-elf.log; done
           cp bin/libdelirium_{room,studio,skate}.so /tmp/optiphoria-native/
       - uses: actions/upload-artifact@v4
         with:
-          name: OptiPhoria-ARM${{ env.BITS }}-native
+          name: DeliriumSandbox-ARM${{ env.BITS }}-native
           path: /tmp/optiphoria-native/
-      - name: Integrate matching native runtime without changing graphics or app identity
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/optiphoria-godot
+          key: optiphoria-godot-${{ env.GODOT_VERSION }}-v1
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/optiphoria-signing
+          key: ${{ startsWith(github.ref_name, 'OptiPhoria-') && 'optiphoria' || 'delirium' }}-signing-${{ env.BITS }}-v1
+      - name: Install editor, release template and signing key
+        run: |
+          set -euxo pipefail
+          cache="$HOME/.cache/optiphoria-godot"
+          mkdir -p "$cache" /tmp/godot "$HOME/.cache/optiphoria-signing"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          if [[ ! -s "$cache/editor.zip" ]]; then curl -fL --retry 4 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o "$cache/editor.zip"; fi
+          unzip -qo "$cache/editor.zip" -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+          if [[ ! -s "$cache/android_release.apk" ]]; then
+            curl -fL --retry 4 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/godot.tpz
+            unzip -jo /tmp/godot.tpz 'templates/android_release.apk' -d "$cache"
+            rm /tmp/godot.tpz
+          fi
+          dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$dest" "$HOME/.config/godot"
+          cp "$cache/android_release.apk" "$dest/"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+          key="$HOME/.cache/optiphoria-signing/debug.keystore"
+          if [[ ! -s "$key" ]]; then keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=R_4d OptiPhoria ARM$BITS"; fi
+          echo "OPTI_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key" >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey' >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android' >> "$GITHUB_ENV"
+      - name: Import and export release APK
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/optiphoria-out
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/optiphoria-import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/optiphoria-import.log; then exit 1; fi
+          "$GODOT_BIN" --headless --path . --export-release "Android ARM$BITS" "/tmp/optiphoria-out/DeliriumSandbox-ARM$BITS.apk" 2>&1 | tee /tmp/optiphoria-export.log
+          python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "/tmp/optiphoria-out/DeliriumSandbox-ARM$BITS.apk"
+          python3 tools/verify_optiphoria.py "$BITS" "/tmp/optiphoria-out/DeliriumSandbox-ARM$BITS.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "/tmp/optiphoria-out/DeliriumSandbox-ARM$BITS.apk" | tee /tmp/optiphoria-badging.log
+          grep -q "sdkVersion:'26'" /tmp/optiphoria-badging.log
+          cd /tmp/optiphoria-out
+          sha256sum *.apk > SHA256SUMS
+      - name: Store verified ABI-specific native binaries on this branch
+        if: github.ref_name != 'main' || matrix.bits == 64
         run: python3 tools/integrate_feature_native.py android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeliriumSandbox-ARM${{ env.BITS }}-APK
+          path: /tmp/optiphoria-out/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DeliriumSandbox-ARM${{ env.BITS }}-logs
+          path: /tmp/optiphoria-*.log
+          if-no-files-found: ignore

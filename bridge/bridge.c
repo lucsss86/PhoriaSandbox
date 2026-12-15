@@ -383,7 +383,7 @@ static void call(void*ud,void*instance,const void**args,i64 count,void*ret,Err*e
  case GUN_READY:oi(ret,a?nm_agent_gun_ready(a):0);return;
  case DEAD:ob(ret,a&&nm_agent_is_dead(a)>0);return;
  case CONTACT:ob(ret,a&&k>=0&&k<nm_agent_part_count(a)&&nm_agent_get_part_contact(a,k)>0);return;
- 
+
  case POSE_TARGET:{float f[128*7];int c=input_array(args[1],f,128*7);if(a&&c>=0&&c%7==0&&(c==0||c/7==nm_agent_part_count(a)))res=nm_agent_set_incoming_transforms(a,c?f:N,c/7);break;}
  case RECOVER:if(a&&r->world){float h=vf(args[1]);if(h>=0.1f&&h<=2.0f)res=nm_agent_muscle_rise(a,r->world,1,h);}break;
  case HAZARD:if(a&&r->world){vec(args[1],p);vec(args[2],q);if(valid3(p)&&valid3(q))res=nm_agent_thrown_at(a,r->world,p,q,1,vi(args[3])!=0);}break;
