@@ -18,6 +18,7 @@ static func same_team(host,a:int,b:int)->bool:
 	var x:int=host.agents[a].get("team",0);var y:int=host.agents[b].get("team",0)
 	return x>0 and x==y
 static func enemies(host,a:int,b:int)->bool:
+	if host.fighting_disabled:return false
 	if a==b or not host.agents.has(a) or not host.agents.has(b) or same_team(host,a,b):return false
 	var x:int=host.agents[a].get("team",0);var y:int=host.agents[b].get("team",0)
 	if int(host.sandbox.brains.get(a,{}).get("last_attacker",-1))==b:return true
@@ -273,6 +274,7 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 	if start_attack(brain,id,enemy,role,hand,move):b.erase("fighter_counter_until")
 
 static func start_attack(brain,id:int,enemy:int,role:String,hand:int,move:String)->bool:
+	if brain.host.fighting_disabled:return false
 	var host=brain.host;var b:Dictionary=brain.sandbox.brains.get(id,{})
 	if id!=brain.sandbox.hero and (not brain.sandbox._alive(enemy) or not enemies(host,id,enemy)):return false
 	if brain.blocked(id) or brain.actions.has(id) or host.runtime.is_fallen(id) or not host.runtime.is_balancing(id) or host.runtime.is_severed(id,hand) or not host.recovery.feet_supported(id):return false
@@ -385,6 +387,7 @@ static func combat_pose(brain,id:int,out:PackedFloat32Array,f:PackedFloat32Array
 		rt.stable_pose(id,f,0.0,0.0,0.0)
 
 static func swing(brain,id:int,dt:float)->void:
+	if brain.host.fighting_disabled:brain.finish(id);return
 	var host=brain.host;var sandbox=brain.sandbox;var a:Dictionary=brain.actions[id];var target:int=a.target
 	if brain.blocked(id) or (id!=sandbox.hero and (not sandbox._alive(target) or not enemies(host,id,target))):brain.finish(id);return
 	var f:PackedFloat32Array=host.runtime.part_frames(id)

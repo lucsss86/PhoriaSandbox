@@ -566,7 +566,7 @@ func _begin_physical(id:int,kind:int)->void:
 		# Invoke the same native jump/dive entry point used by the SDK task panel.
 		# Do not disable balance before the SDK assesses the takeoff.
 		last_native_dive_result=runtime.gta_context(id,"dive",runtime.center(id),direction.normalized(),0,0.0)
-		if last_native_dive_result<0:
+		if last_native_dive_result<=0:
 			runtime.message(id,"bodyBalance start=false")
 			runtime.task(id,"catch")
 	elif active:
@@ -580,7 +580,7 @@ func _begin_physical(id:int,kind:int)->void:
 		runtime.task(id,"relax")
 	physical_actor=id;physical_elapsed=0.0;active_drop=active
 	host.gta_task_holds[id]={"kind":"task","remaining":0.85 if dive else (0.35 if active else 1.1),"prop":null,"update":0.0}
-	host._set_status(("Native dive" if last_native_dive_result>=0 else "Native dive declined / catch fall") if dive else ("Active Euphoria ragdoll" if active else "Limp ragdoll"))
+	host._set_status(("Native dive" if last_native_dive_result>0 else "Native dive declined / catch fall") if dive else ("Active Euphoria ragdoll" if active else "Limp ragdoll"))
 func request_jump()->void:
 	var now:float=host.sandbox.simulation_time
 	if not parkour_special.is_empty() or not core.ledge.is_empty():jump_requested=true;return
@@ -591,8 +591,10 @@ func request_jump()->void:
 func request_climb()->void:climb_requested=true
 func request_release()->void:release_requested=true
 func request_melee()->void:
+	if host.fighting_disabled:return
 	if owned and host.sandbox.equipped=="Fists" and not flying and core.mode in ["Stand","Walk","Run","Sprint","Land"]:melee_queued=true
 func melee_pose_tick(f:PackedFloat32Array,dt:float,allowed:bool)->PackedFloat32Array:
+	if host.fighting_disabled:melee_action.clear();melee_queued=false;return f
 	var sandbox=host.sandbox;var brain=sandbox.brain;var role:String=sandbox.fighter_loadout
 	if not allowed or role in ["Fighter","Sheriff"] or not Melee.PROFILES.has(role):melee_action.clear();melee_queued=false;return f
 	var right_weapon:RigidBody3D=Melee.weapon_body(host,actor,20)
@@ -1173,7 +1175,7 @@ func tick(move:Vector2,dt:float)->void:
 		_hold_physical_pose(id)
 		if pose_applied:return
 		var fallen:bool=host.runtime.is_fallen(id) or host.recovery.rising(id)
-		if physical_elapsed<(0.35 if active_drop else 1.0) or fallen or host.gta_task_holds.has(id) or not host.recovery.feet_supported(id) or not host.runtime.is_balancing(id):return
+		if (host.runtime.has_method("native_jumping") and host.runtime.native_jumping(id)) or physical_elapsed<(0.35 if active_drop else 1.0) or fallen or host.gta_task_holds.has(id) or not host.recovery.feet_supported(id) or not host.runtime.is_balancing(id):return
 		# Return to the same independent Skate offboard controller, not a new skater.
 		_release_held_pose(id);physical_actor=-1;physical_elapsed=0.0;active_drop=false
 	if flying and owns(id):

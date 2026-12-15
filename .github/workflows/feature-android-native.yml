@@ -1,0 +1,89 @@
+name: Current Android native runtime
+on:
+  push:
+    branches: [main, Arm32Android-phoria, OptiPhoria-Emulation]
+    paths: ['.github/workflows/feature-android-native.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'native093/optiphoria*', 'native093/network-weak-brace*', 'tools/*feature*', 'tools/*optiphoria*', 'export_presets.cfg', 'project.godot']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: optiphoria-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  GODOT_VERSION: 4.7.2-stable
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
+  CARGO_PROFILE_RELEASE_DEBUG: '0'
+  GODOT_SILENCE_ROOT_WARNING: '1'
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+      - name: Select isolated ABI
+        run: |
+          if [[ "$GITHUB_REF_NAME" == Arm32Android-phoria ]]; then
+            echo 'BITS=32' >> "$GITHUB_ENV"
+            echo 'TARGET=armv7-linux-androideabi' >> "$GITHUB_ENV"
+            echo 'CLANG=armv7a-linux-androideabi26-clang' >> "$GITHUB_ENV"
+          else
+            echo 'BITS=64' >> "$GITHUB_ENV"
+            echo 'TARGET=aarch64-linux-android' >> "$GITHUB_ENV"
+            echo 'CLANG=aarch64-linux-android26-clang' >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v5
+        with:
+          repository: lucsss86/Open-Delirium-PlusPlus
+          ref: 4b0531414fc78ea247cae9c626b3dde32a8f75d0
+          path: .sdk-source
+      - name: Prepare exact SDK patches and matching app
+        run: |
+          python3 tools/prepare_feature_sdk.py .sdk-source
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          targets: ${{ env.TARGET }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash tools/setup_feature_android.sh
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .sdk-source/target
+          key: optiphoria-v1-${{ env.TARGET }}-${{ hashFiles('native093/optiphoria*', 'native093/network-weak-brace*', 'skate_native/**') }}
+          restore-keys: optiphoria-v1-${{ env.TARGET }}-
+      - name: Compile optimized native physics, Skate and C bridge
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/optiphoria-native
+          cd .sdk-source
+          cargo rustc -p delirium-sdk --features hybrid --release --target "$TARGET" -- -C link-arg=-Wl,-soname,libdelirium_room.so -C link-arg=-Wl,-z,max-page-size=16384 2>&1 | tee /tmp/optiphoria-physics.log
+          cargo rustc -p godot-skate --release --target "$TARGET" -- -C link-arg=-Wl,-z,max-page-size=16384 2>&1 | tee /tmp/optiphoria-skate.log
+          cd ..
+          cp ".sdk-source/target/$TARGET/release/libdelirium_physics.so" bin/libdelirium_room.so
+          cp ".sdk-source/target/$TARGET/release/libdelirium_skate.so" bin/libdelirium_skate.so
+          "$CLANG" -fPIC -O2 -ffreestanding -fno-stack-protector -fvisibility=hidden -Wall -Wextra -Werror -shared -Wl,-soname,libdelirium_studio.so -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,-rpath,'$ORIGIN' -Lbin -o bin/libdelirium_studio.so bridge/bridge.c -l:libdelirium_room.so -ldl -lm
+          llvm-strip --strip-debug bin/libdelirium_room.so bin/libdelirium_studio.so bin/libdelirium_skate.so
+          for f in bin/libdelirium_{room,studio,skate}.so; do llvm-readelf -h -l -d "$f" >> /tmp/optiphoria-elf.log; done
+          cp bin/libdelirium_{room,studio,skate}.so /tmp/optiphoria-native/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OptiPhoria-ARM${{ env.BITS }}-native
+          path: /tmp/optiphoria-native/
+      - name: Integrate matching native runtime without changing graphics or app identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f bin/libdelirium_room.so bin/libdelirium_studio.so bin/libdelirium_skate.so
+          git diff --cached --quiet || git commit -m "Integrate current hazard and transition runtime [skip ci]"
+          git fetch origin "$GITHUB_REF_NAME"
+          git rebase "origin/$GITHUB_REF_NAME"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"

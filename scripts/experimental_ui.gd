@@ -66,6 +66,7 @@ static func outline(active:bool=false,round_button:bool=false,flat:bool=false)->
 	var s:=StyleBoxFlat.new();s.bg_color=Color(1,1,1,0.19) if active else Color(0.12,0.15,0.19,0.19 if not flat else 0.0)
 	s.set_border_width_all(0 if flat else 1);s.border_color=Color(1,1,1,0.91);s.set_corner_radius_all(100 if round_button else 1);s.content_margin_left=6;s.content_margin_right=6;s.content_margin_top=3;s.content_margin_bottom=3;return s
 static func shell(name:String)->Texture2D:
+	if name=="fighting":name="pause"
 	if not shell_cache.has(name):shell_cache[name]=load("res://assets/ui/experimental_exact/"+name+".png") as Texture2D
 	return shell_cache[name]
 # Faint white circular analog, as in the supplied reference. Hit geometry is unchanged by movement.
@@ -182,6 +183,9 @@ func build(root:Control)->void:
 	exp_controls.Pause=_exp_button(layer,"Pause","",func():
 		host.running=not host.running)
 	exp_controls.Pause.add_theme_font_size_override("font_size",25)
+	exp_controls.Fighting=_exp_button(layer,"Disable fighting","",host.toggle_fighting)
+	exp_controls.Fighting.text="";exp_controls.Fighting.toggle_mode=true;exp_controls.Fighting.expand_icon=true
+	exp_controls.Fighting.icon=preload("res://assets/ui/polished/fighting.svg")
 	for name in MAIN_TOOLS:
 		exp_tools[name]=_exp_button(layer,name,name,_tool.bind(name),true,false,{"Grab":"Grab tuning","Shoot":"Gun tuning","Push":"Push tuning"}.get(name,""));exp_tools[name].toggle_mode=true
 	for key in exp_controls:exact_button(exp_controls[key],str(key).to_lower())
@@ -505,9 +509,9 @@ func _positions()->void:
 	_place_exp(exp_controls.Menu,Vector2(shift,0),menu_size)
 	exp_controls.Menu.add_theme_font_size_override("font_size",maxi(12,roundi(26*k)))
 	var right:=w-77*k
-	for key in ["Reveal","Speed","Camera","Pause"]:
+	for key in ["Reveal","Speed","Camera","Pause","Fighting"]:
 		var b:Button=exp_controls[key];var wh:Vector2=shell(str(key).to_lower()).get_size()*k
-		var x:float={"Reveal":w-77*k,"Speed":w-145*k,"Camera":w-207*k,"Pause":w-273*k}[key]
+		var x:float={"Reveal":w-77*k,"Speed":w-145*k,"Camera":w-207*k,"Pause":w-273*k,"Fighting":w-339*k}[key]
 		_place_exp(b,Vector2(x,0),wh)
 		b.add_theme_font_size_override("font_size",maxi(12,roundi(20*k)))
 		b.add_theme_constant_override("icon_max_width",maxi(10,roundi(20*k)))
@@ -554,6 +558,9 @@ func refresh()->void:
 	exp_controls.Pause.text="Ⅱ" if is_running else "▶"
 	exp_controls.Camera.tooltip_text="Freecam" if host.free_move else "Follow"
 	exp_controls.Pause.tooltip_text="Pause" if is_running else "Resume"
+	exp_controls.Fighting.tooltip_text="Enable fighting" if host.fighting_disabled else "Disable fighting"
+	exp_controls.Fighting.set_pressed_no_signal(host.fighting_disabled)
+	exp_controls.Fighting.icon=preload("res://assets/ui/polished/fighting_off.svg") if host.fighting_disabled else preload("res://assets/ui/polished/fighting.svg")
 	speed_panel.visible=speed_open
 	for name in exp_tools:exp_tools[name].set_pressed_no_signal(host.tool==name)
 func covers(pos:Vector2)->bool:
