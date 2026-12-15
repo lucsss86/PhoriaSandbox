@@ -262,6 +262,7 @@ var number_profile_label: Label
 var character_profile_label: Label
 var morpheme
 var awareness_controller
+var fighting_disabled:=false
 var sdk_native_hazards:=true
 var sdk_animals:Dictionary={}
 var animal_drag_id:int=-1
@@ -1392,7 +1393,9 @@ func _platform_traction()->void:
 func _sync_native_network()->void:
 	# Always execute after all gameplay controllers and before native stepping.
 	# The SDK independently preempts its network for native tasks/leashes/shot.
-	var enabled:bool=bool(awareness_options.get("native_network",true)) and _delirium_awareness_active()
+	var weak:bool=bool(presentation_settings.values.get("network_weak_brace",false)) and runtime.has_method("weak_brace_support") and runtime.weak_brace_support()
+	var enabled:bool=(weak or bool(awareness_options.get("native_network",true))) and _delirium_awareness_active()
+	if awareness_controller!=null:awareness_controller.native_network=weak or bool(awareness_options.get("native_network",true))
 	for id in agents:
 		if float(agents[id]["health"])<=0.0 or runtime.is_dead(id):
 			var transitioning:bool=sandbox!=null and sandbox.brain.fatal_motion.has(id)
@@ -1400,6 +1403,7 @@ func _sync_native_network()->void:
 			runtime.network_lock(id,0 if transitioning else 1)
 			continue
 		var foreign:bool=float(agents[id]["health"])<=0.0 or _skate_owns(id) or _native_owns(id) or drag_id==id or taxi_holds.has(id) or gta_task_holds.has(id) or freefall_actors.has(id) or runtime.is_dead(id) or (offboard_sandbox!=null and offboard_sandbox.physical_actor==id and offboard_sandbox.pose_applied)
+		foreign=foreign or (offboard_sandbox!=null and offboard_sandbox.physical_actor==id) or (runtime.has_method("native_jumping") and runtime.native_jumping(id))
 		foreign=foreign or (fire_system!=null and fire_system.active(id)) or (injuries!=null and injuries.owns(id)) or native_following.has(id) or native_walk_aim.has(id)
 		if recovery!=null:foreign=foreign or recovery.active(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or recovery.action_states.has(id) or recovery.aim_states.has(id)
 		if awareness_controller!=null:foreign=foreign or awareness_controller.busy(id)
@@ -1422,7 +1426,7 @@ func _sync_native_network()->void:
 		var manual_pose:bool=(offboard_sandbox!=null and offboard_sandbox.physical_actor==id and offboard_sandbox.pose_applied) or (sandbox!=null and sandbox.brain.custom_rise.has(id))
 		var actor_network:bool=enabled and not ((fighter_animation and foreign) or manual_pose)
 		var automatic:bool=actor_network and sdk_native_hazards and auto_hazard and bool(awareness_options.get("awareness",true))
-		runtime.native_hazard(id,int(automatic),int(hazard_brace and (extra_flags&128)!=0))
+		runtime.native_hazard(id,int(automatic),2 if weak and hazard_brace and (extra_flags&128)!=0 else int(hazard_brace and (extra_flags&128)!=0))
 		runtime.network_enable(id,int(actor_network))
 		runtime.network_lock(id,0 if fighter_animation or manual_pose else int(foreign or not enabled))
 		var packet:Dictionary=awareness_controller.native_packet(id) if actor_network and not automatic and not foreign and awareness_controller!=null else {}
@@ -4769,6 +4773,7 @@ func _start_freefall(id:int)->void:
 
 func _freefall_tick(dt:float)->void:
 	for id in agents:
+		if runtime.has_method("native_jumping") and runtime.native_jumping(id):continue
 		if sandbox!=null and sandbox.brain.fatal_motion.has(id):continue
 		if sandbox!=null and sandbox.brain.has_hand_support(id):continue
 		if _awareness_busy(id):continue
@@ -5410,3 +5415,12 @@ class SceneSignature extends CanvasLayer:
 				inset += Vector2(right,bottom)*view_size/screen
 		credit.size = credit.get_minimum_size()
 		credit.position = (view_size-credit.size-inset).max(Vector2.ZERO)
+
+func set_fighting_disabled(disabled:bool)->void:
+	fighting_disabled=disabled
+	if disabled and sandbox!=null:
+		sandbox.brain.stop_fighting()
+		if offboard_sandbox!=null:
+			offboard_sandbox.melee_queued=false;offboard_sandbox.melee_action.clear();offboard_sandbox.gta_queued=false;offboard_sandbox.gta_strike.clear()
+	_set_status("Fighting disabled" if disabled else "Fighting enabled")
+func toggle_fighting()->void:set_fighting_disabled(not fighting_disabled)

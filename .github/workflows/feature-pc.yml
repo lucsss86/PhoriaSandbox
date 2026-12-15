@@ -1,0 +1,161 @@
+name: Network hazards and transition fixes — PC
+on:
+  push:
+    branches: [main, PC-NoAVX]
+    paths: ['.github/workflows/feature-pc.yml', 'native093/network-weak-brace*', 'tools/*feature*', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/ui/polished/fighting*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: feature-pc-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  RUSTFLAGS: ${{ github.ref_name == 'PC-NoAVX' && '-C target-cpu=x86-64' || '-C target-cpu=x86-64-v3' }}
+  BUILD_LABEL: ${{ github.ref_name == 'PC-NoAVX' && 'PC-NoAVX' || 'Windows-Normal' }}
+  CARGO_INCREMENTAL: '0'
+  GODOT_VERSION: '4.7.2-stable'
+  GODOT_SILENCE_ROOT_WARNING: '1'
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: game
+          lfs: true
+      - uses: actions/checkout@v4
+        with:
+          repository: lucsss86/Open-Delirium-PlusPlus
+          ref: 4b0531414fc78ea247cae9c626b3dde32a8f75d0
+          path: sdk
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sdk
+          prefix-key: network-hazard-v1-${{ matrix.target }}
+      - name: Configure baseline CPU for all native crates
+        run: python game/tools/prepare_feature_sdk.py sdk
+      - name: Compile current physics and Skate
+        working-directory: sdk
+        run: cargo build --release --target '${{ matrix.target }}' -p delirium-sdk -p godot-skate --features delirium-sdk/hybrid
+      - name: Windows native smoke test
+        if: matrix.platform == 'windows'
+        run: python game/tools/pc_baseline_smoke.py sdk/target/${{ matrix.target }}/release/delirium_physics.dll sdk/target/${{ matrix.target }}/release/delirium_skate.dll --assets game/assets/skate3
+      - name: Linux native smoke test on an emulated non-AVX CPU
+        if: matrix.platform == 'linux' && github.ref_name == 'PC-NoAVX'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-user
+          qemu-x86_64 -cpu Nehalem /usr/bin/python3 game/tools/pc_baseline_smoke.py sdk/target/${{ matrix.target }}/release/libdelirium_physics.so sdk/target/${{ matrix.target }}/release/libdelirium_skate.so --assets game/assets/skate3
+      - name: Stage native artifacts
+        run: |
+          mkdir -p native
+          if [[ '${{ matrix.platform }}' == windows ]]; then
+            cp sdk/target/${{ matrix.target }}/release/delirium_{physics,skate}.dll native/
+            python -c "import glob,os,shutil; [shutil.copy2(p,'native') for p in [os.path.join(os.environ['WINDIR'],'System32',n) for n in ('vcruntime140.dll','vcruntime140_1.dll')] if os.path.isfile(p)]"
+          else
+            cp sdk/target/${{ matrix.target }}/release/libdelirium_physics.so native/libdelirium_room.so
+            cp sdk/target/${{ matrix.target }}/release/libdelirium_skate.so native/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-no-avx-native-${{ matrix.platform }}
+          path: native/
+          if-no-files-found: error
+  package:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: pc-no-avx-native-windows
+          path: bin/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: pc-no-avx-native-linux
+          path: bin/linux
+      - name: Install bridge tools and Godot
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang lld binutils
+          mkdir -p /tmp/godot "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo '/tmp/godot' >> "$GITHUB_PATH"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -jo /tmp/templates.tpz 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Build baseline bridges and check ABI
+        run: |
+          gcc -fPIC -O2 -ffreestanding -fno-stack-protector -fvisibility=hidden -Wall -Wextra -Werror -Wno-misleading-indentation -shared -Wl,-rpath,'$ORIGIN' -Lbin/linux -o bin/linux/libdelirium_studio.so bridge/bridge.c -l:libdelirium_room.so -ldl
+          python3 bridge/build_windows.py
+          python3 tools/check_native_abi.py
+      - name: Import and export complete PC packages
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+          "$GODOT" --headless --editor --path . --import --quit
+          mkdir -p out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Windows-x64 out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Linux-x86_64
+          "$GODOT" --headless --path . --export-release 'Windows Desktop x64' out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Windows-x64/DeliriumSandbox.exe
+          "$GODOT" --headless --path . --export-release 'Linux x86_64' out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Linux-x86_64/DeliriumSandbox.x86_64
+          cp bin/windows/*.dll out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Windows-x64/
+          cp bin/linux/*.so out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Linux-x86_64/
+          chmod +x out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Linux-x86_64/DeliriumSandbox.x86_64
+          out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Linux-x86_64/DeliriumSandbox.x86_64 --headless --audio-driver Dummy --quit-after 180
+          out/DeliriumSandbox-${{ env.BUILD_LABEL }}-Linux-x86_64/DeliriumSandbox.x86_64 --headless --audio-driver Dummy -- --verify-linux-skate
+          cd out
+          for folder in DeliriumSandbox-${{ env.BUILD_LABEL }}-*; do zip -qr "$folder.zip" "$folder"; done
+          sha256sum *.zip > SHA256SUMS.txt
+      - name: Keep matching PC native binaries on the branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f bin/windows/*.dll bin/linux/*.so
+          git diff --cached --quiet || git commit -m "Integrate verified PC hazard runtime [skip ci]"
+          git fetch origin "$GITHUB_REF_NAME"
+          git rebase "origin/$GITHUB_REF_NAME"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeliriumSandbox-${{ env.BUILD_LABEL }}-Complete-PC-Builds
+          path: |
+            out/*.zip
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+
+  windows-startup:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DeliriumSandbox-${{ env.BUILD_LABEL }}-Complete-PC-Builds
+          path: incoming
+      - name: Test complete Windows export with a fresh user profile
+        shell: bash
+        run: |
+          python -c "import zipfile; zipfile.ZipFile('incoming/DeliriumSandbox-${{ env.BUILD_LABEL }}-Windows-x64.zip').extractall('exported')"
+          python tools/verify_pc_package.py exported/DeliriumSandbox-${{ env.BUILD_LABEL }}-Windows-x64/DeliriumSandbox.exe
