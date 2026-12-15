@@ -79,11 +79,4 @@ jobs:
           name: OptiPhoria-ARM${{ env.BITS }}-native
           path: /tmp/optiphoria-native/
       - name: Integrate matching native runtime without changing graphics or app identity
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f bin/libdelirium_room.so bin/libdelirium_studio.so bin/libdelirium_skate.so
-          git diff --cached --quiet || git commit -m "Integrate current hazard and transition runtime [skip ci]"
-          git fetch origin "$GITHUB_REF_NAME"
-          git rebase "origin/$GITHUB_REF_NAME"
-          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+        run: python3 tools/integrate_feature_native.py android
