@@ -1,7 +1,7 @@
 name: Delirium optimized Android
 on:
   push:
-    branches: [main, Arm32Android-phoria, DeliriumSandbox-ARM64, DeliriumSandbox-ARM32, OptiPhoria-Emulation]
+    branches: [main, Arm32Android-phoria, OptiPhoria-ARM64, OptiPhoria-ARM32, OptiPhoria-Emulation]
     paths: ['.github/workflows/feature-android-native.yml', 'bridge/**', 'skate_native/**', 'scripts/**', 'assets/**', 'native093/optiphoria*', 'native093/network-weak-brace*', 'tools/*feature*', 'tools/*optiphoria*', 'export_presets.cfg', 'project.godot']
   workflow_dispatch:
 permissions:
