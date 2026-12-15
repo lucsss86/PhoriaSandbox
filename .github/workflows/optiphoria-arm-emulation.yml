@@ -1,0 +1,79 @@
+name: OptiPhoria ARM CPU comparison
+on:
+  push:
+    branches: [OptiPhoria-Emulation]
+    paths: ['.github/workflows/optiphoria-arm-emulation.yml', 'tools/arm_cpu_compare.rs']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
+  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+jobs:
+  arm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: lucsss86/Open-Delirium-PlusPlus
+          ref: 4b0531414fc78ea247cae9c626b3dde32a8f75d0
+          path: .sdk-source
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-unknown-linux-gnu
+      - name: Install ARM user-mode emulator and compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-user gcc-aarch64-linux-gnu
+          qemu-aarch64 --version
+          qemu-aarch64 -cpu help
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .sdk-source/target
+          key: opti-arm-emulation-v1-${{ hashFiles('native093/optiphoria-patches.json', 'tools/arm_cpu_compare.rs') }}
+      - name: Compile original and optimized ARM physics comparison
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/arm-comparison
+          cp tools/arm_cpu_compare.rs .sdk-source/crates/delirium-sdk/examples/arm_cpu_compare.rs
+          cargo build --manifest-path .sdk-source/Cargo.toml -p delirium-sdk --features hybrid --release --target aarch64-unknown-linux-gnu --example arm_cpu_compare
+          cp .sdk-source/target/aarch64-unknown-linux-gnu/release/examples/arm_cpu_compare /tmp/arm-comparison/original
+          python3 tools/prepare_optiphoria.py .sdk-source
+          cargo build --manifest-path .sdk-source/Cargo.toml -p delirium-sdk --features hybrid --release --target aarch64-unknown-linux-gnu --example arm_cpu_compare
+          cp .sdk-source/target/aarch64-unknown-linux-gnu/release/examples/arm_cpu_compare /tmp/arm-comparison/optimized
+      - name: Run controlled ARMv8 compatibility and CPU comparison
+        run: |
+          set -euxo pipefail
+          # A72 is an ARMv8 compatibility surrogate, NOT a timing model of
+          # Redmi 13C's Cortex-A75/A55 CPUs or its Mali-G52 GPU.
+          qemu-aarch64 --version > /tmp/arm-comparison/environment.txt
+          lscpu >> /tmp/arm-comparison/environment.txt
+          qemu-aarch64 -L /usr/aarch64-linux-gnu -cpu cortex-a72 /tmp/arm-comparison/original original | tee /tmp/arm-comparison/original.jsonl
+          qemu-aarch64 -L /usr/aarch64-linux-gnu -cpu cortex-a72 /tmp/arm-comparison/optimized optimized | tee /tmp/arm-comparison/optimized.jsonl
+          python3 - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          p=Path('/tmp/arm-comparison')
+          original=[json.loads(s) for s in (p/'original.jsonl').read_text().splitlines()]
+          optimized=[json.loads(s) for s in (p/'optimized.jsonl').read_text().splitlines()]
+          report={'platform':'QEMU ARMv8 Cortex-A72, Linux ABI, one explicit physics worker','redmi_13c_fps':None,'limitation':'CPU compatibility surrogate only. Not Cortex-A75/A55 cycle-accurate, not Android APK execution, no Mali GPU or thermal/memory timing model.','cases':[]}
+          for name in sorted({r['case'] for r in original}):
+              a=[r for r in original if r['case']==name];b=[r for r in optimized if r['case']==name]
+              am=statistics.median(r['emulated_mean_ms'] for r in a);bm=statistics.median(r['emulated_mean_ms'] for r in b)
+              report['cases'].append({'name':name,'actors':a[0]['actors'],'repeats':len(a),'ticks_per_repeat':300,'all_finite':all(r['finite'] for r in a+b),'identical_trace_hashes':[r['trace_hash'] for r in a]==[r['trace_hash'] for r in b],'original_emulated_ms':am,'optimized_emulated_ms':bm,'emulated_speedup_percent':(am/bm-1)*100})
+          (p/'report.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OptiPhoria-ARM-CPU-Comparison
+          path: /tmp/arm-comparison/
+          if-no-files-found: warn
