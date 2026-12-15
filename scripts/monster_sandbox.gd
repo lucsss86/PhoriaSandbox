@@ -136,6 +136,7 @@ func _floor(body:CharacterBody3D,at:Vector3)->Vector3:
 	var h:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(q)
 	return h.position+Vector3.UP*.04 if not h.is_empty() else at
 func _nearest(p:Vector3,exclude:int=-1)->int:
+	if host.fighting_disabled:return -1
 	var found:int=-1;var best:float=22.0*22.0
 	for id in host.agents:
 		if id==exclude or not host.sandbox._alive(id) or str(host.sandbox.roles.get(id,"")) in ROLES:continue
@@ -152,7 +153,7 @@ func tick(dt:float)->void:
 		var target:int=s.target;var desired:=Vector3.ZERO
 		var at:=body.global_position
 		var gap:float=INF
-		if host.sandbox.ai_enabled and host.sandbox._alive(target):
+		if not host.fighting_disabled and host.sandbox.ai_enabled and host.sandbox._alive(target):
 			at=host.runtime.center(target);var diff:=at-body.global_position;diff.y=0;gap=diff.length()
 			if gap>.05:
 				var angle:float=atan2(-diff.x,-diff.z);body.rotation.y=lerp_angle(body.rotation.y,angle,1.0-exp(-8.0*dt))
@@ -160,7 +161,7 @@ func tick(dt:float)->void:
 			s.cooldown=maxf(0.0,float(s.cooldown)-dt)
 			if gap<1.8 and absf(at.y-body.global_position.y)<1.35 and float(s.cooldown)<=0.0 and float(s.attack)<=0.0:
 				s.attack=.001;s.style=rng.randi_range(0,2);s.hit=false;s.previous=body.to_global(Vector3(.50,.2,-.65))
-		if not host.sandbox.ai_enabled:s.attack=0.0
+		if not host.sandbox.ai_enabled or host.fighting_disabled:s.attack=0.0
 		var v:Vector3=s.velocity;v=v.lerp(desired,1.0-exp(-6.0*dt));s.velocity=v
 		body.velocity.x=v.x;body.velocity.z=v.z;body.velocity.y=0.0 if body.is_on_floor() else maxf(-12.0,body.velocity.y-9.8*dt)
 		body.move_and_slide()
