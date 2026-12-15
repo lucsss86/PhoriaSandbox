@@ -18,6 +18,7 @@ func run()->void:
  check(not h.presentation_settings.values.network_weak_brace,"weak brace is opt-in")
  h.set_fighting_disabled(true)
  check(not h.sandbox.brain.hostile(a,b),"combat hostility disabled")
+ check(h.monsters._nearest(Vector3.ZERO)==-1,"creature combat targeting disabled")
  check(not h.sandbox.brain.attack(a,b),"player/NPC punch gate")
  check(not h.sandbox.Fighters.start_attack(h.sandbox.brain,a,b,"Fighter",20,"jab"),"team attack gate")
  check(not h.sandbox.brain._gun(a,b),"NPC firearm gate")
