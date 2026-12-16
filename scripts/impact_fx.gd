@@ -86,7 +86,7 @@ static func wound_profile(age:float)->Vector4:
 	var slow:float=smoothstep(RUNOFF_DURATION,55.0,t)
 	return Vector4(pressure,lerpf(0.28,0.82,runoff),lerpf(0.24,0.65,slow),lerpf(0.09,0.16,runoff))
 func _surface_drip(at:Vector3,dir:Vector3,count:int,speed:float=0.20,volume:float=0.06)->void:
-	if not enabled or count<=0:return
+	if violence_level!=2 or not enabled or count<=0:return
 	emit(at,dir,count)
 	for k in range(maxi(0,drops.size()-count),drops.size()):
 		var d:Dictionary=drops[k];d.v=Vector3.DOWN*speed;d.volume=minf(float(d.volume),volume);d.node.scale=Vector3.ONE*pow(float(d.volume),1.0/3.0)
@@ -101,6 +101,28 @@ func _jet_visual(d:Dictionary,velocity:Vector3)->void:
 	node.basis=Basis(Quaternion(Vector3.UP,axis))
 	node.scale=Vector3(diameter/sqrt(stretch),diameter*stretch,diameter/sqrt(stretch))
 var enabled:=true
+var violence_level:int=2
+var mist_material:StandardMaterial3D
+func set_violence_level(level:int)->void:
+	level=clampi(level,0,2)
+	if violence_level==level:return
+	violence_level=level
+	clear()
+func _emit_mist(at:Vector3,dir:Vector3,count:int)->void:
+	if mist_material==null:
+		mist_material=StandardMaterial3D.new()
+		mist_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mist_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mist_material.albedo_color=Color(0.68,0.04,0.05,0.22)
+	for i in range(clampi(count,0,8)):
+		if drops.size()>=MAX:_evict_oldest()
+		var node:=_acquire()
+		node.mesh=poly_mesh;node.material_override=mist_material
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.position=at;node.scale=Vector3.ONE*2.0
+		var v:Vector3=dir.normalized()*randf_range(0.1,0.45)+Vector3(randf_range(-0.4,0.4),randf_range(0.05,0.5),randf_range(-0.4,0.4))
+		drops.append({"node":node,"v":v,"age":0.0,"landed":false,"mist":true})
+
 var pools:=true
 var poly:bool=false
 var poly_mesh:SphereMesh
@@ -121,7 +143,8 @@ func _init(root:Node3D)->void:
 	for c in [Color(0.75,0.02,0.03),Color(0.55,0.0,0.02),Color(0.95,0.12,0.08)]:
 		var m:=StandardMaterial3D.new();m.albedo_color=c;m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;shades.append(m)
 func emit(at:Vector3,dir:Vector3,count:int)->void:
-	if not enabled:return
+	if not enabled or violence_level==0:return
+	if violence_level==1:_emit_mist(at,dir,count);return
 	for i in range(count):
 		if drops.size()>=MAX:
 			_evict_oldest()
@@ -161,7 +184,7 @@ func emit_blunt(at:Vector3,normal:Vector3,speed:float)->void:
 	tween.tween_property(mat,"albedo_color:a",0.0,0.18)
 	tween.chain().tween_callback(root.queue_free)
 func track_wound(node:Node3D,point:Vector3,direction:Vector3,part:Dictionary={},strength:float=1.0,separation:bool=false)->void:
-	if not poly or not enabled or not is_instance_valid(node):return
+	if violence_level!=2 or not poly or not enabled or not is_instance_valid(node):return
 	var effect:float=maxf(strength,1.8 if str(part.get("name","")).to_lower().contains("neck") else 1.0)
 	surface_flow.start(node,part,point,wound_profile(0.0).y)
 	var duration:float=JET_DURATION*sqrt(effect)
@@ -365,6 +388,12 @@ func tick(dt:float)->void:
 		var d:Dictionary=drops[i]
 		var node:MeshInstance3D=d["node"]
 		d["age"]=float(d["age"])+dt
+		if bool(d.get("mist",false)):
+			if not enabled or violence_level!=1 or float(d.age)>0.28:
+				_recycle(node);drops.remove_at(i);continue
+			node.position+=Vector3(d.v)*dt
+			node.scale=Vector3.ONE*lerpf(2.0,5.0,clampf(float(d.age)/0.28,0.0,1.0))
+			continue
 		var landed:bool=d["landed"]
 		var life:float=(POLY_POOL_LIFE if bool(d.get("poly",false)) else POOL_LIFE) if landed and pools else LIFE
 		if float(d["age"])>life or not enabled or (landed and not pools):

@@ -128,6 +128,8 @@ func _apply_pose(f:PackedFloat32Array,dt:float,armed:bool,traversing:bool)->bool
 	f=off.melee_pose_tick(f,dt,not armed and not traversing and driver.is_on_floor())
 	if not h.recovery._apply(id,f,off.previous_pose,dt):last_error="Native physical animation rejected pose";off.interrupt(id);return false
 	off.previous_pose=f;h.recovery.states[id]["prev"]=f
+	off.viewmodel_revision+=1
+	if is_instance_valid(h.cam):off.viewmodel_basis=h.cam.global_basis
 	off.fire_delay=maxf(0.0,off.fire_delay-dt)
 	var brain=h.sandbox.brain
 	if armed and h.sandbox.equipped=="Gun" and brain.player_fire_pending and off.fire_delay<=0.0 and not traversing:

@@ -1659,6 +1659,9 @@ func _sync_sandbox_mouse()->void:
 	elif Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and session_mode!=4:Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 func _rotation_tick(dt:float)->void:
 	if not is_instance_valid(rotation_pad):return
+	if session_mode!=0:
+		if rotation_pad.visible:rotation_pad.hide();rotation_pad.clear()
+		return
 	var placing:bool=catalog!=null and is_instance_valid(catalog.preview)
 	var held:bool=_holding()
 	var experimental:bool=drawn_ui!=null and drawn_ui.enabled() and session_mode==0
@@ -1726,9 +1729,9 @@ func _process(delta:float) -> void:
 	_update_floating_weapon(delta)
 	if _holding():_refresh_grab_target()
 	if offboard_sandbox!=null:offboard_sandbox.hud_tick()
-	if sandbox!=null:sandbox.player_tools.first_person_visual_tick(delta)
 	if sandbox!=null:
 		sandbox.beam_tick()
+		sandbox.player_tools.first_person_visual_tick(delta)
 		sandbox.brain.cortex.ui_tick()
 		if refresh_stats and player_mode and sandbox_state!=null and agents.has(sandbox.hero):
 			var item:String=str(runtime.weapon_name(weapon_idx)) if sandbox.equipped=="Gun" and weapon_idx>=0 else sandbox.fighter_loadout if sandbox.equipped=="Fists" and sandbox.fighter_loadout not in ["Fighter","Sheriff"] else sandbox.equipped

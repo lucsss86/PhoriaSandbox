@@ -42,6 +42,9 @@ var last_clip:=""
 var clip_blend:=0.0
 var current_blend_duration:=0.2
 var blend_pose:PackedFloat32Array
+const SWEEP_OFFSETS:Array[Vector3]=[Vector3.ZERO,Vector3.RIGHT,Vector3.LEFT,Vector3.UP,Vector3.DOWN,Vector3.BACK,Vector3.FORWARD]
+var viewmodel_basis:Basis=Basis.IDENTITY
+var viewmodel_revision:int=0
 var gta_strike:Dictionary={}
 var gta_queued:=false
 var gta_next_left:=false
@@ -714,25 +717,27 @@ func _actor_slide(origin:Vector3,proposed:Vector3,dt:float)->Vector3:
 		if other==actor or not host.sandbox._alive(other):continue
 		var center:Vector3=host.runtime.center(other)
 		if absf(center.y-origin.y-0.75)>0.95:continue
-		var rel:Vector3=core.horizontal(origin-center);var normal:Vector3=rel.normalized()
-		if rel.length_squared()<0.0001:normal=-delta.normalized()
+		var rel:Vector3=core.horizontal(origin-center)
 		var clearance:float=0.43
-		if rel.length()<clearance+corrected.length()+0.04 and corrected.dot(normal)<0.0:
+		var reach:float=clearance+corrected.length()+0.04
+		var rel_sq:float=rel.length_squared()
+		if rel_sq>=reach*reach:continue
+		var distance:float=sqrt(rel_sq)
+		var normal:Vector3=rel/distance if rel_sq>=0.0001 else -delta.normalized()
+		if corrected.dot(normal)<0.0:
 			corrected-=normal*corrected.dot(normal)
-			if rel.length()<clearance:corrected+=normal*minf(clearance-rel.length(),dt*0.9)
+			if distance<clearance:corrected+=normal*minf(clearance-distance,dt*0.9)
 			var into:float=core.velocity.dot(normal)
 			if into<0.0:core.velocity-=normal*into
 	return origin+corrected+Vector3.UP*(proposed.y-origin.y)
 func query(a:Vector3,b:Vector3,radius:float)->Dictionary:
 	# Capsule sweeps approximated by a central ray and six offset rays. Native Homer is not a Godot collision body.
 	if a.distance_squared_to(b)<0.000001:return {}
-	var offsets:Array[Vector3]=[Vector3.ZERO]
-	if radius>0:
-		for axis in [Vector3.RIGHT,Vector3.UP,Vector3.BACK]:
-			offsets.append(axis*radius);offsets.append(-axis*radius)
+	var sample_count:int=7 if radius>0.0 else 1
 	var best:Dictionary={};var dist:=INF
 	var space:PhysicsDirectSpaceState3D=host.get_world_3d().direct_space_state
-	for o in offsets:
+	for sample in range(sample_count):
+		var o:Vector3=SWEEP_OFFSETS[sample]*radius
 		movement_ray.from=a+o;movement_ray.to=b+o
 		var hit:Dictionary=space.intersect_ray(movement_ray)
 		if not hit.is_empty():
@@ -1354,6 +1359,8 @@ func tick(move:Vector2,dt:float)->void:
 		f=strike_contact(id,previous_pose,f,dt,str(channel.get("family","")))
 	if not recovery._apply(id,f,previous_pose,dt):interrupt(id);return
 	previous_pose=f;recovery.states[id]["prev"]=f
+	viewmodel_revision+=1
+	if is_instance_valid(host.cam):viewmodel_basis=host.cam.global_basis
 	fire_delay=maxf(0,fire_delay-dt)
 	if armed and host.sandbox.equipped=="Gun" and brain.player_fire_pending and fire_delay<=0 and not out.attached:
 		# Fire from the same final arm pose used by the model, never from the pointer ray.

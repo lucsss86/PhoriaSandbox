@@ -128,7 +128,7 @@ func spawn(role:String,at:Vector3=Vector3.INF,body:String="Average",team:int=0,c
 		brain.living.profiles[id].aggression=maxf(.72,float(brain.living.profiles[id].aggression))
 		studio.agents[id]["smart_role"]="Stealth Criminal"
 	role_weapon[id]=_find_weapon("pistol") if role in ["Sheriff","Criminal","Bomber"] else _npc_weapon(role) if role in ["Cop","Bandit","SWAT","Terrorist"] else -1
-	if role in ["Cop","Bandit","Sheriff","SWAT","Criminal","Terrorist","Bomber"]:_role_hat(id,"Cop" if role in ["Sheriff","SWAT"] else role)
+	if role in ["Cop","Bandit","Sheriff","SWAT","Criminal","Terrorist","Bomber"]:_role_hat(id,"Cop" if role=="SWAT" else role)
 	if Fighters.PROFILES.has(role):Fighters.decorate(studio,id,role)
 	if role in ["Hero","Controlled Homer"]:hero=id
 	else:undo_stack.append(["homer",id])
@@ -154,7 +154,14 @@ func _role_hat(id:int,role:String)->void:
 	var r:float=float(rest["radius"]);var h:float=float(rest.get("half",0.0))
 	hat.position=up*(h+r*0.66)
 	var main:=CylinderMesh.new();main.top_radius=r*0.95;main.bottom_radius=r*1.05;main.height=r*0.62
-	if role=="Cop":
+	if role=="Sheriff":
+		var brim:=CylinderMesh.new();brim.top_radius=r*1.85;brim.bottom_radius=r*1.85;brim.height=r*0.12
+		_hat_piece(hat,brim,Vector3.ZERO,Color(0.34,0.20,0.11))
+		main.top_radius=r*0.78;main.bottom_radius=r*1.02;main.height=r*1.1
+		_hat_piece(hat,main,Vector3.UP*r*0.57,Color(0.42,0.26,0.14))
+		var band:=CylinderMesh.new();band.top_radius=r*1.01;band.bottom_radius=r*1.04;band.height=r*0.17
+		_hat_piece(hat,band,Vector3.UP*r*0.16,Color(0.14,0.09,0.05))
+	elif role=="Cop":
 		_hat_piece(hat,main,Vector3.UP*r*0.18,Color(0.08,0.15,0.30))
 		var brim:=BoxMesh.new();brim.size=Vector3(r*1.65,r*0.14,r*0.92)
 		_hat_piece(hat,brim,Vector3(0,-r*0.03,-r*0.88),Color(0.035,0.045,0.075))
@@ -790,7 +797,7 @@ func update_held_weapon(id:int)->void:
 		a.erase("held_weapon_visual");a["held_weapon_index"]=weapon
 		if weapon>=0:
 			var name:String=str(studio.runtime.weapon_name(weapon))
-			var gun=FloatingWeapon.new();gun.set_model(name)
+			var gun=FloatingWeapon.new();gun.set_model("revolver" if str(roles.get(id,""))=="Sheriff" else name)
 			var half:=Vector3(0.06,0.075,maxf(0.15,FloatingWeapon.model_muzzle_distance(name)*0.62))
 			var body:=create_held_body(a["root"],gun,half,0.8 if half.z<0.25 else 3.0)
 			body.set_meta("kind","Gun");body.set_meta("weapon_index",weapon);a["held_weapon_visual"]=body
