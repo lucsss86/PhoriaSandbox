@@ -10,6 +10,9 @@ var indices:Array[int]=[]
 var spine:Array[int]=[]
 var spine_t:Array[float]=[]
 var spine_lengths:Array[float]=[]
+var spine_segments:Array[int]=[]
+var spine_weights:Array[float]=[]
+var spine_current:Array[Transform3D]=[]
 var source_rest:Array[Transform3D]=[]
 var current:Array[Transform3D]=[]
 var offsets:Array[Quaternion]=[]
@@ -51,7 +54,7 @@ func _spine_pose(index:int,rest:bool)->Transform3D:
 
 func bind(source:Skeleton3D,rig:Array)->bool:
 	last_error="";skeleton=source
-	indices.clear();spine.clear();spine_t.clear();spine_lengths.clear();source_rest.clear();offsets.clear();anchors.clear();own.clear();parents.clear();foot_bottom.clear();fingers.clear()
+	indices.clear();spine.clear();spine_t.clear();spine_lengths.clear();spine_segments.clear();spine_weights.clear();source_rest.clear();offsets.clear();anchors.clear();own.clear();parents.clear();foot_bottom.clear();fingers.clear()
 	if source==null or rig.size()!=21:last_error="Expected 21 physical parts";return false
 	for name in ["pelvis","spine_01","spine_02","spine_03","neck_01"]:
 		var index:int=source.find_bone(name)
@@ -62,6 +65,12 @@ func bind(source:Skeleton3D,rig:Array)->bool:
 	var hip:Vector3=rest_joint(rig,0);var neck:Vector3=rest_joint(rig,11)
 	var target_up:Vector3=(neck-hip).normalized()
 	for i in range(7,11):spine_t.append(clampf((rest_joint(rig,i)-hip).dot(target_up)/maxf(.001,(neck-hip).length()),0,1))
+	for ratio in spine_t:
+		var distance:float=ratio*spine_lengths[-1]
+		for j in range(1,spine.size()):
+			if distance<=spine_lengths[j] or j==spine.size()-1:
+				spine_segments.append(j);spine_weights.append(clampf((distance-spine_lengths[j-1])/maxf(.0001,spine_lengths[j]-spine_lengths[j-1]),0,1));break
+	spine_current.resize(spine.size())
 	for i in range(21):
 		var index:int=-1 if i in [7,8,9,10] else source.find_bone(NAMES[i])
 		if index<0 and i not in [7,8,9,10]:last_error="Missing source bone "+NAMES[i];return false
@@ -146,8 +155,14 @@ func sample()->PackedFloat32Array:
 	if offsets.size()!=21:return PackedFloat32Array()
 	var transform:Transform3D=skeleton.global_transform if skeleton.is_inside_tree() else Transform3D.IDENTITY
 	var world_q:Quaternion=nq(transform.basis.orthonormalized().get_rotation_quaternion())
+	for j in range(spine.size()):spine_current[j]=skeleton.get_bone_global_pose(spine[j])
 	for i in range(21):
-		current[i]=_spine_pose(i,false) if indices[i]<0 else skeleton.get_bone_global_pose(indices[i])
+		if indices[i]<0:
+			var j:int=spine_segments[i-7]
+			current[i]=spine_current[j-1].interpolate_with(spine_current[j],spine_weights[i-7])
+		elif i==0:current[i]=spine_current[0]
+		elif i==11:current[i]=spine_current[-1]
+		else:current[i]=skeleton.get_bone_global_pose(indices[i])
 		# Only rotation is consumed here; avoid computing unused world translations.
 		var basis:Basis=transform.basis*current[i].basis
 		var q:Quaternion=(nq(basis.orthonormalized().get_rotation_quaternion())*offsets[i]).normalized()
