@@ -1693,7 +1693,7 @@ func _process(delta:float) -> void:
 	_rotation_tick(delta)
 	MusicManager.set_context(frontend_active)
 	if skate!=null:skate.background_tick()
-	if mechanisms!=null and is_instance_valid(mechanisms.touch_bar):mechanisms.touch_bar.visible=player_mode and not frontend_active and not dock_visible and not ui_hidden and not (lan!=null and (lan.ready_for_clients or lan.world_ready))
+	if mechanisms!=null and is_instance_valid(mechanisms.touch_bar):mechanisms.touch_bar.visible=player_mode and not frontend_active and not dock_visible and not ui_hidden and not (drawn_ui!=null and drawn_ui.enabled() and (drawn_ui.menu_open or drawn_ui.menu_shift()>0.001)) and not (lan!=null and (lan.ready_for_clients or lan.world_ready))
 	if frontend_active:return
 	perf_clock+=delta
 	var refresh_stats:bool=perf_clock>=0.20
@@ -2684,12 +2684,13 @@ func _update_layout() -> void:
 	if ui_root == null or drawer == null: return
 	var mobile:bool=OS.has_feature("mobile") or touch_seen
 	var touch_hud:bool=mobile and (mobile_controls_enabled or free_move or taxi_drive)
+	var black_menu_open:bool=drawn_ui!=null and drawn_ui.enabled() and (drawn_ui.menu_open or drawn_ui.menu_shift()>0.001)
 	drawer.visible = dock_visible and not ui_hidden
 	top_panel.visible = drawn_ui==null and not ui_hidden and not mobile
 	if mobile_top!=null:mobile_top.visible=drawn_ui==null and mobile and not ui_hidden
 	bottom_panel.visible = drawn_ui==null and not ui_hidden
 	if desktop_bottom_controls!=null:desktop_bottom_controls.visible=not mobile
-	if sandbox_toolbar!=null:sandbox_toolbar.visible=player_mode and not ui_hidden and not mobile
+	if sandbox_toolbar!=null:sandbox_toolbar.visible=player_mode and not ui_hidden and not mobile and not black_menu_open
 	if mobile_stats!=null:mobile_stats.visible=mobile and not ui_hidden and session_mode!=3
 	if agent_label!=null:agent_label.visible=not mobile
 	if status!=null:status.visible=not mobile
@@ -2729,7 +2730,7 @@ func _update_layout() -> void:
 		mobile_hud.offset_right=0
 		mobile_hud.offset_bottom=-maxf(bottom_h,255.0) if anim_cam else -bottom_h
 		mobile_hud.visible=(session_mode!=4 or free_move) and touch_hud and (free_move or taxi_drive or (player_mode and not ui_hidden and not drawer.visible))
-		if wide_spawn and drawn_ui!=null and drawn_ui.enabled():mobile_hud.hide()
+		if black_menu_open or (wide_spawn and drawn_ui!=null and drawn_ui.enabled()):mobile_hud.hide()
 		if session_mode==3:mobile_hud.visible=anim_cam and not ui_hidden and not drawer.visible
 		mobile_hud.freecam_mode=free_move
 		mobile_hud.taxi_mode=taxi_drive
@@ -3595,7 +3596,7 @@ func _build_ui() -> void:
 	_mobile_button(touch_row,"Spawn +",func():_open_named("Spawn"))
 	_mobile_button(touch_row,"View",_toggle_camera)
 	var touch_gap:=Control.new();touch_gap.size_flags_horizontal=Control.SIZE_EXPAND_FILL;touch_row.add_child(touch_gap)
-	_mobile_button(touch_row,"Tools",func():_open_named("Player Sandbox" if player_mode else "Interact"))
+	_mobile_button(touch_row,"Tools",func():_open_named("Complex Mechanisms"))
 	mobile_pause_button=_mobile_button(touch_row,"Ⅱ",func():running=not running)
 	mobile_top.hide()
 	restore_ui_button = _button(root,"Show UI",_toggle_clean_view)
