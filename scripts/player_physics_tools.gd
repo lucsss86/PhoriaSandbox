@@ -1,5 +1,16 @@
 extends RefCounted
 const GripModel=preload("res://scripts/floating_weapon.gd")
+const ViewModel=preload("res://scripts/camera_viewmodel.gd")
+const ViewmodelFighters=preload("res://scripts/team_fighters.gd")
+var fp_root:Node3D
+var fp_motion=ViewModel.new()
+var fp_weapon_key:String=""
+var fp_seen:Dictionary={}
+var fp_bones:Array[int]=[]
+var fp_melee_nodes:Dictionary={}
+var fp_pose_revision:int=-1
+var fp_pose_equipped:String=""
+var fp_mapping:=Transform3D.IDENTITY
 ## Player-only camera and physical tool overlay. No modification to the native solver.
 var host
 var sandbox
@@ -120,10 +131,27 @@ func eye_camera()->bool:
 func _restore_fp_gun()->void:
 	if is_instance_valid(fp_gun_mesh):fp_gun_mesh.position=fp_gun_rest
 	fp_gun_mesh=null
-func _clear_armed_view()->void:
+func _restore_fp_layers()->void:
 	for item in fp_armed_layers:
 		if is_instance_valid(item):item.layers=fp_armed_layers[item]
-	fp_armed_layers.clear();fp_armed_source=null
+	fp_armed_layers.clear()
+func _hide_fp_geometry(item:Node)->void:
+	if not is_instance_valid(item):return
+	if item is VisualInstance3D:
+		fp_seen[item]=true
+		if not fp_armed_layers.has(item):
+			fp_armed_layers[item]=item.layers
+			item.layers=FP_BODY_LAYER
+	for child in item.get_children():_hide_fp_geometry(child)
+func _prune_fp_layers()->void:
+	for item in fp_armed_layers.keys():
+		if not is_instance_valid(item) or not fp_seen.has(item):
+			if is_instance_valid(item):item.layers=fp_armed_layers[item]
+			fp_armed_layers.erase(item)
+	fp_seen.clear()
+func _clear_armed_view()->void:
+	_restore_fp_layers()
+	fp_armed_source=null;fp_weapon_key=""
 	if is_instance_valid(fp_armed_weapon):fp_armed_weapon.hide();fp_armed_weapon.queue_free()
 	fp_armed_weapon=null
 	if is_instance_valid(fp_armed_skeleton):fp_armed_skeleton.queue_free()
@@ -133,149 +161,165 @@ func _clear_fp_visual()->void:
 	_restore_fp_gun()
 	if is_instance_valid(fp_skin):fp_skin.layers=fp_skin_layers
 	if is_instance_valid(fp_camera):fp_camera.cull_mask=fp_camera_mask
-	if is_instance_valid(fp_arms):fp_arms.hide();fp_arms.queue_free()
-	fp_skin=null;fp_camera=null;fp_arms=null
-	for item in fp_hidden:
-		if is_instance_valid(item):item.show()
-	fp_hidden.clear()
-	for item in fp_nodes.values():
-		if is_instance_valid(item):item.queue_free()
-	fp_nodes.clear();fp_actor=-1;fp_weight=0.0
-func _imported_first_person(a:Dictionary)->bool:
+	if is_instance_valid(fp_root):fp_root.hide();fp_root.queue_free()
+	fp_root=null;fp_motion=ViewModel.new();fp_arms=null
+	fp_skin=null;fp_camera=null
+	fp_nodes.clear();fp_actor=-1;fp_weight=0.0;fp_seen.clear();fp_bones.clear();fp_melee_nodes.clear();fp_pose_revision=-1;fp_pose_equipped=""
+func _ensure_fp_root(id:int,a:Dictionary)->void:
+	var new_skin:MeshInstance3D=a.get("als_skin",{}).get("mesh")
+	if fp_actor==id and fp_camera==host.cam and is_instance_valid(fp_root) and fp_skin==new_skin:return
+	_clear_fp_visual();fp_actor=id
+	fp_camera=host.cam;fp_camera_mask=fp_camera.cull_mask
+	fp_camera.cull_mask=(fp_camera_mask|ViewModel.VIEW_LAYER)&~FP_BODY_LAYER
+	fp_root=Node3D.new();fp_root.name="CameraLockedViewmodel";fp_camera.add_child(fp_root)
 	var data:Dictionary=a.get("als_skin",{})
-	var mesh:MeshInstance3D=data.get("mesh") if not data.is_empty() else null
-	if not is_instance_valid(mesh):return false
-	if fp_skin!=mesh or fp_camera!=host.cam:
-		_clear_armed_view()
-		if is_instance_valid(fp_skin):fp_skin.layers=fp_skin_layers
-		if is_instance_valid(fp_camera):fp_camera.cull_mask=fp_camera_mask
-		if is_instance_valid(fp_arms):fp_arms.hide();fp_arms.queue_free()
-		fp_skin=mesh;fp_skin_layers=mesh.layers;fp_camera=host.cam;fp_camera_mask=fp_camera.cull_mask
-		fp_skin.layers=FP_BODY_LAYER;fp_camera.cull_mask=fp_camera_mask&~FP_BODY_LAYER
-		fp_arms=MeshInstance3D.new();fp_arms.name="ALSFirstPersonArms"
-		fp_arms.mesh=host.als_mannequin.first_person_mesh();fp_arms.skin=data.fit.skin
-		fp_arms.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		a.root.add_child(fp_arms);fp_arms.skeleton=fp_arms.get_path_to(data.skeleton)
-		fp_arms.custom_aabb=mesh.custom_aabb
-	# For an ordinary held firearm, render a local copy of the live arm pose
-	# and gun together. Long stocks otherwise intersect the eye on this rig.
-	var off=host.offboard_sandbox
-	var gun:Variant=a.get("held_weapon_visual")
-	var visual:Node3D=null
-	var armed:bool=sandbox.equipped=="Gun" and is_instance_valid(gun) and gun.has_meta("held_grip") and off!=null and off.owns(sandbox.hero) and not off.special_pose and not host._xray_actor(sandbox.hero)
-	if armed:
-		for child in gun.get_children():
-			if child is GripModel:visual=child;break
-	if is_instance_valid(visual):
-		if fp_armed_source!=visual or not is_instance_valid(fp_armed_skeleton):
-			_clear_armed_view()
-			fp_armed_source=visual
-			fp_armed_skeleton=Skeleton3D.new();fp_armed_skeleton.name="ALSArmedViewSkeleton";a.root.add_child(fp_armed_skeleton)
-			for i in range(21):
-				fp_armed_skeleton.add_bone("native_"+str(i));fp_armed_skeleton.set_bone_pose_scale(i,data.fit.sizes[i])
-			fp_arms.skeleton=fp_arms.get_path_to(fp_armed_skeleton)
-			fp_armed_weapon=GripModel.new();fp_armed_weapon.name="ALSArmedViewWeapon";a.root.add_child(fp_armed_weapon);fp_armed_weapon.set_model(visual.model)
-			for item in visual.get_children():
-				if item is GeometryInstance3D:fp_armed_layers[item]=item.layers;item.layers=FP_BODY_LAYER
-			for item in fp_armed_weapon.get_children():
-				if item is GeometryInstance3D:item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var pistol:bool=visual.model in ["pistol","deagle","taser"]
-		var arm_scale:float=clampf(float(a.rig[18].half)/maxf(.001,float(host.als_mannequin.authored_rig[18].half)),.65,1.55)
-		# Camera-space translation of the entire assembly preserves hand contact.
-		# It does not modify the physical gun, hit detection, or the actual aim ray.
-		var shift:Vector3=host.cam.global_basis*Vector3(0.025,-0.025 if pistol else -0.075,-0.12 if pistol else -0.30)*arm_scale
-		var physical:Skeleton3D=data.skeleton
-		fp_armed_skeleton.global_transform=physical.global_transform;fp_armed_skeleton.global_position+=shift
-		fp_arms.global_transform=mesh.global_transform;fp_arms.global_position+=shift
+	var mesh:MeshInstance3D=data.get("mesh")
+	if is_instance_valid(mesh):
+		fp_skin=mesh;fp_skin_layers=mesh.layers
+		fp_skin.layers=FP_BODY_LAYER
+		fp_armed_skeleton=Skeleton3D.new();fp_armed_skeleton.name="ViewmodelAnimationRig";fp_root.add_child(fp_armed_skeleton)
 		for i in range(21):
-			fp_armed_skeleton.set_bone_pose_position(i,physical.get_bone_pose_position(i))
-			fp_armed_skeleton.set_bone_pose_rotation(i,physical.get_bone_pose_rotation(i))
-		fp_armed_weapon.global_transform=visual.global_transform;fp_armed_weapon.global_position+=shift
-	else:
-		if is_instance_valid(fp_armed_skeleton):
-			fp_arms.skeleton=fp_arms.get_path_to(data.skeleton);_clear_armed_view()
-		if fp_arms.transform!=mesh.transform:fp_arms.transform=mesh.transform
-	fp_arms.visible=mesh.visible and not host._xray_actor(sandbox.hero)
-	return true
+			fp_armed_skeleton.add_bone("native_"+str(i));fp_armed_skeleton.set_bone_pose_scale(i,data.fit.sizes[i])
+		fp_arms=MeshInstance3D.new();fp_arms.name="ViewmodelArmSkin"
+		fp_arms.mesh=host.als_mannequin.first_person_mesh();fp_arms.skin=data.fit.skin
+		fp_arms.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;fp_arms.layers=ViewModel.VIEW_LAYER
+		fp_root.add_child(fp_arms);fp_arms.skeleton=fp_arms.get_path_to(fp_armed_skeleton)
+		fp_arms.custom_aabb=AABB(Vector3(-3,-3,-3),Vector3(6,6,6))
+		# A compact mesh can still have a small weight on a non-arm bone.
+		# Cache exactly the used joints once instead of updating all 21.
+		var used:Dictionary={}
+		for surface in range(fp_arms.mesh.get_surface_count()):
+			var arrays:Array=fp_arms.mesh.surface_get_arrays(surface)
+			var bones:PackedInt32Array=arrays[Mesh.ARRAY_BONES]
+			var weights:PackedFloat32Array=arrays[Mesh.ARRAY_WEIGHTS]
+			for i in range(bones.size()):
+				if weights[i]>0.0:used[bones[i]]=true
+		for i in range(21):
+			if used.has(i):fp_bones.append(i)
+func _copy_fp_prop(source:Node3D,key:String)->void:
+	if fp_armed_source==source and fp_weapon_key==key and is_instance_valid(fp_armed_weapon):return
+	if is_instance_valid(fp_armed_weapon):fp_armed_weapon.hide();fp_armed_weapon.queue_free()
+	fp_armed_source=source;fp_weapon_key=key
+	fp_armed_weapon=Node3D.new();fp_armed_weapon.name="ViewmodelProp";fp_root.add_child(fp_armed_weapon)
+	# Copy presentation geometry only. No script, body, joint, or collision
+	# object is duplicated. Mesh/material resources remain shared.
+	_copy_fp_meshes(source,fp_armed_weapon,source.global_transform.affine_inverse())
+func _copy_fp_meshes(source:Node3D,target:Node3D,inverse:Transform3D)->void:
+	if source is MeshInstance3D:
+		var copy:=MeshInstance3D.new();copy.mesh=source.mesh
+		copy.material_override=source.material_override
+		copy.material_overlay=source.material_overlay
+		for i in range(source.get_surface_override_material_count()):
+			var m:Material=source.get_surface_override_material(i)
+			if m!=null:copy.set_surface_override_material(i,m)
+		copy.layers=ViewModel.VIEW_LAYER;copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		target.add_child(copy);copy.transform=inverse*source.global_transform
+	elif source is Label3D:
+		var label:=source.duplicate(0) as Label3D
+		if label!=null:
+			label.layers=ViewModel.VIEW_LAYER;target.add_child(label);label.transform=inverse*source.global_transform
+	for child in source.get_children():
+		if child is Node3D:_copy_fp_meshes(child,target,inverse)
+func _fp_melee(a:Dictionary,armed:bool,f:PackedFloat32Array,mapping:Transform3D)->void:
+	for hand in [16,20]:
+		var body:RigidBody3D=a.get("team_weapon_left" if hand==16 else "team_weapon")
+		var valid:bool=not armed and sandbox.equipped=="Fists" and is_instance_valid(body) and body.has_meta("held_grip")
+		var entry:Dictionary=fp_melee_nodes.get(hand,{})
+		var copy:Node3D=entry.get("copy")
+		if not valid or entry.get("source")!=body:
+			if is_instance_valid(copy):copy.hide();copy.queue_free()
+			fp_melee_nodes.erase(hand);copy=null
+		if not valid:continue
+		if not is_instance_valid(copy):
+			copy=Node3D.new();copy.name="ViewmodelMelee_%d"%hand;fp_root.add_child(copy)
+			_copy_fp_meshes(body,copy,body.global_transform.affine_inverse())
+			fp_melee_nodes[hand]={"source":body,"copy":copy}
+		_hide_fp_geometry(body)
+		copy.transform=mapping*ViewmodelFighters.grip_target(host,sandbox.hero,body,hand,f)
+		copy.show()
+func _fp_prop(a:Dictionary,armed:bool,off,f:PackedFloat32Array,mapping:Transform3D)->void:
+	var source:Node3D=null;var key:String=""
+	if armed:
+		if sandbox.equipped=="Gun":
+			var body:Variant=a.get("held_weapon_visual")
+			if is_instance_valid(body) and body.has_meta("held_grip"):
+				for child in body.get_children():
+					if child is GripModel:source=child;key=child.model;break
+		elif sandbox.equipped=="Physgun" and is_instance_valid(gun) and gun.visible:
+			source=gun;key="physgun"
+		elif sandbox.equipped=="Toolgun" and is_instance_valid(toolgun_model) and toolgun_model.visible:
+			source=toolgun_model;key="toolgun"
+	if not is_instance_valid(source):
+		if is_instance_valid(fp_armed_weapon):fp_armed_weapon.hide()
+		return
+	_copy_fp_prop(source,key)
+	_hide_fp_geometry(source)
+	var hand:Vector3=ViewModel.part(f,20).origin
+	var grip:Transform3D=GripModel.grip_transform(key,hand,off.weapon_direction(f))
+	# World props and their local copies use the same authored grip point.
+	# Toolgun world visuals use the physgun grip transform.
+	if key=="toolgun":grip=GripModel.grip_transform("physgun",hand,off.weapon_direction(f))
+	fp_armed_weapon.transform=mapping*grip
+	fp_armed_weapon.show()
+	if key=="toolgun" and is_instance_valid(toolgun_screen):
+		for child in fp_armed_weapon.get_children():
+			if child is Label3D and child.text!=toolgun_screen.text:child.text=toolgun_screen.text
 func first_person_visual_tick(dt:float)->void:
 	if not first_person or not active() or host.cam==null or not host.agents.has(sandbox.hero):
 		if fp_actor>=0:_clear_fp_visual()
 		return
 	var id:int=sandbox.hero;var a:Dictionary=host.agents[id]
-	if fp_actor!=id:_clear_fp_visual();fp_actor=id
-	var f:PackedFloat32Array=a.get("rendered_frames",PackedFloat32Array())
-	if f.size()!=147:f=host.runtime.part_frames(id)
-	if f.size()!=147 or host.runtime.is_severed(id,12):_clear_fp_visual();return
-	if _imported_first_person(a):return
-	if host.session_mode!=5:return
-	var parts:Array=a["nodes"]
-	# Hide the head and its facial mesh from the local camera, not the body.
-	for face_part in [parts[12]]+a.get("face",[]):
-		if is_instance_valid(face_part):
-			face_part.hide()
-			if not fp_hidden.has(face_part):fp_hidden.append(face_part)
+	if host.runtime.is_severed(id,12):
+		_clear_fp_visual();return
+	_ensure_fp_root(id,a)
 	var off=host.offboard_sandbox
-	var ready:bool=off!=null and off.owns(id) and not off.special_pose and not host._xray_actor(id)
-	var gun_body:Variant=a.get("held_weapon_visual")
-	var gun_view:bool=ready and sandbox.equipped=="Gun" and is_instance_valid(gun_body) and not host.runtime.is_severed(id,18) and not host.runtime.is_severed(id,19) and not host.runtime.is_severed(id,20)
-	var tool_view:bool=ready and sandbox.equipped in ["Physgun","Toolgun"] and not host.runtime.is_severed(id,20)
-	var using_viewmodel:bool=ready and (sandbox.equipped=="Fists" or gun_view or tool_view)
-	if not gun_view:_restore_fp_gun()
-	fp_weight=move_toward(fp_weight,1.0 if using_viewmodel else 0.0,dt*9.0)
-	# While ragdolling use the real limbs. Armed viewmodels retain real hand/muzzle alignment.
-	if not using_viewmodel:
-		for i in [14,15,16,18,19,20]:
-			if fp_nodes.has(i) and is_instance_valid(fp_nodes[i]):fp_nodes[i].hide()
-			if fp_hidden.has(parts[i]):parts[i].show();fp_hidden.erase(parts[i])
+	var armed:bool=sandbox.equipped in ["Gun","Physgun","Toolgun"]
+	var ready:bool=host.session_mode==5 and off!=null and off.owns(id) and not off.special_pose and not host._xray_actor(id)
+	# No physics-driven arm stream: consume the final authored animation pose.
+	var pose:PackedFloat32Array=off.previous_pose if ready else PackedFloat32Array()
+	if pose.size()!=147:ready=false
+	if armed and (host.runtime.is_severed(id,18) or host.runtime.is_severed(id,19) or host.runtime.is_severed(id,20)):ready=false
+	# Restore all world meshes on handoffs; only local camera visibility changes.
+	fp_seen.clear()
+	if not is_instance_valid(fp_skin):
+		for face_part in [a.nodes[12]]+a.get("face",[]):_hide_fp_geometry(face_part)
+	if not ready:
+		fp_root.hide();fp_motion.initialized=false;fp_pose_revision=-1;_prune_fp_layers()
 		return
-	var camera:Transform3D=host.cam.global_transform
-	# Armed arms and weapon share the same physical transform. No extra camera-space offset.
-	var gun_shift:=Vector3.ZERO
-	if gun_view:
-		var visual:Node3D=null
-		for child in gun_body.get_children():
-			if child is GripModel:visual=child;break
-		if visual!=null:
-			if fp_gun_mesh!=visual:
-				_restore_fp_gun();fp_gun_mesh=visual;fp_gun_rest=visual.position
-			visual.position=fp_gun_rest
-		else:_restore_fp_gun()
-	var adjusted:PackedFloat32Array=f.duplicate()
-	var moving:bool=off.core.mode in ["Walk","Run","Sprint"]
-	for upper in [14,18]:
-		if host.runtime.is_severed(id,upper) or host.runtime.is_severed(id,upper+1) or host.runtime.is_severed(id,upper+2):
-			for i in range(upper,upper+3):
-				if fp_nodes.has(i) and is_instance_valid(fp_nodes[i]):fp_nodes[i].hide()
-				if fp_hidden.has(parts[i]):parts[i].show();fp_hidden.erase(parts[i])
-			continue
-		if not gun_view and not tool_view:
-			var hand:Vector3=off.world(host.recovery._p(f,upper+2))
-			var local:Vector3=camera.affine_inverse()*hand
-			# Bring naturally swinging wrists into the lower peripheral view, preserving the
-			# original animation's left/right and vertical swing. Punches keep real extension.
-			var shift:float=0.19 if moving else 0.18
-			if not off.gta_strike.is_empty():shift=0.065
-			if host.pitch>0.50:shift*=clampf(1.0-(host.pitch-0.50),0.15,1.0)
-			local.z-=shift*fp_weight
-			if moving and off.gta_strike.is_empty():
-				# Camera-facing wrist bias is blended with the live run swing, not a static fist rig.
-				local.z=lerpf(local.z,minf(local.z,-0.47),0.65*fp_weight)
-				local.y=lerpf(local.y,maxf(local.y,-0.40),0.45*fp_weight)
-			if not moving and off.gta_strike.is_empty():
-				local.x+=(-0.045 if upper==14 else 0.045)*fp_weight
-				local.y-=0.025*fp_weight
-			var goal:Vector3=camera*local
-			adjusted=off.arm(adjusted,upper,goal,Vector3.DOWN+camera.basis.x*(-0.25 if upper==14 else 0.25))
-		for i in range(upper,upper+3):
-			var original:MeshInstance3D=parts[i]
+	fp_root.show()
+	var scale_factor:float=clampf(float(a.rig[18].half)/maxf(0.001,float(host.als_mannequin.authored_rig[18].half)),0.65,1.55) if is_instance_valid(fp_skin) else 1.0
+	var update_pose:bool=fp_pose_revision!=off.viewmodel_revision or fp_pose_equipped!=sandbox.equipped
+	if update_pose:
+		fp_pose_revision=off.viewmodel_revision;fp_pose_equipped=sandbox.equipped
+		fp_mapping=ViewModel.projection(pose,armed,off.viewmodel_basis,scale_factor)
+	var mapping:Transform3D=fp_mapping
+	var speed:float=Vector2(off.core.velocity.x,off.core.velocity.z).length()
+	fp_root.transform=fp_motion.motion(Vector2(host.yaw,host.pitch),dt,speed,armed,scale_factor)
+	if is_instance_valid(fp_arms):
+		var data:Dictionary=a.als_skin
+		if update_pose:
+			for i in fp_bones:
+				var t:Transform3D=mapping*ViewModel.part(pose,i)
+				fp_armed_skeleton.set_bone_pose_position(i,t.origin+t.basis*data.fit.anchors[i])
+				fp_armed_skeleton.set_bone_pose_rotation(i,t.basis.get_rotation_quaternion())
+		fp_arms.visible=fp_skin.visible
+	else:
+		for i in [14,15,16,18,19,20]:
+			var original:MeshInstance3D=a.nodes[i]
 			if not fp_nodes.has(i):
-				var mesh:=MeshInstance3D.new();mesh.name="FPArm_%d"%i;mesh.mesh=original.mesh;mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				host.add_child(mesh);fp_nodes[i]=mesh
+				var clone:=MeshInstance3D.new();clone.name="ViewmodelArm_%d"%i
+				clone.mesh=original.mesh;clone.layers=ViewModel.VIEW_LAYER;clone.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				fp_root.add_child(clone);fp_nodes[i]=clone
 			var model:MeshInstance3D=fp_nodes[i]
-			model.material_override=original.material_override
-			model.global_transform=Transform3D(Basis(Quaternion(Vector3.RIGHT,-PI/2.0)*host.recovery._q(adjusted,i)),off.world(host.recovery._p(adjusted,i))+gun_shift)
-			model.show();original.hide()
-			if not fp_hidden.has(original):fp_hidden.append(original)
+			var cut:bool=host.runtime.is_severed(id,i)
+			model.visible=not cut
+			if cut:continue
+			if model.material_override!=original.material_override:model.material_override=original.material_override
+			if update_pose:model.transform=mapping*ViewModel.part(pose,i)
+			_hide_fp_geometry(original)
+	_fp_prop(a,armed,off,pose,mapping)
+	_fp_melee(a,armed,pose,mapping)
+	_prune_fp_layers()
 func release_movement_turn()->void:
 	if movement_turn_actor>=0:
 		var id:int=movement_turn_actor
@@ -528,8 +572,7 @@ func visual_tick()->void:
 	var hand:Node3D=a["nodes"][20]
 	var direction:Vector3=-host.cam.global_basis.z
 	if host.session_mode==5 and host.offboard_sandbox!=null and host.offboard_sandbox.owns(sandbox.hero):
-		var f:PackedFloat32Array=host.runtime.part_frames(sandbox.hero)
-		if f.size()==147:direction=host.offboard_sandbox.weapon_direction(f)
+		direction=host.offboard_sandbox.aim_direction
 	gun.global_transform=GripModel.grip_transform("physgun",hand.global_position,direction)
 	gun.show()
 	if sandbox.equipped=="Toolgun":

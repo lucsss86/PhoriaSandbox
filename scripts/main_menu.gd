@@ -39,7 +39,7 @@ var internet_filter:LineEdit
 var internet_stamp:=""
 var lan_launching:=false
 var settings_category_buttons:Dictionary={}
-var graphics_page:String="Quality"
+var graphics_page:String="Lighting"
 var settings_scroll:ScrollContainer
 var settings_rows:VBoxContainer
 var cards:Dictionary={}
@@ -266,7 +266,7 @@ func _show_settings_category(group:String)->void:
 	_label(settings_rows,group,22)
 	if group=="Graphics":
 		var pages:=HBoxContainer.new();settings_rows.add_child(pages)
-		for page in ["Quality","Style"]:
+		for page in ["Lighting","Style"]:
 			var tab:=_button(pages,page,_graphics_page.bind(page));tab.toggle_mode=true;tab.set_pressed_no_signal(page==graphics_page);tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		if graphics_page=="Style":
 			_build_graphics_styles();settings_scroll.set_deferred("scroll_vertical",0);return
@@ -308,6 +308,18 @@ func _build_graphics_styles()->void:
 	_label(settings_rows,"All white-preview baseplate maps share orange and gray geometry in every style. Detailed maps keep their authored materials.",14)
 func _setting(parent:Control,spec:Array)->void:
 	var key:String=spec[0];var val:Variant=settings.values.get(key,spec[2])
+	if key=="violence_level":
+		var levels:Array[String]=["0 - Off","2 - Mist only","3 - Full"]
+		var index:int=clampi(int(val),0,2)
+		var current:=_label(parent,"Violence level: "+levels[index],18)
+		var slider:=HSlider.new()
+		slider.min_value=0;slider.max_value=2;slider.step=1;slider.tick_count=3;slider.ticks_on_borders=true;slider.value=index
+		slider.custom_minimum_size.y=36;parent.add_child(slider)
+		var legends:=HBoxContainer.new();parent.add_child(legends)
+		for caption in levels:
+			var label:=_label(legends,caption,14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		slider.value_changed.connect(func(v):current.text="Violence level: "+levels[int(v)];_change(key,v))
+		return
 	if key=="morpheme_mode":
 		_label(parent,"Native physics ownership",18)
 		var picker:=OptionButton.new();parent.add_child(picker)

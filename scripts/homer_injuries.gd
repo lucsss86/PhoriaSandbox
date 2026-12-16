@@ -9,6 +9,7 @@ var states:Dictionary={}
 var pulses:Dictionary={}
 var clock:float=0.0
 var enabled:bool=true
+var dismemberment_enabled:bool=true
 func _init(studio)->void:host=studio
 func register(id:int)->void:
 	states[id]={"hp":PackedFloat32Array(CAPACITY),"cuts":0,"pending":{},"pain":0.0,"point":Vector3.ZERO,"part":-1,"local":Vector3.ZERO,"settled":0.0,"phase":"","elapsed":0.0,"phase_at":0.0,"retry":0.0,"poll":0.0,"fatal":false,"relaxed":false,"guarded":true,"last_vy":0.0,"last_land":-10.0,"bleed_rate":0.0,"bleed_total":0.0}
@@ -107,7 +108,7 @@ func hit(id:int,part:int,point:Vector3,amount:float,allow_cut:bool=true)->void:
 			s["fatal"]=true;host.agents[id]["health"]=0.0
 			if host.sandbox!=null:host.sandbox.brain.fatal_hit(id,point,false,part)
 			else:host.runtime.set_dead(id,1)
-		else:
+		elif dismemberment_enabled:
 			s["pending"][part]=true
 			_pending_cut(id,s)
 	if host.sandbox!=null and host.sandbox.brains.has(id):
@@ -148,6 +149,8 @@ func _sync_cuts(id:int,s:Dictionary)->void:
 		# Never terminate an in-flight injury task to mark a fatal separation.
 		host.runtime.task(id,"relax");s["relaxed"]=true
 func _pending_cut(id:int,s:Dictionary)->void:
+	if not dismemberment_enabled:
+		s["pending"].clear();return
 	if not host.damage_mode:return
 	var pending:Dictionary=s["pending"]
 	if pending.is_empty():return

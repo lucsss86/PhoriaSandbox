@@ -44,6 +44,7 @@ var host
 var sandbox
 var rng:=RandomNumberGenerator.new()
 var actions:Dictionary={}
+var arena_arrows=preload("res://scripts/arena_arrows.gd").new()
 var relationships:Dictionary={}
 var learned:Dictionary={}
 var ground_wait:Dictionary={}
@@ -142,6 +143,7 @@ func _init(studio,controller)->void:
 	host=studio;sandbox=controller;rng.randomize();voice=Voice.new(host);locomotion=Locomotion.new(host);emotions=Emotions.new(self);threats=Threats.new(self);exploration=Exploration.new(self);situations=Situations.new(self);living=LivingNPCs.new(self);cortex=Cortex.new(self)
 	if FileAccess.file_exists("user://walk.net"):walk_net=ProjectSettings.globalize_path("user://walk.net")
 func clear()->void:
+	arena_arrows.clear()
 	reaction_gun_intent.clear()
 	cortex.clear();living.clear();emotions.clear();threats.clear();exploration.clear();situations.clear()
 	locomotion.clear();next_decision.clear();turn_sent.clear();turn_point.clear()
@@ -213,7 +215,7 @@ func finish(id:int)->void:
 	if kind in ["Push prop","Lift prop","Kick prop"] and host.agents.has(id):
 		host.agents[id].erase("crouch_height")
 		host.runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
-	if kind=="Team swing" and host.agents.has(id):
+	if kind in ["Team swing","Bow draw"] and host.agents.has(id):
 		host.runtime.hazard_body(id,PackedFloat32Array(),0.0,0.0,0.0)
 		host.runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
 	if kind=="Punch":
@@ -665,9 +667,10 @@ func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:f
 	# per-punch melee task, no automatic animation cancellation on a routine hit.
 	if living.motion.owns(target) or living.motion.seated_actors.has(target):living.motion.physical_interrupt(target)
 	host.runtime.impulse(target,part,hit,impulse*(0.68 if guard else 1.0))
-	var hard:bool=not guard and hand_speed>=4.5 and impulse.length()>=28.0
+	var trained:bool=Fighters.PROFILES.has(str(sandbox.roles.get(target,"")))
+	var hard:bool=not guard and hand_speed>=(6.0 if trained else 4.5) and impulse.length()>=(44.0 if trained else 28.0)
 	var severity:float=clampf((impulse.length()-28.0)/34.0,0.0,1.0)
-	var in_combat:bool=actions.has(target) and actions[target]["kind"] in ["Punch","Box guard"]
+	var in_combat:bool=actions.has(target) and actions[target]["kind"] in ["Punch","Box guard","Team swing"]
 	var chance:float=lerpf(0.30,0.92,severity)*(0.70 if in_combat else 1.0)
 	var native_busy:bool=host.recovery.shot_locked(target) or host.runtime.task_running(target) or host.freefall_actors.has(target) or host.recovery.rising(target) or host.recovery.frozen.has(target) or host.drag_id==target or host._native_owns(target) or host.taxi_holds.has(target) or (host.injuries!=null and host.injuries.owns(target))
 	var reacted:bool=false
@@ -1025,6 +1028,8 @@ func _action_tick(id:int,dt:float)->void:
 			a.kind="Gun aim";kind="Gun aim"
 		if tf.size()!=147 or host.runtime.is_severed(id,20) or (host.injuries!=null and not host.injuries.usable(id,20)):finish(id);return
 		_face_target(id,f,at)
+		if str(sandbox.roles.get(id,""))=="Sheriff" and _sheriff_reload(id,f,at):
+			a.duration=maxf(float(a.duration),t+0.40);return
 		var can_see:bool=sandbox._visible(_p(f,12),_p(tf,10))
 		a["lost_view"]=maxf(0.0,float(a.get("lost_view",0.0))+(dt if not can_see else -dt*3.0))
 		if float(a.lost_view)>0.55:finish(id);return
@@ -1065,7 +1070,7 @@ func _action_tick(id:int,dt:float)->void:
 		elif can_see and time<float(a.get("stagger_until",0.0)):
 			_reaction_fire_tick(id,dt)
 			a["next_fire"]=maxf(float(a.get("next_fire",0.0)),float(reaction_gun_intent.get(id,{}).get("next_fire",0.0)))
-		elif can_see and bool(a.get("aim_raised",false)) and t>0.25 and time>=float(a.get("next_fire",0.0)):
+		elif can_see and bool(a.get("aim_raised",false)) and t>(0.14 if str(sandbox.roles.get(id,""))=="Sheriff" else 0.25) and time>=float(a.get("next_fire",0.0)):
 			if _fire_gun(id,target,f,tf):
 				a["fired"]=true;a["shots"]=int(a.get("shots",0))+1
 				var delay:float=sandbox.weapon_interval(int(sandbox.role_weapon.get(id,-1)))
@@ -1223,6 +1228,10 @@ func _shoot_ray(id:int,weapon:int,f:PackedFloat32Array,aim:Vector3=Vector3.ZERO)
 	if id==sandbox.hero and not sandbox.consume_round(weapon):return false
 	var origin:Vector3=_p(f,20);var dir:Vector3=aim.normalized() if aim.length_squared()>0.01 else (origin-_p(f,19)).normalized()
 	if dir.length_squared()<0.01:return false
+	if id!=sandbox.hero and str(sandbox.roles.get(id,""))=="Sheriff":
+		var state:Dictionary=sandbox.brains.get(id,{})
+		if int(state.get("sheriff_rounds",6))<=0:return false
+		state["sheriff_rounds"]=int(state.get("sheriff_rounds",6))-1
 	var muzzle:Vector3=origin+dir*sandbox.weapon_muzzle_distance(weapon)
 	var held:Transform3D=GripModel.grip_transform(str(host.runtime.weapon_name(weapon)),origin,dir)
 	muzzle=held*Vector3(0,0,-sandbox.weapon_muzzle_distance(weapon))
@@ -1339,7 +1348,7 @@ func _apply_gun_pose(id:int,f:PackedFloat32Array,at:Vector3,weapon:int,elapsed:f
 	_arm_pose(out,f,18,goal,elbow_goal-shoulder)
 	if elapsed<0.20:host.runtime.message(id,"setStiffness bodyStiffness=14 damping=1 mask=ua")
 	var name:String=str(host.runtime.weapon_name(weapon)).to_lower() if weapon>=0 else "pistol"
-	var two:bool=host.gun_two_hands and not host.runtime.is_severed(id,16) and (not (name.contains("pistol") or name.contains("deagle")) or id==sandbox.hero or id%2==0)
+	var two:bool=str(sandbox.roles.get(id,""))!="Sheriff" and host.gun_two_hands and not host.runtime.is_severed(id,16) and (not (name.contains("pistol") or name.contains("deagle")) or id==sandbox.hero or id%2==0)
 	if two:
 		_arm_pose(out,f,14,goal+forward*0.06-side*0.035-Vector3.UP*0.055,-side-Vector3.UP)
 	# Drive relative joint targets, never set body positions or freeze the solver.
@@ -1526,6 +1535,7 @@ func _decide(id:int)->void:
 func tick(dt:float,player_move:Vector2)->void:
 	time+=dt;decision_clock+=dt;combat_player_move=player_move
 	sandbox.sense_positions.clear();sandbox.sense_velocities.clear()
+	arena_arrows.tick(self,dt)
 	_events(dt)
 	threats.process_sounds()
 	cortex.observe(dt)
@@ -1594,6 +1604,7 @@ func tick(dt:float,player_move:Vector2)->void:
 			living.motion.release(id,false)
 			emotions.release(id)
 			if actions[id]["kind"]=="Team swing":Fighters.swing(self,id,dt)
+			elif actions[id]["kind"]=="Bow draw":Fighters.bow_tick(self,id,dt)
 			else:_action_tick(id,dt)
 			continue
 		if queued_combat.has(id):
@@ -1945,13 +1956,20 @@ func _face_target(id:int,f:PackedFloat32Array,at:Vector3)->bool:
 	var yaw_target:float=atan2(-d.x,-d.z)
 	var angle:float=wrapf(yaw_target-host.recovery._body_heading(f),-PI,PI)
 	_turn_toward(id,at)
-	if living.has(id) and host.runtime.is_balancing(id) and host.recovery.feet_supported(id,f) and absf(angle)>.10:
+	var arena:bool=id!=sandbox.hero and Fighters.PROFILES.has(str(sandbox.roles.get(id,"")))
+	if (living.has(id) or arena) and host.runtime.is_balancing(id) and host.recovery.feet_supported(id,f) and absf(angle)>.10:
+		if arena:
+			var state:Dictionary=sandbox.brains.get(id,{})
+			var frame:int=Engine.get_physics_frames()
+			if int(state.get("arena_turn_frame",-1))==frame:return absf(angle)<0.48
+			state["arena_turn_frame"]=frame
 		# Bounded yaw couple on the pelvis: no net translation, no kinematic transform.
 		var axis:Vector3=(_p(f,4)-_p(f,1)).normalized();axis.y=0.0;axis=axis.normalized()
 		var tangent:Vector3=Vector3.UP.cross(axis)
 		var motion:PackedFloat32Array=host.runtime.part_motion(id)
 		var yaw_velocity:float=motion[5] if motion.size()==126 else 0.0
-		var strength:float=clampf(angle*.85-yaw_velocity*.14,-1.2,1.2)
+		var gain:float=1.35 if arena else 0.85
+		var strength:float=clampf(angle*gain-yaw_velocity*.20,-1.6 if arena else -1.2,1.6 if arena else 1.2)
 		var center:Vector3=_p(f,0)
 		host.runtime.impulse(id,0,center+axis*.14,tangent*strength)
 		host.runtime.impulse(id,0,center-axis*.14,-tangent*strength)
@@ -2023,7 +2041,8 @@ func _events(_dt:float)->void:
 				voice.speak(id,"death",5);_witness(id,true)
 				if not fatal_motion.has(id) and not host.runtime.is_dead(id):fatal_hit(id,host.hit_marks.get(id,{}).get("point",host.runtime.center(id)),host.runtime.is_severed(id,12))
 			else:
-				voice.speak(id,"pain",3);_witness(id,false)
+				var trained:bool=Fighters.PROFILES.has(str(sandbox.roles.get(id,"")))
+				voice.speak(id,"effort" if trained and old-hp<35.0 else "pain",1 if trained and old-hp<35.0 else 3);_witness(id,false)
 				if sandbox.brains.has(id):sandbox.brains[id]["pain_until"]=time+2.5
 				if not host.hit_marks.has(id) or host.face_clock-float(host.hit_marks[id].get("time",0.0))>0.15:host.hit_marks[id]={"point":host.runtime.center(id),"time":host.face_clock}
 		if dying.has(id) and not fatal_motion.has(id) and time>=float(dying[id]):fatal_hit(id,host.hit_marks.get(id,{}).get("point",host.runtime.center(id)),host.runtime.is_severed(id,12))
@@ -2210,3 +2229,24 @@ func stop_fighting()->void:
 			b.erase("fighter_reach_attack");b.erase("relentless_attack")
 			if host.agents.has(id):host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 		if str(b.get("state","")) in ["Fight","Pursue","Aim"]:b["state"]="Idle";b["move"]=Vector2.ZERO
+
+# Sheriff retains native pistol gameplay data, but uses its own visual model,
+# quick draw and a persistent six-shot game magazine across actions.
+func _sheriff_reload(id:int,f:PackedFloat32Array,at:Vector3)->bool:
+	var b:Dictionary=sandbox.brains.get(id,{})
+	if int(b.get("sheriff_rounds",6))>0:return false
+	if not b.has("sheriff_reload_until"):
+		b["sheriff_reload_until"]=time+1.15
+		b["state"]="Reloading"
+	if time>=float(b.sheriff_reload_until):
+		b["sheriff_rounds"]=6;b.erase("sheriff_reload_until");b["state"]="Fight";return false
+	host.runtime.walk(id,0.0,0.0,host.recovery._body_heading(f))
+	var dir:Vector3=(at-_p(f,10)).normalized()
+	var side:Vector3=dir.cross(Vector3.UP).normalized()
+	var out:PackedFloat32Array=f.duplicate()
+	var goal:Vector3=_p(f,10)+dir*0.26+side*0.14-Vector3.UP*0.17
+	_arm_pose(out,f,18,goal,side-Vector3.UP)
+	if not host.runtime.is_severed(id,16):
+		_arm_pose(out,f,14,_p(out,20)+dir*0.09,-side-Vector3.UP)
+	gesture_drive(id,out,0.85,0.0,0.0,not host.runtime.is_severed(id,16),true)
+	return true

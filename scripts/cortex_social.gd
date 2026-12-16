@@ -18,7 +18,7 @@ func role(id:int)->String:
 	var r:String=str(sandbox.roles.get(id,"Civilian"))
 	if r in ["Cop","SWAT","Sheriff"]:return "officer"
 	if r in ["Bandit","Criminal","Terrorist","Bomber"]:return "bandit"
-	if r in ["Fighter","Fighter Homer","Berserk","Ninja","Swordsman","Lancer"]:return "fighter"
+	if r in ["Fighter","Fighter Homer","Berserk","Ninja","Swordsman","Lancer","Archer"]:return "fighter"
 	return "civilian"
 func record_own(id:int,other:int,kind:String)->void:
 	if not cortex.eligible(id) or id==other or not host.agents.has(other):return

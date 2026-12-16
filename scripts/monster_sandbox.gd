@@ -255,6 +255,7 @@ func reaction_fight(brain,id:int,dt:float,enemy_override:int=-1,monster:bool=tru
 	var q:Vector3=host.runtime.center(enemy);var dir:Vector3=q-p;dir.y=0.0
 	var gap:float=dir.length();dir=dir.normalized()
 	b["state"]="Relentless attack" if monster else "Fight";b["target"]=enemy
+	if not monster:brain._face_target(id,f,q)
 	brain.locomotion.drive(id,Vector2(0.0,clampf(gap-(1.0 if monster else 0.86),0.0,1.0)),atan2(-dir.x,-dir.z),true,f,true)
 	if gap>(2.7 if monster else 1.45):return
 	var attack_key:String="relentless_attack" if monster else "fighter_reach_attack"

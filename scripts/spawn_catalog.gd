@@ -287,7 +287,7 @@ func _category(name:String)->void:
 			for i in range(1,TEAMS.size()):teams.add_item(TEAMS[i],i)
 			teams.select(team-1);listing.add_child(teams)
 			teams.item_selected.connect(func(i):team=i+1;_category("Fighters"))
-			for role in ["Fighter","Lancer","Swordsman","Sheriff","Berserk","Ninja"]:_item(role,{"kind":"actor","role":role,"body":"Average"})
+			for role in ["Fighter","Lancer","Swordsman","Sheriff","Archer","Berserk","Ninja"]:_item(role,{"kind":"actor","role":role,"body":"Average"})
 			host._info(listing,"Choose different teams to start a physical battle. Autonomous AI must be enabled.")
 		"Guns":
 			if host.runtime!=null:
