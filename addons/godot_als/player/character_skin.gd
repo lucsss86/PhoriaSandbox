@@ -26,7 +26,7 @@ func _init(body: Node3D, rig: Skeleton3D, mesh: MeshInstance3D, mounts: Array[No
 	_rig.tree_exiting.connect(stop)
 
 func capture() -> void:
-	if not _rig.is_physics_interpolated_and_enabled():
+	if not _rig.is_visible_in_tree() or not _rig.is_physics_interpolated_and_enabled():
 		stop()
 		return
 	# The external hand sockets are children of the capsule. Capture the bones
@@ -42,7 +42,7 @@ func capture() -> void:
 		RenderingServer.frame_pre_draw.connect(_draw)
 
 func _draw() -> void:
-	if not _rig.can_process():
+	if not _rig.is_visible_in_tree() or not _rig.can_process():
 		return
 	var fraction := Engine.get_physics_interpolation_fraction()
 	var palette := _skin.get_skeleton()
