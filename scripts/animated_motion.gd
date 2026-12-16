@@ -194,18 +194,23 @@ func _blend_offset(f:PackedFloat32Array,first:PackedFloat32Array,lay:PackedFloat
 		_put(out,pos,rot.normalized())
 	return out
 func _state_array(f:PackedFloat32Array,previous:PackedFloat32Array,dt:float)->PackedFloat32Array:
-	var out:=PackedFloat32Array()
+	var out:=PackedFloat32Array();out.resize(N*13)
+	var has_previous:bool=previous.size()==f.size() and dt>0
 	for i in range(N):
 		var p:=_p(f,i)
 		var q:=_q(f,i)
 		var vel:=Vector3.ZERO
 		var ang:=Vector3.ZERO
-		if previous.size()==f.size() and dt>0:
+		if has_previous:
 			vel=((p-_p(previous,i))/dt).limit_length(12.0)
 			var diff:Quaternion=(q*_q(previous,i).inverse()).normalized()
 			if diff.w<0.0:diff=Quaternion(-diff.x,-diff.y,-diff.z,-diff.w)
 			if absf(diff.w)<0.99999:ang=(diff.get_axis()*diff.get_angle()/dt).limit_length(25.0)
-		out.append_array(PackedFloat32Array([p.x,p.y,p.z,q.x,q.y,q.z,q.w,vel.x,vel.y,vel.z,ang.x,ang.y,ang.z]))
+		var at:int=i*13
+		out[at]=p.x;out[at+1]=p.y;out[at+2]=p.z
+		out[at+3]=q.x;out[at+4]=q.y;out[at+5]=q.z;out[at+6]=q.w
+		out[at+7]=vel.x;out[at+8]=vel.y;out[at+9]=vel.z
+		out[at+10]=ang.x;out[at+11]=ang.y;out[at+12]=ang.z
 	return out
 func _handoff_state(id:int,f:PackedFloat32Array,previous:PackedFloat32Array,dt:float)->PackedFloat32Array:
 	var pose:PackedFloat32Array=_connected_pose(id,f)

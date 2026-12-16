@@ -283,6 +283,7 @@ func route_tab(index:int)->bool:
 	if name.is_empty():return false
 	# External shortcuts and original cross-tab links use the same embedded pages.
 	if not menu_open:
+		host._cancel_physical_controls();host._end_pointer();host.mouse_down=false
 		menu_open=true;menu_fraction=1.0
 		if menu_tween!=null and menu_tween.is_valid():menu_tween.kill()
 	selected_catalog_tab=name;_category("Tabs");_positions();host._update_layout();return true
@@ -311,7 +312,7 @@ func _mount_tab(name:String)->void:
 	_restyle_tree(embedded_page)
 	host._update_layout()
 func _restore_drawer()->void:
-	if not enabled():_restore_styles()
+	if is_instance_valid(drawer_home) or not enabled():_restore_styles()
 	if is_instance_valid(drawer_home) and is_instance_valid(embedded_page):
 		embedded_page.reparent(drawer_home,false);drawer_home.move_child(embedded_page,drawer_home_index)
 		if host.catalog!=null and is_instance_valid(host.catalog.expand_button):host.catalog.expand_button.visible=spawn_expand_visible
@@ -379,7 +380,9 @@ func _drain_styles()->void:
 		for i in range(12):
 			if style_cursor>=style_queue.size():break
 			var node:Variant=style_queue[style_cursor];style_cursor+=1;style_pending.erase(node)
-			if is_instance_valid(node) and not node.is_queued_for_deletion() and enabled():_style_node(node)
+			if is_instance_valid(node) and not node.is_queued_for_deletion() and enabled():
+				var page:Control=embedded_page if embedded() else (host.drawer_tabs.get_tab_control(host.drawer_tabs.current_tab) if expanded_spawn_skin else null)
+				if is_instance_valid(page) and (node==page or page.is_ancestor_of(node)):_style_node(node)
 		await host.get_tree().process_frame
 	style_queue.clear();style_cursor=0
 	for node in restyled.keys():
@@ -488,6 +491,7 @@ func strip_input(event:InputEvent)->bool:
 		if click and not name.is_empty() and tab_buttons_catalog[name].get_global_rect().has_point(pos):_select_catalog_tab(name)
 	return true
 func _menu_tool(tool:String)->void:
+	if tool=="Tools":_open_from_menu("Complex Mechanisms");return
 	_close_menu();_tool(tool)
 func _place_exp(b:Button,at:Vector2,wh:Vector2,tilt:float=0.0)->void:
 	b.position=at;b.size=wh;b.pivot_offset=b.size*0.5;b.rotation=tilt

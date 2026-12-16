@@ -72,7 +72,7 @@ func _toggle(name:String)->void:
 func _tool(name:String)->void:
 	if name=="Spawn":_toggle("Spawn");return
 	if name=="Body Parts":_toggle("Body Parts");return
-	if name=="Tools":host._set_tool("Complex Mechanisms");return
+	if name=="Tools":host._open_named("Complex Mechanisms");return
 	if name=="Shoot":host.floating_aim=true
 	host._set_tool(name)
 func _more()->void:
