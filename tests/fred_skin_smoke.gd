@@ -7,11 +7,22 @@ func check(ok:bool,label:String)->void:
 func _ready()->void:
 	super._ready();frontend_active=false;call_deferred("begin")
 func begin()->void:
+	if runtime==null or sandbox==null:
+		check(false,"native runtime initialized");get_tree().quit(1);return
+	check(agents.has(selected) and agents[selected].get("character_model")=="Fred" and agents[selected].get("fred_skin",false),"initial actor is actual Fred")
+	var preview:=preload("res://scripts/menu_homer.gd").new()
+	add_child(preview)
+	preview.setup(presentation_settings,null,rig,fred_skin)
+	check(preview.fred_visual and preview.parts.size()==21 and preview.features.size()==2,"menu uses Fred's original 21 meshes and two eyes")
+	check(preview.parts[12].mesh==fred_skin.mesh_for(12,rig[12]) and preview.features[0].get_parent()==preview.parts[12],"menu uses same head mesh and attaches eyes to head")
+	check(preview.parts[12].material_override.albedo_color==fred_skin.NEUTRAL,"menu Fred has original neutral color")
+	preview.queue_free()
 	_set_stage("Empty");_set_session(0);sandbox.ai_enabled=false;running=false
 	if is_instance_valid(frontend):frontend.root.hide()
 	for id in agents.keys():selected=id;_remove_homer()
 	check(fred_skin.ready_meshes(),"imported 21 body meshes and two eyes")
-	check(selected_model=="Homer" and fred_skin.toggles.is_empty(),"Homer default and no stale checkbox")
+	check(selected_model=="Fred" and fred_skin.enabled and fred_skin.toggles.is_empty(),"Fred default and no stale checkbox")
+	select_character_model("Homer")
 	var old:int=sandbox.spawn("Homer",Vector3(-1.7,0,0));var dims:PackedFloat32Array=runtime.body_dimensions(old)
 	select_character_model("Fred")
 	var id:int=sandbox.spawn("Homer",Vector3.ZERO)

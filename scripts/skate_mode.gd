@@ -68,7 +68,7 @@ var engine_wiping:=false
 var asset_thread:Thread
 var asset_root_cache:=""
 var opening_pending:=false
-var keep_warm:=not OS.has_feature("mobile")
+var keep_warm:=false
 var warm_stage:=""
 var open_started_ms:=0
 var waiting_notice_ms:=0
@@ -137,7 +137,7 @@ func build(tab:VBoxContainer,root:Control)->void:
 		keep_warm=v
 		if not v and not active:
 			invalidate_session();preload_status="Background preload disabled"
-		elif v:prewarm_assets();request_prewarm())
+		elif v and host.session_mode!=5:prewarm_assets();request_prewarm())
 	load_panel=PanelContainer.new();root.add_child(load_panel);load_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER);load_panel.offset_left=-170;load_panel.offset_right=170;load_panel.offset_top=-62;load_panel.offset_bottom=62
 	var load_column:=VBoxContainer.new();load_panel.add_child(load_column)
 	var title:=Label.new();title.text="SKATE 3 / LOADING";load_column.add_child(title)
@@ -357,9 +357,10 @@ func invalidate_session()->void:
 	warm_stage="";warm_geometry="";warm_pending=false;warm_signature=0;prewarm_requested=false
 	if host.runtime!=null:host.runtime.skate_close()
 func request_prewarm()->void:
-	if not keep_warm:return
+	if host.session_mode==5 or not keep_warm:return
 	prewarm_requested=true;prewarm_after_ms=Time.get_ticks_msec()+600
 func background_tick()->void:
+	if host.session_mode==5:return
 	# Runs in the main menu and other modes. The Rust Session constructor is on
 	# its own worker. Never spawn a gameplay actor or step an inactive session.
 	if is_instance_valid(preload_label):preload_label.text="Background Skate: "+preload_status

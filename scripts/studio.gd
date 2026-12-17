@@ -27,14 +27,14 @@ func open_creator_studio(kind:String)->void:
 	creator_studio.open(self,creator_mods,kind)
 var session_mode:=0 # 0 Playroom, 1 GTA Hero, 2 Physical Homer, 3 Animator, 4 Skate 3, 5 Sandbox Player
 const SESSION_NAMES=["Playroom","Retired","Physical Homer","Animator","Skate 3","Sandbox Player Mode"]
-const OffboardSandbox=preload("res://scripts/sandbox_offboard_mode.gd")
+const PlayerMotion=preload("res://scripts/als_port/player_motion.gd")
 const SandboxMeat=preload("res://scripts/hall_of_meat.gd")
 const PlayerVitals=preload("res://scripts/player_vitals.gd")
 const LanServer=preload("res://scripts/lan_server.gd")
 var sandbox_meat
 var player_vitals
 var lan
-var offboard_sandbox
+var player_motion
 const GestureWheel = preload("res://scripts/gesture_wheel.gd")
 var gesture_wheel
 var mode_choices:Dictionary={}
@@ -375,8 +375,14 @@ const ComplexMechanisms=preload("res://scripts/complex_mechanisms.gd")
 var mechanisms
 
 func _ready() -> void:
+	get_tree().root.set_layout_direction(Window.LAYOUT_DIRECTION_LTR)
 	var startup_begin:int=Time.get_ticks_msec()
 	presentation_settings=PresentationSettings.new()
+	# Pastel is the default only when no explicit (or legacy) choice exists.
+	# Keep the existing settings implementation and all saved user choices.
+	var saved_graphics:=ConfigFile.new()
+	if saved_graphics.load(PresentationSettings.PATH)!=OK or (not saved_graphics.has_section_key("preferences","graphics_style") and not saved_graphics.has_section_key("preferences","playroom_look")):
+		presentation_settings.select_style(2)
 	GlassUI.set_blur_enabled(bool(presentation_settings.values.ui_blur))
 	# Schedule the frontend even if a native SDK fails to initialize.
 	if DisplayServer.get_name()=="headless" or "--studio-direct" in OS.get_cmdline_user_args():frontend_active=false
@@ -385,6 +391,7 @@ func _ready() -> void:
 	# At 30 FPS two 60 Hz steps are normal; allow one extra catch-up step.
 	# Avoid an unbounded CPU backlog on a thermally constrained phone.
 	if OS.has_feature("mobile"):Engine.max_physics_steps_per_frame=3
+	fred_skin.set_enabled(selected_model=="Fred")
 	_build_world()
 	catalog=SpawnCatalog.new(self)
 	animator=Animator.new(self)
@@ -491,7 +498,7 @@ func _ready() -> void:
 	recovery = Recovery.new(runtime,rig,character_profile == "gta1040")
 	recovery.world=get_world_3d()
 	sandbox=PlayerSandbox.new(self)
-	offboard_sandbox=OffboardSandbox.new(self)
+	player_motion=PlayerMotion.new(self)
 	sandbox_meat=SandboxMeat.new(self);sandbox_meat.continuous=true
 	var vitals_layer:=CanvasLayer.new();vitals_layer.layer=90;add_child(vitals_layer)
 	player_vitals=PlayerVitals.new();vitals_layer.add_child(player_vitals);player_vitals.setup(self)
@@ -685,7 +692,7 @@ func _refresh_shadow_mode()->void:
 var fred_skin=preload("res://scripts/fred_skin.gd").new(self)
 var als_mannequin=preload("res://scripts/als_mannequin.gd").new(self)
 var endorphin_character=preload("res://scripts/endorphin_character.gd").new(self)
-var selected_model:String="Homer"
+var selected_model:String="Fred"
 var wilma_eye_style:String="Homer"
 var wilma_character_text:String=""
 var wilma_rig:Array=[]
@@ -832,7 +839,7 @@ func _remove_homer() -> void:
 	if skate!=null and skate.actor==selected:
 		skate.leave(false)
 		if session_mode==4:_set_session(0)
-	if offboard_sandbox!=null and offboard_sandbox.actor==selected:offboard_sandbox.leave()
+	if player_motion!=null and player_motion.actor==selected:player_motion.leave()
 	if sandbox_meat!=null and sandbox_meat.actor==selected:sandbox_meat.clear()
 	if click_walk_id==selected:_cancel_click_walk()
 	if fire_system!=null:fire_system.forget(selected)
@@ -864,14 +871,20 @@ func _remove_homer() -> void:
 var actor_ao_ray:=PhysicsRayQueryParameters3D.new()
 var camera_wall_ray:=PhysicsRayQueryParameters3D.new()
 func _update_homer(id:int) -> void:
-	var frames: PackedFloat32Array = runtime.part_frames(id)
+	var frames:=PackedFloat32Array()
+	# The visual actor uses the same connected ALS packet that was accepted
+	# by Euphoria. Physical ownership and non-player actors use native frames.
+	if session_mode==5 and player_motion!=null and player_motion.player_port!=null:
+		frames=player_motion.player_port.render_pose(id)
+	if frames.is_empty():frames=runtime.part_frames(id)
 	if frames.size() != rig.size()*7:
 		running = false
 		_set_status("Native solver returned invalid transforms; paused.")
 		return
 	var nodes: Array = agents[id]["nodes"]
 	if agents[id].has("custom_skeleton") and not rig_idle_driver.finite_packet(frames):return
-	if frames!=agents[id].get("rendered_frames",PackedFloat32Array()):
+	if frames!=agents[id].get("rendered_frames",PackedFloat32Array()) or agents[id].get("als_direct_refresh",false):
+		agents[id].erase("als_direct_refresh")
 		for i in range(nodes.size()):
 			var j := i*7
 			var q := Quaternion(frames[j+3],frames[j+4],frames[j+5],frames[j+6]).normalized()
@@ -880,7 +893,7 @@ func _update_homer(id:int) -> void:
 			if nodes[i].has_meta("flow_cut") and not runtime.is_severed(id,i):nodes[i].remove_meta("flow_cut")
 		agents[id]["rendered_frames"]=frames
 		if agents[id].has("custom_skeleton") and not agents[id].get("native_endorphin",false):creator_mods.update_character(agents[id],runtime,id,frames)
-		if agents[id].has("als_skin"):als_mannequin.update(agents[id])
+		if agents[id].has("als_skin") and not agents[id].get("als_direct_visual",false):als_mannequin.update(agents[id])
 	if agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
 	var blob:MeshInstance3D=agents[id].get("contact_shadow")
 	var shadow_due:bool=not agents[id].has("ao_frame") or Engine.get_physics_frames()-int(agents[id].get("ao_frame",0))>=(4 if OS.has_feature("mobile") else 2)
@@ -1403,8 +1416,8 @@ func _sync_native_network()->void:
 			runtime.native_hazard(id,0,0);runtime.network_enable(id,0)
 			runtime.network_lock(id,0 if transitioning else 1)
 			continue
-		var foreign:bool=float(agents[id]["health"])<=0.0 or _skate_owns(id) or _native_owns(id) or drag_id==id or taxi_holds.has(id) or gta_task_holds.has(id) or freefall_actors.has(id) or runtime.is_dead(id) or (offboard_sandbox!=null and offboard_sandbox.physical_actor==id and offboard_sandbox.pose_applied)
-		foreign=foreign or (offboard_sandbox!=null and offboard_sandbox.physical_actor==id) or (runtime.has_method("native_jumping") and runtime.native_jumping(id))
+		var foreign:bool=float(agents[id]["health"])<=0.0 or _skate_owns(id) or _native_owns(id) or drag_id==id or taxi_holds.has(id) or gta_task_holds.has(id) or freefall_actors.has(id) or runtime.is_dead(id) or (player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied)
+		foreign=foreign or (player_motion!=null and player_motion.physical_actor==id) or (runtime.has_method("native_jumping") and runtime.native_jumping(id))
 		foreign=foreign or (fire_system!=null and fire_system.active(id)) or (injuries!=null and injuries.owns(id)) or native_following.has(id) or native_walk_aim.has(id)
 		if recovery!=null:foreign=foreign or recovery.active(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or recovery.action_states.has(id) or recovery.aim_states.has(id)
 		if awareness_controller!=null:foreign=foreign or awareness_controller.busy(id)
@@ -1424,10 +1437,15 @@ func _sync_native_network()->void:
 		# Repeated enable is avoided in the bridge: only change when required.
 		# PSAnimateStable treats the native network's external lock as a hard lock.
 		# Temporarily disable autonomous decisions instead, leaving physical reactions intact.
-		var manual_pose:bool=(offboard_sandbox!=null and offboard_sandbox.physical_actor==id and offboard_sandbox.pose_applied) or (sandbox!=null and sandbox.brain.custom_rise.has(id))
+		var manual_pose:bool=(player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied) or (sandbox!=null and sandbox.brain.custom_rise.has(id))
 		var actor_network:bool=enabled and not ((fighter_animation and foreign) or manual_pose)
 		var automatic:bool=actor_network and sdk_native_hazards and auto_hazard and bool(awareness_options.get("awareness",true))
-		runtime.native_hazard(id,int(automatic),2 if weak and hazard_brace and (extra_flags&128)!=0 else int(hazard_brace and (extra_flags&128)!=0))
+		var brace_mode:int=int(hazard_brace and (extra_flags&128)!=0)
+		if weak:
+			# Release the weak task (and its borrowed balance options) when
+			# the short live-hazard grace ends, without disabling other layers.
+			brace_mode=2 if brace_mode!=0 and automatic and not foreign and awareness_controller!=null and awareness_controller.weak_brace_allowed(id) else 0
+		runtime.native_hazard(id,int(automatic),brace_mode)
 		runtime.network_enable(id,int(actor_network))
 		runtime.network_lock(id,0 if fighter_animation or manual_pose else int(foreign or not enabled))
 		var packet:Dictionary=awareness_controller.native_packet(id) if actor_network and not automatic and not foreign and awareness_controller!=null else {}
@@ -1570,7 +1588,7 @@ func _physics_process(delta:float) -> void:
 		if recovery!=null:
 			for id in agents:
 				if sandbox!=null and sandbox.brain.fatal_motion.has(id):continue
-				recovery.settle_shot(id,1.0/60.0)
+				if recovery.shot_locked(id) or float(recovery.native_reaction_hold.get(id,0.0))>0.0:recovery.settle_shot(id,1.0/60.0)
 		if injuries!=null:injuries.prepare(1.0/60.0)
 		if recovery != null:
 			for id in agents:
@@ -1580,7 +1598,7 @@ func _physics_process(delta:float) -> void:
 					if recovery.rising(id):recovery.tick(id,1.0/60.0,false,drag_id==id,PackedFloat32Array())
 					continue
 				if _awareness_busy(id) or (sandbox!=null and sandbox.brain.custom_rise.has(id)):continue
-				if offboard_sandbox!=null and offboard_sandbox.physical_actor==id and offboard_sandbox.pose_applied:continue
+				if player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied:continue
 				if not player_mode and recovery.active(id) and not recovery.rising(id) and (id!=selected or taxi_drive or free_move):recovery.cancel(id)
 				if not player_mode:recovery.action_tick(id,1.0/60.0)
 				var pose_override: PackedFloat32Array = PackedFloat32Array()
@@ -1665,7 +1683,13 @@ func _rotation_tick(dt:float)->void:
 	var k:float=clampf(ui_root.size.y/720.0,0.55,1.4)
 	rotation_pad.configure_exact(experimental,k*0.70 if experimental else 1.0)
 	rotation_pad.visible=session_mode==0 and not frontend_active and not ui_hidden and not _expanded_spawn_active() and (experimental or (free_move and (placing or held)))
-	rotation_pad.position=Vector2(ui_root.size.x-354*k,ui_root.size.y-284*k) if experimental else Vector2(maxf(90,ui_root.size.x-160),maxf(80,ui_root.size.y-230))
+	var base_position:=Vector2(ui_root.size.x-354*k,ui_root.size.y-284*k) if experimental else Vector2(maxf(90,ui_root.size.x-160),maxf(80,ui_root.size.y-230))
+	var requested:float=clampf(float(presentation_settings.values.get("touch_size",50.0))/50.0,0.02,2.0)
+	var offset:Vector2=ui_root.size-base_position
+	var fit:float=minf(ui_root.size.x/maxf(1.0,offset.x),ui_root.size.y/maxf(1.0,offset.y))
+	var factor:float=minf(requested,maxf(1.0,fit))
+	rotation_pad.scale=Vector2.ONE*factor
+	rotation_pad.position=ui_root.size-offset*factor
 	if not rotation_pad.visible:rotation_pad.clear();return
 	var axis:Vector3=rotation_pad.world_axis(cam)
 	if axis.length_squared()<0.001:return
@@ -1692,7 +1716,7 @@ func _process(delta:float) -> void:
 	_sync_sandbox_mouse()
 	_rotation_tick(delta)
 	MusicManager.set_context(frontend_active)
-	if skate!=null:skate.background_tick()
+	if skate!=null and session_mode!=5:skate.background_tick()
 	if mechanisms!=null and is_instance_valid(mechanisms.touch_bar):mechanisms.touch_bar.visible=player_mode and not frontend_active and not dock_visible and not ui_hidden and not (lan!=null and (lan.ready_for_clients or lan.world_ready))
 	if frontend_active:return
 	perf_clock+=delta
@@ -1725,7 +1749,6 @@ func _process(delta:float) -> void:
 		if session_mode==3 and animator!=null:animator.camera_tick()
 	_update_floating_weapon(delta)
 	if _holding():_refresh_grab_target()
-	if offboard_sandbox!=null:offboard_sandbox.hud_tick()
 	if sandbox!=null:
 		sandbox.beam_tick()
 		sandbox.player_tools.first_person_visual_tick(delta)
@@ -1740,7 +1763,7 @@ func _process(delta:float) -> void:
 	if mobile_hud!=null and mobile_hud.visible:
 		var melee:bool=sandbox!=null and sandbox.equipped=="Fists" and sandbox.fighter_loadout not in ["Fighter","Sheriff"]
 		var label:String=sandbox.fighter_loadout.to_upper() if melee else (str(runtime.weapon_name(weapon_idx)).to_upper().trim_prefix("WEAPON_").left(10) if sandbox!=null and sandbox.equipped=="Gun" and weapon_idx>=0 else str(sandbox.equipped).to_upper() if sandbox!=null else "WEAPONS")
-		var remaining:float=offboard_sandbox.getup_remaining() if session_mode==5 else 0.0
+		var remaining:float=player_motion.getup_remaining() if session_mode==5 else 0.0
 		if absf(mobile_hud.getup_cooldown-remaining)>0.02 or (remaining==0.0 and mobile_hud.getup_cooldown>0.0):
 			mobile_hud.getup_cooldown=remaining;mobile_hud.queue_redraw()
 		if sandbox!=null and sandbox.equipped=="Gun" and player_mode:label=sandbox.ammo_label()
@@ -1811,7 +1834,7 @@ func _unhandled_input(event:InputEvent) -> void:
 				"rotate_reverse":sandbox.rotate_target(Vector3.UP,-PI/12)
 				"tilt_reverse":sandbox.rotate_target(cam.global_basis.x,-PI/12)
 				"crouch":
-					if not (session_mode==5 and offboard_sandbox.flying):sandbox.player_tools.crouched=not sandbox.player_tools.crouched
+					if not (session_mode==5 and player_motion.flying):sandbox.player_tools.crouched=not sandbox.player_tools.crouched
 				"undo":sandbox.undo()
 				"throw":sandbox.throw_held()
 				"unfreeze_all":sandbox.unfreeze_all()
@@ -1826,19 +1849,19 @@ func _unhandled_input(event:InputEvent) -> void:
 				"ride":
 					if session_mode==5:mechanisms.advanced.ride()
 				"climb":
-					if session_mode==5:offboard_sandbox.request_climb()
+					if session_mode==5:player_motion.request_climb()
 				"ragdoll":
-					if session_mode==5:offboard_sandbox.request_physical(false)
+					if session_mode==5:player_motion.request_physical(false)
 				"active":
-					if session_mode==5:offboard_sandbox.request_active_physical()
+					if session_mode==5:player_motion.request_active_physical()
 				"dive":
-					if session_mode==5:offboard_sandbox.request_physical(true)
+					if session_mode==5:player_motion.request_physical(true)
 				"getup":
-					if session_mode==5:offboard_sandbox.request_getup()
+					if session_mode==5:player_motion.request_getup()
 				"release":
-					if session_mode==5:offboard_sandbox.request_release()
+					if session_mode==5:player_motion.request_release()
 				"curl":
-					if session_mode==5:offboard_sandbox.request_gesture("G_BODYTWEAK_NB_CYC_CANNONBALL")
+					if session_mode==5:player_motion.request_gesture("G_BODYTWEAK_NB_CYC_CANNONBALL")
 				"camera":_toggle_camera()
 				"clean":_toggle_clean_view()
 			return
@@ -1937,7 +1960,7 @@ func _touch_zoom(old_gap:float,new_gap:float)->void:
 		_update_camera()
 		_refresh_grab_target()
 func _cancel_physical_controls()->void:
-	if offboard_sandbox!=null:offboard_sandbox.set_pose_held(false)
+	if player_motion!=null:player_motion.set_pose_held(false)
 	if sandbox!=null:
 		sandbox.brain.reset_manual()
 		if sandbox.player_tools.fire_held:_end_pointer()
@@ -1954,7 +1977,7 @@ func _physical_touch(name:String,command:Dictionary={},on:bool=true)->void:
 		var v:Vector2=mobile_hud.drag_vectors.get(name,Vector2.ZERO)
 		sandbox.brain.set_manual(name,v,on)
 func _open_gesture_wheel() -> void:
-	if session_mode != 5 or gesture_wheel == null or offboard_sandbox == null or sandbox == null or free_move or taxi_drive: return
+	if session_mode != 5 or gesture_wheel == null or player_motion == null or sandbox == null or free_move or taxi_drive: return
 	if not player_mode or not agents.has(sandbox.hero): return
 	# Release only input ownership; don't leave stuck buttons/weapon fire when the modal opens.
 	_cancel_physical_controls()
@@ -1967,7 +1990,7 @@ func _open_gesture_wheel() -> void:
 	touch_stick = Vector2.ZERO
 	if mobile_hud != null: mobile_hud.reset_controls()
 	sandbox.player_tools.set_fire(false)
-	gesture_wheel.open_wheel(offboard_sandbox.core.mode == "Air")
+	gesture_wheel.open_wheel(player_motion.core.mode == "Air")
 
 func _open_pose_wheel()->void:
 	if session_mode!=5 or gesture_wheel==null or sandbox==null or free_move or taxi_drive or not player_mode or not agents.has(sandbox.hero):return
@@ -1990,8 +2013,8 @@ func _select_wheel_weapon(key:String)->void:
 		if index<0 or index>=runtime.weapon_count():return
 		sandbox.holster_player_weapons();sandbox.fighter_loadout="Fighter";weapon_idx=index;sandbox.firearm_owned(index);sandbox.ammo(index);_sandbox_tool("Hero shoot");return
 	if key not in ["Fists","Physgun","Toolgun"]:return
-	if offboard_sandbox!=null:
-		offboard_sandbox.melee_action.clear();offboard_sandbox.melee_queued=false;offboard_sandbox.gta_strike.clear();offboard_sandbox.gta_queued=false
+	if player_motion!=null:
+		player_motion.melee_action.clear();player_motion.melee_queued=false;player_motion.gta_strike.clear();player_motion.gta_queued=false
 	sandbox.brain.finish(sandbox.hero);sandbox.holster_player_weapons();sandbox.fighter_loadout="Fighter"
 	_sandbox_tool("Hero melee" if key=="Fists" else "Grab" if key=="Physgun" else "Complex Mechanisms")
 func _open_sandbox_touch_editor()->void:
@@ -2004,36 +2027,36 @@ func _wheel_gesture(kind: String, airborne: bool) -> void:
 		_select_wheel_weapon(kind.trim_prefix("WEAPON_"));return
 	if session_mode != 5 or sandbox == null or not agents.has(sandbox.hero): return
 	if kind.begins_with("HOLDPOSE_"):
-		offboard_sandbox.select_pose(kind.trim_prefix("HOLDPOSE_"));return
+		player_motion.select_pose(kind.trim_prefix("HOLDPOSE_"));return
 	if kind=="CANCEL":
-		offboard_sandbox.cancel_gesture();return
+		player_motion.cancel_gesture();return
 	if airborne:
-		offboard_sandbox.request_gesture("G_BODYTWEAK_NB_CYC_" + kind)
+		player_motion.request_gesture("G_BODYTWEAK_NB_CYC_" + kind)
 	else:
-		if offboard_sandbox.core.mode == "Air" or offboard_sandbox.core.mode in ["Catch", "Hang", "Mantle", "Settle"]: return
+		if player_motion.core.mode == "Air" or player_motion.core.mode in ["Catch", "Hang", "Mantle", "Settle"]: return
 		if sandbox.equipped in ["Physgun","Gun","Toolgun"]:_select_wheel_weapon("Fists")
-		offboard_sandbox.request_gesture("GESTURE_" + kind)
+		player_motion.request_gesture("GESTURE_" + kind)
 
 func _touch_action(name:String)->void:
 	match name:
 		"Gestures": _open_gesture_wheel()
 		"PoseWheel": _open_pose_wheel()
-		"HoldPose": offboard_sandbox.set_pose_held(true)
-		"Flight": offboard_sandbox.toggle_flight()
+		"HoldPose": player_motion.set_pose_held(true)
+		"Flight": player_motion.toggle_flight()
 		"Ragdoll":
-			if session_mode==5:offboard_sandbox.request_physical(false)
+			if session_mode==5:player_motion.request_physical(false)
 		"ActiveRagdoll":
-			if session_mode==5:offboard_sandbox.request_active_physical()
+			if session_mode==5:player_motion.request_active_physical()
 		"Dive":
-			if session_mode==5:offboard_sandbox.request_physical(true)
+			if session_mode==5:player_motion.request_physical(true)
 		"Climb":
-			if session_mode == 5: offboard_sandbox.request_climb()
+			if session_mode == 5: player_motion.request_climb()
 		"Release":
-			if session_mode == 5: offboard_sandbox.request_release()
+			if session_mode == 5: player_motion.request_release()
 		"PhysFire":
 			if sandbox!=null:sandbox.player_tools.set_fire(true)
 		"Crouch":
-			if sandbox!=null and not (session_mode==5 and offboard_sandbox.flying):sandbox.player_tools.crouched=not sandbox.player_tools.crouched
+			if sandbox!=null and not (session_mode==5 and player_motion.flying):sandbox.player_tools.crouched=not sandbox.player_tools.crouched
 		"Near":_phys_distance(-0.5)
 		"Far":_phys_distance(0.5)
 		"Tilt":
@@ -2050,7 +2073,7 @@ func _touch_action(name:String)->void:
 		"Brake":taxi_handbrake=true
 		"Rise":_task("rise")
 		"GetUp":
-			if session_mode==5:offboard_sandbox.request_getup()
+			if session_mode==5:player_motion.request_getup()
 		"Throw":
 			if sandbox!=null:sandbox.throw_held()
 		"Rotate":_rotate_target()
@@ -2106,19 +2129,19 @@ func _input(event:InputEvent)->void:
 	if is_instance_valid(player_vitals) and player_vitals.death_active:return
 	if lan!=null and lan.is_client() and not lan.skate_room and lan.client_event(event):get_viewport().set_input_as_handled();return
 	# Release a held pose even if a modal menu intercepts the input.
-	if session_mode==5 and offboard_sandbox!=null and event is InputEventKey and not event.pressed and PCBindings._base(PCBindings.event_code(event))==PCBindings._base(PCBindings.bindings["pose_hold"]):
-		offboard_sandbox.set_pose_held(false)
+	if session_mode==5 and player_motion!=null and event is InputEventKey and not event.pressed and PCBindings._base(PCBindings.event_code(event))==PCBindings._base(PCBindings.bindings["pose_hold"]):
+		player_motion.set_pose_held(false)
 	if gesture_wheel != null and gesture_wheel.visible and gesture_wheel.consume(event):
 		get_viewport().set_input_as_handled()
 		return
 	if session_mode==5 and event is InputEventKey:
 		var action:String=PCBindings.resolve("Player Sandbox",event)
-		if not event.pressed and offboard_sandbox.pose_held and PCBindings._base(PCBindings.event_code(event))==PCBindings._base(PCBindings.bindings["pose_hold"]):
-			offboard_sandbox.set_pose_held(false);get_viewport().set_input_as_handled();return
+		if not event.pressed and player_motion.pose_held and PCBindings._base(PCBindings.event_code(event))==PCBindings._base(PCBindings.bindings["pose_hold"]):
+			player_motion.set_pose_held(false);get_viewport().set_input_as_handled();return
 		if event.pressed and not event.echo:
 			match action:
-				"pose_hold":offboard_sandbox.set_pose_held(true);get_viewport().set_input_as_handled();return
-				"flight":offboard_sandbox.toggle_flight();get_viewport().set_input_as_handled();return
+				"pose_hold":player_motion.set_pose_held(true);get_viewport().set_input_as_handled();return
+				"flight":player_motion.toggle_flight();get_viewport().set_input_as_handled();return
 				"poses":_open_pose_wheel();get_viewport().set_input_as_handled();return
 				"gestures":_open_gesture_wheel();get_viewport().set_input_as_handled();return
 	if session_mode==4 and skate!=null:
@@ -2191,7 +2214,7 @@ func _input(event:InputEvent)->void:
 				else:
 					mobile_hud.set_action(action,false)
 					if action in ["BothHands","Guard"]:_physical_touch(action,{},false)
-					if action=="HoldPose" and offboard_sandbox!=null:offboard_sandbox.set_pose_held(false)
+					if action=="HoldPose" and player_motion!=null:player_motion.set_pose_held(false)
 					if action=="Brake":taxi_handbrake=false
 					if action=="PhysFire" and sandbox!=null:sandbox.player_tools.set_fire(false)
 				get_viewport().set_input_as_handled()
@@ -2247,7 +2270,7 @@ func _notification(what:int)->void:
 		if animator.recording:animator.cancel_export()
 		if animator.dirty:animator.save()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-		if offboard_sandbox!=null:offboard_sandbox.set_pose_held(false)
+		if player_motion!=null:player_motion.set_pose_held(false)
 		if gesture_wheel != null: gesture_wheel.close_wheel()
 		if skate!=null:skate.reset_touch()
 		if catalog!=null:catalog.cancel()
@@ -2328,7 +2351,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		has_floor_point = true
 	if tool not in ["Walk","Look"] and player_mode and sandbox!=null and sandbox.player_tools.equipped() and not object_hit.is_empty() and from.distance_to(object_hit["position"])<closest and object_hit["collider"] is StaticBody3D:return
 	if best_id>=0 and _skate_owns(best_id) and tool in ["Grab","Push","Shoot","Melee","Blast"]:skate.bail("sandbox interaction")
-	if best_id>=0 and offboard_sandbox!=null and tool in ["Grab","Push","Shoot","Melee","Blast"]:offboard_sandbox.interrupt(best_id)
+	if best_id>=0 and player_motion!=null and tool in ["Grab","Push","Shoot","Melee","Blast"]:player_motion.interrupt(best_id)
 	if tool=="Shoot" and sandbox!=null:
 		var sound_at:Vector3=floating_weapon.muzzle() if floating_aim and is_instance_valid(floating_weapon) and floating_weapon.visible else from+direction*0.7
 		sandbox.play_gun_audio(sound_at,weapon_idx)
@@ -2422,7 +2445,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 			if impact_fx!=null:impact_fx.emit(point,-direction,14)
 			if impact_response!=null:impact_response.emit_hit(point,-direction,"body",4)
 			_voxel_hit(best_id,best_part,point,direction)
-			if injuries!=null:injuries.firearm_hit(best_id,best_part,point,sandbox.weapon_damage(weapon_idx) if weapon_idx>=0 else shot_force*0.25,sandbox.weapon_power(weapon_idx) if weapon_idx>=0 else shot_force)
+			if injuries!=null:injuries.firearm_hit(best_id,best_part,point,sandbox.weapon_damage(weapon_idx) if weapon_idx>=0 else shot_force*0.25,sandbox.weapon_power(weapon_idx) if weapon_idx>=0 else shot_force,weapon_idx)
 			return
 		var unlimited:bool=infinite_health and best_part!=12 and (sandbox==null or not sandbox.brain.physical(best_id))
 		var hp:float=200.0 if unlimited else float(agents[best_id]["health"])
@@ -2444,9 +2467,8 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		else:
 			if runtime.shot(best_id,best_part,point,direction,shot_force)>=0:local_damage=20.0
 		if injuries!=null and local_damage>0.0:
-			var tissue_damage:float=local_damage
-			if best_part==12:tissue_damage=sandbox.weapon_damage(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force*0.25
-			injuries.firearm_hit(best_id,best_part,point,tissue_damage,sandbox.weapon_power(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force)
+			var tissue_damage:float=sandbox.weapon_damage(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force*0.25
+			injuries.firearm_hit(best_id,best_part,point,tissue_damage,sandbox.weapon_power(weapon_idx) if sandbox!=null and weapon_idx>=0 else shot_force,weapon_idx)
 		hit_marks[best_id]={"point":point,"time":face_clock}
 		if impact_fx != null:impact_fx.emit(point,-direction,14)
 		if impact_response!=null:impact_response.emit_hit(point,-direction,"body",4)
@@ -3118,8 +3140,8 @@ func _build_ui() -> void:
 	var top := _panel(root); top_panel=top; top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); top.offset_bottom = 82
 	var rows := VBoxContainer.new(); rows.add_theme_constant_override("separation",2); top.add_child(rows)
 	var row := HBoxContainer.new(); rows.add_child(row)
-	var logo := TextureRect.new(); logo.texture=preload("res://assets/delirium-icon.png"); logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; logo.custom_minimum_size=Vector2(28,28); row.add_child(logo)
-	var brand := Label.new(); brand.text = "DELIRIUM"; brand.add_theme_font_size_override("font_size",20); brand.add_theme_color_override("font_color",Color(0.48,0.80,1.0)); row.add_child(brand)
+	var logo := TextureRect.new(); logo.texture=preload("res://assets/ui/phoria-emblem.png"); logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; logo.custom_minimum_size=Vector2(28,28); row.add_child(logo)
+	var brand:=TextureRect.new();brand.texture=preload("res://assets/ui/phoria-wordmark.png");brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;brand.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;brand.custom_minimum_size=Vector2(104,38);row.add_child(brand)
 	var subtitle := Label.new(); subtitle.text="/ Playroom"; row.add_child(subtitle);mode_title=subtitle
 	mode_button=_button(row,"Mode: Playroom",_switch_mode)
 	toggle_dock_button = _button(row,"Compact",_toggle_dock)
@@ -3136,7 +3158,7 @@ func _build_ui() -> void:
 	var second := HBoxContainer.new(); rows.add_child(second)
 	_button(second,"Reset pose",_reset_selected)
 	_button(second,"Reset here",_reset_selected)
-	_button(second,"Spawn Homer",_spawn_homer)
+	_button(second,"Spawn character",_spawn_homer)
 	_button(second,"Remove",_remove_homer)
 	_button(second,"Next",_next_homer)
 	_button(second,"Stop reactions",_task.bind("stop"))
@@ -3152,7 +3174,7 @@ func _build_ui() -> void:
 	var stripe := HBoxContainer.new(); stripe.add_theme_constant_override("separation",0); dv.add_child(stripe)
 	for color in [Color(1,0.55,0.39),Color(0.98,0.86,0.43),Color(0.47,0.88,0.69),Color(0.45,0.81,1),Color(0.73,0.61,0.98)]:
 		var c := ColorRect.new(); c.color=color; c.custom_minimum_size.y=4; c.size_flags_horizontal=Control.SIZE_EXPAND_FILL; stripe.add_child(c)
-	dock_state = Label.new(); dock_state.text="Homer · Ready"; dock_state.add_theme_font_size_override("font_size",19); dv.add_child(dock_state)
+	dock_state = Label.new(); dock_state.text="Fred · Ready"; dock_state.add_theme_font_size_override("font_size",19); dv.add_child(dock_state)
 	native_status = _info(dv,"Delirium solver · standalone rig")
 	var nav := GridContainer.new(); nav.columns=3; nav.add_theme_constant_override("h_separation",4); nav.add_theme_constant_override("v_separation",4); dv.add_child(nav)
 	for name in ["Scene","Character","Reactions","Parameters","Interact","Graphics / Camera","Audio / Video","Inspect","Help","Spawn","Physics","Log","Player Sandbox","Complex Mechanisms"]:
@@ -3171,8 +3193,8 @@ func _build_ui() -> void:
 	_info(world_tab,"XL maps use a 200 m floor and native static-mesh collisions. Original Bevy maps are not bundled.")
 	_slider(world_tab,"Prop foot grip",0.0,1.5,prop_traction,func(v):prop_traction=v)
 	_heading(world_tab,"PEOPLE & VEHICLES")
-	_button(world_tab,"Spawn Homer",_spawn_homer)
-	_button(world_tab,"Add up to 4 Homers",func():
+	_button(world_tab,"Spawn character",_spawn_homer)
+	_button(world_tab,"Add up to 4 characters",func():
 		while agents.size()<(8 if player_mode else 4) and runtime != null:
 			var before := agents.size()
 			_spawn_homer()
@@ -3513,7 +3535,7 @@ func _build_ui() -> void:
 	_info(inspect,"The new rig uses the supplied Fred.art joint data, PC body bounds and idle reference. Animation library retargeted to this profile. Experimental physical alignment; Android behavior not yet verified.")
 	_info(inspect,"Live SDK data, physical part transforms, mass, limits and contact; not the original joint-drive graph.")
 	var help := _tab("Help")
-	_heading(help,"DELIRIUM - BY PVCPC")
+	_heading(help,"PHORIA:SANDBOX — POWERED BY DELIRIUM")
 	_info(help,"Touch Grab to pull Homer or props. Drag empty view to orbit, even with another thumb holding an object. Tap to use Shoot, Push or other tools, including while another thumb moves the camera. Pinch with two moving free fingers to zoom. On PC, left click uses tools and right drag moves the camera. Joystick or D-pad moves Homer or freecam. Spawn opens the object menu. Get up plays the original front/back clip; Reset explicitly respawns.")
 	_info(help,"Keyboard: H hide panels, C follow/freecam, Space pause, . step, R reset, X stop, N next Homer, 1/2/3 throw/place, [ ] change speed. Tap Compact to hide the dock.")
 	_info(help,"The original Bevy UI is recreated in Godot. Controls marked not ported are not functional in this version.")
@@ -3682,7 +3704,7 @@ func _set_stage(which:String) -> void:
 	_sdk_clear_animals();monsters.clear()
 	if sandbox_meat!=null:sandbox_meat.clear()
 	taxi_player_health=-1.0
-	if offboard_sandbox!=null:offboard_sandbox.leave()
+	if player_motion!=null:player_motion.leave()
 	if skate!=null:
 		if skate.active:skate.leave()
 		# Keep the old session until its geometry key can be compared on entry.
@@ -3870,6 +3892,7 @@ func _refresh_showcase_floor()->void:
 	floor_visual.material_override=floor_material
 	if stage=="Room" or stage in PlayroomMaps.NAMES:
 		if playroom_floor==null:playroom_floor=ExpandedPlayroom.grid(Color("888e93"),Color("55595e"))
+		playroom_floor.set_shader_parameter("surface_color",Color("949a9f") if stage=="Room" else Color("888e93"))
 		floor_visual.material_override=playroom_floor
 	floor_visual.visible=stage!="Construct Complex XL"
 	floor_visual.position.y=0.0
@@ -3955,7 +3978,7 @@ func _hazard_tick(dt:float)->void:
 	if native_live:
 		if due or morpheme.slots.is_empty():
 			var blocked:Dictionary={}
-			for id in agents:blocked[id]=(offboard_sandbox!=null and offboard_sandbox.holds_physical_pose(id)) or (sandbox!=null and sandbox.brain.fatal_motion.has(id)) or _skate_owns(id) or (injuries!=null and injuries.owns(id)) or (sandbox!=null and (sandbox.brain.actions.has(id) or sandbox.brain.manual_active.has(id) or sandbox.brain.player_aiming.has(id) or sandbox.brain.emotions.owns(id) or sandbox.player_tools.owns(id))) or (fire_system!=null and fire_system.active(id)) or gta_task_holds.has(id) or taxi_holds.has(id) or freefall_actors.has(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or runtime.is_dead(id)
+			for id in agents:blocked[id]=(player_motion!=null and player_motion.holds_physical_pose(id)) or (sandbox!=null and sandbox.brain.fatal_motion.has(id)) or _skate_owns(id) or (injuries!=null and injuries.owns(id)) or (sandbox!=null and (sandbox.brain.actions.has(id) or sandbox.brain.manual_active.has(id) or sandbox.brain.player_aiming.has(id) or sandbox.brain.emotions.owns(id) or sandbox.player_tools.owns(id))) or (fire_system!=null and fire_system.active(id)) or gta_task_holds.has(id) or taxi_holds.has(id) or freefall_actors.has(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or runtime.is_dead(id)
 			morpheme.gaze_enabled=morpheme_gaze
 			morpheme.recovery_enabled=native_recovery_assist
 			var ids:Array=agents.keys()
@@ -3964,7 +3987,7 @@ func _hazard_tick(dt:float)->void:
 		morpheme.advance(agents.keys(),morpheme_mode==3 or advisor_ticks%3==0)
 		if morpheme_mode==3:
 			for id in agents:
-				if offboard_sandbox!=null and offboard_sandbox.holds_physical_pose(id):continue
+				if player_motion!=null and player_motion.holds_physical_pose(id):continue
 				if _skate_owns(id) or (injuries!=null and injuries.owns(id)) or (sandbox!=null and sandbox.brain.fatal_motion.has(id)):continue
 				if sandbox!=null and (sandbox.brain.actions.has(id) or sandbox.brain.manual_active.has(id) or sandbox.brain.player_aiming.has(id) or sandbox.brain.emotions.owns(id) or sandbox.player_tools.owns(id)):
 					if _native_owns(id):_release_native_authority(id)
@@ -3984,12 +4007,12 @@ func _hazard_tick(dt:float)->void:
 					_clear_native_follow(id);_restore_step(id)
 					morpheme.authority[id]=true
 					runtime.animated(id,1)
-				var prev:PackedFloat32Array=native_pose_previous.get(id,runtime.part_frames(id))
+				var prev:PackedFloat32Array=native_pose_previous[id] if native_pose_previous.has(id) else runtime.part_frames(id)
 				if recovery._apply(id,frame,prev,1.0/60.0):native_pose_previous[id]=frame
 				else:_release_native_authority(id)
 		if not due:return
 		for id in agents:
-			if offboard_sandbox!=null and offboard_sandbox.holds_physical_pose(id):continue
+			if player_motion!=null and player_motion.holds_physical_pose(id):continue
 			if sandbox!=null and (sandbox.brain.actions.has(id) or sandbox.brain.manual_active.has(id) or sandbox.brain.player_aiming.has(id) or sandbox.brain.emotions.owns(id) or sandbox.player_tools.owns(id)):continue
 			if _native_owns(id):
 				morpheme.sample(id)
@@ -4057,7 +4080,7 @@ func _hazard_tick(dt:float)->void:
 	elif not due:return
 	# Explicit optional old Delirium avoidance; never silently replace Morpheme.
 	for id in agents:
-		if offboard_sandbox!=null and offboard_sandbox.holds_physical_pose(id):continue
+		if player_motion!=null and player_motion.holds_physical_pose(id):continue
 		if (fire_system!=null and fire_system.active(id)) or taxi_holds.has(id) or _native_owns(id) or freefall_actors.has(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or recovery.active(id) or drag_id==id:continue
 		if not auto_hazard or (native_live and float(hazard_cooldowns.get(id,0.0))>Time.get_ticks_msec()/1000.0):continue
 		var center:Vector3=runtime.center(id)
@@ -4181,7 +4204,7 @@ func _build_mode_picker()->void:
 	var tab:=_tab("Gamemodes")
 	_heading(tab,"CHOOSE GAMEMODE")
 	mode_picker_status=_info(tab,"Select a mode. Your scene and other Homers are preserved.")
-	var descriptions:Array[String]=["Original Delirium physics playroom", "GTA IV animated player and combat", "Native physical player", "Animation editor and timeline", "Native Skate 3 skating, off-board movement and Hall of Meat", "Board-free Skate offboard locomotion, parkour, fists, physgun and gun"]
+	var descriptions:Array[String]=["Original Delirium physics playroom", "GTA IV animated player and combat", "Native physical player", "Animation editor and timeline", "Native Skate 3 skating, off-board movement and Hall of Meat", "ALS player locomotion, parkour, fists, physgun and gun"]
 	for i in range(SESSION_NAMES.size()):
 		if i==1:continue
 		var b:=_button(tab,SESSION_NAMES[i],_set_session.bind(i))
@@ -4238,8 +4261,8 @@ func _set_session(next:int)->void:
 		_mode_notice("Native Delirium runtime is not initialized. Check the Android ARM64 library and startup log.");return
 	if next==session_mode and (next!=4 or (skate!=null and skate.active)):
 		dock_visible=false;_update_layout();return
-	if next==5 and (offboard_sandbox==null or not offboard_sandbox.ready()):
-		_mode_notice("Sandbox Player requires the offboard animation bank. Check assets/offboard in the project.");return
+	if next==5 and (player_motion==null or not player_motion.ready()):
+		_mode_notice("Sandbox Player action clips are unavailable. Check assets/offboard in the project.");return
 	if next==4 and (skate==null or not skate.can_enter()):
 		_open_named("Gamemodes")
 		_mode_notice("Selected Skate backend unavailable: "+str(runtime.last_error()))
@@ -4252,7 +4275,7 @@ func _set_session(next:int)->void:
 	if mobile_hud!=null:mobile_hud.reset_controls()
 	sandbox.brain.reset_manual()
 	sandbox.player_tools.reset()
-	if session_mode==5 and offboard_sandbox!=null:offboard_sandbox.leave()
+	if session_mode==5 and player_motion!=null:player_motion.leave()
 	if session_mode==4 and skate!=null and skate.active:skate.leave()
 	if map_maker!=null:map_maker.release_pins()
 	if session_mode==3:
@@ -4263,6 +4286,12 @@ func _set_session(next:int)->void:
 		selected=sandbox.hero;_remove_homer()
 	if drawn_ui!=null and drawn_ui.menu_open:drawn_ui._close_menu()
 	session_mode=next;player_mode=next in [2,5]
+	if skate!=null:
+		if next==5:
+			if skate.warm_pending or not skate.warm_stage.is_empty():skate.invalidate_session()
+			skate.preload_status="Suspended in ALS Player Sandbox"
+		elif next!=4 and skate.keep_warm:
+			skate.prewarm_assets();skate.request_prewarm()
 	infinite_health=not player_mode
 	stick=Vector2.ZERO
 	_refresh_mode_picker()
@@ -4330,8 +4359,8 @@ func _undo_spawn()->void:
 func _sprint_toggle()->void:
 	if player_mode and sandbox!=null:sandbox.sprint=not sandbox.sprint
 func _hero_jump()->void:
-	if session_mode==5 and offboard_sandbox!=null:
-		offboard_sandbox.request_jump();return
+	if session_mode==5 and player_motion!=null:
+		player_motion.request_jump();return
 	if player_mode and sandbox!=null and agents.has(sandbox.hero) and not recovery.shot_locked(sandbox.hero):
 		_release_native_authority(sandbox.hero);recovery.interrupt_action(sandbox.hero);recovery.cancel(sandbox.hero);runtime.task(sandbox.hero,"jump")
 func _build_sandbox_tab()->void:
@@ -4431,7 +4460,8 @@ func _build_sandbox_tab()->void:
 		mobile_controls_enabled=on;_update_layout())
 	_slider(tab,"Touch button size (%)",1.0,100.0,float(presentation_settings.values.touch_size),func(v):
 		presentation_settings.values.touch_size=v;presentation_settings.save()
-		if mobile_hud!=null:mobile_hud.button_size=v/50.0;mobile_hud.configure(player_mode),1.0)
+		if mobile_hud!=null:mobile_hud.button_size=v/50.0;mobile_hud.configure(player_mode)
+		_update_layout(),1.0)
 	_slider(tab,"Touch button opacity",0.35,1.0,0.72,func(v):
 		if mobile_hud!=null:mobile_hud.opacity=v;mobile_hud.queue_redraw())
 	_check(tab,"Left-handed controls",false,func(on):
@@ -4457,20 +4487,20 @@ func _build_sandbox_tab()->void:
 	_button(tab,"Jump",_hero_jump)
 	_button(tab,"Ride / exit seat",func():mechanisms.advanced.ride())
 	_button(tab,"Native ragdoll (N)",func():
-		if session_mode==5:offboard_sandbox.request_physical(false))
+		if session_mode==5:player_motion.request_physical(false))
 	_button(tab,"Active Euphoria ragdoll (R)",func():
-		if session_mode==5:offboard_sandbox.request_active_physical())
+		if session_mode==5:player_motion.request_active_physical())
 	_button(tab,"Native dive (V)",func():
-		if session_mode==5:offboard_sandbox.request_physical(true))
+		if session_mode==5:player_motion.request_physical(true))
 	_button(tab,"Offboard ready pose",func():
-		if session_mode==5:offboard_sandbox.request_ready())
+		if session_mode==5:player_motion.request_ready())
 	_button(tab,"Offboard climb / pull up (O)",func():
-		if session_mode==5:offboard_sandbox.request_climb())
+		if session_mode==5:player_motion.request_climb())
 	_button(tab,"Offboard release ledge (X)",func():
-		if session_mode==5:offboard_sandbox.request_release())
+		if session_mode==5:player_motion.request_release())
 	for gesture_name in ["CANNONBALL","FLAIL","JUMPKICK","SWAN_DIVE","TORPEDO"]:
 		_button(tab,"Air gesture: "+gesture_name,func():
-			if session_mode==5:offboard_sandbox.request_gesture("G_BODYTWEAK_NB_CYC_"+gesture_name))
+			if session_mode==5:player_motion.request_gesture("G_BODYTWEAK_NB_CYC_"+gesture_name))
 	_button(tab,"Sprint toggle",_sprint_toggle)
 	_info(tab,"Weapons use Gun tuning and original WeaponInfo.xml. Hold the gun icon for tuning. Q opens spawn, F freezes, G unfreezes, E rotates, I tilts, Ctrl crouches, C cycles camera, Z undoes, T melee, Y gun, J jump. WASD or arrows move. Left click uses the selected tool; right drag orbits, including while holding an object. F freezes instead of right click.")
 
@@ -4488,7 +4518,7 @@ func _sandbox_meat_tick(dt:float)->void:
 		return
 	var id:int=sandbox.hero
 	if sandbox_meat.actor!=id:sandbox_meat.start(id,runtime.velocity(id).length(),false)
-	if offboard_sandbox.owns(id) or recovery.rising(id) or recovery.frozen.has(id):sandbox_meat.refresh_motion(dt);return
+	if player_motion.owns(id) or recovery.rising(id) or recovery.frozen.has(id):sandbox_meat.refresh_motion(dt);return
 	sandbox_meat.sample(dt,false)
 	if sandbox_meat.last_damage>0.0 and not infinite_health and float(agents[id]["health"])>0.0:
 		# Scored collision injuries cost bounded health, using the same real
@@ -4542,7 +4572,7 @@ func _draw_bones(id:int,nodes:Array)->void:
 	var imported:bool=(actor.has("custom_skeleton") and is_instance_valid(actor.get("custom_model_node"))) or actor.has("als_skin")
 	if imported:
 		# Keep attachment children (weapons, effects) alive without rendering Homer proxies.
-		if actor.has("als_skin"):actor.als_skin.mesh.visible=not xray
+		if actor.has("als_skin"):actor.als_skin.mesh.visible=not xray and not actor.get("als_direct_visual",false)
 		else:actor.custom_model_node.visible=not xray
 		var proxy_debug:bool=ghost and shell>0.02
 		for n in nodes:
@@ -4654,7 +4684,7 @@ func _native_owns(id:int)->bool:
 func _native_wants_control(id:int)->bool:
 	if agents.get(id,{}).get("native_fitted",false):return false
 	if sandbox!=null and sandbox.brain.fatal_motion.has(id):return false
-	if _skate_owns(id) or (offboard_sandbox!=null and offboard_sandbox.owns(id)) or (injuries!=null and injuries.owns(id)):return false
+	if _skate_owns(id) or (player_motion!=null and player_motion.owns(id)) or (injuries!=null and injuries.owns(id)):return false
 	if fire_system!=null and fire_system.active(id):return false
 	if sandbox!=null and (sandbox.brain.player_aiming.has(id) or sandbox.brain.manual_active.has(id) or sandbox.brain.actions.has(id) or sandbox.brain.emotions.owns(id) or sandbox.player_tools.owns(id)):return false
 	if taxi_holds.has(id):return false
@@ -4987,7 +5017,7 @@ func _delirium_awareness_active()->bool:
 	return awareness_controller!=null and (morpheme_mode==0 or morpheme==null or not morpheme.enabled)
 
 func _awareness_busy(id:int)->bool:
-	return (offboard_sandbox!=null and offboard_sandbox.holds_physical_pose(id)) or _skate_owns(id) or (fire_system!=null and fire_system.active(id)) or gta_task_holds.has(id) or taxi_holds.has(id) or (_delirium_awareness_active() and awareness_controller.busy(id))
+	return (player_motion!=null and player_motion.holds_physical_pose(id)) or _skate_owns(id) or (fire_system!=null and fire_system.active(id)) or gta_task_holds.has(id) or taxi_holds.has(id) or (_delirium_awareness_active() and awareness_controller.busy(id))
 
 func _effective_reaction_flags()->int:
 	# Native extras are independently enabled; enhanced controller uses bounded gaze/protection.
@@ -5213,8 +5243,8 @@ func _separation_marks(id:int,added:int,all_cut:int)->void:
 			if impact_fx!=null and impact_fx.poly:impact_fx.track_wound(node,point,direction*-1.0,d,2.8,true)
 
 func _player_special(action:String)->void:
-	if session_mode==5 and action=="Box guard" and offboard_sandbox!=null:
-		offboard_sandbox.request_ready();return
+	if session_mode==5 and action=="Box guard" and player_motion!=null:
+		player_motion.request_ready();return
 	if player_mode and sandbox!=null:sandbox.player_special(action)
 
 func _living_personality_editor()->void:
@@ -5425,7 +5455,7 @@ func set_fighting_disabled(disabled:bool)->void:
 	fighting_disabled=disabled
 	if disabled and sandbox!=null:
 		sandbox.brain.stop_fighting()
-		if offboard_sandbox!=null:
-			offboard_sandbox.melee_queued=false;offboard_sandbox.melee_action.clear();offboard_sandbox.gta_queued=false;offboard_sandbox.gta_strike.clear()
+		if player_motion!=null:
+			player_motion.melee_queued=false;player_motion.melee_action.clear();player_motion.gta_queued=false;player_motion.gta_strike.clear()
 	_set_status("Fighting disabled" if disabled else "Fighting enabled")
 func toggle_fighting()->void:set_fighting_disabled(not fighting_disabled)

@@ -33,6 +33,20 @@ var workspace
 var project_path:String=SAVE_PATH
 var project_title:String="Untitled animation"
 var frame_mode:=false
+var frame_tools:HBoxContainer
+var frame_duration:SpinBox
+var frame_edit_kind:="pose"
+var frame_mode_buttons:Dictionary={}
+var preview_baking:=false
+var preview_pending:=false
+var preview_delay:=0.0
+var preview_target:=0.0
+var muscle_drag_value:=PackedFloat32Array()
+var muscle_drag_mask:=PackedFloat32Array()
+var muscle_drag_track:=""
+var muscle_drag_started:=false
+var insert_value_override:Variant=null
+var muscle_range_start_override:Variant=null
 var timeline_modes:OptionButton
 var timeline_fps:OptionButton
 var edit_fps:=30
@@ -142,13 +156,15 @@ func _muscle_button(parent:Control)->Button:
 		for i in range(menu.item_count):menu.set_item_checked(i,menu.get_item_id(i)==muscle_mode)
 		menu.popup(Rect2i(Vector2i(b.get_screen_position()+Vector2(0,b.size.y)),Vector2i(maxi(160,ceili(b.size.x)),0))))
 	b.pressed.connect(func():
-		if not bool(b.get_meta("muscle_held",false)):add_muscular())
+		if not bool(b.get_meta("muscle_held",false)):
+			if frame_mode:select_frame_tool("muscle")
+			else:add_muscular())
 	_refresh_muscle_buttons()
 	return b
 func _refresh_muscle_buttons()->void:
 	for b in muscle_buttons:
 		if not is_instance_valid(b):continue
-		b.text="+ Muscle · "+MUSCLE_SHORT[muscle_mode]
+		b.text=("Muscle · " if frame_mode else "+ Muscle · ")+MUSCLE_SHORT[muscle_mode]
 		b.tooltip_text="Tap to add a muscle key; hold for PSAnimateStable modes. Current: "+MUSCLE_NAMES[muscle_mode]
 func _set_muscle_mode(mode:int)->void:
 	if mode<0 or mode>=MUSCLE_NAMES.size() or recording:return
@@ -221,11 +237,34 @@ func build(tab:VBoxContainer,root:Control)->void:
 	fps.item_selected.connect(func(_i:int):edit_fps=fps.get_selected_id();set_frame_mode(frame_mode))
 	var row:=HBoxContainer.new();v.add_child(row)
 	_btn(row,"|◀",func():seek(0.0));play_button=_btn(row,"▶",toggle_play);_btn(row,"■",stop)
-	_btn(row,"+ Pose",add_pose);_muscle_button(row);_btn(row,"+ Physics",add_physics);_btn(row,"+ Cinematic key",add_camera);_btn(row,"Capture view",capture_camera);register_delete_button(_btn(top,"Delete key",delete_key))
+	_btn(row,"Pose",func():
+		if frame_mode:select_frame_tool("pose")
+		else:add_pose())
+	_muscle_button(row)
+	_btn(row,"Physics",func():
+		if frame_mode:select_frame_tool("physics")
+		else:add_physics())
+	_btn(row,"Behavior",func():
+		if frame_mode:select_frame_tool("behavior")
+		else:choose_tool("Behavior"))
+	_btn(row,"Camera",func():
+		if frame_mode:select_frame_tool("camera")
+		else:add_camera())
+	_btn(row,"Capture view",capture_camera);register_delete_button(_btn(top,"Delete key",delete_key))
 	time_label=Label.new();row.add_child(time_label);time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	duration_input=SpinBox.new();duration_input.min_value=1;duration_input.max_value=120;duration_input.step=0.1;duration_input.value=length;row.add_child(duration_input);duration_input.value_changed.connect(func(val:float):
 		if recording:duration_input.set_value_no_signal(length);return
 		length=val;timeline.max_value=length;_changed())
+	frame_tools=HBoxContainer.new();v.add_child(frame_tools);frame_tools.hide()
+	_btn(frame_tools,"‹ Frame",func():seek(playhead-1.0/edit_fps))
+	_btn(frame_tools,"Frame ›",func():seek(playhead+1.0/edit_fps))
+	_btn(frame_tools,"+ Frame",insert_frame)
+	_btn(frame_tools,"− Frame",delete_frame)
+	var duration_label:=Label.new();duration_label.text="Range frames";frame_tools.add_child(duration_label)
+	frame_duration=SpinBox.new();frame_duration.min_value=1;frame_duration.max_value=14400;frame_duration.step=1;frame_duration.value=30;frame_tools.add_child(frame_duration)
+	_btn(frame_tools,"Add physics range",func():
+		physics_duration.value=frame_duration.value/edit_fps
+		add_physics())
 	timeline=HSlider.new();timeline.min_value=0;timeline.max_value=length;timeline.step=1.0/FRAME_RATE;timeline.custom_minimum_size.y=30;v.add_child(timeline)
 	timeline.value_changed.connect(func(val:float):
 		if not updating:seek(val))
@@ -241,13 +280,80 @@ func layout()->void:
 		if workspace!=null:workspace.hide_all()
 		return
 	var w:float=host.ui_root.size.x;var h:float=host.ui_root.size.y
-	panel.position=Vector2(8,maxf(36.0,h-206));panel.size=Vector2(w-16,198)
+	var panel_height:float=224.0 if frame_mode else 198.0
+	panel.position=Vector2(8,maxf(36.0,h-panel_height-8));panel.size=Vector2(w-16,panel_height)
 	if workspace!=null:workspace.layout()
 func set_frame_mode(on:bool)->void:
 	frame_mode=on;timeline_modes.select(1 if on else 0);timeline_fps.visible=on
 	for i in range(timeline_fps.item_count):
 		if timeline_fps.get_item_id(i)==edit_fps:timeline_fps.select(i);break
-	timeline.step=1.0/edit_fps if on else 1.0/FRAME_RATE;_update_time();dirty=true
+	timeline.step=1.0/edit_fps if on else 1.0/FRAME_RATE
+	duration_input.min_value=1.0/edit_fps if on else 1.0
+	duration_input.step=1.0/edit_fps if on else 0.1
+	physics_duration.min_value=1.0/edit_fps if on else 0.05
+	physics_duration.step=1.0/edit_fps if on else 0.05
+	frame_tools.visible=on
+	timeline.visible=not on
+	if on:
+		playhead=clampf(snappedf(playhead,1.0/edit_fps),0.0,frame_last_time())
+		frame_duration.max_value=120*edit_fps
+	if workspace!=null:workspace.refresh_tools()
+	_refresh_muscle_buttons();layout();_update_time();dirty=true
+func frame_count()->int:
+	return maxi(1,ceili(length*edit_fps-0.0001))
+func frame_last_time()->float:
+	return float(frame_count()-1)/edit_fps
+func select_frame_tool(kind:String)->void:
+	if recording:return
+	_cancel_preview(true)
+	frame_edit_kind=kind
+	match kind:
+		"pose","muscle":choose_tool("Pose")
+		"physics":
+			physics_duration.value=frame_duration.value/edit_fps
+			add_physics()
+		"behavior":
+			choose_tool("Behavior")
+		"camera":
+			add_camera()
+			choose_tool("Move")
+	_note("Frame %d · %s editing"%[roundi(playhead*edit_fps)+1,kind.capitalize()])
+func insert_frame()->void:
+	if recording or not entered or not frame_mode:return
+	_cancel_preview(true);stop()
+	var step:float=1.0/edit_fps
+	if length+step>120.0:return
+	remember()
+	var at:float=minf(length,playhead+step)
+	for track in tracks.values():
+		for row in track.keys:
+			if float(row.t)>=at-0.00001:
+				row.t=float(row.t)+step
+				if row.has("end"):row.end=float(row.end)+step
+			elif row.has("end") and float(row.end)>at+0.00001:row.end=float(row.end)+step
+	length+=step;timeline.max_value=length;duration_input.set_value_no_signal(length)
+	clear_key_selection();_changed(at);seek(at)
+func delete_frame()->void:
+	if recording or not entered or not frame_mode or frame_count()<=1:return
+	_cancel_preview(true);stop();remember()
+	var step:float=1.0/edit_fps
+	var at:float=clampf(snappedf(playhead,step),0.0,frame_last_time())
+	for track in tracks.values():
+		var keys:Array=track.keys
+		for i in range(keys.size()-1,-1,-1):
+			var row:Dictionary=keys[i];var t:float=float(row.t)
+			if t>=at-0.00001 and t<at+step-0.00001:
+				if row.has("end") and float(row.end)>at+step+0.00001:
+					row.t=at;row.end=float(row.end)-step
+				else:keys.remove_at(i)
+			elif t>=at+step-0.00001:
+				row.t=t-step
+				if row.has("end"):row.end=float(row.end)-step
+			elif row.has("end") and float(row.end)>at:
+				row.end=maxf(at,float(row.end)-step)
+				if float(row.end)<=t+0.00001:keys.remove_at(i)
+	length=maxf(step,length-step);timeline.max_value=length;duration_input.set_value_no_signal(length)
+	clear_key_selection();_changed(at);seek(minf(at,frame_last_time()))
 func for_fps(picker:OptionButton)->void:
 	for fps in [12,15,24,25,30,48,60,120]:picker.add_item("%d FPS"%fps,fps)
 	picker.select(4)
@@ -292,7 +398,7 @@ func new_project()->void:
 	for n in cameras.values():
 		if is_instance_valid(n):n.queue_free()
 	cameras.clear();scene_lighting.clear();camera_key="";target_key=""
-	length=10.0;playhead=0.0;duration_input.set_value_no_signal(length);timeline.max_value=length;set_frame_mode(false)
+	length=1.0/edit_fps;playhead=0.0;set_frame_mode(true);duration_input.set_value_no_signal(length);timeline.max_value=length
 	if workspace!=null:workspace.title_edit.text=project_title
 func _onion_changed(_enabled:bool)->void:
 	if entered:dirty=true;save_pending=true;save_delay=0.5
@@ -339,7 +445,7 @@ func _replay_frame(frame:int)->void:
 		if frame>0 and _active_range(k,float(frame-1)/FRAME_RATE).size()>0 and _active_range(k,float(frame)/FRAME_RATE).is_empty():
 			end_hold[k]={"t":float(frame)/FRAME_RATE,"kind":"pose","value":value}
 func _changed(from_time:float=0.0)->void:
-	dirty=true;_invalidate_from(from_time);save_pending=true;save_delay=0.5;_refresh_keys();_update_overlay()
+	dirty=true;_invalidate_from(from_time);save_pending=true;save_delay=0.5;_refresh_keys();_update_overlay();_request_preview()
 func _id()->String:
 	var k:String="track_%d"%next_id;next_id+=1;return k
 func _register_all()->void:
@@ -393,6 +499,7 @@ func enter()->void:
 	scene_lighting.enter();_register_all();_refresh_tracks();layout();_note("Pose editing • add keys at the playhead")
 func leave()->void:
 	if not entered:return
+	_release_drag_muscle();_cancel_preview(true);preview_pending=false
 	if recording:cancel_export()
 	stop()
 	if dirty or save_pending:save()
@@ -412,6 +519,7 @@ func leave()->void:
 	for n in cameras.values():
 		if is_instance_valid(n):n.hide()
 func before_map_change()->void:
+	_cancel_preview(false);preview_pending=false
 	if recording:cancel_export()
 	edited_parts.clear()
 	if entered and (dirty or save_pending):save()
@@ -505,10 +613,10 @@ func _insert(kind:String,task:String="",message:String="")->void:
 	if not bindings.has(target_key):return
 	if bindings[target_key]["type"] in ["camera","light"] and kind!="pose":_note("Cameras and lamps use transform keys only");return
 	stop()
-	var value:Variant=_capture(target_key)
+	var value:Variant=insert_value_override if insert_value_override!=null else _capture(target_key)
 	if value==null:return
 	remember()
-	if frame_mode:playhead=snappedf(playhead,1.0/edit_fps)
+	if frame_mode:playhead=clampf(snappedf(playhead,1.0/edit_fps),0.0,frame_last_time())
 	var keys:Array=tracks[target_key]["keys"]
 	var prior_parts:Array=[]
 	for i in range(keys.size()-1,-1,-1):
@@ -528,9 +636,21 @@ func _insert(kind:String,task:String="",message:String="")->void:
 			if parts.is_empty():_note("Select a joint, not the root, for a muscular pose");return
 			row["weight"]=muscle_weight.value if is_instance_valid(muscle_weight) else 1.0
 			row["muscle_mode"]=muscle_mode
+			if frame_mode and _active_range(target_key,playhead).is_empty():
+				var start_value:Variant=muscle_range_start_override if muscle_range_start_override!=null else initial.get(target_key,value)
+				var finish:float=minf(120.0,playhead+maxf(1.0,frame_duration.value)/edit_fps)
+				if finish>length:
+					length=finish;timeline.max_value=length;duration_input.set_value_no_signal(length)
+				physics_serial+=1
+				keys.append({"t":playhead,"end":finish,"kind":"physics","value":start_value,"task":"balance" if muscle_mode!=MUSCLE_DEVELOPER else "full euphoria","message":"","uid":physics_serial})
 		row["parts"]=parts;edited_parts.erase(target_key)
 	elif kind!="pose":
-		row["end"]=minf(length,playhead+physics_duration.value)
+		var duration:float=physics_duration.value
+		if frame_mode:
+			duration=maxf(1.0,roundf(duration*edit_fps))/edit_fps
+			if playhead+duration>length:
+				length=minf(120.0,playhead+duration);timeline.max_value=length;duration_input.set_value_no_signal(length)
+		row["end"]=minf(length,playhead+duration)
 		if not event_data.is_empty():row["event"]=event_data.duplicate(true)
 		if row["end"]<=playhead:_note("Move playhead before the end of the timeline");return
 		physics_serial+=1
@@ -543,7 +663,7 @@ func _insert(kind:String,task:String="",message:String="")->void:
 func add_pose()->void:_insert("pose")
 func add_muscular()->void:
 	if not bindings.has(target_key) or bindings[target_key]["type"]!="actor":_note("Muscular poses require a Homer track");return
-	if _active_range(target_key,playhead).is_empty():_note("Place muscular keys inside an orange Physics range");return
+	if not frame_mode and _active_range(target_key,playhead).is_empty():_note("Place muscular keys inside an orange Physics range");return
 	if part==0 and not whole_pose.button_pressed and not edited_parts.has(target_key):_note("Choose a joint or record whole Homer");return
 	_insert("muscle")
 func add_physics()->void:
@@ -617,7 +737,7 @@ func resize_range(k:String,key:Dictionary,edge:int,t:float)->void:
 	if edge==0:key["t"]=clampf(t,0.0,maxf(0.0,end-step));key["end"]=end
 	else:key["end"]=clampf(t,float(key["t"])+step,length)
 	tracks[k]["keys"].sort_custom(func(a,b):return float(a["t"])<float(b["t"]))
-	_changed(changed_at);_note("Physics %.2f–%.2fs"%[float(key["t"]),float(key["end"])])
+	_changed(changed_at);_note("Range: %d frames"%roundi((float(key.end)-float(key.t))*edit_fps) if frame_mode else "Physics %.2f–%.2fs"%[float(key["t"]),float(key["end"])])
 func _active_range(k:String,t:float)->Dictionary:
 	var result:Dictionary={};var reaction:Dictionary={}
 	for key in tracks[k]["keys"]:
@@ -858,10 +978,11 @@ func _physics_start(k:String,key:Dictionary,prev:Variant)->void:
 			p.angular_velocity=(q.get_axis()*q.get_angle()*FRAME_RATE).limit_length(15.0) if absf(q.w)<0.99999 else Vector3.ZERO
 	live[k]=float(key["t"])
 	if b.type=="prop":_reaction_tick(k,float(key.t))
-func seek(t:float)->void:
+func seek(t:float,request_preview:bool=true)->void:
 	if not entered or recording:return
+	_cancel_preview(false)
 	directed.release_all();_release_all_muscles()
-	if frame_mode:t=snappedf(t,1.0/edit_fps)
+	if frame_mode:t=clampf(snappedf(t,1.0/edit_fps),0.0,frame_last_time())
 	reaction_live.clear();active_task.clear();playing=false;play_button.text="▶";playhead=clampf(t,0,length);owed=0;live.clear();end_hold.clear();dragging=false
 	_register_all()
 	var frame:int=roundi(playhead*FRAME_RATE)
@@ -892,16 +1013,43 @@ func seek(t:float)->void:
 				if key["kind"]=="muscle" and absf(float(key["t"])-playhead)<0.008:exact=key
 			if not exact.is_empty():_apply(k,exact["value"])
 	for id in host.agents:host._update_homer(id)
-	_update_time();_update_overlay();_note("Scrub %.2fs • physics preview uses recorded samples"%playhead)
+	_update_time();_update_overlay()
+	if frame_mode and is_instance_valid(lanes):lanes.show_frame(roundi(playhead*edit_fps))
+	if request_preview and not _cached_frame(frame):_request_preview()
+	_note("Frame %d"%[roundi(playhead*edit_fps)+1] if frame_mode else "Scrub %.2fs • physics preview uses recorded samples"%playhead)
 func _update_time()->void:
 	if not is_instance_valid(timeline):return
-	updating=true;timeline.set_value_no_signal(playhead);updating=false;time_label.text=("Frame %d / %d · %d FPS"%[roundi(playhead*edit_fps),ceili(length*edit_fps),edit_fps] if frame_mode else "%.2f / %.2fs"%[playhead,length]);play_button.text="Ⅱ" if playing else "▶"
+	updating=true;timeline.set_value_no_signal(playhead);updating=false;time_label.text=("Frame %d / %d · %d FPS"%[mini(frame_count(),roundi((preview_target if preview_baking else playhead)*edit_fps)+1),frame_count(),edit_fps] if frame_mode else "%.2f / %.2fs"%[playhead,length]);play_button.text="Ⅱ" if playing else "▶"
 	if is_instance_valid(lanes):lanes.queue_redraw()
+func _has_physics()->bool:
+	for track in tracks.values():
+		for row in track.keys:
+			if _is_range(row):return true
+	return false
+func _request_preview()->void:
+	if not frame_mode or not entered or recording or playing or not _has_physics():return
+	preview_pending=true;preview_delay=0.12
+func _cancel_preview(restore:bool=true)->void:
+	if not preview_baking:return
+	var at:float=preview_target
+	preview_baking=false
+	stop(false)
+	if restore:seek(at,false)
+func _finish_preview()->void:
+	var at:float=preview_target
+	preview_baking=false
+	stop(false);seek(at,false)
+	dirty=true;save_pending=true;save_delay=0.5
+	_note("Frame %d · physical preview cached"%[roundi(at*edit_fps)+1])
 func toggle_play()->void:
 	if not entered or recording:return
 	if playing:stop();return
-	# Physics is evaluated forward from zero so no skipped reaction events.
-	seek(0.0);end_hold.clear();playing=true;owed=0.0;last_frame=0;muscle_error="";replaying_prefix=_cached_frame(0) and not _behavior_project();behavior_errors.clear();_update_overlay()
+	_cancel_preview(true);preview_pending=false
+	_begin_evaluation(false)
+func _begin_evaluation(auto_preview:bool)->void:
+	# Evaluate forward through the real native world, never a kinematic substitute.
+	var at:float=playhead
+	seek(0.0,false);end_hold.clear();playing=not auto_preview;preview_baking=auto_preview;preview_target=at;owed=0.0;last_frame=0;muscle_error="";replaying_prefix=_cached_frame(0) and not _behavior_project();behavior_errors.clear();_update_overlay()
 	if _behavior_project():cache.clear()
 	if host.map_maker!=null:host.map_maker.reset_motion()
 	for k in bindings:
@@ -914,9 +1062,10 @@ func toggle_play()->void:
 			_hybrid(k,0.0,sample)
 	if not replaying_prefix:_record_frame(0)
 	for id in host.agents:host._update_homer(id)
-	_update_time();_note("Playing recorded physics" if replaying_prefix else "Playing / recording native physics")
+	_update_time();_note("Recalculating physical preview…" if auto_preview else "Playing recorded physics" if replaying_prefix else "Playing / recording native physics")
 func stop(reset_play:bool=true)->void:
 	if not entered:return
+	if preview_baking:_cancel_preview(true);return
 	if recording:cancel_export();return
 	var was_playing:bool=playing
 	directed.release_all();playing=false;live.clear();reaction_live.clear();active_task.clear();owed=0.0;_release_all_muscles()
@@ -930,23 +1079,35 @@ func _loop_owned(k:String)->bool:
 func tick(dt:float)->void:
 	if not entered:return
 	if recording and record_due:return
-	if host.map_maker!=null and not playing:host.map_maker.tick(dt,false)
+	if host.map_maker!=null and not playing and not preview_baking:host.map_maker.tick(dt,false)
 	var old_keys:Array=bindings.keys();_register_all()
 	if recording and old_keys!=bindings.keys():_finish_export(false);return
 	if old_keys!=bindings.keys():undo_stack.clear();redo_stack.clear();_refresh_tracks();_changed()
 	if save_pending:
 		save_delay-=dt
-		if save_delay<=0.0 and not playing:save()
-	if playing:
-		# Native world fixed 60 Hz; Godot props step on the host physics clock.
-		owed=minf(owed+dt,0.05)
-		while owed>=1.0/FRAME_RATE-0.000001 and playing:
+		if save_delay<=0.0 and not playing and not preview_baking and not dragging:save()
+	if preview_pending and not playing and not preview_baking and not dragging and (not is_instance_valid(lanes) or lanes.resize_key.is_empty()):
+		preview_delay-=dt
+		if preview_delay<=0.0:
+			preview_pending=false
+			_begin_evaluation(true)
+	if playing or preview_baking:
+		# Native actors can bake several fixed steps per frame; dynamic Godot
+		# props remain on the actual host clock so their contacts are not skipped.
+		var multiplier:float=1.0
+		if preview_baking:
+			multiplier=8.0
+			for b in bindings.values():
+				if b.type=="prop":multiplier=1.0;break
+		owed=minf(owed+dt*multiplier,maxf(0.05,multiplier/FRAME_RATE))
+		while owed>=1.0/FRAME_RATE-0.000001 and (playing or preview_baking):
 			var old_time:float=playhead;playhead=minf(length,playhead+1.0/FRAME_RATE);last_frame=roundi(playhead*FRAME_RATE)
 			if _cached_frame(last_frame) and not _behavior_project():
 				_replay_frame(last_frame);replaying_prefix=true;owed-=1.0/FRAME_RATE
 				if recording and last_frame>=record_frame*int(FRAME_RATE/record_fps):record_due=true;break
 				if playhead>=length-0.0001:
-					if not recording:stop();_note("Recorded physics replay finished")
+					if preview_baking:_finish_preview()
+					elif not recording:stop();_note("Recorded physics replay finished")
 					break
 				continue
 			if replaying_prefix:
@@ -990,9 +1151,13 @@ func tick(dt:float)->void:
 			_record_frame(last_frame)
 			owed-=1.0/FRAME_RATE
 			if recording and last_frame>=record_frame*int(FRAME_RATE/record_fps):record_due=true;break
-			if playhead>=length-0.0001 or playhead<=old_time:stop();dirty=true;save_pending=true;save_delay=0.5;_note("Playback finished • physics samples cached");break
+			if playhead>=length-0.0001 or playhead<=old_time:
+				if preview_baking:_finish_preview()
+				else:stop();dirty=true;save_pending=true;save_delay=0.5;_note("Playback finished • physics samples cached")
+				break
 		if host.fire_system!=null:host.fire_system.render()
 		_update_time()
+	elif dragging and muscle_drag_started:_tick_drag_muscle()
 	else:host._sync_boxes()
 	for id in host.agents:host._update_homer(id)
 	_update_overlay()
@@ -1031,7 +1196,31 @@ func _edit_actor(k:String,base:PackedFloat32Array,move:Vector3,axis:Vector3,angl
 		var p:Vector3=host.recovery._p(base,i);var q:Quaternion=host.recovery._q(base,i)
 		if _descendant(r,i,root):p=pivot+turn*(p-pivot)+_native(move);q=(turn*q).normalized()
 		host.recovery._put(out,p,q)
-	_apply(k,out);host._update_homer(id);_update_overlay()
+	_apply_editor_pose(k,out);host._update_homer(id);_update_overlay()
+func _apply_editor_pose(k:String,out:PackedFloat32Array)->void:
+	if not frame_mode or frame_edit_kind!="muscle" or not dragging:
+		_apply(k,out);return
+	if not bindings.has(k) or bindings[k].type!="actor" or out.size()!=147:return
+	var id:int=bindings[k].id
+	if not muscle_drag_started:
+		if not drag_start is PackedFloat32Array:return
+		_physics_start(k,{"value":drag_start,"t":playhead,"kind":"physics","task":"balance" if muscle_mode!=MUSCLE_DEVELOPER else "full euphoria"},drag_start)
+		muscle_drag_started=true;muscle_drag_track=k
+	muscle_drag_value=out.duplicate()
+	muscle_drag_mask.resize(21);muscle_drag_mask.fill(0.0)
+	for j in edited_parts.get(k,[]):
+		if j>0 and j<21:muscle_drag_mask[j]=muscle_weight.value
+func _tick_drag_muscle()->void:
+	if not muscle_drag_started or not bindings.has(muscle_drag_track):return
+	var id:int=bindings[muscle_drag_track].id
+	var rc:int=host.runtime.stable_animator(id,muscle_drag_value,muscle_drag_mask) if muscle_mode==MUSCLE_DEVELOPER else host.runtime.stable_combat(id,muscle_drag_value,muscle_drag_mask,muscle_mode,1.0)
+	if rc>=0:
+		muscle_owned[muscle_drag_track]=id
+		host._sync_boxes();host.runtime.step()
+	else:_note("Native muscle preview rejected (%d)"%rc)
+func _release_drag_muscle()->void:
+	if muscle_drag_started:_release_muscle(muscle_drag_track)
+	muscle_drag_started=false;muscle_drag_track="";muscle_drag_value=PackedFloat32Array();muscle_drag_mask=PackedFloat32Array()
 func _manual(axis:Vector3,rotate:bool)->void:
 	if recording or not entered or not bindings.has(target_key):return
 	stop();remember();var val:Variant=_capture(target_key)
@@ -1041,11 +1230,15 @@ func _manual(axis:Vector3,rotate:bool)->void:
 		if rotate:val.basis=Basis(axis,amount*PI/2.0)*val.basis
 		else:val.origin+=axis*amount
 		_apply(target_key,val)
-	dirty=true;save_pending=true;save_delay=0.5;_note("Pose changed • add a pose key to record")
+	if frame_mode:
+		if frame_edit_kind=="muscle" and val is PackedFloat32Array:add_muscular()
+		else:add_pose()
+	else:dirty=true;save_pending=true;save_delay=0.5;_note("Pose changed • add a pose key to record")
 func pick(from:Vector3,dir:Vector3)->bool:
 	pointer_empty=false
 	if recording:return true
 	if not entered or host.tool in ["Remove","Place","Blast","Shoot","Push"]:return false
+	_cancel_preview(true)
 	if playing:pointer_empty=true;return true
 	_register_all()
 	if directed!=null and directed.try_handle(from,dir):return true
@@ -1152,16 +1345,26 @@ func _puppet(p:Vector3)->void:
 	for j in range(1,rig.size()):
 		if host.runtime.is_severed(id,j):blocked.append(j)
 	var result:Dictionary=Puppeteer.solve(rig,drag_start,part,_native(drag_point),_native(p),blocked)
-	_apply(target_key,result.pose);host._update_homer(id)
 	var parts:Array=edited_parts.get(target_key,[])
 	for j in result.parts:
 		if not parts.has(j):parts.append(j)
-	edited_parts[target_key]=parts;_update_overlay()
+	edited_parts[target_key]=parts;_apply_editor_pose(target_key,result.pose);host._update_homer(id);_update_overlay()
 func end_drag()->void:
 	if directed!=null and directed.end_pointer():return
 	if workspace!=null:workspace.finish_gizmo()
 	if dragging:
-		dirty=true;save_pending=true;save_delay=0.5;_note("Pose edited • add pose key")
+		if frame_mode and bindings.has(target_key) and (not muscle_drag_value.is_empty() or _capture(target_key)!=drag_start):
+			var k:String=target_key
+			var kind:String="muscle" if frame_edit_kind=="muscle" and bindings[k].type=="actor" else "pose"
+			if kind=="muscle" and not muscle_drag_value.is_empty():
+				insert_value_override=muscle_drag_value.duplicate()
+				muscle_range_start_override=drag_start
+				_release_drag_muscle()
+			dragging=false
+			if kind=="muscle":add_muscular()
+			else:add_pose()
+			insert_value_override=null;muscle_range_start_override=null
+		else:dirty=true;save_pending=true;save_delay=0.5;_note("Pose edited • add pose key")
 	dragging=false;drag_start=null
 func save()->void:
 	if not entered or recording:return
@@ -1232,7 +1435,7 @@ func load_saved(stage_override:String="")->void:
 	_register_all()
 	for row in data["objects"]:
 		if bindings.has(str(row["key"])):_apply(str(row["key"]),row["value"])
-	initial=data.get("initial",{}).duplicate(true);cache=data.get("cache",{}).duplicate(true);length=clampf(float(data.get("length",10)),1,120);timeline.max_value=length;duration_input.set_value_no_signal(length);camera_key=str(data.get("camera",""));playhead=0.0
+	initial=data.get("initial",{}).duplicate(true);cache=data.get("cache",{}).duplicate(true);length=clampf(float(data.get("length",10)),1.0/120.0,120.0);timeline.max_value=length;duration_input.set_value_no_signal(length);camera_key=str(data.get("camera",""));playhead=0.0
 	onion_previous.set_pressed_no_signal(bool(data.get("onion_previous",true)));onion_next.set_pressed_no_signal(bool(data.get("onion_next",true)))
 	muscle_mode=_muscle_policy(data);_refresh_muscle_buttons()
 	project_title=str(data.get("title","Saved animation"));edit_fps=int(data.get("edit_fps",30));set_frame_mode(bool(data.get("frame_mode",false)))

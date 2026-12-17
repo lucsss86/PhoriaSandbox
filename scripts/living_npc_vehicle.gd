@@ -74,8 +74,8 @@ func _pose(id:int,car:RigidBody3D,d:Dictionary,dt:float)->bool:
 	if pose.size()!=147:return false
 	var side:Vector3=facing.cross(Vector3.UP).normalized();var axis:Vector3=brain._native_vec(side)
 	for leg in [1,4]:
-		pose=host.offboard_sandbox.subtree(pose,leg,Quaternion(axis,PI*0.45),rig)
-		pose=host.offboard_sandbox.subtree(pose,leg+1,Quaternion(axis,-PI*0.45),rig)
+		pose=host.player_motion.subtree(pose,leg,Quaternion(axis,PI*0.45),rig)
+		pose=host.player_motion.subtree(pose,leg+1,Quaternion(axis,-PI*0.45),rig)
 	var shift:Vector3=brain._native_vec(anchor)-r._p(pose,0)
 	for i in range(21):r._write(pose,i,r._p(pose,i)+shift,r._q(pose,i))
 	for upper in [14,18]:

@@ -1,7 +1,8 @@
 extends Node3D
-## One normal Average native actor. No HomerBrain, animation bank or gameplay AI.
+## Fred on one normal Average native actor. No HomerBrain, animation bank or gameplay AI.
 const WaveMotion=preload("res://scripts/homer_wave.gd")
 const Face=preload("res://scripts/face.gd")
+const FredSkin=preload("res://scripts/fred_skin.gd")
 const ZUP=Quaternion(Vector3.RIGHT,-PI/2.0)
 var runtime
 var actor:int=-1
@@ -23,6 +24,7 @@ var rig:Array=[]
 var parts:Array[MeshInstance3D]=[]
 var features:Array[MeshInstance3D]=[]
 var face=Face.new()
+var fred_visual:bool=false
 var env:Environment
 var key:DirectionalLight3D
 var fill:DirectionalLight3D
@@ -33,7 +35,7 @@ var camera:Camera3D
 var clock:float=0.0
 var wave_enabled:bool=true
 var accumulator:float=0.0
-func setup(settings,native_runtime,definition:Array)->void:
+func setup(settings,native_runtime,definition:Array,skin=null)->void:
 	config=settings
 	runtime=native_runtime
 	rig=definition.duplicate(true)
@@ -53,18 +55,22 @@ func setup(settings,native_runtime,definition:Array)->void:
 	var shadow_mat:=StandardMaterial3D.new();shadow_mat.albedo_texture=preload("res://assets/showcase/contact.png");shadow_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;shadow_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;shadow_mat.depth_draw_mode=BaseMaterial3D.DEPTH_DRAW_DISABLED
 	blob=MeshInstance3D.new();blob.mesh=shadow;blob.material_override=shadow_mat;blob.position=Vector3(0,0.012,0);blob.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(blob)
 	camera=Camera3D.new();camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.size=2.9;camera.position=Vector3(0.4,1.32,4.4);add_child(camera);camera.look_at(Vector3(0,0.96,0));camera.current=true
+	if skin==null:skin=FredSkin.new(null)
+	fred_visual=skin.ready_meshes()
 	for i in range(rig.size()):
 		var p:Dictionary=rig[i];var m:=MeshInstance3D.new()
-		if p.get("boxed")!=null:
+		if fred_visual:m.mesh=skin.mesh_for(i,p)
+		elif p.get("boxed")!=null:
 			var box:=BoxMesh.new();var h:Array=p.boxed;box.size=Vector3(h[0],h[1],h[2])*2.0;m.mesh=box
 		else:
 			var cap:=CapsuleMesh.new();cap.radius=float(p.radius);cap.height=2.0*(float(p.half)+cap.radius);cap.radial_segments=24;cap.rings=12;m.mesh=cap
 		var mat:=StandardMaterial3D.new();var part_name:String=p.name
-		mat.albedo_color=Color(0.85,0.30,0.25) if part_name.begins_with("Char_L_") else Color(0.30,0.45,0.90) if part_name.begins_with("Char_R_") else Color(0.72,0.72,0.74)
+		mat.albedo_color=FredSkin.NEUTRAL if fred_visual else Color(0.85,0.30,0.25) if part_name.begins_with("Char_L_") else Color(0.30,0.45,0.90) if part_name.begins_with("Char_R_") else Color(0.72,0.72,0.74)
 		m.material_override=mat;add_child(m);parts.append(m)
 		var r:Array=p.frame.rot;var at:Array=p.frame.pos
 		m.transform=Transform3D(Basis(ZUP*Quaternion(r[0],r[1],r[2],r[3]).normalized()),Vector3(at[0],at[2],-at[1]))
-	features=face.create(self);face.brows=false
+	if fred_visual:features=skin.attach_eyes(parts[12],rig[12])
+	else:features=face.create(self);face.brows=false
 	refresh()
 	home_heading=atan2(-camera.position.x,-camera.position.z)
 	if runtime!=null:
@@ -212,5 +218,5 @@ func _render_native()->void:
 	blob.position=Vector3(center.x,0.012,center.z)
 	_render_face()
 func _render_face()->void:
-	if parts.size()!=21:return
+	if parts.size()!=21 or fred_visual:return
 	face.update(features,parts[12].transform,rig[12],float(rig[12].radius),Vector3.ZERO,false,clock,0.0,Vector3.ZERO,false,0.0,Vector4(0,0,0,0.25))

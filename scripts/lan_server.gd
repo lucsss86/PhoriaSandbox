@@ -30,7 +30,7 @@ var role:="offline"
 var ready_for_clients:=false
 var world_ready:=false
 var peer:ENetMultiplayerPeer
-var room_name:="Delirium Sandbox"
+var room_name:="Phoria:Sandbox"
 var port:=DEFAULT_PORT
 var status:="Offline"
 var guests:Dictionary={}
@@ -78,7 +78,7 @@ func host_room(title:String,listen_port:int,mode:int=5)->bool:
 	var err:=peer.create_server(listen_port,MAX_CLIENTS,3)
 	if err!=OK:peer=null;status="Cannot bind host port (%d)"%err;return false
 	multiplayer.multiplayer_peer=peer;role="host";room_name=title.strip_edges().left(40)
-	if room_name.is_empty():room_name="Delirium Sandbox"
+	if room_name.is_empty():room_name="Phoria:Sandbox"
 	port=listen_port;skate_room=mode==4;ready_for_clients=false;status="Starting local server"
 	announcer=PacketPeerUDP.new();announcer.set_broadcast_enabled(true);announcer.set_dest_address("255.255.255.255",DISCOVERY_PORT)
 	return true

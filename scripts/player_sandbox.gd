@@ -212,12 +212,12 @@ func remove(id:int)->void:
 	brain.remove(id);weapon_fx.forget(id)
 	sense_positions.erase(id);sense_velocities.erase(id);roles.erase(id);brains.erase(id);pending.erase(id);last_attack.erase(id);role_weapon.erase(id)
 	if id==hero:
-		if studio.offboard_sandbox!=null:studio.offboard_sandbox.leave()
+		if studio.player_motion!=null:studio.player_motion.leave()
 		player_tools.reset();hero=-1;hero_melee.clear();hero_queued=false;fighter_loadout="Fighter"
 	part_pins.erase(id)
 	if id==selected_body:selected_body=-1;selected_part=-1
 func clear()->void:
-	if studio.offboard_sandbox!=null:studio.offboard_sandbox.leave()
+	if studio.player_motion!=null:studio.player_motion.leave()
 	player_tools.reset()
 	brain.clear();weapon_fx.clear();part_pins.clear();selected_part=-1
 	hero_melee.clear();hero_queued=false;hero_combo=0
@@ -403,10 +403,10 @@ func _hit(id:int,attack:Dictionary)->void:
 		if weapon>=0:
 			var result:float=-1.0
 			if part==12:
-				result=brain.weapon_reaction(other,weapon,part,q,d.normalized(),hp,studio.shot_force,true)
+				result=brain.weapon_reaction(other,weapon,part,q,d.normalized(),hp,studio.shot_force if studio.reduced_shot_force else 0.0,true)
 			else:result=studio.runtime.reaction_shot(other,weapon,part,q,d.normalized(),hp,studio.shot_force) if studio.reduced_shot_force else studio.runtime.weapon_shot(other,weapon,part,q,d.normalized(),hp)
 			if result>=0:
-				if studio.injuries!=null:studio.injuries.hit(other,part,q,studio.injuries.weapon_damage(maxf(0.0,hp-result),weapon_power(weapon)),part!=12)
+				if studio.injuries!=null:studio.injuries.firearm_hit(other,part,q,weapon_damage(weapon),weapon_power(weapon),weapon)
 				hp=result
 				if part==12:brain.fatal_hit(other,q,false,part,d.normalized())
 			if studio.impact_fx!=null:studio.impact_fx.emit(q,-d.normalized(),14)
@@ -497,8 +497,8 @@ func player_attack(armed:bool,screen:Vector2=Vector2.INF)->void:
 			equipped="Gun";brain.request_player_fire(screen)
 		return
 	if studio.session_mode==5:
-		if fighter_loadout not in ["Fighter","Sheriff"]:studio.offboard_sandbox.request_melee()
-		else:studio.offboard_sandbox.request_strike()
+		if fighter_loadout not in ["Fighter","Sheriff"]:studio.player_motion.request_melee()
+		else:studio.player_motion.request_strike()
 		return
 	if studio.session_mode==1:
 		_hero_strike_start();return
@@ -560,7 +560,7 @@ func tick(dt:float,move:Vector2)->void:
 				studio.recovery.action_tick(id,dt);_hero_strike_contact(dt)
 			else:
 				hero_queued=false
-				studio.offboard_sandbox.tick(move,dt)
+				studio.player_motion.tick(move,dt)
 			continue
 		if studio.fire_system!=null and studio.fire_system.active(id):continue
 		if brain.physical(id) or brain.actions.has(id) or brain.restrained.has(id) or brain.player_aiming.has(id):continue

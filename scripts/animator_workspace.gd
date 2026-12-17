@@ -50,6 +50,8 @@ var inspector:PanelContainer
 var behavior:OptionButton
 var strength:SpinBox
 var duration:SpinBox
+var duration_label:Label
+var duration_is_frames:=false
 var shot_direction:LineEdit
 var behavior_params:LineEdit
 var parameter_picker:OptionButton
@@ -212,7 +214,7 @@ func setup(anim,root:Control)->void:
 	for task in a.GTA_TASKS:behavior.add_item("GTA: "+task)
 	populate_native_behaviors()
 	var sl:=Label.new();sl.text="Strength / force";iv.add_child(sl);strength=SpinBox.new();strength.min_value=0;strength.max_value=1000;strength.value=65;iv.add_child(strength)
-	var dl:=Label.new();dl.text="Duration (s)";iv.add_child(dl);duration=SpinBox.new();duration.min_value=0.05;duration.max_value=120;duration.step=.05;duration.value=2;iv.add_child(duration)
+	var dl:=Label.new();duration_label=dl;dl.text="Duration (s)";iv.add_child(dl);duration=SpinBox.new();duration.min_value=0.05;duration.max_value=120;duration.step=.05;duration.value=2;iv.add_child(duration)
 	shot_direction=LineEdit.new();shot_direction.placeholder_text="Direction X,Y,Z";iv.add_child(shot_direction);shot_direction.hide()
 	behavior_params=LineEdit.new();behavior_params.placeholder_text="Native parameters: key=value";iv.add_child(behavior_params);behavior_params.hide()
 	parameter_picker=OptionButton.new();iv.add_child(parameter_picker);parameter_picker.hide();parameter_picker.item_selected.connect(_parameter_selected)
@@ -308,12 +310,13 @@ func layout()->void:
 	populate_native_behaviors()
 	var w:float=size.x;var h:float=size.y
 	header.position=Vector2(8,8);header.size=Vector2(w-16,43)
-	var rail_h:float=clampf((h-206-62-28-8*tool_slots.size())/float(tool_slots.size()),21,48)
+	var timeline_top:float=a.panel.position.y
+	var rail_h:float=clampf((timeline_top-62-28-8*tool_slots.size())/float(tool_slots.size()),21,48)
 	for slot in tool_slots.values():slot.custom_minimum_size=Vector2(55,rail_h)
 	action_toggle.position=Vector2(69,62);action_toggle.size=Vector2(24,30);action_toolbar.position=Vector2(98,62);action_toolbar.size=Vector2(55,0);action_toolbar.visible=action_open and not a.recording and not a.preview_camera
 	rail.position=Vector2(10,62);rail.reset_size();rail.size=Vector2(55,0)
-	spawn.position=Vector2(maxf(80,w*.5-190),h-251);spawn.size=Vector2(0,36)
-	shelf.reset_size();shelf.size=Vector2(w-98,shelf.size.y);shelf.position=Vector2(82,h-257-shelf.size.y);shelf.visible=shelf_open
+	spawn.position=Vector2(maxf(80,w*.5-190),timeline_top-45);spawn.size=Vector2(0,36)
+	shelf.reset_size();shelf.size=Vector2(w-98,shelf.size.y);shelf.position=Vector2(82,timeline_top-51-shelf.size.y);shelf.visible=shelf_open
 	inspector.size=Vector2(225,0);inspector.position=Vector2(w-inspector.size.x-8,62)
 	lamp_panel.size=Vector2(225,0);lamp_panel.position=Vector2(w-lamp_panel.size.x-8,62)
 	sky_panel.size=Vector2(225,0);sky_panel.position=Vector2(w-sky_panel.size.x-8,62)
@@ -322,6 +325,14 @@ func layout()->void:
 		if (str(scene.get_item_metadata(i)) if scene.get_item_metadata(i)!=null else scene.get_item_text(i))==host.stage:scene.select(i);break
 func refresh_tools()->void:
 	if not setup_complete:return
+	if is_instance_valid(duration) and duration_is_frames!=a.frame_mode:
+		var seconds:float=duration.value/a.edit_fps if duration_is_frames else duration.value
+		duration_is_frames=a.frame_mode
+		duration_label.text="Duration (frames)" if duration_is_frames else "Duration (s)"
+		duration.min_value=1.0 if duration_is_frames else 0.05
+		duration.max_value=120.0*a.edit_fps if duration_is_frames else 120.0
+		duration.step=1.0 if duration_is_frames else 0.05
+		duration.set_value_no_signal(maxf(1.0,roundf(seconds*a.edit_fps)) if duration_is_frames else seconds)
 	for k in buttons:buttons[k].set_pressed_no_signal(a.freecam_enabled if k=="Camera" else k==a.tool_name)
 	inspector.visible=a.tool_name=="Behavior" and not a.directed.quick_mode
 	if lamp_panel!=null:lamp_panel.visible=a.tool_name=="Lamp"
@@ -343,7 +354,7 @@ func pick_ledge(from:Vector3,dir:Vector3)->bool:
 	ledge_pending=false;picked_point=hit.position;picked_dir=hit.normal;ledge_selected=true;target_label.text="Ledge target selected";a._note("Ledge target selected");return true
 func add_behavior()->void:
 	if not a.bindings.has(a.target_key) or a.bindings[a.target_key]["type"]!="actor":return
-	a.physics_duration.value=duration.value
+	a.physics_duration.value=duration.value/a.edit_fps if a.frame_mode else duration.value
 	var chosen:String=behavior.get_item_text(behavior.selected)
 	if chosen in a.Directed.NAMES:a.directed.add()
 	elif chosen=="Full Euphoria":a._insert("physics","full euphoria")
@@ -376,7 +387,7 @@ func add_behavior()->void:
 		if components.size()==3 and components[0].is_valid_float() and components[1].is_valid_float() and components[2].is_valid_float():
 			var candidate:=Vector3(components[0].to_float(),components[1].to_float(),components[2].to_float())
 			if candidate.is_finite() and candidate.length_squared()>.0001:direction=candidate.normalized()
-		var amount:float=minf(duration.value,15.0 if task=="tase" else 10.0)
+		var amount:float=minf(duration.value/a.edit_fps if a.frame_mode else duration.value,15.0 if task=="tase" else 10.0)
 		a.event_data={"type":"gta","task":task,"point":point,"direction":direction,"index":0,"target_track":context_track if context_selected else "","value":amount};a._insert("reaction","full euphoria");a.event_data.clear()
 	else:a._insert("reaction","full euphoria",chosen+" start=true "+behavior_params.text.strip_edges())
 func _process(_dt:float)->void:

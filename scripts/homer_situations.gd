@@ -62,7 +62,7 @@ func observe(id:int,b:Dictionary,p:Vector3)->bool:
 		gap=distance;nearest={"category":category,"point":at,"moving":body.linear_velocity.length()+body.angular_velocity.length()*0.25>0.65,"active":absf(float(m.get("out",0.0)))>0.1}
 	if nearest.is_empty():
 		# Recognize a visible player doing something unusual without reading controls or inputs.
-		if host.offboard_sandbox!=null and sandbox._alive(sandbox.hero) and sandbox.hero!=id:
+		if host.player_motion!=null and sandbox._alive(sandbox.hero) and sandbox.hero!=id:
 			var hero_point:Vector3=sandbox.sense_center(sandbox.hero)
 			var activity:String=""
 			if is_instance_valid(host.mechanisms.advanced.seat_body()):activity="Riding"

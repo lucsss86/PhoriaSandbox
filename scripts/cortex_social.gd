@@ -16,7 +16,8 @@ func forget(id:int)->void:
 		if a==id or int(exchanges[a].peer)==id:exchanges.erase(a)
 func role(id:int)->String:
 	var r:String=str(sandbox.roles.get(id,"Civilian"))
-	if r in ["Cop","SWAT","Sheriff"]:return "officer"
+	if cortex.arena_fighter(id):return "fighter"
+	if r in ["Cop","SWAT"]:return "officer"
 	if r in ["Bandit","Criminal","Terrorist","Bomber"]:return "bandit"
 	if r in ["Fighter","Fighter Homer","Berserk","Ninja","Swordsman","Lancer","Archer"]:return "fighter"
 	return "civilian"
@@ -80,7 +81,7 @@ func companion(id:int,other:int)->bool:
 func witness(victim:int,source:int,point:Vector3,dead:bool=false)->void:
 	if not sandbox.ai_enabled or not brain.witness_reactions:return
 	for id in sandbox.brains:
-		if id in [victim,source] or not cortex.eligible(id) or owns_event(id,victim):continue
+		if id in [victim,source] or not cortex.eligible(id) or cortex.arena_fighter(id) or owns_event(id,victim):continue
 		var p:Vector3=host.runtime.center(id)
 		if p.distance_squared_to(point)>100.0 or brain.hostile(id,victim) or not sandbox._visible(p+Vector3.UP*.35,point+Vector3.UP*.15):continue
 		var m:Dictionary=cortex.mind(id);var key:String="%s:%s"%[brain.identities.get(victim,-1),dead]
@@ -111,6 +112,8 @@ func _safe(id:int)->bool:
 	return cortex.eligible(id) and not brain.blocked(id) and (not brain.actions.has(id) or str(brain.actions[id].get("kind",""))=="Gesture") and not cortex.chatting(id) and not sandbox.brains[id].has("protect") and not sandbox.brains[id].has("grief") and not sandbox.brains[id].has("aid") and not sandbox.brains[id].has("comfort_pull") and not sandbox.brains[id].has("danger_response") and float(cortex.mind(id).fear)<.72
 func _line(id:int,peer:int,topic:String,turn:int)->String:
 	var m:Dictionary=cortex.mind(id);var n:Dictionary=cortex.mind(peer)
+	if cortex.arena_fighter(id):
+		return cortex.fight_line(id,"hello" if turn==0 else "mood")
 	if topic=="incident":
 		if not m.get("own_events",{}).is_empty() and turn==0:return account(id)
 		if turn==0:return _pick(["Did you see what happened? Somebody got hurt.","Hey... did you hear about that incident?","Something happened earlier. Did you see it?"],m)
@@ -166,6 +169,9 @@ func alone(id:int)->void:
 	if not _safe(id) or cortex.clock<float(m.get("next_thought",0)):return
 	m.next_thought=cortex.clock+brain.rng.randf_range(25,55)
 	if brain.rng.randf()>.45:return
+	if cortex.arena_fighter(id):
+		cortex.speak(id,"hello",cortex.fight_line(id,"hello"))
+		return
 	var line:String="Hmm... what should I do now?"
 	if float(m.get("sadness",0))>.35:line=Language.say("sad",brain.rng,str(m.last))
 	elif float(m.get("pain",0))>.20:line=Language.say("pain_followup",brain.rng,str(m.last))

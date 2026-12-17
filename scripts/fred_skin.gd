@@ -65,20 +65,25 @@ func apply_eyes(id:int)->void:
 	var a:Dictionary=host.agents[id];var nodes:Array=a.nodes;var rig:Array=a.rig
 	for n in a.get("face",[]):
 		if is_instance_valid(n):n.hide();n.queue_free()
+	a["face"]=attach_eyes(nodes[12],rig[12])
+
+# Shared by playable actors and the isolated physical main-menu preview.
+func attach_eyes(head:MeshInstance3D,d:Dictionary)->Array[MeshInstance3D]:
 	var eyes:Array[MeshInstance3D]=[]
-	var d:Dictionary=rig[12];var r:Array=d.frame.rot
+	if not ready_meshes():return eyes
+	var r:Array=d.frame.rot
 	var q:=Quaternion(r[0],r[1],r[2],r[3]).normalized()
 	var up:=Vector3.UP if (q*Vector3.UP).z>=0.0 else Vector3.DOWN
 	var ahead:=q.inverse()*Vector3(0,-1,0);ahead=(ahead-up*ahead.dot(up)).normalized()
 	var align:=Basis(ahead.cross(up).normalized(),up,-ahead)
 	var scale_factor:float=float(d.radius)/0.10039500147104263
 	for e in eye_meshes:
-		var eye:=MeshInstance3D.new();eye.mesh=e.mesh;eye.material_override=nodes[12].material_override
-		nodes[12].add_child(eye)
+		var eye:=MeshInstance3D.new();eye.mesh=e.mesh;eye.material_override=head.material_override
+		head.add_child(eye)
 		var t:Transform3D=e.transform
 		eye.transform=Transform3D(align*t.basis.scaled_local(Vector3.ONE*scale_factor),align*(t.origin*scale_factor))
 		eyes.append(eye)
-	a["face"]=eyes
+	return eyes
 func refresh_eyes(id:int)->void:
 	if not host.agents.has(id):return
 	var a:Dictionary=host.agents[id];var head:MeshInstance3D=a.nodes[12]

@@ -2,6 +2,7 @@ extends RefCounted
 ## Context, individual temperament, actual physical feedback and local dialogue UI.
 const Language=preload("res://scripts/cortex_language.gd")
 const Social=preload("res://scripts/cortex_social.gd")
+const Arena=preload("res://scripts/team_fighters.gd")
 const Perception=preload("res://scripts/cortex_perception.gd")
 var perception
 var social
@@ -55,19 +56,39 @@ func _remember(m:Dictionary,event:String)->void:
 func _history(m:Dictionary,who:String,line:String)->void:
 	var h:Array=m.history;h.append([who,line])
 	if h.size()>24:h.pop_front()
+func arena_fighter(id:int)->bool:
+	return Arena.PROFILES.has(str(sandbox.roles.get(id,"")))
+func fight_line(id:int,intent:String)->String:
+	var lines:Array=["Ready when you are.","Keep your guard up.","I'm here to fight."]
+	match intent:
+		"hit","tank","fight","cower","flee","insult":lines=["Still standing!","Come on, is that all?","My turn now!","Nice hit. Keep going!"]
+		"pursue","threat","panic","sound":lines=["Stay sharp!","Eyes on the opponent!","I'm not backing down."]
+		"pain","pain_followup":lines=["That was a heavy hit.","Give me a second.","I'm hurt, but I'm not done."]
+		"mood","relief":lines=["I'm ready for another round.","That was a good fight.","I'll catch my breath."]
+		"hello":lines=["Ready to spar?","How's your guard?","Looking for a challenge?"]
+	var m:Dictionary=mind(id)
+	var i:int=brain.rng.randi_range(0,lines.size()-1)
+	return str(lines[(i+1)%lines.size()] if lines[i]==m.last else lines[i])
 func speak(id:int,intent:String,custom:String="",force:bool=false)->void:
 	if not eligible(id):return
 	var m:Dictionary=mind(id)
 	if intent!="pain" and clock<float(m.get("pain_speech_until",0.0)):return
 	if not force and clock<float(m.speech_at):return
-	var line:String=custom if not custom.is_empty() else Language.say(intent,brain.rng,str(m.last),float(m.fear)>.70)
+	var line:String=custom if not custom.is_empty() else (fight_line(id,intent) if arena_fighter(id) else Language.say(intent,brain.rng,str(m.last),float(m.fear)>.70))
 	if line==str(m.last) and not force:return
 	m.last=line;m.speech_at=clock+maxf(1.8,float(line.length())*.038);m["bubble_until"]=clock+clampf(2.4+line.length()*.045,3,8)
 	_history(m,str(m.name),line)
 	if selected==id:_refresh_history()
 func hit(id:int,source:int,amount:float)->void:
 	if not eligible(id) or not sandbox._alive(source) or source==id or not sandbox.ai_enabled:return
-	var m:Dictionary=mind(id);m.hits=int(m.hits)+1;m.target=source;m.target_identity=int(brain.identities.get(source,-1));m.anger=minf(1,float(m.anger)+.30);m.fear=minf(1,float(m.fear)+.12+amount*.009)
+	var m:Dictionary=mind(id);m.hits=int(m.hits)+1;m.target=source;m.target_identity=int(brain.identities.get(source,-1));m.anger=minf(1,float(m.anger)+.30)
+	if arena_fighter(id):
+		# Arena AI owns its own combat decisions; no generic panic/cower response.
+		m.reaction="fight";m.until=clock+3.0;m.topic="fight";m.fear=maxf(0.0,float(m.fear)-.10)
+		social.forget(id)
+		speak(id,"hit" if amount<35.0 else "pain")
+		return
+	m.fear=minf(1,float(m.fear)+.12+amount*.009)
 	if source==sandbox.hero:m.trust=clampf(float(m.trust)-.22,-1,1)
 	_remember(m,"I was hit by "+("you" if source==sandbox.hero else "another NPC"))
 	var fight:float=float(m.courage)*.7+float(m.aggression)*.55+float(m.anger)*.3-float(m.fear)*.52
@@ -89,6 +110,9 @@ func danger(id:int,d:Dictionary)->void:
 	var m:Dictionary=mind(id);var direct:bool=bool(d.get("direct",false));var forced:bool=bool(d.get("forced",false));var source:int=int(d.get("source",-1))
 	if source==id:return
 	if not direct and social.active_participant(id,source):return
+	if arena_fighter(id):
+		if direct:speak(id,"threat")
+		return
 	var key:String="%s:%s:%s"%[source,direct,forced]
 	if key==m.danger_key:return
 	m.danger_key=key;m.fear=maxf(float(m.fear),float(d.get("pressure",.35)));m.topic="danger"
@@ -207,6 +231,11 @@ func reply(id:int,text:String)->void:
 	if line.is_empty():return
 	var m:Dictionary=mind(id);var intent:String=Language.classify(line);var prev:String=m.topic;var answer:String="";var response:String=intent;var gesture:String=""
 	_history(m,"You",line)
+	if arena_fighter(id) and intent in ["hello","friendly","tease","insult","threat","mood","activity","job","comfort","apology","followup","incident"]:
+		var reply_intent:String="mood" if intent in ["mood","comfort","apology","incident"] else "hit" if intent in ["insult","threat","tease"] else "hello"
+		m.topic="fight"
+		speak(id,reply_intent,fight_line(id,reply_intent),true)
+		return
 	match intent:
 		"introduce":
 			var lower:String=line.to_lower();var marker:String="my name is " if lower.contains("my name is ") else "call me "

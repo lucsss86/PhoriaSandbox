@@ -32,7 +32,7 @@ func mobility(id:int)->float:
 	if left<=0.12 or right<=0.12 or not usable(id,3) or not usable(id,6):return 0.0
 	return lerpf(0.40,1.0,minf(left,right))
 func owns(id:int)->bool:
-	return states.has(id) and str(states[id]["phase"]) in ["Pain curl","Muscle rise","Wound guard","Separation distress"]
+	return states.has(id) and str(states[id]["phase"]) in ["Pain curl","Muscle rise","Wound guard","Separation distress","Injured crawl"]
 func _native_busy(id:int)->bool:
 	return host.runtime.task_running(id) or host.recovery.shot_locked(id) or host.freefall_actors.has(id) or host._awareness_busy(id) or host._native_owns(id) or host.recovery.frozen.has(id) or host.drag_id==id or host.recovery.rising(id) or host.recovery.active(id) or host.recovery.action_states.has(id) or float(host.recovery.native_reaction_hold.get(id,0.0))>0.0
 func _ai(id:int)->bool:
@@ -48,22 +48,77 @@ func _other_owner(id:int)->bool:
 	if host.sandbox==null:return false
 	var b=host.sandbox.brain
 	return b.actions.has(id) or b.restrained.has(id) or b.manual_active.has(id) or b.player_aiming.has(id) or b.emotions.owns(id) or host.sandbox.player_tools.owns(id) or b.learned.has(id)
+func _stop_crawl(id:int,s:Dictionary)->void:
+	if not bool(s.get("crawl_active",false)):return
+	host.runtime.message(id,"learnedCrawl start=false")
+	s["crawl_active"]=false;s["phase"]="";s["settled"]=0.0
+
+func _crawl_tick(id:int,s:Dictionary,dt:float)->bool:
+	# Only incapacitating gunshot leg injuries; never steal a shot/freefall,
+	# drag or external animation owner. Use the original Delirium motor.
+	var wanted:bool=enabled and _ai(id) and host.auto_recovery and not host.monsters.relentless(id) and bool(s.get("leg_shot",false)) and mobility(id)<=0.0 and not host.runtime.is_dead(id) and float(host.agents[id]["health"])>0.0 and (usable(id,16) or usable(id,20))
+	if not wanted or _native_busy(id) or _other_owner(id) or clock<float(s["retry"]):
+		_stop_crawl(id,s)
+		s["crawl_settled"]=0.0
+		return false
+	if bool(s.get("crawl_active",false)):
+		_label(id,"Injured / crawling")
+		return true
+	var f:PackedFloat32Array=host.runtime.part_frames(id)
+	if f.size()!=147 or not host.recovery._grounded_for_getup(id,f) or host.runtime.velocity(id).length()>0.6 or host.runtime.is_balancing(id):
+		s["crawl_settled"]=0.0;return false
+	s["crawl_settled"]=float(s.get("crawl_settled",0.0))+dt
+	if float(s["crawl_settled"])<0.8:return false
+	if host.runtime.message(id,"learnedCrawl start=true speed=0.8")<0:
+		s["retry"]=clock+2.0;return false
+	s["crawl_active"]=true;s["phase"]="Injured crawl";s["phase_at"]=clock
+	_label(id,"Injured / crawling")
+	return true
+
 func before_hit(id:int)->void:
+	if states.has(id):_stop_crawl(id,states[id])
 	# Release only our own pulse, before a new native injury task starts.
 	if pulses.has(id) and not _native_busy(id):
 		host.runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
 		pulses.erase(id)
 	if states.has(id):
 		states[id]["phase"]="";states[id]["settled"]=0.0;states[id]["retry"]=clock+1.0
+# Local limb-health tuning, in game units only. Use authored weapon stats,
+# not body HP loss (which is capped by remaining health).
 func weapon_damage(amount:float,power:float)->float:
-	# Game-only local injury scaling, separate from native health and shot force.
-	return amount*lerpf(0.85,2.2,clampf((power-12.0)/88.0,0.0,1.0))
-# Game balance only: use the existing authored weapon stats, not lethal HP overrides.
-func firearm_hit(id:int,part:int,point:Vector3,damage:float,power:float)->void:
-	var amount:float=weapon_damage(damage,power)
-	if part==12:amount*=1.35
+	return maxf(0.0,amount)*lerpf(0.7,1.35,clampf((power-12.0)/88.0,0.0,1.0))
+func firearm_limb_damage(part:int,damage:float,power:float,weapon:int=-1)->float:
+	if part<0 or part>=CAPACITY.size() or not is_finite(damage) or not is_finite(power):return 0.0
+	var name:String=str(host.runtime.weapon_name(weapon)).to_lower().trim_prefix("weapon_") if weapon>=0 and weapon<host.runtime.weapon_count() else ""
+	return profile_damage(part,damage,power,name)
+static func profile_damage(part:int,damage:float,power:float,name:String)->float:
+	if part<0 or part>=CAPACITY.size() or not is_finite(damage) or not is_finite(power):return 0.0
+	var cap:float=CAPACITY[part]
+	var raw:float=maxf(0.0,damage)*lerpf(0.7,1.35,clampf((power-12.0)/88.0,0.0,1.0))
+	var fraction:float=raw/cap
+	match name:
+		"pistol","baretta","deagle":
+			fraction=minf(fraction*.78,0.40)
+		"smg","micro_uzi","mp5":
+			fraction=minf(fraction*.86,0.35)
+		"rifle","ak47","m4":
+			fraction=minf(fraction,0.48)
+		"sniperrifle","m40a1":
+			fraction=minf(fraction*1.2,0.75)
+		"shotgun":
+			# Shotgun's authored force is low in this SDK. Use its independent
+			# gameplay profile so two standard hits can exhaust a limb.
+			fraction=clampf(0.55*maxf(0.0,damage)/20.0*sqrt(maxf(0.0,power)/15.0),0.0,0.85)
+		_:
+			fraction=minf(fraction,1.0)
+	if part in [0,7,8,9,10]:fraction*=0.42
+	if part==12:fraction=minf(fraction,0.48)
+	return cap*fraction
+func firearm_hit(id:int,part:int,point:Vector3,damage:float,power:float,weapon:int=-1)->void:
+	var amount:float=firearm_limb_damage(part,damage,power,weapon)
 	add_bleeding(id,amount)
 	hit(id,part,point,amount,true)
+	if part>=1 and part<=6 and states.has(id):states[id]["leg_shot"]=true;states[id]["crawl_settled"]=0.0
 func can_bleed_out(id:int)->bool:
 	if host.sandbox==null or not host.agents.has(id) or id==host.sandbox.hero:return false
 	var role:String=str(host.sandbox.roles.get(id,"Homer"))
@@ -194,6 +249,7 @@ func prepare(dt:float)->void:
 		if clock>=float(s["poll"]):
 			s["poll"]=clock+0.20;_sync_cuts(id,s)
 		if not s["pending"].is_empty():_pending_cut(id,s)
+		if _crawl_tick(id,s,dt):continue
 		if clock<float(s.get("distress_until",0.0)) and can_bleed_out(id) and host.sandbox._alive(id) and host.sandbox.ai_enabled:
 			var brain=host.sandbox.brain
 			if clock>=float(s.get("distress_next",0.0)):
@@ -263,7 +319,9 @@ func prepare(dt:float)->void:
 func before_step(dt:float)->void:
 	for id in states:
 		if pulses.has(id) or not owns(id) or not host.agents.has(id) or _native_busy(id) or _other_owner(id) or host.runtime.is_dead(id):continue
-		var s:Dictionary=states[id];var f:PackedFloat32Array=host.runtime.part_frames(id)
+		var s:Dictionary=states[id]
+		if s["phase"]=="Injured crawl":continue
+		var f:PackedFloat32Array=host.runtime.part_frames(id)
 		if f.size()!=147:continue
 		var out:PackedFloat32Array=f.duplicate()
 		var weight:float=0.0;var lower:float=0.0

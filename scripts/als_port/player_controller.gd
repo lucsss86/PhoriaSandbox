@@ -29,6 +29,65 @@ var foot_ray:=PhysicsRayQueryParameters3D.new()
 var modes:Dictionary={}
 var sample_total_us:=0
 var sample_max_us:=0
+# The authored ALS skin is the visible character while ALS owns an ordinary pose.
+# Other models, native actions, debug and first-person retain the existing renderer.
+var direct_visual_actor:=-1
+var direct_visual_frames:=0
+var direct_visual_transitions:=0
+var direct_pose_actor:=-1
+var direct_pose_frames:=0
+
+# Fred/Homer/Wilma and bound skins use the SAME accepted 21-body pose
+# as native animation. The ALS mannequin can also use its authored mesh.
+func render_pose(id:int)->PackedFloat32Array:
+	if direct_pose_actor!=id or not active or actor!=id or not off.owns(id):return PackedFloat32Array()
+	var h=off.host
+	if h.recovery.shot_locked(id) or h.recovery.rising(id) or h.runtime.is_dead(id) or h.recovery.has_cuts(id) or h.drag_id==id:return PackedFloat32Array()
+	if h.freefall_actors.has(id) or h.recovery.frozen.has(id):return PackedFloat32Array()
+	var pose:PackedFloat32Array=h.recovery.states[id].get("als_render_pose",PackedFloat32Array())
+	if pose.size()==147:direct_pose_frames+=1
+	return pose
+
+
+func _set_direct_visual(id:int, enabled:bool)->void:
+	var h=off.host
+	if direct_visual_actor>=0 and (not enabled or direct_visual_actor!=id):
+		if h.agents.has(direct_visual_actor):
+			var previous:Dictionary=h.agents[direct_visual_actor]
+			previous.erase("als_direct_visual")
+			# Force native skin refresh even if the physics packet did not change.
+			previous["als_direct_refresh"]=true
+			if previous.has("als_skin"):
+				h.als_mannequin.update(previous)
+				previous.als_skin.mesh.visible=not h._xray_actor(direct_visual_actor)
+		direct_visual_actor=-1
+		direct_visual_transitions+=1
+	if enabled and h.agents.has(id) and is_instance_valid(driver):
+		if direct_visual_actor!=id:
+			direct_visual_actor=id
+			direct_visual_transitions+=1
+			h.agents[id]["als_direct_visual"]=true
+			h.agents[id].als_skin.mesh.hide()
+		if not driver.visible:driver.show()
+		direct_visual_frames+=1
+	elif is_instance_valid(driver) and driver.visible:
+		driver._skin.stop()
+		driver.hide()
+
+func _direct_eligible(id:int, armed:bool, traversing:bool, action_pending:bool)->bool:
+	var h=off.host
+	if armed or traversing or action_pending or entry_age<.22:return false
+	if h.sandbox.player_tools.first_person or h.show_bones or h._xray_actor(id):return false
+	if not h.agents.has(id):return false
+	var a:Dictionary=h.agents[id]
+	# Only the original, unscaled ALS mesh is a direct match for the ALS rig.
+	if a.get("character_model","")!="ALS" or a.get("body","")!="Average" or not a.has("als_skin"):return false
+	if h.sandbox.fighter_loadout!="Fighter":return false
+	# PlayerMotion has already rejected cuts, death and native reaction ownership
+	# before it calls this tick. Avoid a second 20-part native severance scan.
+	if driver.rifle.visible or driver.pistol.visible or driver.carry_overlay.visible:return false
+	return true
+
 
 func _init(owner)->void:owner_ref=weakref(owner)
 func ensure()->bool:
@@ -47,6 +106,8 @@ func ensure()->bool:
 	return driver.is_node_ready() and driver.feet.skeleton.get_bone_count()>0
 
 func suspend()->void:
+	direct_pose_actor=-1
+	_set_direct_visual(direct_visual_actor,false)
 	active=false;actor=-1
 	if is_instance_valid(driver):driver.suspend_intent()
 func leave()->void:
@@ -87,9 +148,16 @@ func _mirror(delta:float,old_feet:Vector3)->void:
 	off.core.air_time=off.core.air_time+delta if air else 0.0
 	off.core.mode="Mantle" if driver.traversal.action==ALSTraversal.Action.MANTLE else "Air" if air else "Sprint" if driver.gait=="Sprint" else "Run" if driver.gait=="Run" else "Walk" if driver.gait in ["Walk","Crouch walk"] else "Stand"
 
-func _apply_pose(f:PackedFloat32Array,dt:float,armed:bool,traversing:bool)->bool:
+func _apply_pose(f:PackedFloat32Array,dt:float,armed:bool,traversing:bool,from_als:bool=false)->bool:
 	var h=off.host;var id:int=off.actor;var rig:Array=h.agents[id].rig
 	entry_age+=dt
+	# Capture action ownership before these channels consume their requests.
+	var action_pending:bool=not off.gesture.is_empty() or not off.gta_strike.is_empty() or off.gta_queued or not off.melee_action.is_empty() or off.melee_queued or not off.emotes.action.is_empty() or off.emotes.queued_angle>=0.0 or off.emotes.ready_requested or off.emotes.ready_time>0.0 or not off.emotes.gesture_base.is_empty()
+	# ALS owns takeoff immediately, even on the first frame after acquisition.
+	# The ground-entry blend previously kept the old pelvis height and pose
+	# during the first 0.22 s of a jump, leaving the visible feet near the floor.
+	if from_als and not driver.is_on_floor():
+		entry_age=maxf(entry_age,.22)
 	if entry_age<.22 and entry_pose.size()==147:
 		var shifted:PackedFloat32Array=entry_pose.duplicate()
 		var shift:Vector3=h.recovery._p(f,0)-h.recovery._p(shifted,0);shift.z=0.0
@@ -97,17 +165,22 @@ func _apply_pose(f:PackedFloat32Array,dt:float,armed:bool,traversing:bool)->bool
 		f=off.blend(shifted,f,smoothstep(0.0,.22,entry_age))
 		for i in range(1,21):h.sandbox.player_tools._reattach(f,f,rig,i,true)
 	f=actions.apply(off,f,dt,armed,traversing)
-	if driver.is_on_floor() and not traversing and not actions.full_body:
-		for side in range(2):
-			var goal:Vector3=mapping.sole_goal(side,driver.global_position)+Vector3.UP*.012
-			foot_ray.from=goal+Vector3.UP*.50;foot_ray.to=goal-Vector3.UP*.60;foot_ray.collision_mask=1
-			var ray:Dictionary=h.get_world_3d().direct_space_state.intersect_ray(foot_ray)
-			var normal:Vector3=driver.get_floor_normal()
-			if not ray.is_empty() and Vector3(ray.normal).y>.5:
-				goal.y=maxf(goal.y,float(ray.position.y)+.012);normal=ray.normal
-			# A lifted source foot can be more than 15 cm above the floor.
-			# Retarget that full ankle path too; skipping it clips bent custom legs.
-			f=off.leg_ik(f,1 if side==0 else 4,goal,normal,1.0,rig)
+	# ALSFootPlacement has already solved normal grounded locomotion before
+	# mapping.sample(). Do not solve both legs or trace the same ground again.
+	# Preserve the authored airborne pose. Only correct a mapped sole that
+	# would otherwise penetrate a real floor during the last descent ticks.
+	# Never pin the airborne feet to the ground or move the pelvis.
+	if from_als and not driver.is_on_floor() and not traversing and not actions.full_body and driver.velocity.y<0.0:
+		for upper in [1,4]:
+			var sole:Vector3=off.sole(f,upper+2,rig)
+			if sole.y>driver.global_position.y+.08:continue
+			foot_ray.from=sole+Vector3.UP*.35;foot_ray.to=sole-Vector3.UP*.04;foot_ray.collision_mask=1
+			var support:Dictionary=h.get_world_3d().direct_space_state.intersect_ray(foot_ray)
+			if support.is_empty() or Vector3(support.normal).y<.65:continue
+			var height:float=Vector3(support.position).y+.012
+			if sole.y<height:
+				var goal:=Vector3(sole.x,height,sole.z)
+				f=off.leg_ik(f,upper,goal,support.normal,1.0,rig)
 	if traversing and driver.traversal.action==ALSTraversal.Action.MANTLE:
 		var t:float=driver.traversal._time
 		var high:bool=driver.traversal._two_handed
@@ -128,6 +201,8 @@ func _apply_pose(f:PackedFloat32Array,dt:float,armed:bool,traversing:bool)->bool
 	f=off.melee_pose_tick(f,dt,not armed and not traversing and driver.is_on_floor())
 	if not h.recovery._apply(id,f,off.previous_pose,dt):last_error="Native physical animation rejected pose";off.interrupt(id);return false
 	off.previous_pose=f;h.recovery.states[id]["prev"]=f
+	direct_pose_actor=id if from_als else -1
+	_set_direct_visual(id,from_als and _direct_eligible(id,armed,traversing,action_pending))
 	off.viewmodel_revision+=1
 	if is_instance_valid(h.cam):off.viewmodel_basis=h.cam.global_basis
 	off.fire_delay=maxf(0.0,off.fire_delay-dt)
@@ -150,6 +225,8 @@ func _custom_parkour(direction:Vector3,armed:bool,dt:float)->bool:
 	off.core.mode=result.mode
 	off.feet=result.get("root",old+Vector3(result.velocity)*dt)
 	off.core.velocity=result.velocity
+	_set_direct_visual(direct_visual_actor,false)
+	direct_pose_actor=-1
 	active=false;driver.suspend_intent()
 	var f:PackedFloat32Array=off.retarget(str(result.clip),float(result.time),bool(result.loop))
 	if f.size()!=147:return false
@@ -195,10 +272,13 @@ func tick(move:Vector2,dt:float)->bool:
 	if driver.native_requested:
 		off.core.velocity=driver.native_momentum
 		off._begin_physical(id,2);suspend();native_handoffs+=1;return true
-	var f:PackedFloat32Array=mapping.sample()
+	# The mapper reuses its output buffer. Each accepted frame must own a
+	# snapshot so previous-pose velocity and renderer change detection cannot
+	# alias the next sample (which otherwise leaves the visible mesh frozen).
+	var f:PackedFloat32Array=mapping.sample().duplicate()
 	if f.size()!=147:last_error=mapping.last_error;failures+=1;suspend();return false
 	var traversing:bool=driver.traversal.action!=ALSTraversal.Action.NONE
-	if not _apply_pose(f,dt,armed,traversing):failures+=1;suspend();return true
+	if not _apply_pose(f,dt,armed,traversing,true):failures+=1;suspend();return true
 	modes[driver.gait]=true
 	if traversing:mantle_frames+=int(driver.traversal.action==ALSTraversal.Action.MANTLE)
 	samples+=1;last_error=""

@@ -653,12 +653,15 @@ func _physical_hit(id:int,a:Dictionary,f:PackedFloat32Array)->void:
 	if str(host.agents[id].get("monster_ability",""))=="Heavy":
 		impulse*=2.0;damage*=2.3
 		if str(a.get("direction",""))=="Down":impulse+=Vector3.DOWN*32.0
-	if host.agents[id].has("monster_ability") and host.offboard_sandbox!=null and host.offboard_sandbox.owns(target):host.offboard_sandbox.interrupt(target)
+	if host.agents[id].has("monster_ability") and host.player_motion!=null and host.player_motion.owns(target):host.player_motion.interrupt(target)
 	host.runtime.impulse(id,hand,now,-impulse*0.65)
 	a["guarded"]=_melee_contact(target,part,hit,impulse,v.length(),damage,id,power)
 	if host.agents.has(target):relationships[_pair(id,target)]=maxf(-1.0,float(relationships.get(_pair(id,target),0.0))-0.45)
 
-func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:float,damage:float,source:int,power:float=0.55)->bool:
+func _fighter_punch_resistant(target:int,contact_kind:String)->bool:
+	return target!=sandbox.hero and str(sandbox.roles.get(target,""))=="Fighter" and contact_kind=="Punch"
+
+func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:float,damage:float,source:int,power:float=0.55,contact_kind:String="Punch")->bool:
 	if host.fighting_disabled:return false
 	if not sandbox._alive(target) or part<0 or part>=21 or host.runtime.is_severed(target,part):return false
 	var guard:bool=((actions.has(target) and actions[target]["kind"]=="Box guard") or (target==sandbox.hero and manual_guard and manual_active.has(target))) and part in [13,14,15,16,17,18,19,20] and energy(target)>3.0
@@ -666,15 +669,20 @@ func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:f
 	# Physical contact always transmits an impulse to the actual hit part. No
 	# per-punch melee task, no automatic animation cancellation on a routine hit.
 	if living.motion.owns(target) or living.motion.seated_actors.has(target):living.motion.physical_interrupt(target)
+	# Preserve full original physical impulse; only an actual guard absorbs contact.
 	host.runtime.impulse(target,part,hit,impulse*(0.68 if guard else 1.0))
 	var trained:bool=Fighters.PROFILES.has(str(sandbox.roles.get(target,"")))
+	var fighter_punch:bool=_fighter_punch_resistant(target,contact_kind)
 	var hard:bool=not guard and hand_speed>=(6.0 if trained else 4.5) and impulse.length()>=(44.0 if trained else 28.0)
 	var severity:float=clampf((impulse.length()-28.0)/34.0,0.0,1.0)
 	var in_combat:bool=actions.has(target) and actions[target]["kind"] in ["Punch","Box guard","Team swing"]
 	var chance:float=lerpf(0.30,0.92,severity)*(0.70 if in_combat else 1.0)
+	# Only Fighter NPCs resist punch-triggered shot reactions, never the impulse.
+	var allow_shot:bool=hard and (not fighter_punch or (hand_speed>=7.5 and impulse.length()>=52.0))
+	if fighter_punch:chance*=0.55
 	var native_busy:bool=host.recovery.shot_locked(target) or host.runtime.task_running(target) or host.freefall_actors.has(target) or host.recovery.rising(target) or host.recovery.frozen.has(target) or host.drag_id==target or host._native_owns(target) or host.taxi_holds.has(target) or (host.injuries!=null and host.injuries.owns(target))
 	var reacted:bool=false
-	if hard and not host.monsters.relentless(target) and not native_busy and time>=float(heavy_contact_until.get(target,0.0)) and rng.randf()<chance:
+	if allow_shot and not host.monsters.relentless(target) and not native_busy and time>=float(heavy_contact_until.get(target,0.0)) and rng.randf()<chance:
 		# A rare strong blunt impact may use the original localized shot reaction.
 		# This is a reaction-only SDK call: no firearm, audio, weapon damage or voxel hit.
 		if host.awareness_controller!=null:host.awareness_controller.interrupt(target)
@@ -743,11 +751,13 @@ func blade_contact(target:int,part:int,hit:Vector3,impulse:Vector3,speed:float,d
 # game health and native reaction health separate for a bounded fatal transition.
 func weapon_reaction(id:int,weapon:int,part:int,point:Vector3,dir:Vector3,hp:float,force_override:float=0.0,force_fatal:bool=false)->float:
 	if force_fatal:
-		# weapon_shot can kill the native controller immediately on head hits,
-		# bypassing the staged terminal poses. Keep its localized physical impact.
+		# Do the death ownership handoff first: otherwise interrupting the
+		# previous animated state can overwrite the localized impulse.
 		var force:float=force_override if force_override>0.0 else sandbox.weapon_power(weapon)
 		if force<=0.0:force=host.shot_force
-		return 0.0 if host.runtime.shot(id,part,point,dir,force)>=0 else -1.0
+		if not dir.is_finite() or dir.length_squared()<0.000001:return -1.0
+		fatal_hit(id,point,false,part,dir)
+		return 0.0 if host.runtime.impulse(id,part,point,dir.normalized()*force)>=0 else -1.0
 	if not force_fatal and (weapon<0 or hp>sandbox.weapon_damage(weapon)):
 		return host.runtime.reaction_shot(id,weapon,part,point,dir,hp,force_override) if force_override>0.0 else host.runtime.weapon_shot(id,weapon,part,point,dir,hp)
 	var damage:float=sandbox.weapon_damage(weapon)
@@ -782,7 +792,7 @@ func fatal_hit(id:int,point:Vector3,head_lost:bool=false,hit_part:int=-1,directi
 	if actions.has(id):finish(id)
 	queued_combat.erase(id);_stop_learned(id);_release_manual(id)
 	emotions.release(id);stop_player_aim(id)
-	if host.offboard_sandbox!=null:host.offboard_sandbox.interrupt(id)
+	if host.player_motion!=null:host.player_motion.interrupt(id)
 	if host.injuries!=null:host.injuries.before_hit(id)
 	if host.recovery.frozen.has(id):host.recovery.freeze(id,false)
 	host.recovery.interrupt_action(id);host.recovery.cancel(id);host._release_native_authority(id)
@@ -846,7 +856,7 @@ func finalize_death(id:int)->void:
 			restrained.erase(other)
 			if other!=id and host.agents.has(other):host.runtime.follow_mask(other,PackedFloat32Array(),0.0,0.0,0.0)
 	_release_manual(id);_stop_learned(id);emotions.release(id);stop_player_aim(id)
-	if host.offboard_sandbox!=null:host.offboard_sandbox.interrupt(id)
+	if host.player_motion!=null:host.player_motion.interrupt(id)
 	if host.awareness_controller!=null:host.awareness_controller.interrupt(id)
 	host.recovery.interrupt_action(id);host.recovery.cancel(id)
 	host.recovery.aim_states.erase(id);host.recovery.shot_reactions.erase(id)
@@ -1211,10 +1221,10 @@ func _armed_light_hit(victim:int,source:int,weapon:int,part:int,point:Vector3,di
 	var force:float=sandbox.weapon_power(weapon);var damage:float=sandbox.weapon_damage(weapon)
 	if name.contains("shotgun") or force<=0.0 or force>50.0 or damage<=0.0 or damage>25.0:return false
 	var old:float=float(host.agents[victim].health)
-	var local_damage:float=host.injuries.weapon_damage(damage,force)
+	var local_damage:float=host.injuries.firearm_limb_damage(part,damage,force,weapon)
 	if old-damage<55.0 or host.injuries.health(victim,part)*host.injuries.CAPACITY[part]-local_damage<host.injuries.CAPACITY[part]*.30:return false
 	host.runtime.impulse(victim,part,point,dir*force)
-	host.injuries.firearm_hit(victim,part,point,damage,force)
+	host.injuries.firearm_hit(victim,part,point,damage,force,weapon)
 	host.agents[victim].health=old-damage;host.hit_marks[victim]={"point":point,"time":host.face_clock}
 	sandbox.brains[victim]["last_attacker"]=source;sandbox.brains[victim]["living_last_severe"]=false
 	living.profiles[victim]["combat_target"]=source;living.profiles[victim]["combat_until"]=time+12.0
@@ -1279,7 +1289,7 @@ func _shoot_ray(id:int,weapon:int,f:PackedFloat32Array,aim:Vector3=Vector3.ZERO)
 		host.hit_marks[victim]={"point":point,"time":host.face_clock}
 		if host.impact_fx!=null:host.impact_fx.emit(point,-dir,14)
 		host._voxel_hit(victim,part,point,dir)
-		if host.injuries!=null:host.injuries.firearm_hit(victim,part,point,sandbox.weapon_damage(weapon),sandbox.weapon_power(weapon))
+		if host.injuries!=null:host.injuries.firearm_hit(victim,part,point,sandbox.weapon_damage(weapon),sandbox.weapon_power(weapon),weapon)
 		return true
 	if host.monsters.relentless(victim) and host.monsters.bullet_hit(victim,part,point,dir,sandbox.weapon_damage(weapon),sandbox.weapon_power(weapon),id):
 		cortex.social.record_own(id,victim,"shot");cortex.social.shot_pain(victim,id,sandbox.weapon_damage(weapon));cortex.social.witness(victim,id,point,false);return true
@@ -1304,7 +1314,7 @@ func _shoot_ray(id:int,weapon:int,f:PackedFloat32Array,aim:Vector3=Vector3.ZERO)
 		if old>hp:cortex.social.record_own(id,victim,"shot")
 		if hp>0.0:cortex.social.shot_pain(victim,id,maxf(0.0,old-hp))
 		cortex.social.witness(victim,id,point,hp<=0.0)
-		if host.injuries!=null:host.injuries.firearm_hit(victim,part,point,sandbox.weapon_damage(weapon) if part==12 else maxf(0.0,old-hp),sandbox.weapon_power(weapon))
+		if host.injuries!=null:host.injuries.firearm_hit(victim,part,point,sandbox.weapon_damage(weapon),sandbox.weapon_power(weapon),weapon)
 		host.agents[victim]["health"]=0.0 if host.runtime.is_severed(victim,12) else hp;host.hit_marks[victim]={"point":point,"time":host.face_clock}
 		if sandbox.brains.has(victim):sandbox.brains[victim]["last_attacker"]=id;sandbox.brains[victim]["living_last_severe"]=true
 		if host.impact_fx!=null:host.impact_fx.emit(point,-dir,14)
@@ -1544,7 +1554,7 @@ func tick(dt:float,player_move:Vector2)->void:
 	if decide:decision_clock=0.0
 	for id in sandbox.roles.keys():
 		if not sandbox._alive(id):continue
-		if host.offboard_sandbox!=null and host.offboard_sandbox.holds_physical_pose(id):continue
+		if host.player_motion!=null and host.player_motion.holds_physical_pose(id):continue
 		var fitted:bool=host.agents.get(id,{}).get("native_fitted",false)
 		if fitted and custom_rise.has(id):continue # Studio ticks fitted recovery once, after gameplay owners.
 		if not fitted and (custom_rise.has(id) or (host.agents.has(id) and host.monsters.relentless(id) and host.runtime.is_fallen(id))):
@@ -1711,7 +1721,7 @@ func _rise_write_rotation(out:PackedFloat32Array,k:int,q:Quaternion)->void:
 func _fitted_body_rise(id:int,dt:float,manual:bool=false)->bool:
 	var rt=host.runtime;var a:Dictionary=host.agents[id];var active:bool=custom_rise.has(id)
 	var requested:bool=manual or (active and bool(custom_rise[id].get("manual",false)))
-	var blocked_now:bool=not sandbox._alive(id) or host.drag_id==id or host.recovery.frozen.has(id) or host.recovery.active(id) or host.recovery.shot_locked(id) or host.freefall_actors.has(id) or host._native_owns(id) or host._awareness_busy(id) or restrained.has(id) or host._skate_owns(id) or actions.has(id) or manual_active.has(id) or player_aiming.has(id) or living.motion.owns(id) or living.motion.seated_actors.has(id) or living.vehicles.owns(id) or sandbox.player_tools.owns(id) or (host.offboard_sandbox!=null and host.offboard_sandbox.physical_actor==id and host.offboard_sandbox.pose_applied)
+	var blocked_now:bool=not sandbox._alive(id) or host.drag_id==id or host.recovery.frozen.has(id) or host.recovery.active(id) or host.recovery.shot_locked(id) or host.freefall_actors.has(id) or host._native_owns(id) or host._awareness_busy(id) or restrained.has(id) or host._skate_owns(id) or actions.has(id) or manual_active.has(id) or player_aiming.has(id) or living.motion.owns(id) or living.motion.seated_actors.has(id) or living.vehicles.owns(id) or sandbox.player_tools.owns(id) or (host.player_motion!=null and host.player_motion.physical_actor==id and host.player_motion.pose_applied)
 	blocked_now=blocked_now or (host.injuries!=null and (host.injuries.mobility(id)<=0.0 or host.injuries.owns(id))) or rt.is_severed(id,1) or rt.is_severed(id,4) or rt.is_severed(id,12)
 	if blocked_now or (not host.auto_recovery and not requested):
 		if active:_rise_stop(id,0.65)
@@ -1773,7 +1783,8 @@ func _fitted_body_rise(id:int,dt:float,manual:bool=false)->bool:
 	var stable:bool=up.y>0.82 and host.recovery.feet_supported(id,f) and pelvis.y-floor.y>desired_height*0.68 and velocity.length()<0.85
 	state.stable=float(state.stable)+dt if stable else 0.0
 	if float(state.stable)>0.25:
-		_rise_stop(id,0.5);rt.task(id,"balance")
+		_rise_stop(id,0.5);rt.network_lock(id,0)
+		if rt.task(id,"restore balance")<0:rt.task(id,"balance")
 		a["custom_recovery_completions"]=int(a.get("custom_recovery_completions",0))+1
 		return true
 	if float(state.t)>6.0:
@@ -1984,7 +1995,9 @@ func _damage(id:int,amount:float,source:int,point:Vector3,interrupt_combo:bool=t
 	var hp:float=maxf(0.0,float(host.agents[id]["health"])-maxf(0.0,amount))
 	host.agents[id]["health"]=hp;host.hit_marks[id]={"point":point,"time":host.face_clock}
 	if sandbox.brains.has(id):
-		var b:Dictionary=sandbox.brains[id];b["anger"]=minf(1.0,float(b.get("anger",0.0))+0.35);b["fear"]=minf(1.0,float(b.get("fear",0.0))+0.25)
+		var b:Dictionary=sandbox.brains[id];b["anger"]=minf(1.0,float(b.get("anger",0.0))+0.35)
+		var routine_fighter:bool=blunt_only and amount<35.0 and Fighters.PROFILES.has(str(sandbox.roles.get(id,"")))
+		b["fear"]=minf(1.0,float(b.get("fear",0.0))+(0.0 if routine_fighter else 0.25))
 		if source>=0 and amount>0.0 and (not Fighters.PROFILES.has(str(sandbox.roles.get(id,""))) or not Fighters.same_team(host,id,source)):
 			b["target"]=source;b["last_attacker"]=source;focus[id]=source
 	if sandbox.brains.has(id):sandbox.brains[id]["living_last_severe"]=not blunt_only or hp<=0.0
@@ -2043,7 +2056,7 @@ func _events(_dt:float)->void:
 			else:
 				var trained:bool=Fighters.PROFILES.has(str(sandbox.roles.get(id,"")))
 				voice.speak(id,"effort" if trained and old-hp<35.0 else "pain",1 if trained and old-hp<35.0 else 3);_witness(id,false)
-				if sandbox.brains.has(id):sandbox.brains[id]["pain_until"]=time+2.5
+				if sandbox.brains.has(id) and (not trained or old-hp>=35.0 or bool(sandbox.brains[id].get("living_last_severe",false))):sandbox.brains[id]["pain_until"]=time+2.5
 				if not host.hit_marks.has(id) or host.face_clock-float(host.hit_marks[id].get("time",0.0))>0.15:host.hit_marks[id]={"point":host.runtime.center(id),"time":host.face_clock}
 		if dying.has(id) and not fatal_motion.has(id) and time>=float(dying[id]):fatal_hit(id,host.hit_marks.get(id,{}).get("point",host.runtime.center(id)),host.runtime.is_severed(id,12))
 		if sandbox.brains.has(id) and hp<=0.0:sandbox.brains[id]["state"]="Dead"
@@ -2182,6 +2195,13 @@ func _pair_action(id:int,target:int,a:Dictionary,f:PackedFloat32Array,tf:PackedF
 		gesture_drive(target,target_pose,0.85)
 	# Game-only compliant wrist / upper-body contact, no transform pinning.
 	var touch:int=0;var monster_hold:bool=bool(a.get("monster_hold",false))
+	var chest_wrap:bool=a["kind"]=="Suplex" and str(sandbox.roles.get(id,""))=="Fighter"
+	var wrap_side:Vector3=(_p(tf,18)-_p(tf,14)).normalized()
+	var wrap_forward:Vector3=(at-_p(f,10));wrap_forward.y=0.0;wrap_forward=wrap_forward.normalized()
+	if chest_wrap and host.recovery.feet_supported(id,f):
+		_face_target(id,f,at)
+		var gap:float=host.runtime.center(id).distance_to(host.runtime.center(target))
+		if gap>0.64:locomotion.drive(id,Vector2(0.0,clampf((gap-0.64)*0.85,0.0,0.45)),atan2(-wrap_forward.x,-wrap_forward.z),false,f,false)
 	if monster_hold:
 		var toward:Vector3=host.runtime.center(target)-host.runtime.center(id);toward.y=0.0
 		if toward.length()>0.76 and host.recovery.feet_supported(id,f):
@@ -2190,17 +2210,20 @@ func _pair_action(id:int,target:int,a:Dictionary,f:PackedFloat32Array,tf:PackedF
 		var upper:int=14 if i==0 else 18;var hand:int=upper+2;var other:int=16 if i==0 else 20
 		if host.runtime.is_severed(id,hand) or host.runtime.is_severed(target,other):continue
 		var goal:=_p(tf,other) if a["kind"]=="Arrest" or monster_hold else at+(_p(tf,other)-at)*0.36
+		if chest_wrap:
+			if host.runtime.is_severed(id,upper) or host.runtime.is_severed(id,hand-1):continue
+			goal=at+wrap_side*(0.19 if i==1 else -0.19)+wrap_forward*0.09-Vector3.UP*0.06
 		_arm_pose(out,f,upper,goal,Vector3.DOWN)
 		var pos:=_p(f,hand);var gap:Vector3=goal-pos
-		if monster_hold and gap.length()<0.65 and gap.length()>0.025:
+		if (monster_hold or chest_wrap) and gap.length()<0.65 and gap.length()>0.025:
 			var reach:Vector3=(gap*28.0).limit_length(12.0)*dt
 			host.runtime.impulse(id,hand,pos,reach);host.runtime.impulse(id,upper,_p(f,upper),-reach)
 		if gap.length()<0.20:
 			touch+=1
 			var j:Vector3=(gap*65.0).limit_length(18.0)*dt
-			host.runtime.impulse(id,hand,pos,j);host.runtime.impulse(target,other,goal,-j)
+			host.runtime.impulse(id,hand,pos,j);host.runtime.impulse(target,10 if chest_wrap else other,goal,-j)
 	gesture_drive(id,out,0.92)
-	if monster_hold and touch<2:a["contact"]=0.0
+	if (monster_hold or chest_wrap) and touch<2:a["contact"]=0.0
 	if touch==2:
 		a["contact"]=float(a["contact"])+dt
 		if a["kind"]=="Arrest" and sandbox.brains.has(target):sandbox.brains[target]["arrested_until"]=time+2.0
@@ -2214,9 +2237,15 @@ func _pair_action(id:int,target:int,a:Dictionary,f:PackedFloat32Array,tf:PackedF
 		elif a["kind"]=="Suplex" and not bool(a["started"]) and float(a["contact"])>0.25:
 			a["started"]=true
 			var away:Vector3=(host.runtime.center(target)-host.runtime.center(id));away.y=0.0;away=away.normalized()
-			host.runtime.task(id,"jump roll");host.runtime.task(target,"catch")
+			if chest_wrap and (not host.recovery.feet_supported(id,f) or host.runtime.is_fallen(id)):
+				finish(id);return
+			if host.runtime.task(id,"jump roll")<0:
+				finish(id);return
+			host.runtime.task(target,"catch")
 			host.runtime.impulse(target,0,_p(tf,0),Vector3.UP*95.0+away*38.0)
 			throws[target]={"source":id,"until":time+2.0,"air":false}
+			# Native jump/roll owns the motion until landing; existing get-up
+			# logic restores balance. Release our voluntary targets and grip.
 			finish(id)
 
 func stop_fighting()->void:

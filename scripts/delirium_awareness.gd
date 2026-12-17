@@ -874,6 +874,20 @@ func _queue_native_hazard(id:int,f:PackedFloat32Array,threat:Dictionary)->void:
 	# Live perception refreshes the native request. Keep only a short grace
 	# period when a surface is briefly lost between scans; no fixed brace timer.
 	native_packets[id]={"id":int(node.get_instance_id()&0x7fffffff),"node":node,"data":data,"expires":hazard_time+0.20}
+# Weak brace is allowed only while a real closing object/surface is predicted.
+# Recheck on the existing perception cadence; never keep a stale brace alive
+# simply because the native brace itself reports a task.
+func weak_brace_allowed(id:int)->bool:
+	var s:Dictionary=state(id)
+	if hazard_time>=float(s.get("weak_check_at",0.0)):
+		s["weak_check_at"]=hazard_time+0.08
+		var f:PackedFloat32Array=runtime.part_frames(id)
+		var threat:Dictionary={}
+		if f.size()==147 and not hazard_sources.is_empty():
+			threat=_threat(f,runtime.part_motion(id),runtime.velocity(id),s)
+		if not threat.is_empty() and float(threat["closing"])>=0.55 and float(threat["time"])<0.65 and (bool(threat["moving"]) or runtime.velocity(id).length()>0.65):
+			s["weak_until"]=hazard_time+0.20
+	return hazard_time<float(s.get("weak_until",0.0))
 func native_packet(id:int)->Dictionary:
 	var packet:Dictionary=native_packets.get(id,{})
 	if packet.is_empty() or hazard_time>float(packet["expires"]) or not is_instance_valid(packet.get("node")):return {}
@@ -886,7 +900,7 @@ func tick(dt:float)->void:
 		clock=0.0
 		if awareness and host.auto_hazard:_scan_sources()
 	for id in host.agents:
-		if host.offboard_sandbox!=null and host.offboard_sandbox.holds_physical_pose(id):continue
+		if host.player_motion!=null and host.player_motion.holds_physical_pose(id):continue
 		if host._skate_owns(id) or (host.sandbox!=null and host.sandbox.brain.fatal_motion.has(id)):continue
 		if host.taxi_holds.has(id) or host.gta_task_holds.has(id) or (host.fire_system!=null and host.fire_system.active(id)):
 			if states.has(id):

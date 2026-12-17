@@ -189,8 +189,8 @@ func tick(dt:float)->void:
 						var pick:PackedFloat32Array=host.runtime.ray_pick(target,prev,end)
 						if pick.size()==4:
 							var point:=Vector3(pick[1],pick[2],pick[3]);var impulse:Vector3=(ray.normalized()+Vector3.UP*.12).normalized()*(55.0 if int(s.style)==2 else 37.0)
-							if host.offboard_sandbox!=null and host.offboard_sandbox.owns(target):host.offboard_sandbox.interrupt(target)
-							host.sandbox.brain._melee_contact(target,int(pick[0]),point,impulse,ray.length()/maxf(dt,.001),34.0 if int(s.style)==2 else 23.0,-1,.8);s.hit=true
+							if host.player_motion!=null and host.player_motion.owns(target):host.player_motion.interrupt(target)
+							host.sandbox.brain._melee_contact(target,int(pick[0]),point,impulse,ray.length()/maxf(dt,.001),34.0 if int(s.style)==2 else 23.0,-1,.8,"Creature strike");s.hit=true
 			else:
 				if float(leg.phase)>=1.0 and (foot.distance_to(home)>.44 or absf(foot.y-home.y)>.6) and (posmod(int(floor(clock*6.0)),2)==posmod(int(leg.row)+(0 if int(leg.side)<0 else 1),2) or foot.distance_to(home)>1.0):
 					leg.from=foot;leg.to=_floor(body,home);leg.phase=0.0;s.steps=int(s.steps)+1
