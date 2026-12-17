@@ -21,9 +21,11 @@ var orange:ShaderMaterial
 var glass:StandardMaterial3D
 func _init(host)->void:
 	h=host
-	light=grid(Color("93999d"),Color("4b4e52"))
-	gray=grid(Color("74777b"),Color("262b30"))
-	dark=grid(Color("50545a"),Color("111519"))
+	# Only the original Playroom is lightened; inherited obstacle maps stay unchanged.
+	var main_room:bool=h.stage=="Room"
+	light=grid(Color("9fa5a9") if main_room else Color("93999d"),Color("4b4e52"))
+	gray=grid(Color("808387") if main_room else Color("74777b"),Color("262b30"))
+	dark=grid(Color("5c6066") if main_room else Color("50545a"),Color("111519"))
 	orange=grid(Color("db8849"),Color("fff4de"))
 	glass=StandardMaterial3D.new();glass.albedo_color=Color(0.72,0.88,0.96,0.17);glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;glass.roughness=0.18;glass.metallic_specular=0.35;glass.cull_mode=BaseMaterial3D.CULL_DISABLED
 static func grid(base:Color,line:Color)->ShaderMaterial:

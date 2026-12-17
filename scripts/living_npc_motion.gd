@@ -58,7 +58,7 @@ func tick(id:int,b:Dictionary,dt:float,profile:Dictionary)->bool:
 	var h=brain.host;var rt=h.runtime;var r=h.recovery
 	if brain.blocked(id) or brain.actions.has(id) or brain.emotions.owns(id) or brain.restrained.has(id) or rt.is_severed(id,1) or rt.is_severed(id,4) or h.injuries.mobility(id)<=0.0 or r.action_states.has(id) or h.gta_task_holds.has(id) or float(r.native_reaction_hold.get(id,0.0))>0.0:
 		release(id);return false
-	var query:Callable=h.offboard_sandbox.query
+	var query:Callable=h.player_motion.query
 	if not owns(id):
 		if r.active(id) or rt.is_fallen(id) or not r.feet_supported(id) or rt.velocity(id).length()>3.0 or float(r.cooldown.get(id,0.0))>0.0:return false
 		var actual:PackedFloat32Array=rt.part_frames(id)
@@ -109,7 +109,7 @@ func tick(id:int,b:Dictionary,dt:float,profile:Dictionary)->bool:
 	if float(s.age)<0.23:
 		var old:PackedFloat32Array=s.from.duplicate();var shift:Vector3=r._p(pose,0)-r._p(old,0)
 		for k in range(21):r._write(old,k,r._p(old,k)+shift,r._q(old,k))
-		pose=h.offboard_sandbox.blend(old,pose,smoothstep(0.0,0.23,float(s.age)))
+		pose=h.player_motion.blend(old,pose,smoothstep(0.0,0.23,float(s.age)))
 		for k in range(1,21):brain.sandbox.player_tools._reattach(pose,pose,h.agents[id].rig,k,true)
 		pose=r._ground_clip(pose,next.y,id)
 	pose=expressive_pose(id,pose,b,profile,s,dt)
@@ -151,9 +151,9 @@ func expressive_pose(id:int,base:PackedFloat32Array,b:Dictionary,profile:Diction
 	if crouch>0.0 and not bool(s.get("physical",false)):
 		var axis:Vector3=brain._native_vec(front.cross(Vector3.UP).normalized())
 		for leg in [1,4]:
-			out=h.offboard_sandbox.subtree(out,leg,Quaternion(axis,-crouch),rig)
-			out=h.offboard_sandbox.subtree(out,leg+1,Quaternion(axis,crouch*1.8),rig)
-			out=h.offboard_sandbox.subtree(out,leg+2,Quaternion(axis,-crouch*0.8),rig)
+			out=h.player_motion.subtree(out,leg,Quaternion(axis,-crouch),rig)
+			out=h.player_motion.subtree(out,leg+1,Quaternion(axis,crouch*1.8),rig)
+			out=h.player_motion.subtree(out,leg+2,Quaternion(axis,-crouch*0.8),rig)
 		out=r._ground_clip(out,float(s.feet.y))
 	var head:Vector3=brain._p(out,12);var chest:Vector3=brain._p(out,10)
 	var left:Vector3=brain._p(out,16);var right:Vector3=brain._p(out,20)
@@ -182,7 +182,7 @@ func expressive_pose(id:int,base:PackedFloat32Array,b:Dictionary,profile:Diction
 	if current in ["Shake head","Nod","Shock","Tremble","Hands mouth"]:
 		var axis:Vector3=Vector3(0,0,1) if current=="Shake head" else brain._native_vec(side)
 		var angle:float=sin(t*7.0)*.20 if current in ["Shake head","Nod"] else sin(t*19.0)*.025
-		out=h.offboard_sandbox.subtree(out,12,Quaternion(axis,angle*w),rig)
+		out=h.player_motion.subtree(out,12,Quaternion(axis,angle*w),rig)
 	return out
 
 func begin_seat(id:int,seat:Dictionary)->bool:
@@ -199,9 +199,9 @@ func begin_seat(id:int,seat:Dictionary)->bool:
 	# Orient thigh and shin from the actual retargeted axes instead of assuming an axis/sign.
 	for leg in [1,4]:
 		var thigh:Vector3=(brain._p(pose,leg+1)-brain._p(pose,leg)).normalized()
-		pose=h.offboard_sandbox.subtree(pose,leg,Quaternion(brain._native_vec(thigh),brain._native_vec((facing-Vector3.UP*.12).normalized())),rig)
+		pose=h.player_motion.subtree(pose,leg,Quaternion(brain._native_vec(thigh),brain._native_vec((facing-Vector3.UP*.12).normalized())),rig)
 		var shin:Vector3=(brain._p(pose,leg+2)-brain._p(pose,leg+1)).normalized()
-		pose=h.offboard_sandbox.subtree(pose,leg+1,Quaternion(brain._native_vec(shin),brain._native_vec(Vector3.DOWN)),rig)
+		pose=h.player_motion.subtree(pose,leg+1,Quaternion(brain._native_vec(shin),brain._native_vec(Vector3.DOWN)),rig)
 		# Keep foot orientation from the standing clip.
 		var stand:PackedFloat32Array=bank.retarget(rig,"NB_STAND_0_CYC",0.0,true,seat.approach,yaw)
 		r._write(pose,leg+2,r._p(pose,leg+2),r._q(stand,leg+2))
@@ -278,7 +278,7 @@ func physical_tick(id:int,b:Dictionary,dt:float,profile:Dictionary)->void:
 		core.yaw=wrapf(h.recovery._body_heading(f)+PI,-PI,PI)
 		var direction:=Vector3(-sin(heading),0,-cos(heading))*stick.y+Vector3(cos(heading),0,-sin(heading))*stick.x
 		var floor:Vector3=brain._p(f,0);floor.y=minf(brain._p(f,3).y,brain._p(f,6).y)
-		var result:Dictionary=core.step(direction,true,Vector3.UP,bool(b.get("run",false)),false,stick.y<0.0,false,core.yaw,Vector3.ZERO,floor,h.offboard_sandbox.query,false,false,dt)
+		var result:Dictionary=core.step(direction,true,Vector3.UP,bool(b.get("run",false)),false,stick.y<0.0,false,core.yaw,Vector3.ZERO,floor,h.player_motion.query,false,false,dt)
 		var pose:PackedFloat32Array=bank.retarget(h.agents[id].rig,result.clip,float(result.time),bool(result.loop),floor,core.yaw)
 		if pose.size()==147:
 			# Transfer only parent-relative rotations to the real current root.

@@ -16,6 +16,7 @@ var frame_lru:Array[String]=[]
 var states: Dictionary = {}
 var still: Dictionary = {}
 var cooldown: Dictionary = {}
+var completed_rise:Dictionary={}
 var shot_reactions: Dictionary = {}
 var blunt_reactions:Dictionary={}
 var gait := "walk"
@@ -235,9 +236,15 @@ func _safe_handoff_state(state:PackedFloat32Array)->PackedFloat32Array:
 		out[j+10]=spin.x;out[j+11]=spin.y;out[j+12]=spin.z
 	return out
 func _apply(id:int,f:PackedFloat32Array,previous:PackedFloat32Array,dt:float)->bool:
-	var state:=_state_array(_connected_pose(id,f),_connected_pose(id,previous),dt)
+	var connected:PackedFloat32Array=_connected_pose(id,f)
+	var state:=_state_array(connected,_connected_pose(id,previous),dt)
 	var ok:bool=runtime.animation_pose(id,state)>=0
-	if ok:last_states[id]=state
+	if ok:
+		last_states[id]=state
+		# The accepted, connected ALS packet can drive both the native bodies
+		# and the visible rig. No second animation/retarget operation is needed.
+		if states.has(id) and states[id].get("kind","")=="offboard":
+			states[id]["als_render_pose"]=connected
 	return ok
 func _shift_z(f:PackedFloat32Array,d:float)->PackedFloat32Array:
 	for i in range(N): f[i*7+2]+=d
@@ -346,6 +353,7 @@ func begin(id:int)->bool:
 	states[id]={"kind":"rise","clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
 	return true
 func cancel(id:int)->void:
+	completed_rise.erase(id)
 	if states.has(id):
 		var pose:PackedFloat32Array=runtime.part_frames(id)
 		if runtime.is_dead(id) or pose.size()!=N*7 or not _resume_motion(id,pose):
@@ -355,6 +363,7 @@ func cancel(id:int)->void:
 	still[id]=0.0
 	cooldown[id]=0.75
 func shot_interrupt(id:int)->void:
+	completed_rise.erase(id)
 	blunt_reactions.erase(id) # a genuine gunshot restores the full native lock policy
 	if shot_locked(id):
 		shot_reactions[id]=0.35;return
@@ -375,6 +384,7 @@ func cancel_melee_interrupt(id:int)->void:
 func shot_locked(id:int)->bool:
 	return shot_reactions.has(id)
 func erase(id:int)->void:
+	completed_rise.erase(id)
 	actor_rigs.erase(id)
 	native_reaction_hold.erase(id);aim_states.erase(id)
 	states.erase(id);still.erase(id);cooldown.erase(id);shot_reactions.erase(id);blunt_reactions.erase(id);profiles.erase(id);frozen.erase(id);action_states.erase(id);last_states.erase(id)
@@ -389,6 +399,9 @@ func settle_shot(id:int,dt:float)->void:
 	shot_reactions.erase(id);blunt_reactions.erase(id);cooldown[id]=0.0
 	if not runtime.is_dead(id) and not runtime.is_fallen(id) and not runtime.is_balancing(id):runtime.task(id,"balance")
 func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)->String:
+	if completed_rise.has(id):
+		completed_rise[id]=maxf(0.0,float(completed_rise[id])-dt)
+		if float(completed_rise[id])<=0.0 or held or runtime.is_dead(id):completed_rise.erase(id)
 	if shot_locked(id):return ""
 	if frozen.has(id) or action_states.has(id):return ""
 	cooldown[id]=maxf(0.0,float(cooldown.get(id,0.0))-dt)
@@ -403,8 +416,11 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		var f:=_ground_clip(_placed(_sample_actor(id,st["clip"],t/duration),st["root"],st["turn"]),float(st["ground"]),id)
 		var u:=clampf(t/0.6,0,1)
 		f=_blend_offset(f,st["first"],st["lay"],1.0-u*u*(3-2*u))
-		var penetration:float=float(st["ground"])-_floor(f,id)
-		if penetration>0.035:f=_shift_z(f,penetration-0.025)
+		# The lay-to-clip blend can sink a limb into the floor even when
+		# both source poses passed clearance. Correct that blended pose
+		# before querying obstacles; walls still cancel the animation.
+		var penetration:float=float(st["ground"])+0.012-_floor(f,id)
+		if penetration>0.0:f=_shift_z(f,penetration)
 		if has_cuts(id) or not recovery_clear(id,f):cancel(id);return "Get-up paused: blocked or injured"
 		if not _apply(id,f,st["prev"],dt):cancel(id);return "Animation handoff failed"
 		st["prev"]=f
@@ -413,7 +429,21 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 			if not _fresh(id,f,PackedFloat32Array(),0.0):
 				cancel(id)
 				return "Get-up handoff failed"
-			runtime.task(id,"balance")
+			# The completed clip owns no native task. Clear the old network lock
+			# and rebuild the actual balancer, not only its bodyBalance message.
+			runtime.native_hazard(id,0,0)
+			runtime.network_lock(id,0)
+			var balance_result:int=runtime.task(id,"restore balance")
+			if balance_result<0 or runtime.is_fallen(id) or not runtime.is_balancing(id):
+				# A native fallen latch can survive a valid animated handoff.
+				# Use the SDK's existing intact-actor balance rearm, retaining
+				# the logical actor, fitted build, pose, flags and strength.
+				# It is never used for a cut or dead body.
+				var neutral:PackedFloat32Array=_sample_actor(id,"idle",0.0)
+				var yaw:float=_body_heading(f)-_body_heading(neutral) if neutral.size()==N*7 else 0.0
+				if has_cuts(id) or runtime.rearm_idle(id,_handoff_state(id,f,PackedFloat32Array(),0.0),yaw)<0:
+					runtime.task(id,"balance")
+			completed_rise[id]=0.30
 			states.erase(id)
 			still[id]=0.0
 			cooldown[id]=0.35

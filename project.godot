@@ -2,9 +2,11 @@
 config_version=5
 [application]
 
-config/version="v3.1"
-config/name="Delirium - By PVCPC"
-config/icon="res://assets/delirium-icon.png"
+config/version="v3.2.0"
+config/name="Phoria:Sandbox"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Delirium - By PVCPC"
+config/icon="res://assets/phoria-icon.png"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/fullsize=true
@@ -20,7 +22,7 @@ PCBindings="*res://scripts/pc_bindings.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
-window/handheld/orientation=6
+window/handheld/orientation=4
 [rendering]
 
 textures/vram_compression/import_etc2_astc=true

@@ -3,7 +3,7 @@ extends CanvasLayer
 const Exchange=preload("res://scripts/map_exchange.gd")
 const Editor=preload("res://scripts/dedicated_editor.gd")
 var editor
-const Homer=preload("res://scripts/menu_homer.gd")
+const MenuFred=preload("res://scripts/menu_homer.gd")
 const MAPS:Array[String]=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL","Living City XXL","Radical Skate Park XL","Construct Complex XL","Canal Works XL"]+preload("res://scripts/playroom_maps.gd").NAMES
 const AWARENESS_RANGES={"air_upright": [0.35, 0.95], "air_max_impact": [3.0, 15.0], "air_max_spin": [1.0, 9.0], "air_pose_strength": [0.1, 1.0], "air_blend_time": [0.08, 0.7], "prediction": [0.2, 1.3], "brace_range": [0.35, 1.4], "compact_reach": [0.18, 0.43], "compact_spacing": [0.045, 0.15], "low_curl": [0.0, 0.5], "protect_time": [0.08, 0.4], "observe_time": [0.2, 1.2], "protect_speed": [0.4, 4.0], "look_hold": [0.0, 1.5], "attention_duration": [0.3, 2.5], "attention_cooldown": [1.0, 10.0], "arm_response_weight": [0.15, 0.85], "torso_response_weight": [0.0, 0.55], "arm_response_blend": [0.05, 0.5], "arm_release_time": [0.1, 0.6], "look_down": [0.0, 0.7], "support_margin": [0.1, 0.5], "restore_delay": [3.0, 8.0], "airborne_balance_delay": [2.0, 5.0], "look_speed": [0.1, 1.5], "grab_reach": [0.4, 1.1], "grab_strength": [80.0, 1000.0], "pedal_radius": [0.08, 0.5], "pedal_speed": [1.0, 12.0], "pedal_stiffness": [3.0, 16.0]}
 var host
@@ -13,6 +13,8 @@ var panel:VBoxContainer
 var content:VBoxContainer
 var tabs:HFlowContainer
 var brand:Control
+var wordmark:TextureRect
+var wordmark_home:Vector2
 var icon:TextureRect
 var icon_home:Vector2
 var hero_view:SubViewport
@@ -72,8 +74,8 @@ func setup(studio,config)->void:
 	var bg:=ColorRect.new();bg.name="Background";bg.color=settings.background();root.add_child(bg);bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var left:=Control.new();root.add_child(left);left.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);left.anchor_right=0.47;left.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hero_view=SubViewport.new();hero_view.own_world_3d=true;hero_view.size=Vector2i(512,536);hero_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;add_child(hero_view)
-	hero=Homer.new();hero_view.add_child(hero)
-	hero.setup(settings,host.menu_runtime,host.rig)
+	hero=MenuFred.new();hero_view.add_child(hero)
+	hero.setup(settings,host.menu_runtime,host.rig,host.fred_skin)
 	hero_image=TextureRect.new();hero_image.texture=hero_view.get_texture();hero_image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;hero_image.stretch_mode=TextureRect.STRETCH_SCALE;root.add_child(hero_image);root.move_child(hero_image,1)
 	hero_image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);hero_image.mouse_filter=Control.MOUSE_FILTER_IGNORE;settings.apply_filter(hero_image)
 	GlassUI.capture(root,hero_image)
@@ -81,12 +83,13 @@ func setup(studio,config)->void:
 	hit_zone.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND;hit_zone.gui_input.connect(_hero_input.bind(hit_zone));hero_image.resized.connect(_resize_homer)
 	brand=Control.new();left.add_child(brand);brand.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE);brand.offset_left=24;brand.offset_right=-15;brand.offset_top=38;brand.offset_bottom=186;brand.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var row:=HBoxContainer.new();row.alignment=BoxContainer.ALIGNMENT_CENTER;row.add_theme_constant_override("separation",8);brand.add_child(row);row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var icon_slot:=Control.new();icon_slot.custom_minimum_size=Vector2(72,90);row.add_child(icon_slot)
-	icon=TextureRect.new();icon.texture=preload("res://assets/delirium-icon-closed.png");icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST;icon_slot.add_child(icon);icon.size=Vector2(72,72);icon.position=Vector2(0,8);icon_home=icon.position
+	var icon_slot:=Control.new();icon_slot.custom_minimum_size=Vector2(100,125);row.add_child(icon_slot)
+	icon=TextureRect.new();icon.texture=preload("res://assets/ui/phoria-emblem.png");icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR;icon_slot.add_child(icon);icon.size=Vector2(100,125);icon.position=Vector2.ZERO;icon_home=icon.position
+	_add_brand_shadow(icon,preload("res://assets/ui/phoria-emblem-shadow.png"))
 	var words:=VBoxContainer.new();words.alignment=BoxContainer.ALIGNMENT_CENTER;row.add_child(words)
-	var logo:=TextureRect.new();logo.texture=preload("res://assets/ui/delirium-wordmark.svg");logo.custom_minimum_size=Vector2(365,65);logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;words.add_child(logo)
-	var subtitle:=Label.new();subtitle.text="S A N D B O X";subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;subtitle.add_theme_font_size_override("font_size",23);words.add_child(subtitle)
-	var hint:=Label.new();hint.text="Tap Homer to push" if hero.native_available() else "Native physics unavailable";hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hint.add_theme_color_override("font_color",Color(0.40,0.45,0.51));left.add_child(hint);hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);hint.offset_top=-36;hint.offset_bottom=-12
+	var logo:=TextureRect.new();logo.texture=preload("res://assets/ui/phoria-wordmark.png");logo.custom_minimum_size=Vector2(365,133);logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;var word_slot:=Control.new();word_slot.custom_minimum_size=Vector2(365,133);words.add_child(word_slot);word_slot.add_child(logo);logo.size=word_slot.custom_minimum_size;wordmark=logo;wordmark_home=logo.position
+	_add_brand_shadow(wordmark,preload("res://assets/ui/phoria-wordmark-shadow.png"))
+	var hint:=Label.new();hint.text="Tap Fred to push" if hero.native_available() else "Native physics unavailable";hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hint.add_theme_color_override("font_color",Color(0.40,0.45,0.51));left.add_child(hint);hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);hint.offset_top=-36;hint.offset_bottom=-12
 	panel=VBoxContainer.new();panel.add_theme_constant_override("separation",12);root.add_child(panel);panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=0.49;panel.offset_left=0;panel.offset_right=-32;panel.offset_top=46;panel.offset_bottom=-30
 	_build_catalog_skin()
 	tabs=HFlowContainer.new();tabs.add_theme_constant_override("h_separation",4);tabs.add_theme_constant_override("v_separation",4);panel.add_child(tabs)
@@ -96,6 +99,14 @@ func setup(studio,config)->void:
 	content=VBoxContainer.new();content.size_flags_vertical=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",10);panel.add_child(content)
 	_build_overlay();editor=Editor.new();host.add_child(editor);editor.setup(host,self);_switch_tab("Maps");show_menu(true)
 	root.resized.connect(_responsive);_responsive();_resize_homer()
+func _add_brand_shadow(art:TextureRect,texture:Texture2D)->void:
+	# Child inherits the existing entrance position, visibility and alpha.
+	var shadow:=TextureRect.new();shadow.name="SoftBrandShadow";shadow.texture=texture
+	shadow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;shadow.stretch_mode=art.stretch_mode
+	shadow.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR;shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	shadow.show_behind_parent=true;art.add_child(shadow)
+	shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shadow.offset_top=3.0;shadow.offset_bottom=3.0;shadow.self_modulate.a=.25
 func if_not_map()->void:
 	if launch_map not in MAPS and not (launch_map.begins_with("Custom: ") and FileAccess.file_exists("user://maps/"+launch_map.trim_prefix("Custom: ")+".dmap.json")):launch_map="Room"
 func _style(c:Color,selected:bool=false)->StyleBoxFlat:
@@ -242,7 +253,7 @@ func _settings()->void:
 	settings_rows.add_theme_constant_override("separation",10)
 	settings_scroll.add_child(settings_rows)
 	_show_settings_category("Graphics")
-	_button(content,"Reset preferences to defaults",func():settings.reset();launch_map=str(settings.values.map);launch_mode=int(settings.values.mode);settings.save();_apply_preferences();_switch_tab("Settings"))
+	_button(content,"Reset preferences to defaults",func():settings.reset();settings.select_style(2);launch_map=str(settings.values.map);launch_mode=int(settings.values.mode);settings.save();_apply_preferences();_switch_tab("Settings"))
 	if launched:_button(content,"Resume game",_resume)
 func _show_settings_category(group:String)->void:
 	if not is_instance_valid(settings_rows) or (group not in ["Music","PC Bindings","Mods"] and not settings.GROUPS.has(group)):return
@@ -348,17 +359,17 @@ func _change(key:String,value:Variant)->void:
 func _apply_preferences()->void:
 	settings.apply(host);_apply_catalog_skin();hero.refresh();settings.apply_filter(hero_image);root.get_node("Background").color=settings.background();hero_view.msaa_3d=Viewport.MSAA_4X if bool(settings.graphics_value("msaa")) else Viewport.MSAA_DISABLED
 func _credits()->void:
-	var v:=_scroll(content);_label(v,"DELIRIUM SANDBOX",32);_label(v,"Original Delirium project — PVCPC\nIndependent Godot sandbox adaptation\nNative physics and animation research\nSkate 3 and GTA IV are separate original works. This project is not endorsed by their publishers.",19);_label(v,"Engine: Godot 4\nThird-party licenses and source notes are included in the project archive.",17)
+	var v:=_scroll(content);_label(v,"PHORIA:SANDBOX",32);_label(v,"Original Delirium project — PVCPC\nIndependent Godot sandbox adaptation\nNative physics and animation research\nSkate 3 and GTA IV are separate original works. This project is not endorsed by their publishers.",19);_label(v,"Engine: Godot 4\nThird-party licenses and source notes are included in the project archive.",17)
 	if launched:_button(content,"Resume game",_resume)
 func _updates()->void:
-	var v:=_scroll(content);_label(v,"Presentation rework",28);_label(v,"New branded intro and map transitions\nNative physical menu Homer (AI disabled)\nShared studio lighting and pale floor\nPersistent graphics, controls, physics and reaction preferences\nExisting Sandbox Player, combat, emotes and native gameplay retained",19)
+	var v:=_scroll(content);_label(v,"Presentation rework",28);_label(v,"New branded intro and map transitions\nNative physical menu Fred (AI disabled)\nShared studio lighting and pale floor\nPersistent graphics, controls, physics and reaction preferences\nExisting Sandbox Player, combat, emotes and native gameplay retained",19)
 	_label(v,"Previous: Weapon aim & physical contact\nOffboard emotes, selection-space reconstruction, walking polish and AI recovery.",17)
 	if launched:_button(content,"Resume game",_resume)
 func _build_overlay()->void:
 	overlay=ColorRect.new();overlay.color=Color.BLACK;root.add_child(overlay);overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);overlay.hide()
 	var c:=CenterContainer.new();overlay.add_child(c);c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay_stack=VBoxContainer.new();c.add_child(overlay_stack)
-	var t:=TextureRect.new();t.texture=preload("res://assets/delirium-icon.png");t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;t.custom_minimum_size=Vector2(80,80);overlay_stack.add_child(t)
+	var t:=TextureRect.new();t.texture=preload("res://assets/ui/phoria-emblem.png");t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;t.custom_minimum_size=Vector2(80,80);overlay_stack.add_child(t)
 	var label:=_label(overlay_stack,"LOADING",18);label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;label.add_theme_color_override("font_color",Color.WHITE);label.name="LoadingText"
 func show_menu(initial:bool=false)->void:
 	if is_instance_valid(editor) and editor.testing:editor._return_test();return
@@ -372,12 +383,24 @@ func show_menu(initial:bool=false)->void:
 	root.show();hero_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;hero.set_menu_active(true)
 	if initial:_apply_preferences()
 	if not initial:_switch_tab("Maps");return
-	root.modulate.a=0.0;var fade:=create_tween();fade.tween_property(root,"modulate:a",1.0,0.28)
+	# Keep the loaded menu opaque under the boot cover. Only animate the branding.
+	root.modulate.a=1.0
 	if bool(settings.values.menu_animation):
-		brand.position.y-=125;icon.position.y-=45
-		var t:=create_tween();t.set_parallel(true);t.tween_property(brand,"position:y",brand.position.y+125,0.66).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT);t.tween_property(icon,"position:y",icon_home.y,0.74).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		icon.modulate.a=0.0;wordmark.modulate.a=0.0
+		# Wait for boot overlay to finish before the logo animation starts.
+		while get_tree().root.has_meta("phoria_boot_cover"):
+			await get_tree().process_frame
+		icon.position=icon_home-Vector2(0,30)
+		var t:=create_tween().set_parallel(true)
+		t.tween_property(icon,"modulate:a",1.0,0.45)
+		t.tween_property(icon,"position",icon_home,0.60).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		await t.finished
-	icon.texture=preload("res://assets/delirium-icon.png");intro_done=true
+		wordmark.position=wordmark_home-Vector2(0,24)
+		var w:=create_tween().set_parallel(true)
+		w.tween_property(wordmark,"modulate:a",1.0,0.46)
+		w.tween_property(wordmark,"position",wordmark_home,0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await w.finished
+	intro_done=true
 func _launch()->void:
 	if busy:return
 	if host.lan!=null and host.lan.role!="offline" and not lan_launching:host.lan.stop(false)
@@ -445,7 +468,7 @@ func _process(dt:float)->void:
 		if save_clock>=0.35:settings.save();save_pending=false
 	if not is_instance_valid(root) or not root.visible:return
 	elapsed+=dt
-	if intro_done and bool(settings.values.menu_animation):icon.position.y=icon_home.y+sin(elapsed*2.0)*3.0
+	if intro_done and is_instance_valid(icon):icon.position=icon_home
 
 func _servers()->void:
 	var v:=_scroll(content)
@@ -457,7 +480,7 @@ func _servers()->void:
 	selected_label=lan_status
 	_label(v,"Hosting address: "+host.lan.local_addresses(),14)
 	_label(v,"Map: "+launch_map+" (change it in Maps before hosting)",15)
-	lan_name=LineEdit.new();lan_name.placeholder_text="Room name";lan_name.text="Delirium Sandbox";lan_name.max_length=40;v.add_child(lan_name)
+	lan_name=LineEdit.new();lan_name.placeholder_text="Room name";lan_name.text="Phoria:Sandbox";lan_name.max_length=40;v.add_child(lan_name)
 	lan_port=SpinBox.new();lan_port.min_value=1024;lan_port.max_value=65535;lan_port.value=24560;lan_port.prefix="UDP port  ";v.add_child(lan_port)
 	internet_public=CheckBox.new();internet_public.text="List my room publicly (shares public IP and port)";v.add_child(internet_public)
 	_button(v,"HOST SERVER · SANDBOX",_host_lan.bind(5))

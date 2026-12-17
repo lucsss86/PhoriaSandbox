@@ -107,13 +107,18 @@ func build(root:Control)->void:
 		var b:=_button(name,"Tab"+str(i%4),_toggle.bind(name),"",true)
 		b.toggle_mode=true;tab_buttons[name]=b;host.nav_buttons[name]=b;i+=1
 	refresh()
+func touch_scale()->float:
+	if host.presentation_settings==null:return 1.0
+	return clampf(float(host.presentation_settings.values.get("touch_size",50.0))/50.0,0.02,2.0)
 func _place(b:Button,rect:Rect2)->void:
 	if b.has_meta("glass_tool"):rect=rect.grow(-4.0)
 	b.position=rect.position*art_scale;b.size=rect.size*art_scale;b.pivot_offset=b.size*0.5
 func layout(root:Control,is_hidden:bool)->void:
 	hidden=is_hidden
 	# Reference-space placement, scaled together; bottom stack stays anchored to the bottom.
-	art_scale=maxf(0.01,minf(root.size.x/1320.0,root.size.y/720.0))
+	var base:float=maxf(0.001,minf(root.size.x/1320.0,root.size.y/720.0))
+	# Preserve the full classic rail without overlapping its bottom tabs.
+	art_scale=base*minf(touch_scale(),maxf(1.0,root.size.y/(720.0*base)))
 	rail_width=80.0*art_scale;header_height=40.0*art_scale;tab_height=170.0*art_scale
 	overlay.visible=not hidden
 	for name in TOOL_RECTS:_place(rail_buttons[name],TOOL_RECTS[name])

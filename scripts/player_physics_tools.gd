@@ -69,7 +69,7 @@ func active()->bool:
 func equipped()->bool:
 	return active() and sandbox.equipped=="Physgun" and host.tool=="Grab"
 func facing_reference(id:int,f:PackedFloat32Array)->float:
-	if host.session_mode==5 and host.offboard_sandbox!=null and host.offboard_sandbox.owns(id):return wrapf(host.offboard_sandbox.core.yaw+PI,-PI,PI)
+	if host.session_mode==5 and host.player_motion!=null and host.player_motion.owns(id):return wrapf(host.player_motion.core.yaw+PI,-PI,PI)
 	if host.recovery.active(id):
 		var state:Dictionary=host.recovery.states.get(id,{})
 		if state.has("view_heading"):return float(state["view_heading"])
@@ -272,7 +272,7 @@ func first_person_visual_tick(dt:float)->void:
 	if host.runtime.is_severed(id,12):
 		_clear_fp_visual();return
 	_ensure_fp_root(id,a)
-	var off=host.offboard_sandbox
+	var off=host.player_motion
 	var armed:bool=sandbox.equipped in ["Gun","Physgun","Toolgun"]
 	var ready:bool=host.session_mode==5 and off!=null and off.owns(id) and not off.special_pose and not host._xray_actor(id)
 	# No physics-driven arm stream: consume the final authored animation pose.
@@ -571,8 +571,8 @@ func visual_tick()->void:
 	var a:Dictionary=host.agents[sandbox.hero]
 	var hand:Node3D=a["nodes"][20]
 	var direction:Vector3=-host.cam.global_basis.z
-	if host.session_mode==5 and host.offboard_sandbox!=null and host.offboard_sandbox.owns(sandbox.hero):
-		direction=host.offboard_sandbox.aim_direction
+	if host.session_mode==5 and host.player_motion!=null and host.player_motion.owns(sandbox.hero):
+		direction=host.player_motion.aim_direction
 	gun.global_transform=GripModel.grip_transform("physgun",hand.global_position,direction)
 	gun.show()
 	if sandbox.equipped=="Toolgun":

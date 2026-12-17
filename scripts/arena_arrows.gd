@@ -58,7 +58,7 @@ func tick(brain,dt:float)->void:
 			if d<=closest:closest=d;victim=other;part=int(hit[0]);point=pos
 		if victim>=0:
 			if brain.sandbox._alive(victim) and (int(a.team)==0 or int(host.agents[victim].get("team",0))!=int(a.team)):
-				brain._melee_contact(victim,part,point,v.normalized()*9.0,3.0,16.0,source,0.6)
+				brain._melee_contact(victim,part,point,v.normalized()*9.0,3.0,16.0,source,0.6,"Arrow")
 			_retire(i);continue
 		if not wall.is_empty():_retire(i);continue
 		a.v=v;node.global_position=end

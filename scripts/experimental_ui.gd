@@ -158,10 +158,9 @@ func build(root:Control)->void:
 	menu_panel=PanelContainer.new();layer.add_child(menu_panel);var panel_style:=outline(false,false,true);panel_style.bg_color=Color(0,0,0,0.76);panel_style.set_content_margin_all(12);menu_panel.add_theme_stylebox_override("panel",_menu_gradient_style())
 	var col:=VBoxContainer.new();col.add_theme_constant_override("separation",6);menu_panel.add_child(col)
 	var brand:=HBoxContainer.new();brand.name="CompactBrand";brand.add_theme_constant_override("separation",7);col.add_child(brand)
-	var icon:=TextureRect.new();icon.name="BrandIcon";icon.texture=preload("res://assets/delirium-icon.png");icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.custom_minimum_size=Vector2(29,29);brand.add_child(icon)
+	var icon:=TextureRect.new();icon.name="BrandIcon";icon.texture=preload("res://assets/ui/phoria-emblem.png");icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;icon.custom_minimum_size=Vector2(29,29);brand.add_child(icon)
 	var words:=VBoxContainer.new();words.add_theme_constant_override("separation",0);words.alignment=BoxContainer.ALIGNMENT_CENTER;brand.add_child(words)
-	var logo:=TextureRect.new();logo.name="MainMenuWordmark";logo.texture=white_art(preload("res://assets/ui/delirium-wordmark.svg"),false);logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;logo.custom_minimum_size=Vector2(105,17);words.add_child(logo)
-	var subtitle:=_label(words,"S A N D B O X",9);subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var logo:=TextureRect.new();logo.name="MainMenuWordmark";logo.texture=preload("res://assets/ui/phoria-wordmark.png");logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;logo.custom_minimum_size=Vector2(105,38);words.add_child(logo)
 	var divider:=ColorRect.new();divider.name="BrandDivider";divider.color=Color.WHITE;divider.custom_minimum_size=Vector2(1,29);divider.size_flags_vertical=Control.SIZE_SHRINK_CENTER;divider.mouse_filter=Control.MOUSE_FILTER_IGNORE;brand.add_child(divider)
 	var title:=_label(brand,"Menu",20);title.name="MenuTitle";brand_title=title;title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var cats:=HBoxContainer.new();menu_category_row=cats;col.add_child(cats)
@@ -379,7 +378,8 @@ func _drain_styles()->void:
 		for i in range(12):
 			if style_cursor>=style_queue.size():break
 			var node:Variant=style_queue[style_cursor];style_cursor+=1;style_pending.erase(node)
-			if is_instance_valid(node) and not node.is_queued_for_deletion() and enabled():_style_node(node)
+			if is_instance_valid(node) and not node.is_queued_for_deletion() and enabled():
+				_style_node(node)
 		await host.get_tree().process_frame
 	style_queue.clear();style_cursor=0
 	for node in restyled.keys():
@@ -504,7 +504,9 @@ func _positions()->void:
 	fade.hide();fade.color.a=0.0
 	var bg:=menu_panel.get_theme_stylebox("panel") as StyleBoxTexture
 	bg.modulate_color=Color(1,1,1,menu_fraction)
-	var k:float=clampf(h/720.0,0.55,1.4)*0.85
+	var base:float=clampf(h/720.0,0.55,1.4)*0.85
+	var available:float=maxf(1.0,minf(h/((77.0+63.0*MAIN_TOOLS.size())*base),w/(430.0*base)))
+	var k:float=base*minf(touch_scale(),available)
 	var menu_size:=Vector2(87,81)*k
 	_place_exp(exp_controls.Menu,Vector2(shift,0),menu_size)
 	exp_controls.Menu.add_theme_font_size_override("font_size",maxi(12,roundi(26*k)))

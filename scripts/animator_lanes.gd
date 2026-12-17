@@ -9,16 +9,108 @@ var edge:int=0
 var touch_index:int=-1
 var resize_origin:Vector2
 var resizing:=false
+var frame_offset:=0
+var frame_scroll_active:=false
+var frame_scroll_origin:=0.0
+var frame_scroll_initial:=0
+const FRAME_CELL:=40.0
+const FRAME_HEADER:=38.0
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_STOP;custom_minimum_size.y=68
 func _rows()->Array:
 	if animator==null:return []
 	return animator.bindings.keys()
 func _width()->float:return maxf(1.0,size.x-LABEL_WIDTH-8.0)
-func _x(t:float)->float:return LABEL_WIDTH+_width()*t/maxf(animator.length,1.0)
-func _time(x:float)->float:return snappedf(clampf((x-LABEL_WIDTH)/_width(),0.0,1.0)*animator.length,1.0/animator.edit_fps) if animator.frame_mode else clampf((x-LABEL_WIDTH)/_width(),0.0,1.0)*animator.length
+func _x(t:float)->float:
+	if animator.frame_mode:return (t*animator.edit_fps-frame_offset)*FRAME_CELL
+	return LABEL_WIDTH+_width()*t/maxf(animator.length,1.0)
+func _time(x:float)->float:
+	if animator.frame_mode:return clampf(roundf(frame_offset+x/FRAME_CELL)/animator.edit_fps,0.0,animator.length)
+	return clampf((x-LABEL_WIDTH)/_width(),0.0,1.0)*animator.length
+func _visible_frames()->int:return maxi(1,floori(size.x/FRAME_CELL))
+func show_frame(index:int)->void:
+	if animator==null or not animator.frame_mode:return
+	if index<frame_offset:frame_offset=index
+	elif index>=frame_offset+_visible_frames():frame_offset=index-_visible_frames()+1
+	frame_offset=clampi(frame_offset,0,maxi(0,animator.frame_count()-_visible_frames()))
+	queue_redraw()
+func _draw_frame_strip()->void:
+	var font:Font=ThemeDB.fallback_font
+	var count:int=animator.frame_count()
+	frame_offset=clampi(frame_offset,0,maxi(0,count-_visible_frames()))
+	var selected:int=roundi((animator.preview_target if animator.preview_baking else animator.playhead)*animator.edit_fps)
+	# All objects contribute to the same frame card. The selected track's ranges
+	# appear below the cards, with each duration divided into integer frames.
+	var marks:Dictionary={}
+	for track in animator.tracks.values():
+		for row in track.keys:
+			if not animator._is_pose(row):continue
+			var i:int=roundi(float(row.t)*animator.edit_fps)
+			if i<frame_offset or i>frame_offset+_visible_frames():continue
+			var types:Dictionary=marks.get(i,{})
+			types["camera" if track.type in ["camera","light"] else row.kind]=true
+			marks[i]=types
+	for i in range(frame_offset,mini(count,frame_offset+_visible_frames()+1)):
+		var x:float=(i-frame_offset)*FRAME_CELL
+		var box:=Rect2(x+1,1,FRAME_CELL-2,FRAME_HEADER-3)
+		draw_rect(box,Color("486f98") if i==selected else Color("28394b"))
+		if i==selected:draw_rect(box,Color("f2c16b"),false,2.0)
+		draw_string(font,Vector2(x+4,16),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,FRAME_CELL-8,12,Color.WHITE)
+		var types:Dictionary=marks.get(i,{})
+		var j:int=0
+		for kind in ["pose","muscle","camera"]:
+			if not types.has(kind):continue
+			var col:Color={"pose":Color("f2c16b"),"muscle":Color("ba96e5"),"camera":Color("8be5b4")}[kind]
+			draw_rect(Rect2(x+4+j*10,24,8,6),col);j+=1
+		var sample:int=roundi(float(i)*animator.FRAME_RATE/animator.edit_fps)
+		if animator._cached_frame(sample):draw_rect(Rect2(x+3,FRAME_HEADER-5,FRAME_CELL-6,2),Color("78cfa3"))
+	var k:String=animator.target_key
+	if not animator.tracks.has(k):return
+	for row in animator.tracks[k].keys:
+		if not animator._is_range(row):continue
+		var start:float=_x(float(row.t));var end:float=_x(animator._range_end(k,row))
+		if end<=0.0 or start>=size.x:continue
+		var y:float=FRAME_HEADER+2.0 if row.kind=="physics" else FRAME_HEADER+16.0
+		var col:Color=Color("dca04f") if row.kind=="physics" else Color("6ea8c4")
+		var l:float=maxf(0.0,start);var r:float=minf(size.x,end)
+		draw_rect(Rect2(l,y,maxf(1.0,r-l),12),col)
+		var first:int=maxi(frame_offset,roundi(float(row.t)*animator.edit_fps))
+		var last:int=mini(frame_offset+_visible_frames()+1,roundi(animator._range_end(k,row)*animator.edit_fps))
+		for j in range(first,last+1):
+			var x:float=(j-frame_offset)*FRAME_CELL
+			draw_line(Vector2(x,y),Vector2(x,y+12),Color(0.08,0.12,0.17,0.45),1.0)
+		if start>=0.0:draw_rect(Rect2(start,y,4,12),Color.WHITE)
+		if end<=size.x:draw_rect(Rect2(end-4,y,4,12),Color.WHITE)
+		if animator.selected_key_track==k and is_same(row,animator.selected_key):draw_rect(Rect2(l,y,maxf(1.0,r-l),12),Color.WHITE,false,1.5)
+		if r-l>50:
+			draw_string(font,Vector2(l+6,y+10),animator.range_label(row)+" · "+str(roundi((animator._range_end(k,row)-float(row.t))*animator.edit_fps))+"f",HORIZONTAL_ALIGNMENT_LEFT,r-l-10,10,Color("192a3c"))
+func _begin_frame(p:Vector2)->void:
+	var k:String=animator.target_key
+	if p.y>=FRAME_HEADER and animator.tracks.has(k):
+		var keys:Array=animator.tracks[k].keys
+		for i in range(keys.size()-1,-1,-1):
+			var row:Dictionary=keys[i]
+			if not animator._is_range(row):continue
+			var y:float=FRAME_HEADER+2.0 if row.kind=="physics" else FRAME_HEADER+16.0
+			var start:float=_x(float(row.t));var end:float=_x(animator._range_end(k,row))
+			if p.y<y-2 or p.y>y+13 or p.x<start-5 or p.x>end+5:continue
+			animator.select_timeline_key(k,i,false)
+			if minf(absf(p.x-start),absf(p.x-end))<=7:
+				resize_key=row;resize_track=k;edge=0 if absf(p.x-start)<=absf(p.x-end) else 1;resize_origin=p
+			animator.seek(float(clampi(frame_offset+floori(p.x/FRAME_CELL),0,animator.frame_count()-1))/animator.edit_fps)
+			return
+	animator.clear_key_selection()
+	var frame:int=clampi(frame_offset+floori(p.x/FRAME_CELL),0,animator.frame_count()-1)
+	var at:float=float(frame)/animator.edit_fps
+	if animator.tracks.has(k):
+		var rows:Array=animator.tracks[k].keys
+		for i in range(rows.size()):
+			if animator._is_pose(rows[i]) and absf(float(rows[i].t)-at)<0.00001:
+				animator.select_timeline_key(k,i,false);break
+	animator.seek(at)
 func _draw()->void:
 	if animator==null:return
+	if animator.frame_mode:_draw_frame_strip();return
 	var keys:Array=_rows();var font:Font=ThemeDB.fallback_font
 	var n:int=maxi(1,floori(size.y/ROW));scroll_row=clampi(scroll_row,0,maxi(0,keys.size()-n))
 	for i in range(mini(n,keys.size()-scroll_row)):
@@ -57,6 +149,11 @@ func _cell_width()->float:return maxf(2.0,_width()/maxf(1.0,animator.length*anim
 func _begin(p:Vector2)->void:
 	if animator.recording:return
 	resize_key={};resize_track="";resizing=false
+	if animator.frame_mode:
+		_begin_frame(p)
+		frame_scroll_active=resize_key.is_empty() and p.y<FRAME_HEADER
+		frame_scroll_origin=p.x;frame_scroll_initial=frame_offset
+		return
 	var keys:Array=_rows();var i:int=scroll_row+floori(p.y/ROW)
 	if i<0 or i>=keys.size() or p.x<LABEL_WIDTH-6:
 		animator.clear_key_selection()
@@ -90,6 +187,9 @@ func _begin(p:Vector2)->void:
 		if minf(start,finish)<=5.0:resize_key=f;resize_track=k;edge=0 if start<=finish else 1;resize_origin=p
 	animator.seek(_time(p.x) if animator._is_range(f) else float(f.t));animator._refresh_keys()
 func _drag(p:Vector2)->void:
+	if frame_scroll_active and animator.frame_mode:
+		frame_offset=clampi(frame_scroll_initial+roundi((frame_scroll_origin-p.x)/FRAME_CELL),0,maxi(0,animator.frame_count()-_visible_frames()))
+		queue_redraw();return
 	if resize_key.is_empty():return
 	if not resizing:
 		if p.distance_to(resize_origin)<4.0:return
@@ -97,16 +197,19 @@ func _drag(p:Vector2)->void:
 	animator.resize_range(resize_track,resize_key,edge,_time(p.x))
 func _end()->void:
 	if resizing and not resize_key.is_empty():animator.seek(float(resize_key["t"]) if edge==0 else float(resize_key["end"]))
-	resize_key={};resize_track="";resizing=false;touch_index=-1;queue_redraw()
+	resize_key={};resize_track="";resizing=false;frame_scroll_active=false;touch_index=-1;queue_redraw()
 func _gui_input(event:InputEvent)->void:
 	if animator==null:return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		scroll_row+=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1;queue_redraw();accept_event();return
+		if animator.frame_mode:
+			frame_offset=clampi(frame_offset+(4 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -4),0,maxi(0,animator.frame_count()-_visible_frames()))
+		else:scroll_row+=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+		queue_redraw();accept_event();return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed:_begin(event.position)
 		else:_end()
 		accept_event()
-	elif event is InputEventMouseMotion and not resize_key.is_empty():_drag(event.position);accept_event()
+	elif event is InputEventMouseMotion and (not resize_key.is_empty() or frame_scroll_active):_drag(event.position);accept_event()
 	elif event is InputEventScreenTouch:
 		if event.pressed and touch_index<0:touch_index=event.index;_begin(event.position)
 		elif event.index==touch_index:_end()

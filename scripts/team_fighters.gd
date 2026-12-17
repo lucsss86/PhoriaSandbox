@@ -115,7 +115,7 @@ static func grip_target(host,id:int,body:RigidBody3D,hand:int,f:PackedFloat32Arr
 		# Use the same direct hand attachment transform for the model and muzzle.
 		var desired:Vector3=Vector3.ZERO
 		var aim_point:=Vector3.INF
-		var off=host.offboard_sandbox
+		var off=host.player_motion
 		if id==host.sandbox.hero and off!=null and off.owns(id):
 			var model_name:String=str(host.runtime.weapon_name(int(body.get_meta("weapon_index"))))
 			return preload("res://scripts/floating_weapon.gd").grip_transform(model_name,at,off.aim_direction)
@@ -142,7 +142,8 @@ static func grip_target(host,id:int,body:RigidBody3D,hand:int,f:PackedFloat32Arr
 						dir=(aim_point-target*Vector3(0,0,-host.sandbox.weapon_muzzle_distance(int(body.get_meta("weapon_index"))))).normalized()
 		if dir.length_squared()<0.01:dir=Vector3.FORWARD
 		return preload("res://scripts/floating_weapon.gd").grip_transform(name,at,dir)
-	var d:Vector3=hand_direction(brain,f,hand)
+	var role:String=str(body.get_meta("fighter_role",""))
+	var d:Vector3=hand_direction(brain,f,hand,role)
 	if d.length_squared()<0.01:d=Vector3.FORWARD
 	# The hand's local transverse axis fixes blade roll; do not use enemy-facing world-up.
 	var q:Quaternion=host.recovery._q(f,hand)
@@ -152,7 +153,10 @@ static func grip_target(host,id:int,body:RigidBody3D,hand:int,f:PackedFloat32Arr
 	if side.length_squared()<0.01:side=d.cross(Vector3.UP if absf(d.y)<0.95 else Vector3.RIGHT).normalized()
 	var basis:=Basis(side,(-d).cross(side).normalized(),-d)
 	# Model-local handle centers: anchor the handle, not the weapon mesh origin.
-	var role:String=str(body.get_meta("fighter_role",""))
+	if role=="Archer":
+		# Bow limbs are local Y; keep the bow upright around the shot axis.
+		var up:Vector3=(Vector3.UP-d*d.dot(Vector3.UP)).normalized()
+		if up.length_squared()>0.01:basis=Basis(d.cross(up).normalized(),up,-d)
 	var handle_z:float=float({"Lancer":0.0,"Swordsman":0.04,"Knife":0.04,"Katana":0.03,"Bat":0.01,"Berserk":0.075,"Axe":0.075,"Ninja":0.025}.get(role,0.0))
 	return Transform3D(basis,at-basis*Vector3(0,0,handle_z))
 
@@ -178,6 +182,38 @@ static func strike_segment(brain,id:int,f:PackedFloat32Array,hand:int,length:flo
 		return PackedVector3Array([held.origin,held*Vector3(0,0,-tip)])
 	return PackedVector3Array([palm,palm+hand_direction(brain,f,hand)*length])
 
+# Local mesh dimensions from decorate(): no synthetic palm-to-tip cutting.
+static func cutting_span(role:String)->Vector2:
+	match role:
+		"Swordsman":return Vector2(0.08/0.78,1.0)
+		"Lancer":return Vector2(1.295/1.565,1.0)
+	return Vector2(0.0,1.0)
+static func contact_velocity(seg:PackedVector3Array,previous:PackedVector3Array,point:Vector3,dt:float)->Vector3:
+	var span:Vector3=seg[1]-seg[0]
+	var t:float=clampf((point-seg[0]).dot(span)/maxf(span.length_squared(),0.00001),0.0,1.0)
+	return (seg[0].lerp(seg[1],t)-previous[0].lerp(previous[1],t))/maxf(dt,0.001)
+static func blade_sweeps(seg:PackedVector3Array,previous:PackedVector3Array,role:String)->Array[PackedVector3Array]:
+	var rays:Array[PackedVector3Array]=[]
+	var span:Vector2=cutting_span(role)
+	if role not in ["Swordsman","Lancer"]:
+		for k in range(8):
+			var t:float=float(k)/7.0
+			rays.append(PackedVector3Array([previous[0].lerp(previous[1],t),seg[0].lerp(seg[1],t)]))
+		rays.append(seg)
+		return rays
+	# Sweep each blade location, then sample the full span during rotation.
+	var travel:float=maxf(previous[0].distance_to(seg[0]),previous[1].distance_to(seg[1]))
+	var samples:int=clampi(ceili(seg[0].distance_to(seg[1])*(span.y-span.x)/0.07)+1,3,24)
+	var slices:int=clampi(ceili(travel/0.07)+1,2,10)
+	for i in range(samples):
+		var t:float=lerpf(span.x,span.y,float(i)/float(samples-1))
+		rays.append(PackedVector3Array([previous[0].lerp(previous[1],t),seg[0].lerp(seg[1],t)]))
+	for i in range(slices):
+		var t:float=float(i+1)/float(slices)
+		var a:Vector3=previous[0].lerp(seg[0],t);var b:Vector3=previous[1].lerp(seg[1],t)
+		rays.append(PackedVector3Array([a.lerp(b,span.x),a.lerp(b,span.y)]))
+	return rays
+
 static func ready_pose(brain,id:int,role:String,f:PackedFloat32Array)->void:
 	if f.size()!=147 or role in ["Fighter","Sheriff"] or not brain.host.runtime.is_balancing(id) or brain.blocked(id):return
 	var body:RigidBody3D=weapon_body(brain.host,id,20)
@@ -187,23 +223,25 @@ static func ready_pose(brain,id:int,role:String,f:PackedFloat32Array)->void:
 	var out:PackedFloat32Array=f.duplicate()
 	var goal:Vector3=brain._p(f,18)+dir*0.27+side*0.03-Vector3.UP*0.19
 	brain._arm_pose(out,f,18,goal,side-Vector3.UP)
-	var blade:Vector3=(dir+Vector3.UP*float({"Lancer":0.10,"Swordsman":0.70,"Berserk":0.35,"Ninja":0.25}.get(role,0.4))).normalized()
-	align_hand(brain,out,20,blade)
+	var blade:Vector3=(dir+Vector3.UP*float({"Lancer":0.10,"Swordsman":0.70,"Archer":0.0,"Berserk":0.35,"Ninja":0.25}.get(role,0.4))).normalized()
+	align_hand(brain,out,20,blade,role)
 	if role=="Lancer" and id!=brain.sandbox.hero and not brain.host.runtime.is_severed(id,16):
-		brain._arm_pose(out,f,14,body.to_global(Vector3(0,0,-0.30)),-side-Vector3.UP)
+		brain._arm_pose(out,f,14,brain._p(out,20)+blade*0.30,-side-Vector3.UP)
+		align_hand(brain,out,16,blade,role)
 	elif role=="Ninja" and is_instance_valid(weapon_body(brain.host,id,16)):
-		brain._arm_pose(out,f,14,brain._p(f,14)+dir*0.25-Vector3.UP*0.17,-side-Vector3.UP);align_hand(brain,out,16,blade)
+		brain._arm_pose(out,f,14,brain._p(f,14)+dir*0.25-Vector3.UP*0.17,-side-Vector3.UP);align_hand(brain,out,16,blade,role)
 	brain.gesture_drive(id,out,0.78,0.0,0.0,(role=="Lancer" and id!=brain.sandbox.hero) or (role=="Ninja" and is_instance_valid(weapon_body(brain.host,id,16))),true)
 
-static func align_hand(brain,out:PackedFloat32Array,hand:int,blade:Vector3)->void:
-	var current:Vector3=hand_direction(brain,out,hand)
+static func align_hand(brain,out:PackedFloat32Array,hand:int,blade:Vector3,role:String="")->void:
+	var current:Vector3=hand_direction(brain,out,hand,role)
 	if current.length_squared()<0.01 or blade.length_squared()<0.01:return
 	var q:Quaternion=Quaternion(brain._native_vec(current),brain._native_vec(blade.normalized()))*brain.host.recovery._q(out,hand)
 	brain.host.recovery._write(out,hand,brain.host.recovery._p(out,hand),q.normalized())
 
-static func hand_direction(brain,f:PackedFloat32Array,hand:int)->Vector3:
+static func hand_direction(brain,f:PackedFloat32Array,hand:int,role:String="")->Vector3:
 	# Align weapon with the actual local hand axis rather than the enemy direction.
-	var v:Vector3=brain.host.recovery._q(f,hand)*Vector3.BACK
+	var axis:Vector3=Vector3.FORWARD if role in ["Swordsman","Lancer","Archer"] else Vector3.BACK
+	var v:Vector3=brain.host.recovery._q(f,hand)*axis
 	return Vector3(v.x,v.z,-v.y).normalized()
 static func visual(host,id:int)->void:
 	if not host.agents.has(id):return
@@ -248,6 +286,9 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 	if enemy<0:
 		b["state"]="Idle";b["target"]=-1;b["move"]=Vector2.ZERO;b["run"]=false;brain.focus.erase(id);return
 	var at:Vector3=sandbox.sense_center(enemy);b["target"]=enemy;brain.focus[id]=enemy
+	if brain.time>=float(b.get("fight_line_at",0.0)):
+		brain.cortex.speak(id,"fight" if best<=float(profile.reach) else "pursue")
+		b["fight_line_at"]=brain.time+brain.rng.randf_range(5.0,9.0)
 	if role not in ["Fighter","Sheriff"] and not is_instance_valid(weapon_body(host,id,20)) and not is_instance_valid(weapon_body(host,id,16)):role="Fighter";profile=PROFILES[role]
 	var visible:bool=sandbox._visible(p+Vector3.UP*0.25,at+Vector3.UP*0.25)
 	if best>maxf(1.6,float(profile.reach)*0.88) and try_hop(brain,id,b,p,at):return
@@ -268,6 +309,11 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 		var enemy_punch:Dictionary=sandbox.brains.get(enemy,{}).get("fighter_reach_attack",{})
 		if (incoming_attack.get("kind","") in ["Punch","Team swing"] and incoming_attack.get("move","")!="guard" or (not enemy_punch.is_empty() and float(enemy_punch.get("t",0.0))<0.45)) and brain.rng.randf()<0.65:
 			special="guard"
+		elif best<0.90 and enemy!=sandbox.hero and brain.rng.randf()<0.18 and not brain.restrained.has(enemy):
+			brain.gesture(id,"Suplex",enemy)
+			if brain.actions.has(id):
+				b.erase("fighter_reach_attack");host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
+				b["next_special"]=brain.time+4.0;return
 		elif brain.rng.randf()<0.53:
 			special="headbutt" if best<0.75 and brain.rng.randf()<0.30 else "kick"
 		if not special.is_empty():
@@ -548,17 +594,17 @@ static func swing(brain,id:int,dt:float)->void:
 			var support_goal:Vector3=brain._guard_target(base,dir,dir.cross(Vector3.UP),-1.0 if upper==14 else 1.0)
 			if float(a.length)>0.0 and move!="guard":support_goal+=side*lerpf(-0.10,0.10,strike)*wind-Vector3.UP*0.07*strike
 			brain._arm_pose(out,base,upper,support_goal,-Vector3.UP)
-	if move not in ["kick","headbutt"]:align_hand(brain,out,hand,blade)
+	if move not in ["kick","headbutt"]:align_hand(brain,out,hand,blade,role)
 	if role=="Lancer" and id!=sandbox.hero and hand==20 and move!="kick" and not host.runtime.is_severed(id,16):
 		var support:Vector3=brain._p(out,20)+blade.normalized()*(0.30 if role=="Lancer" else -0.12)
 		brain._arm_pose(out,base,14,support,-side-Vector3.UP)
-		align_hand(brain,out,16,blade)
+		align_hand(brain,out,16,blade,role)
 	# Native upper-body motor targets and natural contact/reaction ownership.
 	combat_pose(brain,id,out,f,hand,move,wind*(1.0-relax),supported,one_handed)
 	if float(a.length)>0.0 and not is_instance_valid(weapon_body(host,id,hand)):brain.finish(id);return
 	# Live reach drive, as in the distorted-Homer controller. The blade's
 	# own swept geometry still decides contact; no target-directed fake hit.
-	if one_handed and move!="guard" and phase>0.20 and phase<0.70 and supported:
+	if (one_handed or role=="Lancer") and move!="guard" and phase>0.20 and phase<0.70 and supported:
 		var palm_now:Vector3=brain._p(f,hand)
 		var reach_drive:Vector3=(goal-palm_now).limit_length(0.32)*12.0*wind
 		host.runtime.impulse(id,hand,palm_now,reach_drive*clampf(dt*60.0,0.0,1.0))
@@ -567,7 +613,7 @@ static func swing(brain,id:int,dt:float)->void:
 	var velocity:Vector3=(tip-previous)/maxf(dt,0.001)
 	var held_body:RigidBody3D=weapon_body(host,id,hand) if float(a.length)>0.0 else null
 	
-	if move!="guard" and phase>0.20 and phase<0.90 and not bool(a.hit) and (velocity.length()>0.55 or (float(a.length)<=0.0 and move!="headbutt")):
+	if move!="guard" and phase>0.20 and phase<0.90 and not bool(a.hit) and (maxf(velocity.length(),(palm-old_palm).length()/maxf(dt,0.001))>0.35 or (float(a.length)<=0.0 and move!="headbutt")):
 		if clash(brain,id,a,palm,tip,velocity):
 			a.previous=tip;a.previous_hand=palm;return
 		# Test the actual moving blade at multiple points; nearest world obstacle
@@ -583,11 +629,9 @@ static func swing(brain,id:int,dt:float)->void:
 			if sandbox.sense_center(other).distance_squared_to(palm)>reach*reach:continue
 			candidates.append(other)
 		var rays:Array[PackedVector3Array]=[]
-		for k in range(1 if float(a.length)<=0.0 else 8):
-			var frac:float=float(k)/7.0
-			rays.append(PackedVector3Array([old_palm.lerp(previous,frac),palm.lerp(tip,frac)]))
-		# Include the moving blade itself, not just the sampled point trajectories.
-		if is_instance_valid(held_body):rays.append(PackedVector3Array([palm,tip]))
+		if is_instance_valid(held_body):
+			rays=blade_sweeps(seg,PackedVector3Array([old_palm,previous]),role)
+		else:rays.append(PackedVector3Array([old_palm,palm]))
 		var query:=PhysicsRayQueryParameters3D.new();query.collision_mask=1
 		var space:PhysicsDirectSpaceState3D=host.get_world_3d().direct_space_state
 		for ray in rays:
@@ -602,6 +646,7 @@ static func swing(brain,id:int,dt:float)->void:
 				var hit:PackedFloat32Array=host.runtime.ray_pick(other,from,to)
 				if hit.size()!=4:continue
 				var at:=Vector3(hit[1],hit[2],hit[3]);var dist:float=from.distance_to(at)
+				if is_instance_valid(held_body) and contact_velocity(seg,PackedVector3Array([old_palm,previous]),at,dt).length()<0.35:continue
 				if dist<best:best=dist;victim=other;part=int(hit[0]);impact=at
 		if victim<0 and float(a.length)<=0.0 and sandbox._alive(target):
 			var overlap:PackedFloat32Array=brain._fist_overlap(target,palm,0.10)
@@ -609,23 +654,22 @@ static func swing(brain,id:int,dt:float)->void:
 				victim=target;part=int(overlap[0]);impact=Vector3(overlap[1],overlap[2],overlap[3])
 		if victim>=0:
 			if is_instance_valid(held_body):
-				var fraction:float=clampf((impact-palm).dot(tip-palm)/maxf((tip-palm).length_squared(),0.00001),0.0,1.0)
-				velocity=(palm.lerp(tip,fraction)-old_palm.lerp(previous,fraction))/maxf(dt,0.001)
+				velocity=contact_velocity(seg,PackedVector3Array([old_palm,previous]),impact,dt)
 				if velocity.length()<0.35:a.previous=tip;a.previous_hand=palm;return
 			if velocity.length()<0.40:velocity=dir*0.40
 			a.hit=true
 			var impulse:Vector3=velocity.normalized()*clampf(velocity.length()*4.5*float(profile.power)*(1.12 if move=="chop" else 1.0),5.0,65.0)
 			if float(a.length)>0.0:
 				var along:float=(impact-palm).dot((tip-palm).normalized())
-				var sharp:bool=role!="Bat" and along>float({"Lancer":1.27,"Swordsman":0.10,"Berserk":0.58,"Axe":0.58,"Ninja":0.08,"Knife":0.05,"Katana":0.10}.get(role,0.12))
+				var sharp:bool=role!="Bat" and along>float({"Lancer":1.27,"Swordsman":0.08,"Berserk":0.58,"Axe":0.58,"Ninja":0.08,"Knife":0.05,"Katana":0.10}.get(role,0.12))
 				if sharp:
-					brain.blade_contact(victim,part,impact,impulse,velocity.length(),float(profile.damage),id,move,(tip-palm).normalized())
+					brain.blade_contact(victim,part,impact,impulse,velocity.length(),float(profile.damage)*(clampf(velocity.length()/3.0,0.25,1.6) if role in ["Swordsman","Lancer"] else 1.0),id,move,(tip-palm).normalized())
 					if role=="Swordsman" and move=="thrust" and sandbox._alive(victim) and not host.runtime.is_severed(victim,part):
 						var node:Node3D=host.agents[victim].nodes[part]
 						a["blade_bind"]={"target":victim,"part":part,"local":node.to_local(impact),"blade_local":grip_target(host,id,held_body,hand,f).affine_inverse()*impact,"until":brain.time+0.22}
 						if id!=sandbox.hero:sandbox.brains[id]["sword_followup_until"]=brain.time+1.0
-				else:brain._melee_contact(victim,part,impact,impulse,velocity.length(),float(profile.damage)*0.45,id,float(profile.power))
-			else:brain._melee_contact(victim,part,impact,impulse,velocity.length(),float(profile.damage)*(1.25 if move=="kick" else 1.0),id,float(profile.power))
+				else:brain._melee_contact(victim,part,impact,impulse,velocity.length(),float(profile.damage)*0.45,id,float(profile.power),"Weapon blunt")
+			else:brain._melee_contact(victim,part,impact,impulse,velocity.length(),float(profile.damage)*(1.25 if move=="kick" else 1.0),id,float(profile.power),"Punch" if move in ["punch","jab","hook","uppercut","cross"] else move)
 			host.runtime.impulse(id,hand,brain._p(f,hand),-impulse*0.32)
 	a.previous=tip;a.previous_hand=palm
 
@@ -685,7 +729,7 @@ static func bow_tick(brain,id:int,dt:float)->void:
 	var out:PackedFloat32Array=f.duplicate()
 	var bow_hand:Vector3=brain._p(f,18)+dir*0.47+Vector3.UP*0.04
 	brain._arm_pose(out,f,18,bow_hand,side-Vector3.UP)
-	align_hand(brain,out,20,dir)
+	align_hand(brain,out,20,dir,"Archer")
 	var string_hand:Vector3=brain._p(out,20)-dir*lerpf(0.12,0.43,draw)
 	if bool(a.released):string_hand-=dir*0.10
 	brain._arm_pose(out,f,14,string_hand,-side)
