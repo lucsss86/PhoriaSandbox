@@ -116,6 +116,7 @@ var center := Vector2.ZERO
 var actions: Dictionary = {}
 var icons: Dictionary = {}
 var button_size := 1.0
+var effective_button_scale:=1.0
 var opacity := 0.72
 var left_handed := false
 var move_active := false
@@ -168,19 +169,19 @@ func _ready()->void:
 	load_layout();_layout()
 func _layout()->void:
 	var short_side:=minf(size.x,size.y)
-	radius=clampf(short_side*0.17*button_size,42.0,105.0)
+	radius=clampf(short_side*0.17,42.0,105.0)
 	var margin:=maxf(18.0,short_side*0.045)
 	center=Vector2(radius+margin,size.y-radius-margin)
 	if experimental_outline and not editing:
 		var k:float=clampf(size.y/720.0,0.55,1.4)
 		# Animator has a shorter usable viewport; respect its timeline and available height.
-		radius=clampf(65*k*button_size,30,86)
+		radius=clampf(65*k,30,86)
 		center=Vector2(minf(118*k,size.x*.40),size.y-108*k)
 	if left_handed:center.x=size.x-center.x
 	actions.clear()
 	if joystick_only:
-		queue_redraw();return
-	var r:=clampf(short_side*0.083*button_size,25.0,56.0)
+		_scale_touch_sets();queue_redraw();return
+	var r:=clampf(short_side*0.083,25.0,56.0)
 	if experimental_outline and not editing:r*=0.70
 	# Keep three rows and both columns inside the viewport even on short screens.
 	r=minf(r,maxf(20.0,(size.y-margin*2.0)/7.0))
@@ -252,7 +253,7 @@ func _layout()->void:
 	if sandbox_mode and not freecam_mode and not taxi_mode and not actions.has("Taxi"):
 		_add("Taxi",Vector2(size.x*0.5,size.y-r-margin),r*0.8)
 	if offboard_mode and sandbox_mode and not freecam_mode and not taxi_mode:
-		var quick_r: float = minf(clampf(short_side * 0.055 * button_size, 24.0, 42.0),size.x/22.0)
+		var quick_r: float = minf(clampf(short_side * 0.055, 24.0, 42.0),size.x/22.0)
 		if experimental_outline and not editing:quick_r*=0.72
 		var quick_gap: float = quick_r * 2.5
 		var quick_center: Vector2 = Vector2(size.x * 0.5, quick_r + margin)
@@ -279,12 +280,13 @@ func _layout()->void:
 		actions.clear()
 	elif experimental_outline and not editing and not sandbox_mode and not taxi_mode:
 		actions.erase("Camera")
+	_scale_touch_sets()
 	queue_redraw()
 # Thumb-first layout: major actions in a right-hand arc, movement and traversal
 # near the left thumb, rare actions in a small utility cluster. Scale uniformly.
 func _ergonomic_layout()->void:
 	var k:float=minf(size.y/720.0,size.x/900.0)
-	k=clampf(k,0.38,1.5)*clampf(button_size,0.7,1.35)
+	k=clampf(k,0.38,1.5)
 	# Reserve both screen-edge rails and the central camera-drag area.
 	var w:float=size.x;var h:float=size.y
 	radius=65*k
@@ -316,6 +318,61 @@ func _ergonomic_layout()->void:
 		var r:float=float(spec[2])*k
 		if left_handed:at.x=w-at.x
 		actions[name]=[at.clamp(Vector2.ONE*(r+4),size-Vector2.ONE*(r+4)),r]
+# Scale the complete touch groups from their original geometry. This is only
+# run on layout changes, never during the input or physics tick.
+func _size_group(name:String,at:Vector2)->String:
+	if experimental_outline and sandbox_mode and not freecam_mode and not taxi_mode and name in ["Camera","Taxi","TaxiGrab","Gestures","PoseWheel","HoldPose","Flight","Layout","Ride","Ragdoll","ActiveRagdoll","GetUp","Undo"]:
+		return "upper_right" if left_handed else "upper_left"
+	if absf(at.x-size.x*0.5)<size.x*0.04 and name!="Move":return "middle"
+	return "left" if at.x<size.x*0.5 else "right"
+func _scaled_layout_fits(items:Array,anchors:Dictionary,factor:float)->bool:
+	for i in range(items.size()):
+		var a:Array=items[i];var origin:Vector2=anchors[a[3]]
+		var at:Vector2=origin+(Vector2(a[1])-origin)*factor
+		var r:float=float(a[2])*factor
+		if at.x-r<0.0 or at.y-r<0.0 or at.x+r>size.x or at.y+r>size.y:return false
+		for j in range(i):
+			var b:Array=items[j]
+			if a[3]==b[3]:continue
+			var limit:float=float(a[2])+float(b[2])
+			if Vector2(a[1]).distance_to(Vector2(b[1]))<limit:continue
+			var b_origin:Vector2=anchors[b[3]]
+			var b_at:Vector2=b_origin+(Vector2(b[1])-b_origin)*factor
+			if at.distance_to(b_at)<limit*factor:return false
+	return true
+func _scale_touch_sets()->void:
+	effective_button_scale=1.0
+	if editing or is_equal_approx(button_size,1.0) or size.x<=0.0 or size.y<=0.0:return
+	var items:Array=[]
+	if sandbox_mode or freecam_mode or taxi_mode:items.append(["Move",center,radius,_size_group("Move",center)])
+	for name in actions:
+		var data:Array=actions[name];items.append([name,data[0],data[1],_size_group(name,data[0])])
+	var bounds:Dictionary={}
+	for item in items:
+		var at:Vector2=item[1];var r:float=item[2];var group:String=item[3]
+		var rect:=Rect2(at-Vector2.ONE*r,Vector2.ONE*r*2.0)
+		bounds[group]=bounds[group].merge(rect) if bounds.has(group) else rect
+	var anchors:Dictionary={}
+	for group in bounds:
+		var rect:Rect2=bounds[group]
+		var x:float=rect.get_center().x if group=="middle" else rect.end.x if group.ends_with("right") else rect.position.x
+		var y:float=rect.position.y if group.begins_with("upper") else rect.end.y
+		anchors[group]=Vector2(x,y)
+	var factor:float=clampf(button_size,0.02,2.0)
+	if factor>1.0 and not _scaled_layout_fits(items,anchors,factor):
+		var lo:float=1.0;var hi:float=factor
+		for i in range(12):
+			var mid:float=(lo+hi)*0.5
+			if _scaled_layout_fits(items,anchors,mid):lo=mid
+			else:hi=mid
+		factor=lo
+	effective_button_scale=factor
+	for item in items:
+		var anchor:Vector2=anchors[item[3]]
+		var at:Vector2=anchor+(Vector2(item[1])-anchor)*factor
+		var r:float=float(item[2])*factor
+		if item[0]=="Move":center=at;radius=r
+		else:actions[item[0]]=[at,r]
 func _add(name:String,at:Vector2,r:float)->void:
 	actions[name]=[at,r]
 func configure(on:bool)->void:
@@ -332,11 +389,11 @@ func hit(screen:Vector2)->String:
 	var local:=screen-get_global_rect().position
 	for name in actions:
 		var a:Array=actions[name]
-		var d:Vector2=local-Vector2(a[0]);var half:float=float(a[1])*0.87+3.0
+		var d:Vector2=local-Vector2(a[0]);var half:float=float(a[1])*0.87+3.0*effective_button_scale
 		var rotated:Vector2=d.rotated(-GlassUI.tilt(name))
-		if d.length()<=float(a[1])+5.0 or maxf(absf(rotated.x),absf(rotated.y))<=half:return name
+		if d.length()<=float(a[1])+5.0*effective_button_scale or maxf(absf(rotated.x),absf(rotated.y))<=half:return name
 	var stick:Vector2=(local-center).rotated(-GlassUI.tilt("Move"))
-	if (sandbox_mode or freecam_mode or taxi_mode) and (local.distance_to(center)<=radius+10.0 or (not experimental_outline and maxf(absf(stick.x),absf(stick.y))<=radius*0.91+4.0)):return "Move"
+	if (sandbox_mode or freecam_mode or taxi_mode) and (local.distance_to(center)<=radius+10.0*effective_button_scale or (not experimental_outline and maxf(absf(stick.x),absf(stick.y))<=radius*0.91+4.0*effective_button_scale)):return "Move"
 	return ""
 func movement(screen:Vector2)->Vector2:
 	var v:=((screen-get_global_rect().position-center)/radius).limit_length(1.0)
@@ -429,7 +486,7 @@ func _draw()->void:
 		else:
 			_draw_art(name,at,r,active)
 			if name=="GetUp" and getup_cooldown>0.0:draw_arc(at,r*0.89,-PI/2,-PI/2+TAU*clampf(getup_cooldown/5.0,0,1),32,Color(0.22,0.48,0.68,opacity),3.0,true)
-			if name in ["PhysFire","Near","Far","Tilt","Crouch","Gestures","Climb","Release","Ragdoll","ActiveRagdoll","Dive","Ride","PoseWheel","HoldPose","Flight","Equip","Layout","GetUp"]:
+			if r>=6.0 and name in ["PhysFire","Near","Far","Tilt","Crouch","Gestures","Climb","Release","Ragdoll","ActiveRagdoll","Dive","Ride","PoseWheel","HoldPose","Flight","Equip","Layout","GetUp"]:
 				var text:String={"PhysFire":"HOLD","Near":"NEAR","Far":"FAR","Tilt":"TILT","Crouch":"CROUCH","Gestures":"GESTURES","Climb":"CLIMB","Release":"DROP","Ragdoll":"LIMP","ActiveRagdoll":"ACTIVE","Dive":"DIVE","Ride":"RIDE","PoseWheel":"POSES","HoldPose":"HOLD","Flight":"FLY","Layout":"EDIT","GetUp":str(ceili(getup_cooldown))+"s" if getup_cooldown>0 else "GET UP","Equip":weapon_label if not weapon_label.is_empty() else "WEAPONS"}[name]
 				var font:Font=ThemeDB.fallback_font
 				var font_size:int=mini(13,int(r*.40))

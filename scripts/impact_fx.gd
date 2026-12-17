@@ -102,26 +102,14 @@ func _jet_visual(d:Dictionary,velocity:Vector3)->void:
 	node.scale=Vector3(diameter/sqrt(stretch),diameter*stretch,diameter/sqrt(stretch))
 var enabled:=true
 var violence_level:int=2
-var mist_material:StandardMaterial3D
+var impact_mist
 func set_violence_level(level:int)->void:
 	level=clampi(level,0,2)
 	if violence_level==level:return
 	violence_level=level
 	clear()
-func _emit_mist(at:Vector3,dir:Vector3,count:int)->void:
-	if mist_material==null:
-		mist_material=StandardMaterial3D.new()
-		mist_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-		mist_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		mist_material.albedo_color=Color(0.68,0.04,0.05,0.22)
-	for i in range(clampi(count,0,8)):
-		if drops.size()>=MAX:_evict_oldest()
-		var node:=_acquire()
-		node.mesh=poly_mesh;node.material_override=mist_material
-		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.position=at;node.scale=Vector3.ONE*2.0
-		var v:Vector3=dir.normalized()*randf_range(0.1,0.45)+Vector3(randf_range(-0.4,0.4),randf_range(0.05,0.5),randf_range(-0.4,0.4))
-		drops.append({"node":node,"v":v,"age":0.0,"landed":false,"mist":true})
+func emit_mist(at:Vector3,dir:Vector3)->void:
+	if enabled and violence_level>0:impact_mist.emit(at,dir)
 
 var pools:=true
 var poly:bool=false
@@ -137,6 +125,7 @@ var splats:Array[ArrayMesh]=[]
 var pool_material:StandardMaterial3D
 func _init(root:Node3D)->void:
 	owner=root
+	impact_mist=preload("res://scripts/blood_mist.gd").new(root)
 	mesh=BoxMesh.new();mesh.size=Vector3.ONE*SIZE
 	poly_mesh=SphereMesh.new();poly_mesh.radius=SIZE*0.48;poly_mesh.height=SIZE;poly_mesh.radial_segments=6;poly_mesh.rings=3
 	pool_material=StandardMaterial3D.new();pool_material.vertex_color_use_as_albedo=true;pool_material.roughness=0.25;pool_material.cull_mode=BaseMaterial3D.CULL_DISABLED
@@ -144,7 +133,9 @@ func _init(root:Node3D)->void:
 		var m:=StandardMaterial3D.new();m.albedo_color=c;m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;shades.append(m)
 func emit(at:Vector3,dir:Vector3,count:int)->void:
 	if not enabled or violence_level==0:return
-	if violence_level==1:_emit_mist(at,dir,count);return
+	if violence_level==1:
+		if count>0:emit_mist(at,dir)
+		return
 	for i in range(count):
 		if drops.size()>=MAX:
 			_evict_oldest()
@@ -374,6 +365,8 @@ func _wound_contacts(dt:float)->void:
 		w["last_stamp"]=floor_point;w["smear_spacing"]=randf_range(0.12,0.23);w["smear_at"]=contact_clock+randf_range(0.14,0.26)
 
 func tick(dt:float)->void:
+	if enabled:impact_mist.tick(dt)
+	else:impact_mist.clear()
 	perf.rays=0;perf.pool_candidates=0;perf.active_particles=0;perf.settled_particles=0
 	phase+=1
 	wound_budget=WOUND_FX_BUDGET
@@ -388,12 +381,6 @@ func tick(dt:float)->void:
 		var d:Dictionary=drops[i]
 		var node:MeshInstance3D=d["node"]
 		d["age"]=float(d["age"])+dt
-		if bool(d.get("mist",false)):
-			if not enabled or violence_level!=1 or float(d.age)>0.28:
-				_recycle(node);drops.remove_at(i);continue
-			node.position+=Vector3(d.v)*dt
-			node.scale=Vector3.ONE*lerpf(2.0,5.0,clampf(float(d.age)/0.28,0.0,1.0))
-			continue
 		var landed:bool=d["landed"]
 		var life:float=(POLY_POOL_LIFE if bool(d.get("poly",false)) else POOL_LIFE) if landed and pools else LIFE
 		if float(d["age"])>life or not enabled or (landed and not pools):
@@ -487,6 +474,7 @@ func tick(dt:float)->void:
 				if node.scale!=scale_now:node.scale=scale_now
 	_tracks(dt)
 func clear()->void:
+	impact_mist.clear()
 	for d in drops:_recycle(d["node"])
 	surface_flow.clear()
 	drops.clear();wounds.clear();tracks.clear();pool_grid.clear()

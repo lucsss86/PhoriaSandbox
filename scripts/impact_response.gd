@@ -1,6 +1,5 @@
 extends RefCounted
 ## Contact presentation and one health charge per airborne landing. Solver authority is unchanged.
-const Mist=preload("res://scripts/blood_mist.gd")
 const Sounds=preload("res://scripts/spatial_sfx.gd")
 var host
 var sounds
@@ -14,7 +13,7 @@ var dust_ramp:Gradient
 var ray:=PhysicsRayQueryParameters3D.new()
 var counts:Dictionary={"body_impacts":0,"object_impacts":0,"landings":0}
 func _init(studio)->void:
-	host=studio;sounds=Sounds.new(host);body_mist=Mist.new(host)
+	host=studio;sounds=Sounds.new(host);body_mist=host.impact_fx.impact_mist
 	var material:=StandardMaterial3D.new();material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED;material.albedo_texture=preload("res://assets/showcase/impact_smoke.svg");material.vertex_color_use_as_albedo=true
 	var quad:=QuadMesh.new();quad.size=Vector2.ONE;quad.material=material
 	var ramp:=Gradient.new();ramp.set_color(0,Color(.63,.62,.59,.32));ramp.add_point(.35,Color(.67,.66,.63,.25));ramp.set_color(ramp.get_point_count()-1,Color(.7,.69,.67,0))
@@ -59,8 +58,8 @@ func emit_hit(at:Vector3,normal:Vector3,kind:String="body",speed:float=4.0)->voi
 	sounds.play(kind,at,clampf(-27.0+speed*1.3,-26,-9)+(4.0 if body else 0.0),.94 if body else 1.0)
 	if body and (host.impact_fx==null or not host.impact_fx.enabled):return
 	if body:
-		body_mist.emit(at,normal)
-		if speed>=7.0:host.impact_fx.emit(at,normal,clampi(roundi((speed-5.0)*.6),2,7))
+		host.impact_fx.emit_mist(at,normal)
+		if speed>=7.0 and host.impact_fx.violence_level==2:host.impact_fx.emit(at,normal,clampi(roundi((speed-5.0)*.6),2,7))
 		return
 	var puff:CPUParticles3D=clouds[cloud_cursor];cloud_cursor=(cloud_cursor+1)%clouds.size()
 	puff.global_position=at+normal*.06;puff.direction=(normal+Vector3.UP*.5).normalized();puff.restart();puff.emitting=true
@@ -80,7 +79,6 @@ func _damage(id:int,height:float,at:Vector3)->void:
 		else:host.runtime.set_dead(id,1)
 func after_step(dt:float)->void:
 	clock+=dt
-	body_mist.tick(dt)
 	for id in actors.keys():
 		if not host.agents.has(id):actors.erase(id);continue
 		var state:Dictionary=actors[id];var pos:Vector3=host.runtime.center(id);var vel:Vector3=host.runtime.velocity(id);var change:float=(vel-Vector3(state.velocity)).length()
