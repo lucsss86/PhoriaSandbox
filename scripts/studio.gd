@@ -2605,9 +2605,9 @@ func _check(parent:Control,label:String,on:bool,action:Callable) -> CheckButton:
 	parent.add_child(c); c.toggled.connect(action)
 	return c
 
-func _slider(parent:Control,label:String,lo:float,hi:float,value:float,action:Callable) -> void:
+func _slider(parent:Control,label:String,lo:float,hi:float,value:float,action:Callable,step:float=0.0) -> void:
 	var l := Label.new(); l.text = "%s  %.2f" % [label,value]; parent.add_child(l)
-	var sl := HSlider.new(); sl.min_value = lo; sl.max_value = hi; sl.step = (hi-lo)/100.0; sl.value = value; sl.custom_minimum_size.y = 36 if OS.has_feature("mobile") else 22
+	var sl := HSlider.new(); sl.min_value = lo; sl.max_value = hi; sl.step = step if step>0.0 else (hi-lo)/100.0; sl.value = value; sl.custom_minimum_size.y = 36 if OS.has_feature("mobile") else 22
 	parent.add_child(sl)
 	sl.value_changed.connect(func(v):
 		l.text = "%s  %.2f" % [label,v]
@@ -4429,8 +4429,9 @@ func _build_sandbox_tab()->void:
 	_button(tab,"Weapon wheel",_open_weapon_wheel)
 	_check(tab,"On-screen joystick and action buttons",true,func(on):
 		mobile_controls_enabled=on;_update_layout())
-	_slider(tab,"Touch button size",0.8,1.35,1.0,func(v):
-		if mobile_hud!=null:mobile_hud.button_size=v;mobile_hud.configure(player_mode))
+	_slider(tab,"Touch button size (%)",1.0,100.0,float(presentation_settings.values.touch_size),func(v):
+		presentation_settings.values.touch_size=v;presentation_settings.save()
+		if mobile_hud!=null:mobile_hud.button_size=v/50.0;mobile_hud.configure(player_mode),1.0)
 	_slider(tab,"Touch button opacity",0.35,1.0,0.72,func(v):
 		if mobile_hud!=null:mobile_hud.opacity=v;mobile_hud.queue_redraw())
 	_check(tab,"Left-handed controls",false,func(on):
