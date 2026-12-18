@@ -335,8 +335,8 @@ func _graphics_settings()->void:
 	for name in ["Quality","Style"]:
 		var b:=_exp_button(row,name,"",_graphics_section.bind(name),false,true);b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.toggle_mode=true;b.set_pressed_no_signal(name==graphics_page)
 	if graphics_page=="Style":
-		for i in range(host.presentation_settings.STYLE_NAMES.size()):
-			var b:=_exp_button(menu_rows,host.presentation_settings.STYLE_NAMES[i],"",_graphics_style.bind(i),false,true);b.toggle_mode=true;b.set_pressed_no_signal(host.presentation_settings.style_index()==i)
+		for i in range(host.presentation_settings.style_names().size()):
+			var b:=_exp_button(menu_rows,host.presentation_settings.style_names()[i],"",_graphics_style.bind(i),false,true);b.toggle_mode=true;b.set_pressed_no_signal(host.presentation_settings.style_index()==i)
 	else:
 		# Use the original preference schema and settings object, not a separate configuration.
 		for spec in host.presentation_settings.GROUPS.Graphics:_graphics_setting(spec)
