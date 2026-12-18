@@ -312,8 +312,8 @@ func _choose_graphics_style(index:int)->void:
 	settings.select_style(index);settings.save();_apply_preferences();_show_settings_category("Graphics")
 func _build_graphics_styles()->void:
 	var descriptions=["Default sandbox lighting and customizable graphics.","Original 0.9.3 atmosphere, sun direction and lighting.","Soft cool-blue shadows, warm daylight, muted contrast and a lightweight color filter."]
-	for i in range(settings.STYLE_NAMES.size()):
-		var row:=_button(settings_rows,str(settings.STYLE_NAMES[i]),_choose_graphics_style.bind(i))
+	for i in range(settings.style_names().size()):
+		var row:=_button(settings_rows,str(settings.style_names()[i]),_choose_graphics_style.bind(i))
 		row.toggle_mode=true;row.set_pressed_no_signal(settings.style_index()==i)
 		_label(settings_rows,descriptions[i],14)
 	_label(settings_rows,"All white-preview baseplate maps share orange and gray geometry in every style. Detailed maps keep their authored materials.",14)

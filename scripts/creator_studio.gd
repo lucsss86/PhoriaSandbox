@@ -104,7 +104,7 @@ func open(studio,registry,type:String)->void:
 	var layout:=VBoxContainer.new();root.add_child(layout)
 	var bar:=HBoxContainer.new();layout.add_child(bar)
 	var title:=Label.new();title.text="PHORIA / "+("CHARACTER STUDIO" if kind=="character" else "OBJECT STUDIO");title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;bar.add_child(title)
-	_button(bar,"Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
+	_button(bar,"Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Shader Style import",_choose_shader_style);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
 	var tab_scroll:=ScrollContainer.new();tab_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;layout.add_child(tab_scroll)
 	var tabs:=HBoxContainer.new();tab_scroll.add_child(tabs)
 	for tab in (["Rig","Mesh Rig","Body Binding","Pose","Idle","Auto Rig","Simulate","Export Mod"] if kind=="character" else ["Collision","Properties","Simulate","Export Mod"]):_button(tabs,tab,_set_mode.bind(tab))
@@ -229,6 +229,8 @@ func _choose_model()->void:
 	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.glb ; Embedded 3D model"]);picker.title="Import GLB";picker.set_meta("purpose","model");picker.popup_centered_ratio(0.85)
 func _choose_mod()->void:
 	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.phoriamod ; Phoria mod"]);picker.title="Import mod";picker.set_meta("purpose","mod");picker.popup_centered_ratio(0.85)
+func _choose_shader_style()->void:
+	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.phoriastyle ; Shader style package","*.gdshader ; Godot shader"]);picker.title="Shader Style import";picker.set_meta("purpose","shader_style");picker.popup_centered_ratio(0.85)
 func _choose_export()->void:
 	if not _save():return
 	picker.file_mode=FileDialog.FILE_MODE_SAVE_FILE;picker.filters=PackedStringArray(["*.phoriamod ; Phoria mod"]);picker.current_file=draft.id+".phoriamod";picker.title="Export mod";picker.set_meta("purpose","export");picker.popup_centered_ratio(0.85)
@@ -244,6 +246,10 @@ func _file_selected(path:String)->void:
 			if id.is_empty():_text(mods.error);return
 			if mods.entries[id].type!=kind:_text("Mod installed in its matching catalog. Close this studio to spawn it.");return
 			if _open_catalog_entry(id):_text("Mod imported and ready to edit")
+		"shader_style":
+			var styles=host.presentation_settings.shader_styles
+			if styles.import_style(path):_text("Shader style imported. Select it in Graphics > Style.")
+			else:_text(styles.error)
 		"export":_text("Mod exported: "+path if mods.export_mod(draft.id,path) else mods.error)
 func load_bytes(buf:PackedByteArray,display_name:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true)->bool:
 	_stop_test();var imported:Dictionary=mods.load_model(buf,kind,extended,compat,advanced,surface_anatomy)

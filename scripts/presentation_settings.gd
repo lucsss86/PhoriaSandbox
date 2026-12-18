@@ -18,7 +18,16 @@ const GROUPS={
 	"General": [["menu_animation","Menu entrance animations",true],["homer_animation","Menu Fred wave",true]]}
 # Original Playroom 0.9.3 palette and sun; light energy is a Godot approximation.
 const PLAYROOM_DEFAULTS={"ambient":0.12,"sun":0.82,"fill":0.0,"elevation":59.0,"azimuth":56.3,"floor":0.59,"background":0.79,"roughness":0.60,"specular":0.50,"shadows":true,"contact":false,"ssao":false,"shadow_blur":1.0,"shadow_bias":0.12,"normal_bias":1.0,"shadow_distance":18.0,"grid":true,"outdoor_sky":true,"fog":false,"msaa":true}
-const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom"]
+const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Showcase"]
+const SHOWCASE_DEFAULTS={"ambient":0.68,"sun":0.58,"fill":0.0,"floor":0.80,"background":0.88,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.35,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":false,"ui_blur":false}
+var shader_styles=preload("res://scripts/shader_styles.gd").new()
+var _spatial_style:ShaderMaterial
+var _style_root:Node
+var _styled_meshes:Dictionary={}
+func style_names()->Array:
+	var names:Array=STYLE_NAMES.duplicate()
+	for d in shader_styles.entries:names.append(d.name)
+	return names
 const PASTEL_DEFAULTS={"ambient":0.38,"sun":0.82,"fill":0.10,"elevation":53.0,"azimuth":-38.0,"floor":0.82,"background":0.92,"roughness":0.88,"specular":0.14,"shadows":true,"contact":true,"ssao":false,"shadow_blur":1.25,"shadow_bias":0.065,"normal_bias":0.55,"shadow_distance":24.0,"contact_opacity":0.36,"contact_body":0.80,"contact_foot":0.80,"contact_prop":0.85,"grid":true,"clouds":0.0,"outdoor_sky":true,"fog":false,"msaa":true}
 const BASEPLATE_MAPS=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL"]
 const BLOCK_PALETTE=[Color("#db8849"),Color("#efb47f"),Color("#a95b32"),Color("#a9a9aa"),Color("#74777b"),Color("#d8d8da")]
@@ -39,7 +48,12 @@ func _init(use_mobile:bool=OS.has_feature("mobile"))->void:
 		if int(cfg.get_value("meta","touch_size_percent_revision",0))<1 and cfg.has_section_key("preferences","touch_size"):
 			values.touch_size=clampf(float(cfg.get_value("preferences","touch_size",1.0))*50.0,1.0,100.0)
 		values.touch_size=clampf(float(values.touch_size),1.0,100.0)
-		values.graphics_style=clampi(int(cfg.get_value("preferences","graphics_style",1 if bool(cfg.get_value("preferences","playroom_look",false)) else 0)),0,2)
+		values.graphics_style=clampi(int(cfg.get_value("preferences","graphics_style",1 if bool(cfg.get_value("preferences","playroom_look",false)) else 0)),0,style_names().size()-1)
+		var saved_id:String=str(cfg.get_value("preferences","shader_style_id",""))
+		if not saved_id.is_empty():
+			values.graphics_style=0
+			for i in range(shader_styles.entries.size()):
+				if shader_styles.entries[i].id==saved_id:values.graphics_style=i+STYLE_NAMES.size();break
 		values.playroom_look=int(values.graphics_style)==1
 		# Migrate only prior defaults, retaining intentional custom graphics settings.
 		if int(cfg.get_value("meta","outdoor_revision",0))<1:
@@ -68,9 +82,10 @@ func _init(use_mobile:bool=OS.has_feature("mobile"))->void:
 			for k in {"ambient":[0.46,0.36],"sun":[0.77,0.60],"fill":[0.17,0.14],"shadow_bias":[0.045,0.09],"normal_bias":[0.35,0.65]}:
 				var pair:Array={"ambient":[0.46,0.36],"sun":[0.77,0.60],"fill":[0.17,0.14],"shadow_bias":[0.045,0.09],"normal_bias":[0.35,0.65]}[k]
 				if is_equal_approx(float(values[k]),float(pair[0])):values[k]=pair[1]
-func style_index()->int:return clampi(int(values.get("graphics_style",0)),0,2)
+func style_index()->int:return clampi(int(values.get("graphics_style",0)),0,style_names().size()-1)
 func select_style(index:int)->void:
-	values.graphics_style=clampi(index,0,2);values.playroom_look=style_index()==1
+	values.graphics_style=clampi(index,0,style_names().size()-1);values.playroom_look=style_index()==1
+	values.shader_style_id=shader_styles.entries[style_index()-STYLE_NAMES.size()].id if style_index()>=STYLE_NAMES.size() else ""
 func graphics_value(key:String)->Variant:
 	var value:Variant=_graphics_value_base(key)
 	if mobile_profile and key=="render_scale" and not bool(values.get("opti_full_graphics",true)):
@@ -78,7 +93,7 @@ func graphics_value(key:String)->Variant:
 	return value
 func _graphics_value_base(key:String)->Variant:
 	if key=="playroom_look":return style_index()==1
-	var preset:Dictionary=PLAYROOM_DEFAULTS if style_index()==1 else PASTEL_DEFAULTS if style_index()==2 else {}
+	var preset:Dictionary=PLAYROOM_DEFAULTS if style_index()==1 else PASTEL_DEFAULTS if style_index()==2 else SHOWCASE_DEFAULTS if style_index()==3 else {}
 	if preset.has(key):
 		if mobile_profile and key=="msaa":return false
 		if mobile_profile and style_index()==2 and key=="shadow_distance":return 16.0
@@ -97,11 +112,32 @@ func baseplate_color(p:Vector3,size:Vector3)->Color:
 	return BLOCK_PALETTE[3]
 func apply_filter(image:TextureRect)->void:
 	if not is_instance_valid(image):return
-	if style_index()!=2:
-		if image.material is ShaderMaterial and image.material.shader==preload("res://assets/showcase/pastel_filter.gdshader"):image.material=null
-		return
-	if not image.material is ShaderMaterial or image.material.shader!=preload("res://assets/showcase/pastel_filter.gdshader"):
-		var shader_mat:=ShaderMaterial.new();shader_mat.shader=preload("res://assets/showcase/pastel_filter.gdshader");image.material=shader_mat
+	var mat:ShaderMaterial
+	if style_index()==2 or style_index()==3:
+		mat=ShaderMaterial.new()
+		mat.shader=preload("res://assets/showcase/pastel_filter.gdshader") if style_index()==2 else preload("res://assets/showcase/euphoria_showcase.gdshader")
+	elif style_index()>=STYLE_NAMES.size():
+		mat=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"canvas_item")
+	image.material=mat
+func _apply_style_mesh(node:Node)->void:
+	if not is_instance_valid(node) or _spatial_style==null:return
+	if node is MeshInstance3D and node.mesh!=null and node.material_overlay==null:
+		var base:Material=node.get_active_material(0)
+		if base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED:
+			node.material_overlay=_spatial_style
+			_styled_meshes[node.get_instance_id()]=weakref(node)
+func _style_new_node(node:Node)->void:
+	if is_instance_valid(_style_root) and _style_root.is_ancestor_of(node):_apply_style_mesh.call_deferred(node)
+func _refresh_spatial(host:Node)->void:
+	for ref in _styled_meshes.values():
+		var mesh=ref.get_ref()
+		if is_instance_valid(mesh) and mesh.material_overlay==_spatial_style:mesh.material_overlay=null
+	_styled_meshes.clear()
+	_spatial_style=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"spatial") if style_index()>=STYLE_NAMES.size() else null
+	_style_root=host
+	if not host.get_tree().node_added.is_connected(_style_new_node):host.get_tree().node_added.connect(_style_new_node)
+	if _spatial_style!=null:
+		for node in host.find_children("*","MeshInstance3D",true,false):_apply_style_mesh(node)
 func load_awareness(defaults:Dictionary)->void:
 	awareness_defaults=defaults.duplicate(true)
 	var cfg:=ConfigFile.new();cfg.load(PATH)
@@ -112,7 +148,7 @@ func load_awareness(defaults:Dictionary)->void:
 			var old:Dictionary={"prediction":0.75,"brace_range":0.65,"protect_speed":1.2,"arm_release_time":0.26}
 			if old.has(key) and is_equal_approx(float(values[name]),float(old[key])):values[name]=awareness_defaults[key]
 func reset()->void:
-	values={"map":"Room","mode":0,"graphics_style":0,"playroom_look":false}
+	values={"map":"Room","mode":0,"graphics_style":0,"shader_style_id":"","playroom_look":false}
 	for key in awareness_defaults:values["awareness_"+key]=awareness_defaults[key]
 	for group in GROUPS:
 		for row in GROUPS[group]:values[row[0]]=row[2]
@@ -150,6 +186,10 @@ func lighting(env:Environment,key:DirectionalLight3D,fill:DirectionalLight3D,flo
 		sky_mat.set_shader_parameter("zenith",Color("#87acd6") if pastel else Color(0.47,0.68,0.85,1.0))
 		env.background_mode=Environment.BG_SKY
 	else:env.background_mode=Environment.BG_COLOR
+	if style_index()>=STYLE_NAMES.size():
+		var custom_sky:ShaderMaterial=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"sky")
+		if custom_sky!=null:
+			var sky:=Sky.new();sky.sky_material=custom_sky;env.sky=sky;env.background_mode=Environment.BG_SKY
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("#9db7e7") if pastel else Color(0.85,0.90,1.0) if playroom else Color(0.90,0.94,1.0);env.ambient_light_energy=float(graphics_value("ambient"))
 	env.ambient_light_sky_contribution=0.0 if playroom or pastel else 1.0
 	env.fog_enabled=bool(graphics_value("fog"));env.fog_light_color=background();env.fog_density=0.008
@@ -197,6 +237,7 @@ func apply_graphics(host)->void:
 	lighting(host.environment,host.key_light,host.fill_light,host.floor_material)
 	style_world(host)
 	apply_filter(host.render_image)
+	_refresh_spatial(host)
 	material(host.material_body)
 	host.body_shader_overrides["roughness"]=float(graphics_value("roughness"));host.body_shader_overrides["metallic_specular"]=float(graphics_value("specular"))
 	for id in host.agents:host._apply_body_palette(id)
