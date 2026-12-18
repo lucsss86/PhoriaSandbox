@@ -12,7 +12,9 @@ static func default_profile() -> Dictionary:
 		children.append({"kind":"behavior","name":LANES[i],"lane":i,"weight":1.0})
 	var roots: Array = []
 	for state in STATES:
-		roots.append({"kind":"group","name":state,"weight":1.0,"children":children.duplicate(true)})
+		var row:Array=children.duplicate(true)
+		if state!="Airborne":row[7].weight=0.0
+		roots.append({"kind":"group","name":state,"weight":1.0,"children":row})
 	return {"version":2,"states":roots}
 
 static func _walk(node: Variant, row: Array, inherited: float, depth: int, count: Array) -> bool:
@@ -55,6 +57,7 @@ static func compile(profile: Variant) -> PackedFloat32Array:
 		if profile.version==1:row[7]=1.0;row[8]=1.0
 		if not _walk(root,row,1.0,0,count):
 			return PackedFloat32Array()
+		if result.size()/LANES.size()!=2:row[7]=0.0
 		result.append_array(PackedFloat32Array(row))
 	return result
 
@@ -72,5 +75,6 @@ static func program(profile:Dictionary)->String:
 	for root in profile.states:
 		var row:Array=[]
 		_native_nodes(root,1.0,row)
+		if rows.size()!=2:row=row.filter(func(n):return n.name!="armsWindmillAdaptive")
 		rows.append(row)
 	return JSON.stringify(rows)
