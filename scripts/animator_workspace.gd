@@ -323,6 +323,11 @@ func layout()->void:
 	export_panel.size=Vector2(244,0);export_panel.position=Vector2(w-export_panel.size.x-8,maxf(60,a.panel.position.y-export_panel.size.y-8))
 	for i in range(scene.item_count):
 		if (str(scene.get_item_metadata(i)) if scene.get_item_metadata(i)!=null else scene.get_item_text(i))==host.stage:scene.select(i);break
+func edit_rate_changed(old_rate:int)->void:
+	if not setup_complete or not is_instance_valid(duration) or not duration_is_frames:return
+	var seconds:float=duration.value/old_rate
+	duration.max_value=120.0*a.edit_fps
+	duration.set_value_no_signal(maxf(1.0,roundf(seconds*a.edit_fps)))
 func refresh_tools()->void:
 	if not setup_complete:return
 	if is_instance_valid(duration) and duration_is_frames!=a.frame_mode:

@@ -38,14 +38,14 @@ func _draw_frame_strip()->void:
 	var font:Font=ThemeDB.fallback_font
 	var count:int=animator.frame_count()
 	frame_offset=clampi(frame_offset,0,maxi(0,count-_visible_frames()))
-	var selected:int=roundi((animator.preview_target if animator.preview_baking else animator.playhead)*animator.edit_fps)
+	var selected:int=animator.display_frame(animator.preview_target if animator.preview_baking else animator.playhead)
 	# All objects contribute to the same frame card. The selected track's ranges
 	# appear below the cards, with each duration divided into integer frames.
 	var marks:Dictionary={}
 	for track in animator.tracks.values():
 		for row in track.keys:
 			if not animator._is_pose(row):continue
-			var i:int=roundi(float(row.t)*animator.edit_fps)
+			var i:int=clampi(roundi(float(row.t)*animator.edit_fps),0,count-1)
 			if i<frame_offset or i>frame_offset+_visible_frames():continue
 			var types:Dictionary=marks.get(i,{})
 			types["camera" if track.type in ["camera","light"] else row.kind]=true
@@ -105,7 +105,7 @@ func _begin_frame(p:Vector2)->void:
 	if animator.tracks.has(k):
 		var rows:Array=animator.tracks[k].keys
 		for i in range(rows.size()):
-			if animator._is_pose(rows[i]) and absf(float(rows[i].t)-at)<0.00001:
+			if animator._is_pose(rows[i]) and clampi(roundi(float(rows[i].t)*animator.edit_fps),0,animator.frame_count()-1)==frame:
 				animator.select_timeline_key(k,i,false);break
 	animator.seek(at)
 func _draw()->void:

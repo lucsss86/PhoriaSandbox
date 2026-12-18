@@ -1267,6 +1267,12 @@ func _sync_boxes() -> void:
 		var h:Dictionary=taxi_holds[id]
 		if not is_instance_valid(h["car"]) or _taxi_box_index(h["car"])!=int(h["index"]):_release_taxi_hold(id)
 	_refresh_static_box_packets()
+	# A purely static scene can reuse the exact already-uploaded collision
+	# packet. No solver settings, collision precision or update rates change.
+	if props.is_empty() and box_cache_count==static_box_data.size() and box_cache==static_box_data and box_cache_spins==static_box_spins and box_cache_kinds==static_box_kinds and box_cache_mass==static_box_masses:
+		if not prop_box_packets.is_empty() or box_owners.size()!=static_box_kinds.size():
+			prop_box_packets.clear();box_owners.clear();box_owners.resize(static_box_kinds.size())
+		return
 	# Explicit copies leave the cached prefix immutable when dynamic boxes append.
 	var data:PackedFloat32Array=static_box_data.duplicate()
 	var spins:PackedFloat32Array=static_box_spins.duplicate()
@@ -1304,10 +1310,19 @@ func _sync_boxes() -> void:
 		live_packets[key]=cached
 		data.append_array(cached["data"]);spins.append_array(cached["spins"]);kinds.append_array(cached["kinds"])
 		var half:Vector3=p.get_meta("half",Vector3.ONE*0.5);var mass:float=0.0 if p.freeze or p is TaxiVehicle else maxf(0.1,p.mass)
-		var inertia:=Vector3(half.y*half.y+half.z*half.z,half.x*half.x+half.z*half.z,half.x*half.x+half.y*half.y)*mass/3.0
-		var com:Vector3=p.global_transform*p.center_of_mass
-		for section in range(cached["data"].size()/13):
-			masses.append_array(PackedFloat32Array([mass,com.x,-com.z,com.y,maxf(0.001,inertia.x),maxf(0.001,inertia.y),maxf(0.001,inertia.z)]));owners.append(p if mass>0.0 else null)
+		var local_com:Vector3=p.center_of_mass
+		var section_count:int=cached["data"].size()/13
+		# The geometry cache already includes world transform and half extents.
+		# Rebuild mass/COM data only when its remaining exact inputs change.
+		if not cached.has("mass_packet") or cached.get("packet_mass")!=mass or cached.get("packet_com")!=local_com:
+			var inertia:=Vector3(half.y*half.y+half.z*half.z,half.x*half.x+half.z*half.z,half.x*half.x+half.y*half.y)*mass/3.0
+			var com:Vector3=body_transform*local_com
+			var entry:=PackedFloat32Array([mass,com.x,-com.z,com.y,maxf(0.001,inertia.x),maxf(0.001,inertia.y),maxf(0.001,inertia.z)])
+			var packet:=PackedFloat32Array()
+			for section in range(section_count):packet.append_array(entry)
+			cached["mass_packet"]=packet;cached["packet_mass"]=mass;cached["packet_com"]=local_com
+		masses.append_array(cached["mass_packet"])
+		for section in range(section_count):owners.append(p if mass>0.0 else null)
 	prop_box_packets=live_packets
 	if data==box_cache and spins==box_cache_spins and kinds==box_cache_kinds and masses==box_cache_mass and box_cache_count==data.size():
 		if dynamic_box_ready:box_owners=owners
