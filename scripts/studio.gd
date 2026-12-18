@@ -333,6 +333,8 @@ var part_choice: OptionButton
 var sim_elapsed := 0.0
 var shot_force := 140.0
 var camera_sensitivity := 1.0
+var camera_slide := Vector2.ZERO
+var freecam_velocity := Vector3.ZERO
 var native_messages: Array[String] = []
 var native_walk_enabled:=true
 var gta_task_profile_active:=false
@@ -1735,7 +1737,12 @@ func _process(delta:float) -> void:
 	MusicManager.set_context(frontend_active)
 	if skate!=null and session_mode!=5:skate.background_tick()
 	if mechanisms!=null and is_instance_valid(mechanisms.touch_bar):mechanisms.touch_bar.visible=player_mode and not frontend_active and not dock_visible and not ui_hidden and not (lan!=null and (lan.ready_for_clients or lan.world_ready))
-	if frontend_active:return
+	if frontend_active:
+		camera_slide=Vector2.ZERO;freecam_velocity=Vector3.ZERO;return
+	if camera_slide.length_squared()>0.000001:
+		var step:=camera_slide*(1.0-exp(-18.0*delta))
+		camera_slide-=step;_apply_orbit_delta(step)
+	else:camera_slide=Vector2.ZERO
 	perf_clock+=delta
 	var refresh_stats:bool=perf_clock>=0.20
 	if refresh_stats:
@@ -1749,7 +1756,9 @@ func _process(delta:float) -> void:
 		if mobile_hud!=null:
 			vertical+=float(mobile_hud.pressed_actions.has("Up"))-float(mobile_hud.pressed_actions.has("Down"))
 		var vector:Vector3=(-cam.global_basis.z*motion.y+cam.global_basis.x*motion.x+Vector3.UP*vertical).limit_length(1.0)
-		target+=vector*freecam_speed*delta
+		freecam_velocity=freecam_velocity.lerp(vector*freecam_speed,1.0-exp(-14.0*delta))
+		target+=freecam_velocity*delta
+	else:freecam_velocity=Vector3.ZERO
 	if taxi_drive and not free_move and is_instance_valid(taxi):
 		target=target.lerp(taxi.global_position+Vector3.UP*0.6,minf(delta*6.0,1.0))
 	var focus_id:int=_camera_focus_actor()
@@ -1960,12 +1969,17 @@ func _refresh_grab_target()->void:
 	elif session_mode==3 and animator!=null and animator.dragging:animator.drag_to(drag_goal)
 func _orbit_touch(relative:Vector2)->void:
 	if cam==null:return
-	var previous:Vector3=cam.position
-	yaw-=relative.x*0.006*camera_sensitivity*(-1.0 if invert_camera_x else 1.0)
-	pitch=clampf(pitch+relative.y*0.006*camera_sensitivity*(-1.0 if invert_camera_y else 1.0),-1.48,1.48)
-	if free_move:target=previous-Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
+	var angular:=Vector2(-relative.x*0.006*camera_sensitivity*(-1.0 if invert_camera_x else 1.0),relative.y*0.006*camera_sensitivity*(-1.0 if invert_camera_y else 1.0))
+	camera_slide=(camera_slide+angular*0.35).limit_length(0.20)
+	_apply_orbit_delta(angular*0.65)
 	_update_camera()
 	_refresh_grab_target()
+func _apply_orbit_delta(angular:Vector2)->void:
+	if cam==null:return
+	var previous:Vector3=cam.position
+	yaw+=angular.x
+	pitch=clampf(pitch+angular.y,-1.48,1.48)
+	if free_move:target=previous-Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
 func _free_touch_ids()->Array:
 	var ids:Array=[]
 	for id in view_touches:
