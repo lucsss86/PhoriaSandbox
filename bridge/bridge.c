@@ -67,6 +67,15 @@ extern int nm_agent_set_part_state(void*,int,const float*,const float*,const flo
 extern int nm_weapons_load_info(const char*),nm_weapon_count(void),nm_weapon_get(int,char*,int,char*,int,float*),nm_agent_sever(void*,const void*,int,const float*,const float*),nm_agent_is_severed(const void*,int);
 extern float nm_agent_shoot_weapon(void*,const void*,int,int,const float*,const float*,float);
 #include "advisor.h"
+#ifdef __APPLE__
+extern int nm_agent_network_program(void*,const char*);
+extern int nm_agent_network_layers(void*,const float*,int);
+extern float nm_agent_network_lane_weight(const void*,int);
+extern int nm_agent_grip_mask(const void*);
+extern int nm_world_set_box_mass_props(void*,const float*,int);
+extern int nm_agent_box_impulses(const void*,const void*,float*,int);
+extern int nm_animal_box_impulses(const void*,const void*,float*,int);
+#endif
 /* Optional DeliriumNetwork authored layer bindings. Keep old SDKs loadable. */
 static int (*network_program_api)(void*,const char*);
 static int (*network_layers_api)(void*,const float*,int);
@@ -76,12 +85,16 @@ static int network_layers_checked;
 static int network_layers_available(void){
  if(!network_layers_checked){
   network_layers_checked=1;
+#ifdef __APPLE__
+  network_program_api=nm_agent_network_program;network_layers_api=nm_agent_network_layers;network_lane_api=nm_agent_network_lane_weight;grip_mask_api=nm_agent_grip_mask;
+#else
 #ifdef _WIN32
   void* lib=dlopen("delirium_physics.dll",2);
 #else
   void* lib=dlopen("libdelirium_room.so",2);
 #endif
   if(lib){network_program_api=(__typeof__(network_program_api))dlsym(lib,"nm_agent_network_program");network_layers_api=(__typeof__(network_layers_api))dlsym(lib,"nm_agent_network_layers");network_lane_api=(__typeof__(network_lane_api))dlsym(lib,"nm_agent_network_lane_weight");grip_mask_api=(__typeof__(grip_mask_api))dlsym(lib,"nm_agent_grip_mask");}
+#endif
  }
  return network_layers_api!=N;
 }
@@ -93,12 +106,17 @@ static int (*animal_impulse_api)(const void*,const void*,float*,int);
 static int mass_api_checked;
 static int mass_api(void){
  if(!mass_api_checked){mass_api_checked=1;
+#ifdef __APPLE__
+ mass_props_api=nm_world_set_box_mass_props;agent_impulse_api=nm_agent_box_impulses;animal_impulse_api=nm_animal_box_impulses;
+#else
 #ifdef _WIN32
  void* lib=dlopen("delirium_physics.dll",2);
 #else
  void* lib=dlopen("libdelirium_room.so",2);
 #endif
- if(lib){mass_props_api=(__typeof__(mass_props_api))dlsym(lib,"nm_world_set_box_mass_props");agent_impulse_api=(__typeof__(agent_impulse_api))dlsym(lib,"nm_agent_box_impulses");animal_impulse_api=(__typeof__(animal_impulse_api))dlsym(lib,"nm_animal_box_impulses");}}
+ if(lib){mass_props_api=(__typeof__(mass_props_api))dlsym(lib,"nm_world_set_box_mass_props");agent_impulse_api=(__typeof__(agent_impulse_api))dlsym(lib,"nm_agent_box_impulses");animal_impulse_api=(__typeof__(animal_impulse_api))dlsym(lib,"nm_animal_box_impulses");}
+#endif
+}
  return mass_props_api&&agent_impulse_api&&animal_impulse_api;
 }
 #include "skate.h"
