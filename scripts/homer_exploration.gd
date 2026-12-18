@@ -20,7 +20,14 @@ func remove(id:int)->void:
 	routes.erase(id);gaze.erase(id);interests.erase(id);visited.erase(id);city_routes.erase(id)
 func _flat(v:Vector3)->Vector3:return Vector3(v.x,0,v.z)
 func _ray(a:Vector3,b:Vector3)->Dictionary:
-	return host.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b))
+	var query:=PhysicsRayQueryParameters3D.create(a,b)
+	var excluded:Array[RID]=[]
+	for i in 8:
+		query.exclude=excluded
+		var hit:Dictionary=host.get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty() or not hit["collider"].has_meta("weapon_index"):return hit
+		excluded.append(hit["rid"])
+	return {}
 func _floor(p:Vector3)->Dictionary:
 	var hit:Dictionary=_ray(p+Vector3.UP*0.35,p-Vector3.UP*1.65)
 	if hit.is_empty() or Vector3(hit["normal"]).y<0.70:return {}

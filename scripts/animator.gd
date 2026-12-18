@@ -990,13 +990,23 @@ func _hybrid(k:String,t:float,range_key:Dictionary,muscular:bool=false,deadline:
 			if previous.is_empty() or previous.kind!="muscle" or _muscle_policy(previous)!=MUSCLE_DEVELOPER or float(previous.get("weight",1.0))<0.999:continue
 			if float(previous.t)<=t-1.0/FRAME_RATE+0.00001:continue
 			following={}
-		elif muscular and not following.is_empty() and following.kind=="muscle" and float(following.t)<=t+lead+0.00001 and (previous.is_empty() or previous.kind!="muscle"):
+		elif muscular and not frame_mode and not following.is_empty() and following.kind=="muscle" and float(following.t)<=t+lead+0.00001 and (previous.is_empty() or previous.kind!="muscle"):
 			# First muscle key begins driving before the authored frame, using
 			# the range's initial pose (or preceding authored pose) as its source.
 			var source:Dictionary=previous if not previous.is_empty() else {"t":maxf(start,float(following.t)-lead),"value":range_key.value}
 			previous={"kind":"muscle","t":float(source.t),"value":source.value,"weight":following.get("weight",1.0),"muscle_mode":_muscle_policy(following)}
 		if previous.is_empty() or (previous["kind"]=="muscle")!=muscular:continue
 		if not following.is_empty() and following["kind"]!=previous["kind"]:following={}
+		var release_weight:float=1.0
+		if muscular and not deadline and frame_mode:
+			var age:float=maxf(0.0,t-float(previous.t))
+			var continuous:bool=not following.is_empty() and float(following.t)-float(previous.t)<=lead+0.00001
+			if not continuous:
+				# A lone key controls its authored frame, then relinquishes the joint
+				# across the next frame. Subsequent non-adjacent keys do not hold it.
+				release_weight=clampf(2.0-age/maxf(lead,0.00001),0.0,1.0)
+				if release_weight<=0.0:continue
+				following={}
 
 		var a:PackedFloat32Array=previous["value"]
 		var b:PackedFloat32Array=following.get("value",a)
@@ -1016,6 +1026,7 @@ func _hybrid(k:String,t:float,range_key:Dictionary,muscular:bool=false,deadline:
 		for j in range(3):out[i*7+j]=pos[j]
 		out[i*7+3]=rot.x;out[i*7+4]=rot.y;out[i*7+5]=rot.z;out[i*7+6]=rot.w
 		mask[i]=lerpf(float(previous.get("weight",1.0)),float(following.get("weight",previous.get("weight",1.0))),weight) if muscular else 1.0
+		if muscular:mask[i]*=release_weight
 		if muscular and mask[i]>0.0 and float(previous["t"])>=mode_time:
 			mode_time=float(previous["t"]);active_mode=_muscle_policy(previous)
 	if deadline:
@@ -1513,7 +1524,7 @@ func save()->void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://animations"))
 	var file:=FileAccess.open(project_path+".tmp",FileAccess.WRITE)
 	if file==null:_note("Could not write animation file");return
-	file.store_var({"version":3,"removed_static":removed_static,"sky":scene_lighting.sky_settings,"title":project_title,"editor_camera":host.cam.global_transform,"camera_target":host.target,"camera_yaw":host.yaw,"camera_pitch":host.pitch,"camera_distance":host.distance,"frame_mode":frame_mode,"edit_fps":edit_fps,"frame_tween":frame_tween,"evaluation_revision":2,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
+	file.store_var({"version":3,"removed_static":removed_static,"sky":scene_lighting.sky_settings,"title":project_title,"editor_camera":host.cam.global_transform,"camera_target":host.target,"camera_yaw":host.yaw,"camera_pitch":host.pitch,"camera_distance":host.distance,"frame_mode":frame_mode,"edit_fps":edit_fps,"frame_tween":frame_tween,"evaluation_revision":3,"map":host.stage,"length":length,"next_id":next_id,"tracks":tracks,"initial":initial,"objects":objects,"camera":camera_key,"cache":cache,"map_welds":host.map_maker.scene_links() if host.map_maker!=null else [],"onion_previous":onion_previous.button_pressed,"onion_next":onion_next.button_pressed,"muscle_mode":muscle_mode},false);file.close()
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(project_path+".tmp"),ProjectSettings.globalize_path(project_path))!=OK:_note("Animation save could not be finalized");return
 	save_pending=false;dirty=false;_note("Saved "+project_title)
 	if workspace!=null:workspace.capture_thumbnail()
@@ -1566,7 +1577,7 @@ func load_saved(stage_override:String="")->void:
 	_register_all()
 	for row in data["objects"]:
 		if bindings.has(str(row["key"])):_apply(str(row["key"]),row["value"])
-	initial=data.get("initial",{}).duplicate(true);cache=data.get("cache",{}).duplicate(true) if int(data.get("evaluation_revision",0))==2 else {};length=clampf(float(data.get("length",10)),1.0/120.0,120.0);timeline.max_value=length;duration_input.set_value_no_signal(length);camera_key=str(data.get("camera",""));playhead=0.0
+	initial=data.get("initial",{}).duplicate(true);cache=data.get("cache",{}).duplicate(true) if int(data.get("evaluation_revision",0))==3 else {};length=clampf(float(data.get("length",10)),1.0/120.0,120.0);timeline.max_value=length;duration_input.set_value_no_signal(length);camera_key=str(data.get("camera",""));playhead=0.0
 	onion_previous.set_pressed_no_signal(bool(data.get("onion_previous",true)));onion_next.set_pressed_no_signal(bool(data.get("onion_next",true)))
 	muscle_mode=_muscle_policy(data);_refresh_muscle_buttons()
 	project_title=str(data.get("title","Saved animation"));edit_fps=int(data.get("edit_fps",30));_validate_edit_rate();frame_tween=bool(data.get("frame_tween",false));set_frame_mode(bool(data.get("frame_mode",false)))

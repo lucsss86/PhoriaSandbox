@@ -4,6 +4,7 @@ var test_id:=-1
 var obstacle:RigidBody3D
 var observed:=false
 var native_seen:=false
+var emitted:=false
 var released:=false
 var failures:=0
 var origin:=Vector3.ZERO
@@ -41,7 +42,12 @@ func _physics_process(dt:float)->void:
 	if ticks>=90 and ticks<115:
 		observed=observed or awareness_controller.weak_brace_allowed(test_id)
 		var s:PackedFloat32Array=runtime.native_hazard_status(test_id)
-		if s.size()==8:native_seen=native_seen or s[5]>=3.9 or s[6]>=3.9
+		if s.size()==8:
+			native_seen=native_seen or s[5]>=3.9 or s[6]>=3.9
+			if not emitted and (s[5]>=3.9 or s[6]>=3.9):
+				emitted=true
+				var n:PackedFloat32Array=runtime.network_status(test_id)
+				print("NATIVE TRIGGER state=",["Idle","Disturbed","Airborne","Fallen","Get-up"][clampi(int(n[0]),0,4)]," lanes left/right brace=",runtime.network_lane_weight(test_id,3),"/",runtime.network_lane_weight(test_id,4)," actual hazard actuation=",s)
 	if ticks==145:
 		released=not awareness_controller.weak_brace_allowed(test_id)
 		var s:PackedFloat32Array=runtime.native_hazard_status(test_id)

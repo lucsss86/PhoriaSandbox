@@ -21,7 +21,7 @@ func begin()->void:
 	check(a.muscle_mode==1 and a.muscle_buttons[1].text.contains("Balance"),"Balancer Priority selected")
 	a._set_muscle_mode(a.MUSCLE_DEVELOPER)
 	check(a.onion_previous.button_pressed and a.onion_next.button_pressed,"both ghosts enabled by default")
-	a.part=16;a.whole_pose.button_pressed=false
+	a.set_frame_mode(true);a.part=16;a.whole_pose.button_pressed=false
 	var f:PackedFloat32Array=runtime.part_frames(id)
 	a.playhead=0.0;a.add_pose();a.physics_duration.value=2.0;a.add_physics()
 	a.playhead=0.3;a._edit_actor(k,f,Vector3.ZERO,Vector3.UP,0.9);a.add_muscular()
@@ -38,8 +38,12 @@ func begin()->void:
 	a.onion_previous.button_pressed=true
 	a.seek(0.0);a.toggle_play()
 	check(a.playing and not a.overlay.root.visible,"ghosts hidden in playback")
-	for i in range(25):a.tick(1.0/60.0)
-	check(a.muscle_owned.has(k),"native muscular key owns joint drives")
+	for i in range(19):a.tick(1.0/60.0)
+	check(a.muscle_owned.has(k),"native muscular key owns joint drives on authored frame")
+	a._hybrid(k,0.35,a._active_range(k,0.35),true)
+	check(a.muscle_owned.has(k),"native muscular key fades on following frame")
+	a._hybrid(k,0.40,a._active_range(k,0.40),true)
+	check(not a.muscle_owned.has(k),"isolated key releases before a later key")
 	print("DRIVE ",runtime.stable_status(id)," ERROR ",a.muscle_error)
 	var before:PackedFloat32Array=runtime.part_frames(id)
 	a._hybrid(k,0.6,a._active_range(k,0.6),true)
@@ -48,6 +52,18 @@ func begin()->void:
 	for i in range(20):a.tick(1.0/60.0)
 	var q1:Quaternion=recovery._q(runtime.part_frames(id),16)
 	check(q0.angle_to(q1)>0.02,"physical movement during native muscle playback")
+	# Two directly consecutive frame keys continue to own the physical drives.
+	var key_first:Dictionary=a._neighbor_pose(k,0.6,true).duplicate(true)
+	var key_second:Dictionary=key_first.duplicate(true)
+	key_first.t=0.7;key_second.t=0.7+1.0/a.edit_fps
+	a.tracks[k].keys.append(key_first);a.tracks[k].keys.append(key_second)
+	a.tracks[k].keys.sort_custom(func(x,y):return float(x.t)<float(y.t))
+	a._hybrid(k,0.7+0.5/a.edit_fps,a._active_range(k,0.7),true)
+	check(a.muscle_owned.has(k),"continuous adjacent frame keys retain ownership")
+	a._hybrid(k,0.7+1.5/a.edit_fps,a._active_range(k,0.7),true)
+	check(a.muscle_owned.has(k),"next frame keeps muscle ownership")
+	a._hybrid(k,0.7+3.1/a.edit_fps,a._active_range(k,0.7),true)
+	check(not a.muscle_owned.has(k),"continuous sequence releases after its final fade")
 	a.stop()
 	check(a.muscle_owned.is_empty(),"native ownership released on stop")
 	a.seek(0.6);a._update_overlay()

@@ -1431,11 +1431,11 @@ func _sync_native_network()->void:
 			runtime.native_hazard(id,0,0);runtime.network_enable(id,0)
 			runtime.network_lock(id,0 if transitioning else 1)
 			continue
-		var foreign:bool=float(agents[id]["health"])<=0.0 or _skate_owns(id) or _native_owns(id) or drag_id==id or taxi_holds.has(id) or gta_task_holds.has(id) or freefall_actors.has(id) or runtime.is_dead(id) or (player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied)
+		var foreign:bool=float(agents[id]["health"])<=0.0 or _skate_owns(id) or _native_owns(id) or taxi_holds.has(id) or gta_task_holds.has(id) or runtime.is_dead(id) or (player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied)
 		foreign=foreign or (player_motion!=null and player_motion.physical_actor==id) or (runtime.has_method("native_jumping") and runtime.native_jumping(id))
 		foreign=foreign or (fire_system!=null and fire_system.active(id)) or (injuries!=null and injuries.owns(id)) or native_following.has(id) or native_walk_aim.has(id)
 		if recovery!=null:foreign=foreign or recovery.active(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or recovery.action_states.has(id) or recovery.aim_states.has(id)
-		if awareness_controller!=null:foreign=foreign or awareness_controller.busy(id)
+		if awareness_controller!=null and drag_id!=id:foreign=foreign or awareness_controller.busy(id)
 		var fighter_animation:bool=false
 		if sandbox!=null:
 			var brain=sandbox.brain
@@ -1456,14 +1456,16 @@ func _sync_native_network()->void:
 		var actor_network:bool=enabled and not ((fighter_animation and foreign) or manual_pose)
 		var automatic:bool=actor_network and sdk_native_hazards and auto_hazard and bool(awareness_options.get("awareness",true))
 		var brace_mode:int=int(hazard_brace and (extra_flags&128)!=0)
+		var character_packet:Dictionary=awareness_controller.character_packet(id) if automatic and not foreign and awareness_controller!=null else {}
 		if weak:
 			# Release the weak task (and its borrowed balance options) when
 			# the short live-hazard grace ends, without disabling other layers.
-			brace_mode=2 if brace_mode!=0 and automatic and not foreign and awareness_controller!=null and awareness_controller.weak_brace_allowed(id) else 0
+			brace_mode=2 if brace_mode!=0 and automatic and not foreign and awareness_controller!=null and (not character_packet.is_empty() or awareness_controller.weak_brace_allowed(id)) else 0
 		runtime.native_hazard(id,int(automatic),brace_mode)
 		runtime.network_enable(id,int(actor_network))
 		runtime.network_lock(id,0 if fighter_animation or manual_pose else int(foreign or not enabled))
 		var packet:Dictionary=awareness_controller.native_packet(id) if actor_network and not automatic and not foreign and awareness_controller!=null else {}
+		if not character_packet.is_empty():packet=character_packet
 		if packet.is_empty():runtime.network_hazard(id,0,PackedFloat32Array())
 		else:runtime.network_hazard(id,int(packet["id"]),packet["data"])
 		if agents[id].has("player_idle_state") and recovery!=null:
@@ -3369,6 +3371,9 @@ func _build_ui() -> void:
 		if parameter_picker.selected>=0:_choose_parameter(parameter_picker.selected))
 	_build_extra_tuning_tabs()
 	_build_awareness_tab()
+	var network_editor = preload("res://scripts/network_editor.gd").new()
+	_tab("Network").add_child(network_editor)
+	network_editor.build(self)
 	var interact := _tab("Interact")
 	_button(interact,"Complex Mechanisms / toolgun",_open_named.bind("Complex Mechanisms"))
 	body_parts_tool=preload("res://scripts/body_parts_tool.gd").new(self)
