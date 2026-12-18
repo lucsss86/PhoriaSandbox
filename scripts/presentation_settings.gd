@@ -19,7 +19,7 @@ const GROUPS={
 # Original Playroom 0.9.3 palette and sun; light energy is a Godot approximation.
 const PLAYROOM_DEFAULTS={"ambient":0.12,"sun":0.82,"fill":0.0,"elevation":59.0,"azimuth":56.3,"floor":0.59,"background":0.79,"roughness":0.60,"specular":0.50,"shadows":true,"contact":false,"ssao":false,"shadow_blur":1.0,"shadow_bias":0.12,"normal_bias":1.0,"shadow_distance":18.0,"grid":true,"outdoor_sky":true,"fog":false,"msaa":true}
 const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Showcase"]
-const SHOWCASE_DEFAULTS={"ambient":0.68,"sun":0.58,"fill":0.0,"floor":0.80,"background":0.88,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.35,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":false,"ui_blur":false}
+const SHOWCASE_DEFAULTS={"ambient":0.76,"sun":0.65,"fill":0.12,"elevation":48.0,"azimuth":-38.0,"floor":0.88,"background":0.97,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.22,"contact_body":0.85,"contact_foot":0.85,"contact_prop":0.85,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":true,"ui_blur":false}
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
 var _style_root:Node
@@ -113,9 +113,9 @@ func baseplate_color(p:Vector3,size:Vector3)->Color:
 func apply_filter(image:TextureRect)->void:
 	if not is_instance_valid(image):return
 	var mat:ShaderMaterial
-	if style_index()==2 or style_index()==3:
+	if style_index()==2:
 		mat=ShaderMaterial.new()
-		mat.shader=preload("res://assets/showcase/pastel_filter.gdshader") if style_index()==2 else preload("res://assets/showcase/euphoria_showcase.gdshader")
+		mat.shader=preload("res://assets/showcase/pastel_filter.gdshader")
 	elif style_index()>=STYLE_NAMES.size():
 		mat=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"canvas_item")
 	image.material=mat
@@ -190,7 +190,7 @@ func lighting(env:Environment,key:DirectionalLight3D,fill:DirectionalLight3D,flo
 		var custom_sky:ShaderMaterial=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"sky")
 		if custom_sky!=null:
 			var sky:=Sky.new();sky.sky_material=custom_sky;env.sky=sky;env.background_mode=Environment.BG_SKY
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("#9db7e7") if pastel else Color(0.85,0.90,1.0) if playroom else Color(0.90,0.94,1.0);env.ambient_light_energy=float(graphics_value("ambient"))
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color.WHITE if style_index()==3 else Color("#9db7e7") if pastel else Color(0.85,0.90,1.0) if playroom else Color(0.90,0.94,1.0);env.ambient_light_energy=float(graphics_value("ambient"))
 	env.ambient_light_sky_contribution=0.0 if playroom or pastel else 1.0
 	env.fog_enabled=bool(graphics_value("fog"));env.fog_light_color=background();env.fog_density=0.008
 	env.ssao_enabled=bool(graphics_value("ssao")) and RenderingServer.get_current_rendering_method()=="forward_plus"
@@ -212,7 +212,7 @@ func style_world(host)->void:
 		var grid:ShaderMaterial=host.grid_visual.material_override
 		grid.set_shader_parameter("spacing",0.5 if playroom or pastel else 1.0)
 		grid.set_shader_parameter("half_extent",10.0 if playroom else 50.0)
-		grid.set_shader_parameter("line_color",Color(0.45,0.47,0.52,0.26) if pastel else Color(0.35,0.36,0.40,0.35) if playroom else Color(0.52,0.56,0.60,0.65))
+		grid.set_shader_parameter("line_color",Color(0.45,0.47,0.52,0.26) if pastel else Color(0.35,0.36,0.40,0.35) if playroom else Color(0.65,0.67,0.70,0.16) if style_index()==3 else Color(0.52,0.56,0.60,0.65))
 	for entry in host.static_boxes:
 		var node:Node3D=entry["node"]
 		if not is_instance_valid(node) or node.get_child_count()<2:continue
