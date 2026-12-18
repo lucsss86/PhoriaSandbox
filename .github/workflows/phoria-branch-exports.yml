@@ -41,6 +41,8 @@ jobs:
           unzip -jo "$RUNNER_TEMP/templates.tpz" 'templates/android_debug.apk' 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
       - uses: android-actions/setup-android@v3
         if: startsWith(matrix.target, 'arm')
+        with:
+          packages: 'platform-tools'
       - name: Android setup
         if: startsWith(matrix.target, 'arm')
         run: |
