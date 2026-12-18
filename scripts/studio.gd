@@ -1422,7 +1422,7 @@ func _platform_traction()->void:
 func _sync_native_network()->void:
 	# Always execute after all gameplay controllers and before native stepping.
 	# The SDK independently preempts its network for native tasks/leashes/shot.
-	var weak:bool=bool(presentation_settings.values.get("network_weak_brace",false)) and runtime.has_method("weak_brace_support") and runtime.weak_brace_support()
+	var weak:bool=false # Balance-preserving weak brace is disabled; ordinary hazard protection remains.
 	var enabled:bool=(weak or bool(awareness_options.get("native_network",true))) and _delirium_awareness_active()
 	if awareness_controller!=null:awareness_controller.native_network=weak or bool(awareness_options.get("native_network",true))
 	for id in agents:
