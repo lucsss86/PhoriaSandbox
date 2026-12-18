@@ -74,10 +74,10 @@
     "crates/delirium/src/nm/bodyturn_control.rs": "828062836c704056fc5548d6c7bc795b16d7a3d86d5d77b9796f31cd815c79fb"
   },
   "feature_milestone": "delirium-network-native-layers",
-  "network_revision": "8932164234688ec89d031cad676d18ce3b0d2c86",
+  "network_revision": "final-r2",
   "network_source_sha256": {
-    "crates/delirium-sdk/src/hybrid.rs": "20bc202a800f7f8523a889cc998683201deedf2001f9dfb570b1456a782de1d8",
-    "crates/delirium-sdk/src/hybrid/program.rs": "7047533f743c6bfb041418e4c4aacf79a3934568a95018bbc06e64c300ade666",
+    "crates/delirium-sdk/src/hybrid.rs": "906338cc88d72222919f20583142486325cffadea4b26b2568a9980c92e74e8b",
+    "crates/delirium-sdk/src/hybrid/program.rs": "fed64b8d7e5c60450a6ac2505f69c9591595e738c6876f02a8a7c1435313d341",
     "crates/delirium/src/nm/protection_control.rs": "e933d255d8725524465578805e05044fa9a235e2ce3b5aff2c1d47ec005152a9"
   }
 }

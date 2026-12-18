@@ -945,6 +945,7 @@ func character_packet(id:int)->Dictionary:
 	var node:Node3D=threat.node
 	var packet:Dictionary={"id":int(node.get_instance_id()&0x7fffffff),"data":PackedFloat32Array([point.x,-point.z,point.y,normal.x,-normal.z,normal.y,v.x,-v.z,v.y,60.0,float(threat.time),danger,1.0,0.0])}
 	s["character_packet"]=packet
+	s["weak_until"]=hazard_time+0.22
 	return packet
 
 func native_packet(id:int)->Dictionary:
