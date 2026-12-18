@@ -106,6 +106,9 @@ func build(root:Control)->void:
 	for name in host.tab_index.keys():
 		var b:=_button(name,"Tab"+str(i%4),_toggle.bind(name),"",true)
 		b.toggle_mode=true;tab_buttons[name]=b;host.nav_buttons[name]=b;i+=1
+		if name=="Network":
+			b.get_node("TabName").add_theme_color_override("font_color",Color(0.43,0.24,0.74))
+			b.add_theme_stylebox_override("normal",UI.card(Color(0.89,0.83,0.99,0.98)))
 	refresh()
 func touch_scale()->float:
 	if host.presentation_settings==null:return 1.0

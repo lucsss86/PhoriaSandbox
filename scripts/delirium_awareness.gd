@@ -169,7 +169,7 @@ func _scan_sources()->void:
 		if is_instance_valid(entry["node"]):hazard_sources.append({"node":entry["node"],"half":entry["half"],"vel":Vector3.ZERO,"spin":Vector3.ZERO,"mass":0.0,"moving":false,"index":-1 if host.native_static_mesh else box_index})
 		if not host.native_static_mesh:box_index+=1
 	for prop in host.props:
-		if is_instance_valid(prop):
+		if is_instance_valid(prop) and not prop.has_meta("weapon_index"):
 			var linear:Vector3=prop.get_meta("map_velocity",prop.linear_velocity) if prop.freeze else prop.linear_velocity
 			var angular:Vector3=prop.get_meta("map_angular",prop.angular_velocity) if prop.freeze else prop.angular_velocity
 			for section in host._prop_collision_parts(prop):
@@ -177,15 +177,42 @@ func _scan_sources()->void:
 				var local:Transform3D=prop.global_transform.affine_inverse()*section[0]
 				hazard_sources.append({"node":prop,"local_transform":local,"half":section[1],"vel":linear+angular.cross(Vector3(section[0].origin)-prop.global_position),"spin":angular,"mass":prop.mass,"moving":true,"index":box_index})
 				box_index+=1
+	for other in host.agents:
+		var actor:Dictionary=host.agents[other]
+		var root:Node3D=actor["root"]
+		if not is_instance_valid(root):continue
+		var f:PackedFloat32Array=runtime.part_frames(other)
+		if f.size()!=147:continue
+		var motion:PackedFloat32Array=runtime.part_motion(other)
+		var vel:Vector3=runtime.velocity(other)
+		for part in [0,9,12]:
+			var v:Vector3=_part_velocity(motion,part,vel)
+			if v.length()<0.30:continue
+			var at:Vector3=_p(f,part)
+			var half:Vector3=Vector3(0.26,0.30,0.22) if part!=12 else Vector3(0.18,0.22,0.18)
+			hazard_sources.append({"node":root,"actor":other,"local_transform":root.global_transform.affine_inverse()*Transform3D(Basis.IDENTITY,at),"half":half,"vel":v,"spin":Vector3.ZERO,"mass":60.0,"moving":true,"index":-1})
 	for entry in hazard_sources:
 		var node:Node3D=entry["node"]
 		entry["transform"]=node.global_transform*entry.get("local_transform",Transform3D.IDENTITY)
 		entry["radius"]=Vector3(entry["half"]).length()
-func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary)->Dictionary:
+func _interaction_pair(id:int,other:int)->bool:
+	if id==other:return true
+	if host.sandbox==null:return false
+	var brain=host.sandbox.brain
+	for pair in [[id,other],[other,id]]:
+		var a:int=pair[0];var b:int=pair[1]
+		if int(brain.actions.get(a,{}).get("target",-1))==b:return true
+		var intent:Dictionary=host.sandbox.brains.get(a,{})
+		if int(intent.get("target",-1))==b and str(intent.get("state","")) in ["Fight","Monster pursuit","Relentless attack","Hug","Kneel","Grapple","Arrest","Comfort"]:return true
+	return false
+
+func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary,id:int=-1,characters_only:bool=false)->Dictionary:
 	# HazardAwareness / ImpactPredictor / BraceChooser: choose by time, closing speed,
 	# body region and continuity; sample the surface rather than aiming at the COM.
 	var best:Dictionary={};var best_score:float=0.0
 	for entry in hazard_sources:
+		if characters_only and not entry.has("actor"):continue
+		if entry.has("actor") and (id<0 or _interaction_pair(id,int(entry.actor))):continue
 		if not is_instance_valid(entry["node"]):continue
 		var node:Node3D=entry["node"]
 		var t:Transform3D=entry["transform"]
@@ -218,7 +245,7 @@ func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary)
 			if importance>best_score:
 				best_score=importance;best={"point":surface,"local":local,"index":entry["index"],"node":node,"look":near,"velocity":surface_vel,"time":sec,"gap":gap,"head":part==12,"closing":closing,"score":importance,"mass":entry["mass"],"moving":entry["moving"],"speed":surface_vel.length(),"part":part,"half":h,"source_center":t.origin}
 	return best
-func _edge(f:PackedFloat32Array)->Dictionary:
+func _edge(id:int,f:PackedFloat32Array)->Dictionary:
 	var chest:Vector3=_p(f,9);var pelvis:Vector3=_p(f,0)
 	var best:Dictionary={};var distance:float=grab_reach
 	for entry in host.static_boxes:
@@ -240,14 +267,25 @@ func _edge(f:PackedFloat32Array)->Dictionary:
 			var normal:Vector3=tangent.cross(Vector3.UP).normalized()
 			if normal.dot(point-t.origin)<0.0:normal=-normal
 			if normal.dot(chest-point)<-0.08:continue
-			var dist:float=minf(point.distance_to(_p(f,14)),point.distance_to(_p(f,18)))
+			# A visible ledge is not automatically reachable by both hands.
+			var arm_ok:Array[bool]=[false,false]
+			var dist:float=INF
+			for side in range(2):
+				var shoulder:int=14+side*4
+				if runtime.is_severed(id,shoulder) or runtime.is_severed(id,shoulder+1) or runtime.is_severed(id,shoulder+2):continue
+				var origin:Vector3=_p(f,shoulder)
+				var target:Vector3=a+d*clampf((origin-a).dot(d)/d.length_squared(),0.04,0.96)
+				var arm_length:float=origin.distance_to(_p(f,shoulder+1))+_p(f,shoulder+1).distance_to(_p(f,shoulder+2))
+				var gap:float=origin.distance_to(target)
+				arm_ok[side]=gap<=minf(grab_reach,arm_length*1.12)
+				if arm_ok[side]:dist=minf(dist,gap)
 			if dist<distance:
-				distance=dist;best={"a":a,"b":b,"point":point,"normal":normal,"node":node}
+				distance=dist;best={"a":a,"b":b,"point":point,"normal":normal,"node":node,"arms":arm_ok}
 	return best
 func _start_ledge(id:int,s:Dictionary,e:Dictionary)->bool:
 	var a:Vector3=e["a"];var b:Vector3=e["b"];var n:Vector3=e["normal"]
-	var left_arm:bool=not runtime.is_severed(id,14) and not runtime.is_severed(id,16)
-	var right_arm:bool=not runtime.is_severed(id,18) and not runtime.is_severed(id,20)
+	var left_arm:bool=bool(e.get("arms",[true,true])[0]) and not runtime.is_severed(id,14) and not runtime.is_severed(id,15) and not runtime.is_severed(id,16)
+	var right_arm:bool=bool(e.get("arms",[true,true])[1]) and not runtime.is_severed(id,18) and not runtime.is_severed(id,19) and not runtime.is_severed(id,20)
 	if not left_arm and not right_arm:return false
 	var cmd:String="grab start=true linegrab=true surfaceGrab=false useLeft="+str(left_arm).to_lower()+" useRight="+str(right_arm).to_lower()+" dontLetGo=true instanceIndex=-1 pos1="+_v(a)+" pos2="+_v(b)+" pos3="+_v(a)+" pos4="+_v(b)+" normalL="+_v(n)+" normalR="+_v(n)+" grabStrength=%.3f reachDistance=%.3f grabDist=1.0 grabHoldMaxTimer=5.0"%[grab_strength,grab_reach]
 	s["attempts"]=int(s["attempts"])+1;s["retry"]=0.45
@@ -260,11 +298,12 @@ func _ledge_tick(id:int,s:Dictionary,f:PackedFloat32Array,feet:bool,dt:float)->b
 	if e.is_empty():return false
 	e["age"]=float(e["age"])+dt
 	e["foot_time"]=float(e["foot_time"])+dt if feet else 0.0
-	if not is_instance_valid(e["node"]) or float(e["foot_time"])>0.18 or not ledge_enabled or float(e["age"])>5.0:
+	if not is_instance_valid(e["node"]) or float(e["foot_time"])>0.18 or not ledge_enabled or (runtime.has_method("network_lane_weight") and runtime.network_lane_weight(id,8)==0.0) or float(e["age"])>5.0:
 		_release_ledge(id,s);return false
 	var a:Vector3=e["a"];var b:Vector3=e["b"];var d:Vector3=b-a
-	var near_hand:bool=false
-	for hand in [16,20]:
+	var grip:int=runtime.grip_mask(id) if runtime.has_method("grip_mask") else -1
+	var near_hand:bool=grip>0
+	for hand in [16,20] if grip<0 else []:
 		if runtime.is_severed(id,hand):continue
 		var p:Vector3=_p(f,hand)
 		var q:Vector3=a+d*clampf((p-a).dot(d)/d.length_squared(),0.0,1.0)
@@ -832,6 +871,7 @@ func _passive_native_threat(f:PackedFloat32Array)->Dictionary:
 	var best:Dictionary={}
 	var distance:float=brace_range
 	for entry in hazard_sources:
+		if entry.has("actor"):continue
 		var node:Node3D=entry["node"]
 		if not is_instance_valid(node):continue
 		var t:Transform3D=entry["transform"]
@@ -884,10 +924,29 @@ func weak_brace_allowed(id:int)->bool:
 		var f:PackedFloat32Array=runtime.part_frames(id)
 		var threat:Dictionary={}
 		if f.size()==147 and not hazard_sources.is_empty():
-			threat=_threat(f,runtime.part_motion(id),runtime.velocity(id),s)
+			threat=_threat(f,runtime.part_motion(id),runtime.velocity(id),s,id)
 		if not threat.is_empty() and float(threat["closing"])>=0.55 and float(threat["time"])<0.65 and (bool(threat["moving"]) or runtime.velocity(id).length()>0.65):
 			s["weak_until"]=hazard_time+0.20
 	return hazard_time<float(s.get("weak_until",0.0))
+func character_packet(id:int)->Dictionary:
+	var s:Dictionary=state(id)
+	if hazard_time<float(s.get("character_check",0.0)):
+		return s.get("character_packet",{})
+	s["character_check"]=hazard_time+0.08
+	s["character_packet"]={}
+	var f:PackedFloat32Array=runtime.part_frames(id)
+	if f.size()!=147:return {}
+	var threat:Dictionary=_threat(f,runtime.part_motion(id),runtime.velocity(id),s,id,true)
+	if threat.is_empty() or float(threat.closing)<0.35:return {}
+	var point:Vector3=threat.point
+	var normal:Vector3=(_p(f,int(threat.part))-point).normalized()
+	var v:Vector3=threat.velocity
+	var danger:float=clampf(float(threat.score),0.08,1.0)
+	var node:Node3D=threat.node
+	var packet:Dictionary={"id":int(node.get_instance_id()&0x7fffffff),"data":PackedFloat32Array([point.x,-point.z,point.y,normal.x,-normal.z,normal.y,v.x,-v.z,v.y,60.0,float(threat.time),danger,1.0,0.0])}
+	s["character_packet"]=packet
+	return packet
+
 func native_packet(id:int)->Dictionary:
 	var packet:Dictionary=native_packets.get(id,{})
 	if packet.is_empty() or hazard_time>float(packet["expires"]) or not is_instance_valid(packet.get("node")):return {}
@@ -960,8 +1019,8 @@ func tick(dt:float)->void:
 			s["rearm_attempted"]=false;s["rebuilt"]=false
 		if _ledge_tick(id,s,f,feet,dt):
 			_yield_awareness(id,s,true);continue
-		if scan and ledge_enabled and (host.extra_flags&16)==0 and not feet and float(s["air"])>0.10 and vel.y<0.4 and int(s["attempts"])<2 and float(s["retry"])<=0.0 and (not runtime.is_severed(id,14) or not runtime.is_severed(id,18)):
-			var e:Dictionary=_edge(f)
+		if scan and ledge_enabled and (not runtime.has_method("network_lane_weight") or runtime.network_lane_weight(id,8)!=0.0) and (host.extra_flags&16)==0 and not feet and float(s["air"])>0.10 and vel.y<0.4 and int(s["attempts"])<2 and float(s["retry"])<=0.0 and (not runtime.is_severed(id,14) or not runtime.is_severed(id,18)):
+			var e:Dictionary=_edge(id,f)
 			if not e.is_empty():
 				_release_protection(id,s);_release_avoidance(id,s)
 				_clear_air_pose(id,s)
@@ -977,7 +1036,7 @@ func tick(dt:float)->void:
 			_yield_awareness(id,s,true);continue
 		var threat:Dictionary={}
 		if scan:
-			threat=_threat(f,runtime.part_motion(id),vel,s) if awareness and host.auto_hazard and not hazard_sources.is_empty() else {}
+			threat=_threat(f,runtime.part_motion(id),vel,s,id) if awareness and host.auto_hazard and not hazard_sources.is_empty() else {}
 			s["threat_live"]=false
 			if native_network:
 				if host.sdk_native_hazards:native_packets.erase(id)

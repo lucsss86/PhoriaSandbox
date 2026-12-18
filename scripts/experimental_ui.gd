@@ -265,6 +265,8 @@ func _build_catalog_strip()->void:
 	for name in host.tab_index:
 		var b:=_exp_button(tab_strip_row,name,"",_select_catalog_tab.bind(name),false,true)
 		b.toggle_mode=true;b.custom_minimum_size.y=32;b.add_theme_font_size_override("font_size",12)
+		if name=="Network":
+			for style in ["font_color","font_hover_color","font_pressed_color"]:b.add_theme_color_override(style,Color(0.74,0.59,1.0))
 		# The strip owns gestures. A release after movement never emits a button click.
 		b.mouse_filter=Control.MOUSE_FILTER_IGNORE;tab_buttons_catalog[name]=b
 func _select_catalog_tab(name:String)->void:
