@@ -19,7 +19,7 @@ const GROUPS={
 # Original Playroom 0.9.3 palette and sun; light energy is a Godot approximation.
 const PLAYROOM_DEFAULTS={"ambient":0.12,"sun":0.82,"fill":0.0,"elevation":59.0,"azimuth":56.3,"floor":0.59,"background":0.79,"roughness":0.60,"specular":0.50,"shadows":true,"contact":false,"ssao":false,"shadow_blur":1.0,"shadow_bias":0.12,"normal_bias":1.0,"shadow_distance":18.0,"grid":true,"outdoor_sky":true,"fog":false,"msaa":true}
 const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Showcase"]
-const SHOWCASE_DEFAULTS={"ambient":0.76,"sun":0.65,"fill":0.12,"elevation":48.0,"azimuth":-38.0,"floor":0.88,"background":0.97,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.22,"contact_body":0.85,"contact_foot":0.85,"contact_prop":0.85,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":true,"ui_blur":false}
+const SHOWCASE_DEFAULTS={"ambient":0.43,"sun":0.95,"fill":0.08,"elevation":48.0,"azimuth":-38.0,"floor":0.88,"background":0.97,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.48,"contact_body":0.85,"contact_foot":0.70,"contact_prop":0.85,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":true,"ui_blur":false}
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
 var _style_root:Node
