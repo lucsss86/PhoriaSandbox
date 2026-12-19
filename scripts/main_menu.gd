@@ -42,12 +42,14 @@ var internet_stamp:=""
 var lan_launching:=false
 var settings_category_buttons:Dictionary={}
 var graphics_page:String="Lighting"
+var mods_panel
 var settings_scroll:ScrollContainer
 var settings_rows:VBoxContainer
 var cards:Dictionary={}
 var menu_buttons:Dictionary={}
 var launch_map:String="Room"
 var launch_mode:int=0
+var addon_modes:Dictionary={}
 var animation_launch_path:String=""
 var animation_export:String=""
 var launched:bool=false
@@ -196,7 +198,14 @@ func _maps()->void:
 	mode=OptionButton.new();mode.custom_minimum_size.y=44;content.add_child(mode)
 	for i in range(host.SESSION_NAMES.size()):
 		if i!=1:mode.add_item(host.SESSION_NAMES[i].to_upper(),i)
-	mode.select(mode.get_item_index(launch_mode));mode.item_selected.connect(func(i):launch_mode=mode.get_item_id(i);settings.values.mode=launch_mode;settings.save())
+	addon_modes.clear()
+	for addon_id in host.phoria_addons.live:
+		var api=host.phoria_addons.live[addon_id].api
+		for title in api.gamemodes:
+			var mode_id:int=100+addon_modes.size()
+			addon_modes[mode_id]=api.gamemodes[title];mode.add_item(title,mode_id)
+	if mode.get_item_index(launch_mode)<0:launch_mode=0
+	mode.select(mode.get_item_index(launch_mode));mode.item_selected.connect(func(i):launch_mode=mode.get_item_id(i);settings.values.mode=launch_mode if launch_mode<100 else 0;settings.save())
 	var holder:=_scroll(content);var grid:=GridContainer.new();grid.columns=3;grid.add_theme_constant_override("h_separation",11);grid.add_theme_constant_override("v_separation",11);holder.add_child(grid);cards.clear()
 	var names:Array[String]=[]
 	names.assign(MAPS)
@@ -263,10 +272,8 @@ func _show_settings_category(group:String)->void:
 		settings_rows.remove_child(child)
 		child.queue_free()
 	if group=="Mods":
-		_label(settings_rows,"Map mods",22)
-		_label(settings_rows,"Import a .phoriamap package into your Maps catalog. Existing maps are not overwritten.",15)
-		_button(settings_rows,"Import map…",_import_map_dialog)
-		return
+		if mods_panel==null:mods_panel=preload("res://scripts/mods_panel.gd").new(self)
+		mods_panel.build(settings_rows);settings_scroll.set_deferred("scroll_vertical",0);return
 	if group=="PC Bindings":
 		var panel=preload("res://scripts/pc_binding_panel.gd").new();settings_rows.add_child(panel);panel.setup();settings_scroll.set_deferred("scroll_vertical",0);return
 	if group=="Music":
@@ -311,11 +318,11 @@ func _graphics_page(page:String)->void:
 func _choose_graphics_style(index:int)->void:
 	settings.select_style(index);settings.save();_apply_preferences();_show_settings_category("Graphics")
 func _build_graphics_styles()->void:
-	var descriptions=["Default sandbox lighting and customizable graphics.","Original 0.9.3 atmosphere, sun direction and lighting.","Soft cool-blue shadows, warm daylight, muted contrast and a lightweight color filter."]
+	var descriptions=["Default sandbox lighting and customizable graphics.","Original 0.9.3 atmosphere, sun direction and lighting.","Soft cool-blue shadows, warm daylight, muted contrast and a lightweight color filter.","Lightweight Euphoria-inspired showcase.","White floor and sky, soft overhead body shading, object-only contact shadows; projected shadows and AO off."]
 	for i in range(settings.style_names().size()):
 		var row:=_button(settings_rows,str(settings.style_names()[i]),_choose_graphics_style.bind(i))
 		row.toggle_mode=true;row.set_pressed_no_signal(settings.style_index()==i)
-		_label(settings_rows,descriptions[i],14)
+		_label(settings_rows,descriptions[i] if i<descriptions.size() else "Imported shader style.",14)
 	_label(settings_rows,"All white-preview baseplate maps share orange and gray geometry in every style. Detailed maps keep their authored materials.",14)
 func _setting(parent:Control,spec:Array)->void:
 	var key:String=spec[0];var val:Variant=settings.values.get(key,spec[2])
@@ -415,7 +422,8 @@ func _launch()->void:
 		if not editor.ensure_maker() or not host.map_maker._read("user://maps/"+launch_map.trim_prefix("Custom: ")+".dmap.json",false):
 			overlay.hide();busy=false;host.frontend_input_blocked=false;selected_label.text="Unable to load custom map.";return
 	else:host._set_stage(launch_map)
-	settings.apply(host);host._set_session(launch_mode)
+	settings.apply(host);host._set_session(launch_mode if launch_mode<100 else 0)
+	if addon_modes.has(launch_mode) and addon_modes[launch_mode].is_valid():addon_modes[launch_mode].call(host)
 	if launch_mode==3 and active_tab=="Animator":
 		if animation_launch_path.is_empty():host.animator.new_project();host.animator.enter()
 		else:host.animator.project_path=animation_launch_path;host.animator.load_saved()
