@@ -1,0 +1,66 @@
+name: Phoria smooth gameplay capture
+on:
+  push:
+    branches: [showcase-smooth-capture]
+    paths:
+      - '.github/workflows/trailer-capture.yml'
+      - 'tests/trailer_capture.gd'
+      - 'tests/trailer_capture.tscn'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: controls
+            cases: wave,als,shove,box,ball,air
+          - group: sandbox
+            cases: fighters,npc,crowd,stairs,map,mechanism
+          - group: features
+            cases: network,skate
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      GODOT_SILENCE_ROOT_WARNING: '1'
+      XDG_DATA_HOME: /tmp/phoria-trailer-user
+      PHORIA_CAPTURE_OUT: /tmp/phoria-frames
+      PHORIA_CAPTURE_CASES: ${{ matrix.cases }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install capture tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth ffmpeg libgl1-mesa-dri libegl1 libasound2t64
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+      - name: Import real game project
+        run: /tmp/godot/Godot* --headless --editor --import --path . --quit
+      - name: Record actual rendered frames at fixed 30 fps
+        run: |
+          mkdir -p /tmp/phoria-video
+          timeout 900 xvfb-run -a -s '-screen 0 1280x720x24' /tmp/godot/Godot* --path . --resolution 1280x720 --fixed-fps 30 --disable-vsync --audio-driver Dummy --rendering-method gl_compatibility res://tests/trailer_capture.tscn -- --studio-direct > /tmp/phoria-video/capture.log 2>&1 || { tail -100 /tmp/phoria-video/capture.log; exit 1; }
+          cat /tmp/phoria-video/capture.log
+          grep -q '^TRAILER_CAPTURE_COMPLETE' /tmp/phoria-video/capture.log
+          if grep -q 'SCRIPT ERROR' /tmp/phoria-video/capture.log; then exit 1; fi
+      - name: Encode 720p native gameplay
+        run: |
+          for clip in /tmp/phoria-frames/*; do
+            [ -f "$clip/0000.png" ] || continue
+            ffmpeg -v error -y -framerate 30 -i "$clip/%04d.png" -an -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart "/tmp/phoria-video/$(basename "$clip").mp4"
+          done
+          ls -lh /tmp/phoria-video
+          test "$(find /tmp/phoria-video -name '*.mp4' | wc -l)" -gt 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phoria-gameplay-${{ matrix.group }}
+          path: /tmp/phoria-video
+          if-no-files-found: error
+          retention-days: 7
