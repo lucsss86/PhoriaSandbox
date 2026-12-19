@@ -10,6 +10,7 @@ var panel:VBoxContainer
 var listing:VBoxContainer
 var items:Array=[]
 var category:="Homers"
+var addon_tabs:Dictionary={}
 var npc_bar:GridContainer
 const NPC_TABS={"Homers":"Euphoria Dummy","AI":"Experimental AI","NPCs":"NPC AI","Monsters":"Monsters","Animals":"Animals"}
 var team:=0
@@ -222,6 +223,19 @@ func _choose_tool(name:String)->void:
 	if host.player_mode:host._sandbox_tool("Complex Mechanisms")
 	else:host._set_tool("Complex Mechanisms")
 	_sync_tool()
+func add_addon_tab(key:String,title:String,builder:Callable)->bool:
+	if addon_tabs.has(key) or not is_instance_valid(category_bar):return false
+	var tab:Button=host._button(category_bar,title,_category.bind(key));tab.toggle_mode=true;tab.set_meta("addon_key",key)
+	_strip_tab(primary_row,title,_category.bind(key),key)
+	addon_tabs[key]={"builder":builder,"title":title,"tab":tab,"strip":primary_row.get_child(-1)}
+	return true
+func remove_addon_tab(key:String)->void:
+	if not addon_tabs.has(key):return
+	var row:Dictionary=addon_tabs[key]
+	if is_instance_valid(row.tab):category_bar.remove_child(row.tab);row.tab.queue_free()
+	if is_instance_valid(row.strip):primary_row.remove_child(row.strip);row.strip.queue_free()
+	addon_tabs.erase(key)
+	if category==key:_category("Homers")
 func _primary(name:String)->void:
 	_category("Homers" if name=="NPCs" else name)
 func _category(name:String)->void:
@@ -234,8 +248,10 @@ func _category(name:String)->void:
 	if is_instance_valid(primary_row):
 		for tab in primary_row.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==("NPCs" if NPC_TABS.has(name) else name))
 		for tab in secondary_row.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==name)
-	for tab in category_bar.get_children():tab.set_pressed_no_signal(tab.text==("NPCs" if NPC_TABS.has(name) else name))
+	for tab in category_bar.get_children():tab.set_pressed_no_signal(tab.get_meta("addon_key",tab.text)==("NPCs" if NPC_TABS.has(name) else name))
 	for tab in npc_bar.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==name)
+	if addon_tabs.has(name):
+		addon_tabs[name].builder.call(listing);return
 	match name:
 		"Models":
 			host._button(listing,"+  Character Studio",host.open_creator_studio.bind("character"))

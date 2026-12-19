@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back;
 uniform vec4 surface_color : source_color = vec4(0.72, 0.74, 0.76, 1.0);
 uniform vec4 grid_color : source_color = vec4(0.16, 0.17, 0.18, 1.0);
+uniform bool studio_white = false;
 uniform float spacing = 1.0;
 uniform float line_width = 0.012;
 varying vec3 world_position;
@@ -21,6 +22,7 @@ void fragment() {
  vec3 n = abs(normalize(world_normal));
  vec2 coords = n.y >= n.x && n.y >= n.z ? world_position.xz : (n.x >= n.z ? world_position.zy : world_position.xy);
  ALBEDO = mix(surface_color.rgb, grid_color.rgb, grid_mask(coords) * 0.55);
+ if (studio_white) { EMISSION = ALBEDO; ALBEDO = vec3(0.0); }
  ROUGHNESS = 0.92;
  SPECULAR = 0.12;
 }

@@ -94,7 +94,7 @@ func refresh()->void:
 	if env==null:return
 	config.lighting(env,key,fill,floor_mat)
 	for node in parts:config.material(node.material_override)
-	blob.visible=bool(config.graphics_value("contact")) and bool(config.graphics_value("shadows"))
+	blob.visible=bool(config.graphics_value("contact")) and bool(config.graphics_value("shadows")) and not config.is_soft_studio()
 	blob.material_override.albedo_color=Color(1,1,1,float(config.graphics_value("contact_opacity")))
 	var previous:bool=wave_enabled
 	wave_enabled=bool(config.values.homer_animation)
