@@ -1,7 +1,7 @@
-name = "delirium-room-directory"
+name = "phoria-directory"
 main = "worker.mjs"
 compatibility_date = "2026-12-05"
 [[d1_databases]]
 binding = "DB"
-database_name = "delirium-rooms"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_name = "phoria-rooms"
+database_id = "3e4d36be-bfcd-4f3f-bbfd-22b467ee12d6"
