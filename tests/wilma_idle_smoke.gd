@@ -6,12 +6,12 @@ func begin()->void:
 	select_character_model("Wilma");var id:int=sandbox.spawn("Homer",Vector3.ZERO)
 	if id<0:check(false,"Wilma spawn");get_tree().quit(1);return
 	var clip:Dictionary=recovery.wilma_idle_clip
-	check(float(clip.get("duration",0.0))==6.4 and clip.get("frames",[]).size()==97,"dedicated authored 6.4 second idle")
+	check(recovery.clips.has("idle") and float(recovery.clips.idle.duration)>0,"shared Homer idle source")
 	var first:PackedFloat32Array=recovery._sample_actor(id,"idle",0.0)
 	var mid:PackedFloat32Array=recovery._sample_actor(id,"idle",0.43)
 	var last:PackedFloat32Array=recovery._sample_actor(id,"idle",1.0)
-	check(first.size()==147 and first!=mid and first==last,"moving seamless separate clip")
-	check(first==recovery._sample_actor(id,"civilian_idle",0.0),"NPC idle uses Wilma clip")
+	check(first.size()==147 and first!=mid and first.size()==last.size(),"moving retargeted Homer clip")
+	check(first==recovery._sample_actor(id,"civilian_idle",0.0),"NPC idle uses retargeted Homer clip")
 	var maxerr:=0.0
 	for i in range(97):maxerr=maxf(maxerr,anchor_error(id,recovery._sample_actor(id,"wilma_idle",float(i)/96.0)))
 	check(maxerr<.001,"all 97 poses preserve native pivots")

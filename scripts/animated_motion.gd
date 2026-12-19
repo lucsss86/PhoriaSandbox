@@ -87,7 +87,7 @@ func _sample(name:String,phase:float)->PackedFloat32Array:
 	var b:PackedFloat32Array
 	var a_offset:int=0;var b_offset:int=0
 	var x:float
-	if clip_bank!=null and name!="wilma_idle":
+	if clip_bank!=null and clips[name].has("frame_count"):
 		var count:int=int(clips[name]["frame_count"])
 		x=clampf(phase,0,1)*(count-1)
 		var packed:PackedFloat32Array=_packed_clip(name)
@@ -143,8 +143,8 @@ func _connected_pose(id:int,f:PackedFloat32Array)->PackedFloat32Array:
 		_write(out,i,pos,rot)
 	return out
 func _sample_actor(id:int,name:String,phase:float)->PackedFloat32Array:
-	if _wilma(id) and name in ["wilma_idle","idle","civilian_idle","bandit_idle","cop_idle"] and not wilma_idle_clip.is_empty():
-		return _connected_pose(id,_sample("wilma_idle",phase))
+	var feminine:bool=_wilma(id) and name in ["wilma_idle","idle","civilian_idle","bandit_idle","cop_idle"]
+	if feminine:name="idle"
 	var f:=_sample(name,phase)
 	if not _retargeted(id) or f.size()!=N*7 or not _load_male_asset_rotations():return f
 	var local:Array=actor_rigs[id]
@@ -154,11 +154,19 @@ func _sample_actor(id:int,name:String,phase:float)->PackedFloat32Array:
 		var neutral:=Quaternion(float(v[0]),float(v[1]),float(v[2]),float(v[3])).normalized()
 		var rot:=(_q(f,i)*male_asset_rotations[i].inverse()*neutral).normalized()
 		_write(out,i,_p(f,i),rot)
+	if feminine:
+		# Same Homer timing and authored motion, with small mirrored shoulder and wrist offsets.
+		var sway:float=sin(TAU*phase)*0.02
+		for arm in [14,15,16,18,19,20]:
+			var side:float=-1.0 if arm<17 else 1.0
+			var amount:float=0.045 if arm in [14,18] else 0.07 if arm in [15,19] else 0.035
+			var rot:Quaternion=(_q(out,arm)*Quaternion(Vector3.RIGHT,side*(amount+sway))).normalized()
+			_write(out,arm,_p(out,arm),rot)
 	return _connected_pose(id,out)
 func wilma_idle_target(id:int,actual:PackedFloat32Array,time:float)->PackedFloat32Array:
-	if not _wilma(id) or wilma_idle_clip.is_empty() or actual.size()!=N*7:return PackedFloat32Array()
-	var duration:float=float(wilma_idle_clip.duration)
-	var sample:=_sample_actor(id,"wilma_idle",fposmod(time,duration)/duration)
+	if not _wilma(id) or not clips.has("idle") or actual.size()!=N*7:return PackedFloat32Array()
+	var duration:float=float(clips.idle.duration)
+	var sample:=_sample_actor(id,"idle",fposmod(time,duration)/duration)
 	var turn:=Quaternion(Vector3.BACK,_body_heading(actual)-_body_heading(sample))
 	var root:=_p(actual,0)-turn*_p(sample,0)
 	return _placed(sample,root,turn)
@@ -533,7 +541,7 @@ func locomotion(id:int,move:Vector2,camera_yaw:float,dt:float,held:bool,world:Wo
 	if view_active and not stopping and not idle_now:
 		var directional:String=player_view_owner.directional_clip(move,gait)
 		if clips.has(directional):active_clip=directional
-	if not stopping and idle_now and _wilma(id) and clips.has("wilma_idle"):active_clip="wilma_idle"
+	if not stopping and idle_now and _wilma(id):active_clip="idle"
 	elif not stopping and clips.has(role+"_"+active_clip):active_clip=role+"_"+active_clip
 	if view_active:
 		st["turn"]=Quaternion(Vector3(0,0,1),float(st["view_heading"])-_view_clip_heading(active_clip))

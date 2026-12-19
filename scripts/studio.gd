@@ -16,6 +16,7 @@ var fire_system
 const EditorUI=preload("res://scripts/editor_theme.gd")
 const SpawnCatalog = preload("res://scripts/spawn_catalog.gd")
 var catalog
+var phoria_addons=preload("res://scripts/phoria_addons.gd").new()
 var creator_mods=preload("res://scripts/creator_mods.gd").new()
 var rig_idle_driver=preload("res://scripts/rig_idle_driver.gd").new()
 var creator_studio
@@ -155,6 +156,7 @@ var ao_clock:=0.0
 var screen_ao:MeshInstance3D
 var screen_ao_active:=false
 var contact_shadows:=true
+var studio_prop_shadows_only:=false
 var contact_shadow_opacity:float=1.0
 var contact_shadow_tint:Color=Color.WHITE
 var contact_shadow_body_size:float=1.0
@@ -680,14 +682,14 @@ func _refresh_contact_tuning()->void:
 
 func _ao_supported(shade:MeshInstance3D,on:bool)->void:
 	if bool(shade.get_meta("ao_supported",false))!=on:shade.set_meta("ao_supported",on)
-	var visible_now:bool=on and contact_shadows and not screen_ao_active
+	var visible_now:bool=on and contact_shadows and not screen_ao_active and (not studio_prop_shadows_only or shade.get_meta("ao_kind","prop")=="prop") and (not shade.get_meta("studio_geometry_only",false) or studio_prop_shadows_only)
 	if shade.visible!=visible_now:shade.visible=visible_now
 
 func _refresh_shadow_mode()->void:
 	# Directional shadows stay independent; fake contact planes are an SSAO-off fallback.
 	key_light.shadow_enabled=shadows
 	for n in get_tree().get_nodes_in_group("showcase_contact_ao"):
-		n.visible=contact_shadows and not screen_ao_active and bool(n.get_meta("ao_supported",false))
+		n.visible=contact_shadows and not screen_ao_active and bool(n.get_meta("ao_supported",false)) and (not studio_prop_shadows_only or n.get_meta("ao_kind","prop")=="prop") and (not n.get_meta("studio_geometry_only",false) or studio_prop_shadows_only)
 	for id in agents:
 		agents[id].erase("ao_frame")
 
@@ -817,8 +819,10 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		if wilma_eye_style=="Fred":fred_skin.apply_eyes(id)
 	injuries.register(id)
 	var blob:=_new_ao_shadow(root,soft_shadow_material)
+	blob.set_meta("ao_kind","body")
 	agents[id]["contact_shadow"]=blob
 	agents[id]["foot_shadows"]=[_new_ao_shadow(root,soft_shadow_material),_new_ao_shadow(root,soft_shadow_material)]
+	for foot_shadow in agents[id]["foot_shadows"]:foot_shadow.set_meta("ao_kind","foot")
 	if recovery!=null:recovery.actor_rigs[id]=actor_rig
 	_apply_body_palette(id)
 	runtime.reaction_flags(id,_effective_reaction_flags())
@@ -906,7 +910,7 @@ func _update_homer(id:int) -> void:
 		var blob_supported:bool=false
 		var feet:Array=agents[id].get("foot_shadows",[])
 		var foot_supported:Array[bool]=[false,false]
-		if contact_shadows and not screen_ao_active and _debug_shell_alpha(id)>0.02:
+		if contact_shadows and not studio_prop_shadows_only and not screen_ao_active and _debug_shell_alpha(id)>0.02:
 			var space:PhysicsDirectSpaceState3D=get_world_3d().direct_space_state
 			actor_ao_ray.from=center+Vector3.UP*0.25;actor_ao_ray.to=Vector3(center.x,low-1.0,center.z)
 			var support:=space.intersect_ray(actor_ao_ray)
@@ -932,6 +936,7 @@ func _update_homer(id:int) -> void:
 				var gap:float=maxf(0.0,foot.y-at.y-0.07)
 				if gap>0.24*contact_shadow_height:continue
 				var shade:MeshInstance3D=feet[i]
+				shade.set_meta("ao_kind","foot")
 				var normal:Vector3=Vector3(hit["normal"]).normalized()
 				shade.quaternion=Quaternion(Vector3.UP,normal)
 				shade.position=at+normal*0.026
@@ -3057,7 +3062,7 @@ func _apply_body_palette(id:int) -> void:
 		if int(agents[id].get("team",0))>0:
 			c=SpawnCatalog.COLORS[int(agents[id]["team"])]
 		elif agents[id].get("character_model", "") == "Wilma":
-			c=Color("D9C5F2")
+			c=fred_skin.NEUTRAL
 		elif bool(agents[id].get("fred_skin",false)):
 			c=fred_skin.NEUTRAL
 		elif faction_colors and player_mode and role!="Homer":
@@ -3925,8 +3930,10 @@ func _refresh_showcase_floor()->void:
 	# Exact Mobile floor materials: original center plus standard-material extensions.
 	floor_visual.material_override=floor_material
 	if stage=="Room" or stage in PlayroomMaps.NAMES:
-		if playroom_floor==null:playroom_floor=ExpandedPlayroom.grid(Color("888e93"),Color("55595e"))
-		playroom_floor.set_shader_parameter("surface_color",Color("949a9f") if stage=="Room" else Color("888e93"))
+		if playroom_floor==null:playroom_floor=ExpandedPlayroom.grid(Color.WHITE,Color("#dedfe1"))
+		playroom_floor.set_shader_parameter("surface_color",Color.WHITE)
+		playroom_floor.set_shader_parameter("grid_color",Color("#dedfe1"))
+		playroom_floor.set_shader_parameter("studio_white",presentation_settings.is_soft_studio())
 		floor_visual.material_override=playroom_floor
 	floor_visual.visible=stage!="Construct Complex XL"
 	floor_visual.position.y=0.0
@@ -3955,6 +3962,7 @@ func _initialize_frontend()->void:
 	presentation_settings.load_awareness(awareness_options)
 	if skate!=null:skate.prepare_loading()
 	frontend=MainMenu.new();add_child(frontend);frontend.setup(self,presentation_settings)
+	phoria_addons.start_enabled(self)
 
 func _open_main_menu()->void:
 	if drawn_ui!=null and drawn_ui.menu_open:drawn_ui._close_menu()
