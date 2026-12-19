@@ -23,7 +23,7 @@ var dropped:=false
 var preview:Node3D
 var point:=Vector3.ZERO
 var valid:=false
-var material:StandardMaterial3D
+var material:ShaderMaterial
 var label:Label
 var catalog_title:Label
 var expanded:=false
@@ -55,12 +55,13 @@ var strip_button:Button
 var pending_clicks:Array[Dictionary]=[]
 var model_preview_queue:Dictionary={}
 var model_preview_busy:bool=false
+var icon_queue:Array=[]
+var icon_busy:=false
+var icon_cache:Dictionary={}
 const Mechanisms=preload("res://scripts/complex_mechanisms.gd")
 func _init(studio)->void:
 	host=studio
-	material=StandardMaterial3D.new()
-	material.albedo_color=Color(0.06,0.42,1.0,1.0)
-	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	material=ShaderMaterial.new();material.shader=preload("res://assets/showcase/placement_preview.gdshader")
 func build(v:VBoxContainer)->void:
 	panel=v;panel.theme=UI.theme()
 	solid_theme=UI.theme()
@@ -272,7 +273,7 @@ func _category(name:String)->void:
 			if host.selected_model=="Wilma":
 				var eyes:=OptionButton.new();eyes.add_item("Homer eyes");eyes.add_item("Fred eyes");eyes.select(1 if host.wilma_eye_style=="Fred" else 0);listing.add_child(eyes)
 				eyes.item_selected.connect(func(i):host.wilma_eye_style="Fred" if i==1 else "Homer")
-				host._info(listing,"Wilma · light lilac · native collision dimensions from Wilma.art")
+				host._info(listing,"Wilma · Fred blue · native collision dimensions from Wilma.art")
 		"Homers":
 			for b in BODIES:_item(b,{"kind":"actor","role":"Homer","body":b})
 			for i in range(8):
@@ -430,7 +431,7 @@ func _item(name:String,data:Dictionary)->void:
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP;b.alignment=HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_constant_override("icon_max_width",48);b.custom_minimum_size.x=104;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;b.tooltip_text=name
 		if expanded:b.pressed.connect(_queue_click.bind(data))
-	parent.add_child(b);items.append({"button":b,"data":data})
+	parent.add_child(b);items.append({"button":b,"data":data});_queue_icon(b,data,name)
 func _queue_click(data:Dictionary)->void:
 	if not expanded or host.runtime==null or host.cam==null or host.render_view==null:return
 	if host.lan!=null and host.lan.is_client():host._set_status("Click spawning is host-only in this build");return
@@ -557,7 +558,7 @@ func _start(item:Dictionary,pos:Vector2,id:int)->void:
 			var b:=BoxMesh.new();b.size=size;shape=b
 		_mesh(shape,Vector3.UP*size.y*0.5)
 func _mesh(mesh:Mesh,pos:Vector3)->MeshInstance3D:
-	var node:=MeshInstance3D.new();node.mesh=mesh;node.position=pos;node.material_override=material;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;preview.add_child(node);return node
+	var node:=MeshInstance3D.new();node.mesh=mesh;node.position=pos;node.material_override=material;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;node.add_to_group("placement_preview");preview.add_child(node);return node
 func tick()->void:
 	if not pending_clicks.is_empty():
 		var request:Dictionary=pending_clicks.pop_front()
@@ -585,3 +586,57 @@ func cancel()->void:
 	finger=-2;dropped=false;choice={};valid=false;pending_clicks.clear()
 	if is_instance_valid(preview):preview.queue_free()
 	preview=null
+
+func _queue_icon(button:Button,data:Dictionary,label_text:String)->void:
+	if data.kind=="actor":
+		var path:String="res://assets/skins/preview_"+host.selected_model.to_lower()+".png"
+		if ResourceLoader.exists(path):button.icon=load(path);return
+	var key:String=JSON.stringify(data)
+	if icon_cache.has(key):button.icon=icon_cache[key];return
+	icon_queue.append([weakref(button),data.duplicate(true),key,label_text])
+	if not icon_busy:_render_icons.call_deferred()
+func _render_icons()->void:
+	if DisplayServer.get_name()=="headless":icon_queue.clear();return
+	if icon_busy:return
+	icon_busy=true
+	while not icon_queue.is_empty() and is_instance_valid(host):
+		var entry:Array=icon_queue.pop_front()
+		var b:Button=entry[0].get_ref()
+		if not is_instance_valid(b):continue
+		var item:Dictionary=entry[1];var key:String=entry[2]
+		var path:String="user://catalog_thumbnails_v36/"+key.sha256_text()+".png"
+		if FileAccess.file_exists(path):
+			var cached:=Image.load_from_file(path)
+			if not cached.is_empty():icon_cache[key]=ImageTexture.create_from_image(cached);b.icon=icon_cache[key];continue
+		var vp:=SubViewport.new();vp.size=Vector2i(128,128);vp.own_world_3d=true;vp.transparent_bg=true;vp.render_target_update_mode=SubViewport.UPDATE_DISABLED;host.add_child(vp)
+		var root:=Node3D.new();vp.add_child(root)
+		var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color.WHITE;env.environment.ambient_light_energy=0.65;root.add_child(env)
+		var light:=DirectionalLight3D.new();light.rotation_degrees=Vector3(-40,-45,0);light.light_energy=1.1;root.add_child(light)
+		var size:=Vector3.ONE
+		if item.kind=="gun":
+			var gun:=preload("res://scripts/floating_weapon.gd").new();root.add_child(gun);gun.set_model(str(item.name));size=Vector3.ONE*0.9
+		elif item.kind=="prop" and host.creator_mods.entries.has(str(item.name)):
+			var res:Dictionary=host.creator_mods.resources(str(item.name))
+			if not res.is_empty():
+				var mesh:=MeshInstance3D.new();mesh.mesh=res.mesh;root.add_child(mesh);mesh.position=-res.bounds.get_center();size=res.bounds.size
+		else:
+			size=host._catalog_prop_size(str(item.get("name","Block"))) if item.kind=="prop" else Vector3.ONE*0.7
+			var shape:Mesh
+			var name:String=str(item.get("name",""))
+			if "ball" in name.to_lower():
+				var m:=SphereMesh.new();m.radius=size.x*.5;m.height=size.y;shape=m
+			elif name in ["Barrel","Traffic barrel","Tire","Pillar","Turbine housing","Jet nozzle"]:
+				var m:=CylinderMesh.new();m.top_radius=size.x*.5;m.bottom_radius=size.x*.5;m.height=size.y;shape=m
+			else:
+				var m:=BoxMesh.new();m.size=size;shape=m
+			var mi:=MeshInstance3D.new();mi.mesh=shape;var mat:=StandardMaterial3D.new();mat.albedo_color=Color("#7f9ec0") if item.kind=="prop" else Color("#ec8954");mat.roughness=0.85;mi.material_override=mat;root.add_child(mi)
+		var cam:=Camera3D.new();cam.projection=Camera3D.PROJECTION_ORTHOGONAL;cam.size=maxf(.3,size.length()*1.2);root.add_child(cam);cam.position=Vector3(3,2,4)*maxf(0.5,size.length());cam.look_at(Vector3.ZERO);cam.current=true
+		vp.render_target_update_mode=SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		if not is_instance_valid(vp):break
+		var img:=vp.get_texture().get_image();vp.queue_free()
+		if img.is_empty():continue
+		img.convert(Image.FORMAT_RGBA8);DirAccess.make_dir_recursive_absolute("user://catalog_thumbnails_v36");img.save_png(path)
+		icon_cache[key]=ImageTexture.create_from_image(img)
+		if is_instance_valid(b):b.icon=icon_cache[key]
+	icon_busy=false

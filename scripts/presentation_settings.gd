@@ -18,9 +18,9 @@ const GROUPS={
 	"General": [["menu_animation","Menu entrance animations",true],["homer_animation","Menu Fred wave",true]]}
 # Original Playroom 0.9.3 palette and sun; light energy is a Godot approximation.
 const PLAYROOM_DEFAULTS={"ambient":0.12,"sun":0.82,"fill":0.0,"elevation":59.0,"azimuth":56.3,"floor":0.59,"background":0.79,"roughness":0.60,"specular":0.50,"shadows":true,"contact":false,"ssao":false,"shadow_blur":1.0,"shadow_bias":0.12,"normal_bias":1.0,"shadow_distance":18.0,"grid":true,"outdoor_sky":true,"fog":false,"msaa":true}
-const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Showcase","Soft Studio Overhead"]
+const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Studio"]
 const SHOWCASE_DEFAULTS={"ambient":0.68,"sun":0.58,"fill":0.0,"floor":0.80,"background":0.88,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.35,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":false,"ui_blur":false}
-const STUDIO_STYLE=4
+const STUDIO_STYLE=3
 const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":75.0,"azimuth":-15.0,"floor":1.0,"background":1.0,"roughness":1.0,"specular":0.0,"shadows":false,"ssao":false,"contact":true,"contact_opacity":0.18,"contact_prop":1.35,"contact_height":1.0,"contact_fade":1.0,"grid":true,"outdoor_sky":false,"fog":false,"msaa":false,"ui_blur":false}
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
@@ -51,6 +51,7 @@ func _init(use_mobile:bool=OS.has_feature("mobile"))->void:
 			values.touch_size=clampf(float(cfg.get_value("preferences","touch_size",1.0))*50.0,1.0,100.0)
 		values.touch_size=clampf(float(values.touch_size),1.0,100.0)
 		values.graphics_style=clampi(int(cfg.get_value("preferences","graphics_style",1 if bool(cfg.get_value("preferences","playroom_look",false)) else 0)),0,style_names().size()-1)
+		if int(cfg.get_value("meta","style_revision",0))<1 and int(values.graphics_style)>=3:values.graphics_style=3
 		var saved_id:String=str(cfg.get_value("preferences","shader_style_id",""))
 		if not saved_id.is_empty():
 			values.graphics_style=0
@@ -95,7 +96,7 @@ func graphics_value(key:String)->Variant:
 	return value
 func _graphics_value_base(key:String)->Variant:
 	if key=="playroom_look":return style_index()==1
-	var preset:Dictionary=PLAYROOM_DEFAULTS if style_index()==1 else PASTEL_DEFAULTS if style_index()==2 else SHOWCASE_DEFAULTS if style_index()==3 else STUDIO_DEFAULTS if is_soft_studio() else {}
+	var preset:Dictionary=PLAYROOM_DEFAULTS if style_index()==1 else PASTEL_DEFAULTS if style_index()==2 else STUDIO_DEFAULTS if is_soft_studio() else {}
 	if preset.has(key):
 		if mobile_profile and key=="msaa":return false
 		if mobile_profile and style_index()==2 and key=="shadow_distance":return 16.0
@@ -116,15 +117,15 @@ func baseplate_color(p:Vector3,size:Vector3)->Color:
 func apply_filter(image:TextureRect)->void:
 	if not is_instance_valid(image):return
 	var mat:ShaderMaterial
-	if style_index()==2 or style_index()==3:
+	if style_index()==2:
 		mat=ShaderMaterial.new()
-		mat.shader=preload("res://assets/showcase/pastel_filter.gdshader") if style_index()==2 else preload("res://assets/showcase/euphoria_showcase.gdshader")
+		mat.shader=preload("res://assets/showcase/pastel_filter.gdshader")
 	elif style_index()>=STYLE_NAMES.size():
 		mat=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"canvas_item")
 	image.material=mat
 func _apply_style_mesh(node:Node)->void:
 	if not is_instance_valid(node) or _spatial_style==null:return
-	if node.is_in_group("showcase_contact_ao") or node.name=="ScreenSpaceAO":return
+	if node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.name=="ScreenSpaceAO":return
 	if node is MeshInstance3D and node.mesh!=null and node.material_overlay==null:
 		var base:Material=node.get_active_material(0)
 		if base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED:
@@ -164,14 +165,14 @@ func reset()->void:
 func save()->void:
 	var cfg:=ConfigFile.new()
 	for key in values:cfg.set_value("preferences",key,values[key])
-	cfg.set_value("meta","touch_size_percent_revision",1);cfg.set_value("meta","mobile_shading_revision",1);cfg.set_value("meta","contact_revision",1);cfg.set_value("meta","outdoor_revision",1);cfg.set_value("meta","shadow_revision",1);cfg.set_value("meta","awareness_revision",1);cfg.save(PATH)
+	cfg.set_value("meta","style_revision",1);cfg.set_value("meta","touch_size_percent_revision",1);cfg.set_value("meta","mobile_shading_revision",1);cfg.set_value("meta","contact_revision",1);cfg.set_value("meta","outdoor_revision",1);cfg.set_value("meta","shadow_revision",1);cfg.set_value("meta","awareness_revision",1);cfg.save(PATH)
 func get_value(key:String)->Variant:return values.get(key)
 func background()->Color:
 	if is_soft_studio():return Color.WHITE
 	var x:float=float(graphics_value("background"))
 	return Color(x-0.01,x,x+0.02,1.0) if bool(graphics_value("playroom_look")) else Color(x*0.97,x*0.99,x,1.0)
 func floor_color()->Color:
-	if is_soft_studio():return Color.WHITE
+	if is_soft_studio():return Color("#e9e9e9")
 	var x:float=float(graphics_value("floor"))
 	return Color(x-0.01,x,x+0.02,1.0) if bool(graphics_value("playroom_look")) else Color(x*0.99,x,x*1.015,1.0)
 func material(mat:StandardMaterial3D)->void:
@@ -215,8 +216,8 @@ func lighting(env:Environment,key:DirectionalLight3D,fill:DirectionalLight3D,flo
 	floor_mat.albedo_color=floor_color();floor_mat.roughness=1.0 if playroom else 0.98;floor_mat.metallic_specular=0.5 if playroom else 0.08
 func style_world(host)->void:
 	if is_instance_valid(host.playroom_floor):
-		host.playroom_floor.set_shader_parameter("surface_color",Color.WHITE)
-		host.playroom_floor.set_shader_parameter("grid_color",Color("#dedfe1"))
+		host.playroom_floor.set_shader_parameter("surface_color",Color("#e9e9e9"))
+		host.playroom_floor.set_shader_parameter("grid_color",Color("#d6d7d9"))
 		host.playroom_floor.set_shader_parameter("studio_white",is_soft_studio())
 	var playroom:bool=style_index()==1
 	var pastel:bool=style_index()==2

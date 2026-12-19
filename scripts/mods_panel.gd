@@ -52,9 +52,13 @@ func _use_style(i:int)->void:
  host.presentation_settings.select_style(host.presentation_settings.STYLE_NAMES.size()+i);host.presentation_settings.save();_refresh()
 func _choose(kind:String)->void:
  if kind=="map" and not menu.editor.ensure_maker():return
- var d:=FileDialog.new();d.access=FileDialog.ACCESS_FILESYSTEM;d.file_mode=FileDialog.FILE_MODE_OPEN_FILE
+ var d:=FileDialog.new();d.access=FileDialog.ACCESS_FILESYSTEM;d.use_native_dialog=true;d.file_mode=FileDialog.FILE_MODE_OPEN_FILE
  d.title="Import "+kind;d.filters=PackedStringArray({"addon":["*.phoriaaddon ; Phoria add-on ZIP","*.zip ; Phoria add-on ZIP"],"model":["*.phoriamod ; Character or object"],"style":["*.phoriastyle ; Shader style","*.gdshader ; Godot shader"],"map":["*.phoriamap ; Phoria map"]}[kind])
- d.current_dir=ProjectSettings.globalize_path("user://");menu.root.add_child(d)
+ # Custom extensions often have no registered MIME type on Android.
+ if OS.get_name()=="Android":d.filters=PackedStringArray(["*.* ; All files"])
+ var downloads:=OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+ if not downloads.is_empty() and DirAccess.dir_exists_absolute(downloads):d.current_dir=downloads
+ menu.root.add_child(d)
  d.file_selected.connect(func(path:String):
   var message:=""
   match kind:

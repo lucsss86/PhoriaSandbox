@@ -156,10 +156,10 @@ func _sample_actor(id:int,name:String,phase:float)->PackedFloat32Array:
 		_write(out,i,_p(f,i),rot)
 	if feminine:
 		# Same Homer timing and authored motion, with small mirrored shoulder and wrist offsets.
-		var sway:float=sin(TAU*phase)*0.02
+		var sway:float=sin(TAU*phase)*0.012
 		for arm in [14,15,16,18,19,20]:
 			var side:float=-1.0 if arm<17 else 1.0
-			var amount:float=0.045 if arm in [14,18] else 0.07 if arm in [15,19] else 0.035
+			var amount:float=0.025 if arm in [14,18] else 0.045 if arm in [15,19] else 0.018
 			var rot:Quaternion=(_q(out,arm)*Quaternion(Vector3.RIGHT,side*(amount+sway))).normalized()
 			_write(out,arm,_p(out,arm),rot)
 	return _connected_pose(id,out)

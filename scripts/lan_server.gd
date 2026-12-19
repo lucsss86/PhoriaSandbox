@@ -2,7 +2,15 @@ extends Node
 ## LAN first release. One host owns the real physics world, guests send bounded
 ## movement/action requests and receive native pose + prop snapshots. No central
 ## services, UPnP, public relay, or client-authoritative physics.
-const PROTOCOL:=5
+const PROTOCOL:=6
+const MODES=["Character","Sandbox","Spectator"]
+var allowed_modes:Array=["Character","Sandbox","Spectator"]
+var guest_modes:Dictionary={}
+var local_mode:="Character"
+var mode_layer:CanvasLayer
+var mode_select:OptionButton
+var mode_status:Label
+var mode_tools:HBoxContainer
 const InternetDirectory=preload("res://scripts/internet_directory.gd")
 var internet
 const SkateRules=preload("res://scripts/skate_server_rules.gd")
@@ -17,7 +25,7 @@ var stats_label:Label
 const DISCOVERY_PORT:=24561
 const DEFAULT_PORT:=24560
 const MAX_CLIENTS:=3
-const SNAPSHOT_INTERVAL:=0.1
+const SNAPSHOT_INTERVAL:=0.05
 var host
 var skate_room:=false
 var skate_spawn_offset:=0.0
@@ -128,7 +136,7 @@ func stop(return_to_menu:bool=true)->void:
 				if host.agents.has(id):host.selected=id;host._remove_homer()
 			for body in remote_props.values():
 				if is_instance_valid(body):host.props.erase(body);body.queue_free()
-	guests.clear();remote_inputs.clear();remote_actors.clear();remote_props.clear();prop_descriptors.clear();latest_pose.clear();pose_from.clear();own_remote_id=-1;last_snapshot=-1;serial=0
+	guest_modes.clear();local_mode="Character";_clear_mode_panel();guests.clear();remote_inputs.clear();remote_actors.clear();remote_props.clear();prop_descriptors.clear();latest_pose.clear();pose_from.clear();own_remote_id=-1;last_snapshot=-1;serial=0
 	camera_fingers.clear();movement_finger=-1;right_drag=false
 	if host!=null:host.touch_stick=Vector2.ZERO;host.stick=Vector2.ZERO
 	status="Offline"
@@ -142,7 +150,7 @@ func _peer_disconnected(peer_id:int)->void:
 		var id:int=guests[peer_id];var saved:int=host.selected
 		if host.agents.has(id):host.selected=id;host._remove_homer()
 		if host.agents.has(saved):host.selected=saved
-	guests.erase(peer_id);remote_inputs.erase(peer_id)
+	guests.erase(peer_id);remote_inputs.erase(peer_id);guest_modes.erase(peer_id)
 func _spawn_guest(peer_id:int)->int:
 	var saved:int=host.selected
 	var at:Vector3=host._default_spawn_position(guests.size()+1)
@@ -165,14 +173,14 @@ func _request_join(version:int)->void:
 		return
 	var id:int=_spawn_guest(sender)
 	if id<0:_rejected.rpc_id(sender,"No free Homer slot");return
-	guests[sender]=id;remote_inputs[sender]={"move":Vector2.ZERO,"yaw":0.0,"run":false,"at":Time.get_ticks_msec(),"last_action":0,"respawn_at":0}
-	_send_map.rpc_id(sender,str(host.stage),id,room_name)
+	guests[sender]=id;guest_modes[sender]=allowed_modes[0];remote_inputs[sender]={"move":Vector2.ZERO,"yaw":0.0,"run":false,"at":Time.get_ticks_msec(),"last_action":0,"respawn_at":0}
+	_send_map.rpc_id(sender,str(host.stage),id,room_name,allowed_modes,guest_modes[sender])
 	_send_snapshot(sender)
 @rpc("authority","call_remote","reliable")
 func _rejected(reason:String)->void:
 	if is_client():stop(false);status=reason.left(150)
 @rpc("authority","call_remote","reliable")
-func _send_map(stage:String,id:int,title:String)->void:
+func _send_map(stage:String,id:int,title:String,rules:Array,mode:String)->void:
 	if not is_client() or world_ready:return
 	# Host owns all geometry. Built-in static geometry is recreated using the
 	# same stage; custom objects arrive in the prop snapshot.
@@ -184,12 +192,12 @@ func _send_map(stage:String,id:int,title:String)->void:
 	host._refresh_mode_picker();host._set_tool("Camera");host._update_layout()
 	own_remote_id=id;room_name=title.left(40);world_ready=true
 	host.frontend.launched=true;host.frontend.previous_running=false;host.frontend._enter_game();host.frontend.root.hide()
-	host.running=false;status="Joined "+room_name
+	host.running=false;status="Joined "+room_name;allowed_modes=rules;local_mode=mode;_build_mode_panel()
 @rpc("any_peer","call_remote","unreliable_ordered",2)
 func _input_packet(move:Vector2,heading:float,run:bool)->void:
 	if not is_host() or skate_room:return
 	var sender:=multiplayer.get_remote_sender_id()
-	if not guests.has(sender) or not move.is_finite() or not is_finite(heading):return
+	if guest_modes.get(sender)!="Character" or not guests.has(sender) or not move.is_finite() or not is_finite(heading):return
 	var row:Dictionary=remote_inputs[sender]
 	var now:int=Time.get_ticks_msec()
 	if now-int(row["at"])<16:return
@@ -198,7 +206,7 @@ func _input_packet(move:Vector2,heading:float,run:bool)->void:
 func _action(kind:String)->void:
 	if not is_host() or skate_room or host.frontend_active:return
 	var sender:=multiplayer.get_remote_sender_id()
-	if not guests.has(sender):return
+	if not guests.has(sender) or guest_modes.get(sender)!="Character":return
 	var row:Dictionary=remote_inputs[sender];var now:int=Time.get_ticks_msec()
 	if now-int(row.get("last_action",0))<400:return
 	row["last_action"]=now;var id:int=guests[sender]
@@ -246,7 +254,7 @@ func drive_guests()->void:
 		if not host.agents.has(id) or not host.sandbox._alive(id):continue
 		var row:Dictionary=remote_inputs.get(sender,{})
 		if row.is_empty():continue
-		var move:Vector2=row["move"] if now-int(row["at"])<500 else Vector2.ZERO
+		var move:Vector2=row["move"] if guest_modes.get(sender)=="Character" and now-int(row["at"])<500 else Vector2.ZERO
 		if host.gta_task_holds.has(id) or host.recovery.rising(id) or host.recovery.shot_locked(id) or host.runtime.is_fallen(id):continue
 		if not host.runtime.is_balancing(id) or not host.recovery.feet_supported(id):continue
 		host.runtime.walk(id,move.x,move.y,float(row["yaw"]))
@@ -255,7 +263,7 @@ func _make_snapshot()->Dictionary:
 	for id in host.agents:
 		var f:PackedFloat32Array=host.runtime.part_frames(id)
 		if f.size()!=147:continue
-		actors.append([id,f,float(host.agents[id]["health"]),str(host.agents[id].get("body","Average"))])
+		actors.append([id,f,float(host.agents[id]["health"]),str(host.agents[id].get("body","Average")),str(host.agents[id].get("character_model","Homer"))])
 	for body in host.props:
 		if not is_instance_valid(body):continue
 		var row:Dictionary=host.map_maker.describe(body)
@@ -276,14 +284,19 @@ func _snapshot(sequence:int,packet:Dictionary)->void:
 	if not actors is Array or actors.size()>8 or not objects is Array or objects.size()>host.MAX_PROPS:return
 	var present:Dictionary={};var new_poses:Dictionary={}
 	for row in actors:
-		if not row is Array or row.size()!=4 or not row[1] is PackedFloat32Array or row[1].size()!=147:continue
+		if not row is Array or row.size()!=5 or not row[1] is PackedFloat32Array or row[1].size()!=147:continue
 		var remote:int=int(row[0]);var f:PackedFloat32Array=row[1];var finite:=true
 		for v in f:
 			if not is_finite(v) or absf(v)>10000:finite=false;break
 		if not finite:continue
 		present[remote]=true
 		if not remote_actors.has(remote) or not host.agents.has(remote_actors[remote]):
-			var id:int=host.sandbox.spawn("Homer",Vector3(f[0],f[2],-f[1]),"Average")
+			var old_model:String=host.selected_model
+			var model:String=str(row[4])
+			if model in ["Homer","Fred","Wilma","ALS","Endorphin"]:host.select_character_model(model)
+			var body:String=str(row[3]) if str(row[3]) in preload("res://scripts/spawn_catalog.gd").BODIES else "Average"
+			var id:int=host.sandbox.spawn("Homer",Vector3(f[0],f[2],-f[1]),body)
+			host.select_character_model(old_model)
 			if id<0:continue
 			remote_actors[remote]=id;host.runtime.animated(id,1)
 		var local:int=remote_actors[remote];host.agents[local]["health"]=clampf(float(row[2]),0,200)
@@ -321,7 +334,7 @@ func client_tick(dt:float)->void:
 	if input_clock>=0.05:
 		input_clock=0.0
 		var move:Vector2=Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))+host.touch_stick+host.stick
-		if host.frontend_active or (is_instance_valid(host.player_vitals) and host.player_vitals.death_active):move=Vector2.ZERO
+		if local_mode!="Character" or host.frontend_active or (is_instance_valid(host.player_vitals) and host.player_vitals.death_active):move=Vector2.ZERO
 		_input_packet.rpc_id(1,move.limit_length(1.0),host.yaw,PCBindings.down("sprint"))
 	interpolation=minf(1.0,interpolation+dt/SNAPSHOT_INTERVAL)
 	for local in latest_pose:
@@ -639,3 +652,61 @@ func _render_skate_visuals(dt:float)->void:
 		if nodes.size()>12:tag.global_position=nodes[12].global_position+Vector3.UP*0.45
 		tag.text=("Host" if peer_id==1 else "Skater %d"%peer_id)+(" · Bail" if frame["bail"] else " · "+str(frame["trick"]) if not str(frame["trick"]).is_empty() else "")
 		visual["fresh"]=false
+
+func set_allowed_modes(rules:Array)->void:
+	allowed_modes=[]
+	for mode in MODES:
+		if mode in rules:allowed_modes.append(mode)
+	if allowed_modes.is_empty():allowed_modes=["Character"]
+@rpc("any_peer","call_remote","reliable")
+func _choose_guest_mode(mode:String)->void:
+	var sender:=multiplayer.get_remote_sender_id()
+	if not is_host() or skate_room or not guests.has(sender) or not mode in allowed_modes:return
+	guest_modes[sender]=mode
+	remote_inputs[sender]["move"]=Vector2.ZERO
+	_confirm_guest_mode.rpc_id(sender,mode)
+@rpc("authority","call_remote","reliable")
+func _confirm_guest_mode(mode:String)->void:
+	if not is_client() or not mode in allowed_modes:return
+	local_mode=mode;_update_mode_panel()
+@rpc("any_peer","call_remote","reliable")
+func _sandbox_command(kind:String)->void:
+	var sender:=multiplayer.get_remote_sender_id()
+	if not is_host() or skate_room or not guests.has(sender) or guest_modes.get(sender)!="Sandbox" or not "Sandbox" in allowed_modes or host.frontend_active:return
+	var r:Dictionary=remote_inputs[sender]
+	var now:=Time.get_ticks_msec()
+	if now-int(r.get("last_spawn",0))<1000:return
+	r["last_spawn"]=now
+	var id:int=guests[sender]
+	if not host.agents.has(id):return
+	var center:Vector3=host.runtime.center(id)
+	var at:=Vector3(center.x,center.z,-center.y)+Vector3(1.4,0.0,0.0)
+	var saved:int=host.selected
+	if kind=="Fred" and host.agents.size()<host.MAX_AGENTS:
+		var old:String=host.selected_model;host.select_character_model("Fred");host.sandbox.spawn("Homer",at);host.select_character_model(old)
+	elif kind=="Block" and host.props.size()<host.MAX_PROPS:host._spawn_prop("Block",at)
+	if host.agents.has(saved):host.selected=saved
+func mode_panel_contains(event:InputEvent)->bool:
+	if not is_instance_valid(mode_layer) or mode_layer.get_child_count()==0:return false
+	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
+		return mode_layer.get_child(0).get_global_rect().has_point(event.position)
+	return false
+func _clear_mode_panel()->void:
+	if is_instance_valid(mode_layer):mode_layer.queue_free()
+	mode_layer=null
+func _build_mode_panel()->void:
+	_clear_mode_panel()
+	mode_layer=CanvasLayer.new();mode_layer.layer=90;add_child(mode_layer)
+	var panel:=HBoxContainer.new();mode_layer.add_child(panel);panel.position=Vector2(12,105)
+	mode_select=OptionButton.new();panel.add_child(mode_select)
+	for mode in allowed_modes:mode_select.add_item(mode)
+	mode_select.item_selected.connect(func(i):_choose_guest_mode.rpc_id(1,mode_select.get_item_text(i)))
+	mode_status=Label.new();panel.add_child(mode_status)
+	mode_tools=HBoxContainer.new();panel.add_child(mode_tools)
+	for kind in ["Fred","Block"]:
+		var button:=Button.new();button.text="+ "+kind;mode_tools.add_child(button);button.pressed.connect(func():_sandbox_command.rpc_id(1,kind))
+	_update_mode_panel()
+func _update_mode_panel()->void:
+	if not is_instance_valid(mode_select):return
+	mode_select.select(allowed_modes.find(local_mode))
+	mode_tools.visible=local_mode=="Sandbox";mode_status.text="Mode: "+local_mode
