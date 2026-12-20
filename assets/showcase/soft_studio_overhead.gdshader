@@ -21,8 +21,8 @@ vec3 studio_grade(vec3 s, vec3 world_normal, vec2 uv) {
     vec3 underside = vec3(0.075, 0.125, 0.265);
     vec3 side = vec3(0.440, 0.565, 0.765);
     vec3 top = vec3(0.620, 0.755, 0.910);
-    vec3 studio = mix(underside, side, smoothstep(-0.94, -0.02, up));
-    studio = mix(studio, top, smoothstep(-0.22, 0.58, up));
+    vec3 studio = mix(underside, side, smoothstep(-1.01, -0.09, up));
+    studio = mix(studio, top, smoothstep(-0.29, 0.51, up));
     c = mix(c, studio * 0.94 + s * 0.06, blue * 0.96);
     vec2 p = (uv - vec2(0.5)) * vec2(2.0, 1.20);
     float edge = smoothstep(0.12, 1.14, dot(p,p));
