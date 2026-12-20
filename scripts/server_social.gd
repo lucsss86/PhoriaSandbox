@@ -33,7 +33,9 @@ var chat_text:LineEdit
 var chat_log:RichTextLabel
 var markers:Dictionary={}
 var status=""
+var join_dialog:ConfirmationDialog
 var ui_clock:=0.0
+var room_stamp=""
 var textures:Dictionary={}
 const PUBLIC_PEM = """-----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAhmf7WqLv4ZlbibhjtiPe
@@ -265,7 +267,9 @@ func _process(dt:float)->void:
 	ui_clock+=dt
 	if ui_clock>1.0:
 		ui_clock=0.0
-		if active_page=="Servers":_refresh_page()
+		if active_page=="Servers" and not is_instance_valid(join_dialog):
+			var stamp:String=JSON.stringify(lan.internet.rooms)
+			if stamp!=room_stamp:room_stamp=stamp;_refresh_page()
 func _build_ui()->void:
 	layer=CanvasLayer.new();layer.layer=95;add_child(layer)
 	bar=HBoxContainer.new();layer.add_child(bar);bar.position=Vector2(12,52)
@@ -295,7 +299,16 @@ func _refresh_page()->void:
 		_label(content,"In this room: "+str(roster.size()))
 		for id in roster:_label(content,display_name(id))
 		_button(content,"Refresh public rooms",func():lan.internet.refresh())
-		for room in lan.internet.rooms.values():_label(content,str(room.get("name","Room"))+" • "+str(room.get("players",0))+"/4")
+		var shown:=0
+		for room in lan.internet.rooms.values():
+			if shown>=6:break
+			shown+=1
+			var row:=HBoxContainer.new();content.add_child(row)
+			_label(row,str(room.get("name","Room"))+" • "+str(room.get("players",0))+"/4")
+			var address:String=str(room.get("address",""))
+			var port:int=int(room.get("port",0))
+			var button:=_button(row,"Join",func():_confirm_join(address,port))
+			button.disabled=int(room.get("players",0))>=4
 		_button(content,"Leave to server browser",func():lan.stop(true))
 	elif _local_admin():
 		var picker:=OptionButton.new();content.add_child(picker)
@@ -309,6 +322,13 @@ func _refresh_page()->void:
 			_button(row,"Kick",_admin.bind("kick",id));_button(row,"Ban",_admin.bind("ban",id))
 		if lan.is_host():_button(content,"Clear local bans",_admin.bind("clear_bans",0))
 	else:_label(content,"Not authorized.")
+func _confirm_join(address:String,port:int)->void:
+	if is_instance_valid(join_dialog):return
+	join_dialog=ConfirmationDialog.new();join_dialog.dialog_text="Leave this room and join the selected server?";layer.add_child(join_dialog)
+	join_dialog.confirmed.connect(func():
+		join_dialog.queue_free();join_dialog=null;lan.stop(true);lan.join_room(address,port))
+	join_dialog.canceled.connect(func():join_dialog.queue_free();join_dialog=null)
+	join_dialog.popup_centered()
 func _update_markers()->void:
 	if lan.skate_room:return
 	var me:=multiplayer.get_unique_id()
@@ -327,7 +347,7 @@ func _update_markers()->void:
 		if not markers.has(id):
 			var root:=Node3D.new();lan.host.add_child(root);markers[id]=root
 			var label:=Label3D.new();label.name="Username";label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.font_size=32;label.outline_size=8;label.pixel_size=.004;label.no_depth_test=true;root.add_child(label);label.position.y=.28
-			var sprite:=Sprite3D.new();sprite.name="Profile";sprite.billboard=BaseMaterial3D.BILLBOARD_ENABLED;sprite.pixel_size=.0014;sprite.no_depth_test=true;root.add_child(sprite)
+			var sprite:=Sprite3D.new();sprite.name="Profile";sprite.billboard=BaseMaterial3D.BILLBOARD_ENABLED;sprite.pixel_size=.0014;sprite.no_depth_test=false;root.add_child(sprite)
 		var root:Node3D=markers[id];root.show();root.global_position=nodes[12].global_position+Vector3.UP*.42
 		var label:Label3D=root.get_node("Username");label.text=display_name(id);label.modulate=Color.BLACK if is_creator(id) else Color.WHITE;label.outline_modulate=Color.WHITE if is_creator(id) else Color.BLACK
 		var sprite:Sprite3D=root.get_node("Profile");sprite.texture=avatar_texture(int(roster[id].get("avatar",0)));sprite.visible=lan.host.stage=="Room" or str(lan.host.stage).to_lower().contains("playroom")
