@@ -1,4 +1,5 @@
 extends RefCounted
+const Profiles=preload("res://scripts/profile_thumbnail.gd")
 const UI=preload("res://scripts/editor_theme.gd")
 ## Drag ownership lives here, ahead of camera/physgun input. Raycast only on physics ticks.
 const BODIES=["Average","Small","Large","Lanky","Fat","Stocky","Waddler","Guard","Brute","Brawler","Bruiser","Random","Custom"]
@@ -260,9 +261,9 @@ func _category(name:String)->void:
 			host._info(listing,"Select a character for new humanoids. Existing actors are unchanged.")
 			var cards:=GridContainer.new();cards.columns=3 if expanded else 2;cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL;listing.add_child(cards);item_grid=cards
 			for model in ["Homer","Fred","Wilma"]:
-				_model_card(cards,model,model,load("res://assets/skins/preview_"+model.to_lower()+".png"))
+				_model_card(cards,model,model,Profiles.texture("res://assets/skins/preview_"+model.to_lower()+".png"))
 			_model_card(cards,"ALS","ALS Mannequin",load("res://assets/skins/preview_als.png"))
-			_model_card(cards,"Endorphin","Endorphin",load("res://assets/skins/preview_endorphin.png"))
+			_model_card(cards,"Endorphin","Endorphin",Profiles.texture("res://assets/skins/preview_endorphin.png"))
 			for key in host.creator_mods.entries:
 				var mod:Dictionary=host.creator_mods.entries[key]
 				if mod.type!="character":continue
@@ -590,7 +591,7 @@ func cancel()->void:
 func _queue_icon(button:Button,data:Dictionary,label_text:String)->void:
 	if data.kind=="actor":
 		var path:String="res://assets/skins/preview_"+host.selected_model.to_lower()+".png"
-		if ResourceLoader.exists(path):button.icon=load(path);return
+		if ResourceLoader.exists(path):button.icon=Profiles.texture(path);return
 	var key:String=JSON.stringify(data)
 	if icon_cache.has(key):button.icon=icon_cache[key];return
 	icon_queue.append([weakref(button),data.duplicate(true),key,label_text])
