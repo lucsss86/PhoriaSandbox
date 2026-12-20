@@ -96,7 +96,7 @@ jobs:
         run: |
           project=$(find /tmp/ios-export -name '*.xcodeproj' -type d | head -1)
           test -n "$project"
-          xcodebuild -project "$project" -configuration Release -sdk iphoneos -arch arm64 -derivedDataPath /tmp/phoria-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO OTHER_LDFLAGS='$(inherited) -force_load $(PROJECT_DIR)/dylibs/DeliriumStudio.xcframework/ios-arm64/libdelirium_studio.a' build
+          xcodebuild -project "$project" -scheme Phoria -configuration Release -sdk iphoneos -arch arm64 -derivedDataPath /tmp/phoria-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO OTHER_LDFLAGS="$(printf '%s' '$(inherited)') -force_load $GITHUB_WORKSPACE/game/bin/ios/libdelirium_studio.a" build
           mkdir -p /tmp/package/Payload
           app=$(find /tmp/phoria-build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
           test -n "$app"
