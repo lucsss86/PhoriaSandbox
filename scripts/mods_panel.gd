@@ -108,6 +108,7 @@ func _remove_model(id:String)->void:
  var dialog:=ConfirmationDialog.new();dialog.dialog_text="Remove this imported model?";menu.root.add_child(dialog)
  dialog.confirmed.connect(func():
   if not host.creator_mods.remove_mod(id):_notice(host.creator_mods.error)
+  elif host.selected_model==id:host.select_character_model("Fred")
   dialog.queue_free();_refresh())
  dialog.canceled.connect(dialog.queue_free);dialog.popup_centered()
 func _remove_style(id:String)->void:
