@@ -21,7 +21,7 @@ const PLAYROOM_DEFAULTS={"ambient":0.12,"sun":0.82,"fill":0.0,"elevation":59.0,"
 const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Showcase","Soft Studio Overhead"]
 const SHOWCASE_DEFAULTS={"ambient":0.68,"sun":0.58,"fill":0.0,"floor":0.80,"background":0.88,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.35,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":false,"ui_blur":false}
 const STUDIO_STYLE=4
-const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":68.0,"azimuth":-15.0,"floor":1.0,"background":1.0,"roughness":1.0,"specular":0.0,"shadows":true,"shadow_blur":5.0,"ssao":false,"contact":false,"contact_opacity":0.0,"contact_prop":1.35,"contact_height":1.0,"contact_fade":1.0,"grid":true,"outdoor_sky":false,"fog":false,"msaa":false,"ui_blur":false}
+const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":75.0,"azimuth":-15.0,"floor":1.0,"background":1.0,"roughness":1.0,"specular":0.0,"shadows":false,"ssao":false,"contact":true,"contact_opacity":0.18,"contact_prop":1.35,"contact_height":1.0,"contact_fade":1.0,"grid":true,"outdoor_sky":false,"fog":false,"msaa":false,"ui_blur":false}
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
 var _style_root:Node
@@ -207,8 +207,8 @@ func lighting(env:Environment,key:DirectionalLight3D,fill:DirectionalLight3D,flo
 	key.shadow_enabled=bool(graphics_value("shadows"));key.shadow_blur=float(graphics_value("shadow_blur"));key.shadow_bias=float(graphics_value("shadow_bias"));key.shadow_normal_bias=float(graphics_value("normal_bias"));key.directional_shadow_max_distance=float(graphics_value("shadow_distance"))
 	# A single stable shadow projection removes cascade seams and a second
 	# shadow draw pass. Keep the range slider for larger custom maps.
-	key.shadow_opacity=0.05 if is_soft_studio() else 0.78 if pastel else 1.0
-	key.light_angular_distance=12.0 if is_soft_studio() else 0.0
+	key.shadow_opacity=0.78 if pastel else 1.0
+	key.light_angular_distance=0.0
 	key.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_fade_start=0.85
 	fill.rotation_degrees=Vector3(-25,135,0);fill.light_color=Color(0.82,0.90,1.0);fill.light_energy=float(graphics_value("fill"))
