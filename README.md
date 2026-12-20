@@ -4,7 +4,7 @@
 
 # PhoriaSB - Delirium Sandbox
 
-**Originally made by R_4d.** See [NOTICE](NOTICE) for project attribution.
+**Originally made by PVCPC, improved and ported to android by r_4d** See [NOTICE](NOTICE) for project attribution.
 
 **A little sandbox about physics, Euphoria ragdolls, and random bs.**
 

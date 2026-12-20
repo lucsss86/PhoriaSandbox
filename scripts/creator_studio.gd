@@ -4,6 +4,15 @@ const Mods=preload("res://scripts/creator_mods.gd")
 const Author=preload("res://scripts/creator_authoring.gd")
 const Binding=preload("res://scripts/physical_binding.gd")
 const Gizmo=preload("res://scripts/creator_transform_gizmo.gd")
+const Advanced=preload("res://scripts/advanced_mesh_tools.gd")
+var edit_history:Array=[]
+var edit_redo:Array=[]
+var edit_scale:=Vector3.ONE
+var edit_move:=Vector3.ZERO
+var edit_rotation:=Vector3.ZERO
+var sculpt_strength:=0.015
+var sculpt_brush:="Inflate"
+var edit_dirty:=false
 const Paint=preload("res://scripts/creator_surface_paint.gd")
 var binding_gizmo=Gizmo.new()
 var paint=Paint.new()
@@ -107,7 +116,7 @@ func open(studio,registry,type:String)->void:
 	_button(bar,"Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Shader Style import",_choose_shader_style);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
 	var tab_scroll:=ScrollContainer.new();tab_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;layout.add_child(tab_scroll)
 	var tabs:=HBoxContainer.new();tab_scroll.add_child(tabs)
-	for tab in (["Rig","Mesh Rig","Body Binding","Pose","Idle","Auto Rig","Simulate","Export Mod"] if kind=="character" else ["Collision","Properties","Simulate","Export Mod"]):_button(tabs,tab,_set_mode.bind(tab))
+	for tab in (["Rig","Mesh Rig","Advanced Editor","Body Binding","Pose","Idle","Auto Rig","Simulate","Export Mod"] if kind=="character" else ["Collision","Properties","Advanced Editor","Simulate","Export Mod"]):_button(tabs,tab,_set_mode.bind(tab))
 	var body:=HBoxContainer.new();body.size_flags_vertical=Control.SIZE_EXPAND_FILL;layout.add_child(body)
 	var left:=VBoxContainer.new();left.custom_minimum_size.x=126;body.add_child(left)
 	var lbl:=Label.new();lbl.text="HIERARCHY" if kind=="character" else "COLLIDERS";left.add_child(lbl)
@@ -250,11 +259,12 @@ func _file_selected(path:String)->void:
 			var styles=host.presentation_settings.shader_styles
 			if styles.import_style(path):_text("Shader style imported. Select it in Graphics > Style.")
 			else:_text(styles.error)
+		"glb":_text("GLB exported: "+path if Advanced.export_mesh(mods.make_mesh(data),path)==OK else "GLB export failed")
 		"export":_text("Mod exported: "+path if mods.export_mod(draft.id,path) else mods.error)
 func load_bytes(buf:PackedByteArray,display_name:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true)->bool:
 	_stop_test();var imported:Dictionary=mods.load_model(buf,kind,extended,compat,advanced,surface_anatomy)
 	if imported.is_empty():_text(mods.error);return false
-	editing_id="";collision_report={};data=imported;bytes=buf;paint.reset();history.clear();pose_points.clear();pose_twists.clear();mesh_selection.clear();mesh_surface=0;selected=0
+	edit_history.clear();edit_redo.clear();edit_dirty=false;editing_id="";collision_report={};data=imported;bytes=buf;paint.reset();history.clear();pose_points.clear();pose_twists.clear();mesh_selection.clear();mesh_surface=0;selected=0
 	_clear_ghost(ghost_fitted);show_fitted=false;_reference_ghost()
 	draft={"id":"mod_"+str(Time.get_ticks_usec())+"_"+str(randi()),"version":1,"type":kind,"name":display_name.substr(0,60)}
 	var bounds:AABB=data.bounds
@@ -282,6 +292,7 @@ func _refresh()->void:
 	list.clear()
 	for child in details.get_children():details.remove_child(child);child.queue_free()
 	var heading:=Label.new();heading.text=mode.to_upper();details.add_child(heading)
+	if mode=="Advanced Editor":_advanced_panel();return
 	if draft.is_empty():_button(details,"Import model",_choose_model);_button(details,"Open saved model",show_catalog);return
 	name_field=LineEdit.new();name_field.text=draft.name;name_field.max_length=60;name_field.text_changed.connect(func(s):draft.name=s);details.add_child(name_field)
 	if kind=="character":
@@ -550,6 +561,8 @@ func _corners(b:Dictionary)->Array[Vector3]:
 	return out
 func _draw_overlay()->void:
 	if draft.is_empty() or mode=="Simulate":return
+	if mode=="Advanced Editor":
+		_draw_mesh_selection();return
 	if kind=="character":
 		if mode=="Mesh Rig" and show_vertex_dots:_draw_mesh_selection()
 		if mode=="Mesh Rig" and brush_enabled and brush_cursor.is_finite():
@@ -570,6 +583,10 @@ func _draw_overlay()->void:
 			overlay.draw_circle(_project(_point(j)),6,color)
 func _hit(pos:Vector2)->String:
 	if draft.is_empty() or mode=="Simulate" or mode=="Export Mod":return "orbit"
+	if mode=="Advanced Editor":
+		if sculpt_brush=="Select":_brush(pos);return "brush"
+		if sculpt_brush!="Orbit":_edit_record();_sculpt_at(pos);return "sculpt"
+		return "orbit"
 	if mode=="Mesh Rig":
 		if brush_enabled:_brush(pos);return "brush"
 		return "orbit"
@@ -602,6 +619,8 @@ func _drag(pos:Vector2,old:Vector2)->void:
 	elif drag_kind=="brush":
 		brush_cursor=pos
 		if Time.get_ticks_msec()-last_brush_ms>=25:_brush(pos)
+	elif drag_kind=="sculpt":
+		if Time.get_ticks_msec()-last_brush_ms>=40:_sculpt_at(pos)
 	elif drag_kind=="binding_gizmo":_drag_binding(pos,old)
 	elif drag_kind=="joint":var p:=_point(selected);_move_point(selected,p+_world_delta(pos,old,p));overlay.queue_redraw()
 	elif drag_kind.begins_with("corner:"):
@@ -632,6 +651,7 @@ func _viewport_input(e:InputEvent)->void:
 	overlay.accept_event()
 func _save()->bool:
 	if draft.is_empty():return false
+	if edit_dirty:_text("Export edited GLB, then import it as a new mod to refit rig/collision.");return false
 	if kind=="character" and not Author.weights_match(draft,data):_text("Mesh assignments do not match model");return false
 	var ok:bool=mods.update_mod(draft) if editing_id==draft.id else mods.save_mod(draft,bytes)
 	if not ok:_text(mods.error);return false
@@ -810,14 +830,14 @@ func _assign_selection(clear:bool)->void:
 	draft.mesh_weights=maps;paint.dirty=true;_refresh_paint();_text("%d vertices %s"%[count,"restored to auto weights" if clear else "assigned to "+Mods.NAMES[selected]]);overlay.queue_redraw()
 func _draw_mesh_selection()->void:
 	if mesh_surface>=data.surfaces.size():return
-	var pts:PackedVector3Array=data.surfaces[mesh_surface].a[Mesh.ARRAY_VERTEX];var flags:=_selection_for(mesh_surface);var raw:=Author.raw_weights(draft,mesh_surface,pts.size())
+	var pts:PackedVector3Array=data.surfaces[mesh_surface].a[Mesh.ARRAY_VERTEX];var flags:=_selection_for(mesh_surface);var raw:=Author.raw_weights(draft,mesh_surface,pts.size()) if kind=="character" else PackedByteArray()
 	var stride:int=maxi(1,ceili(float(pts.size())/2500.0))
 	for i in range(0,pts.size(),stride):
 		if camera.is_position_behind(pts[i]):continue
 		var color:=Color(0.55,0.68,0.8,0.32)
-		if raw[i*2]==selected:color=Color("f3cf80")
+		if not raw.is_empty() and raw[i*2]==selected:color=Color("f3cf80")
 		if flags[i]:color=Color("6cd5ff")
-		overlay.draw_circle(_project(pts[i]),2.0 if flags[i] or raw[i*2]==selected else 1.0,color)
+		overlay.draw_circle(_project(pts[i]),2.0 if flags[i] or (not raw.is_empty() and raw[i*2]==selected) else 1.0,color)
 
 func _refresh_paint()->void:
 	if not is_instance_valid(paint.node):return
@@ -1016,3 +1036,103 @@ func _update_live_collisions()->void:
 	if frames.size()!=147 or not Mods.IdleDriver.finite_packet(frames):return
 	for i in range(21):
 		var n:Node3D=ghost_fitted.get_child(i);n.position=Author.physical_pos(frames,i);n.quaternion=Author.physical_rot(frames,i)
+
+func _advanced_panel()->void:
+	_button(details,"Import GLB",_choose_model)
+	_button(details,"Use Fred model",_advanced_fred)
+	_button(details,"Use selected in-game body",_advanced_stock)
+	if data.is_empty():return
+	var choice:=OptionButton.new()
+	for i in range(data.surfaces.size()):choice.add_item("%d · %s"%[i+1,data.surfaces[i].get("name","Mesh")])
+	choice.select(mesh_surface);choice.item_selected.connect(func(i):mesh_surface=i;_refresh());details.add_child(choice)
+	var brushes:=OptionButton.new()
+	for name in ["Select","Orbit","Inflate","Deflate","Smooth","Flatten","Grab"]:brushes.add_item(name)
+	brushes.select(["Select","Orbit","Inflate","Deflate","Smooth","Flatten","Grab"].find(sculpt_brush));brushes.item_selected.connect(func(i):sculpt_brush=brushes.get_item_text(i));details.add_child(brushes)
+	_number("Brush radius (px)",brush_radius,5,120,func(v):brush_radius=v)
+	_number("Brush strength",sculpt_strength,0.001,0.15,func(v):sculpt_strength=v)
+	_toggle("Mirror X",mirror,func(v):mirror=v)
+	_button(details,"Select all vertices",_select_surface);_button(details,"Clear selection",_clear_selection)
+	for axis in range(3):
+		_number("Scale "+["X","Y","Z"][axis],edit_scale[axis],0.05,8,func(v):edit_scale[axis]=v)
+		_number("Move "+["X","Y","Z"][axis],edit_move[axis],-5,5,func(v):edit_move[axis]=v)
+		_number("Rotate "+["X","Y","Z"][axis],edit_rotation[axis],-180,180,func(v):edit_rotation[axis]=v)
+	_button(details,"Apply to selected vertices",_edit_transform)
+	var color:=ColorPickerButton.new();color.text="Surface color";var m:Material=data.surfaces[mesh_surface].material
+	color.color=m.albedo_color if m is StandardMaterial3D else Color.WHITE
+	color.color_changed.connect(_edit_color);details.add_child(color)
+	_button(details,"Undo mesh edit",_edit_undo.bind(false));_button(details,"Redo mesh edit",_edit_undo.bind(true))
+	_button(details,"Export GLB",_advanced_export)
+	_note("Drag to select or sculpt. Right drag or Orbit to rotate. Exported geometry is static; reimport for physical rig fitting. Original game assets remain unchanged.")
+func _advanced_fred()->void:
+	var packed:=load("res://assets/skins/fred.glb") as PackedScene
+	if packed==null:return
+	var root:=packed.instantiate();var doc:=GLTFDocument.new();var st:=GLTFState.new()
+	if doc.append_from_scene(root,st)==OK:
+		var buf:=doc.generate_buffer(st)
+		if load_bytes(buf,"Fred editable"): _set_mode("Advanced Editor")
+	root.free()
+func _advanced_stock()->void:
+	if not host.agents.has(host.selected):_text("Select an in-game character before opening the editor.");return
+	var root:=Node3D.new()
+	var actor:Dictionary=host.agents[host.selected]
+	for source in actor.nodes:
+		if not is_instance_valid(source) or source.mesh==null:continue
+		var copy:=MeshInstance3D.new();copy.name=source.name;copy.mesh=source.mesh;copy.material_override=source.material_override;root.add_child(copy);copy.transform=source.global_transform
+		copy.owner=root
+	var doc:=GLTFDocument.new();var st:=GLTFState.new()
+	if doc.append_from_scene(root,st)==OK:
+		if load_bytes(doc.generate_buffer(st),"Editable body"):_set_mode("Advanced Editor")
+	root.free()
+func _edit_record()->void:
+	edit_history.append(data.surfaces.duplicate(true))
+	if edit_history.size()>16:edit_history.pop_front()
+	edit_redo.clear()
+func _edit_rebuild()->void:
+	edit_dirty=true;model.mesh=mods.make_mesh(data);paint.reset();overlay.queue_redraw()
+func _edit_undo(redo:bool)->void:
+	var from:Array=edit_redo if redo else edit_history
+	var to:Array=edit_history if redo else edit_redo
+	if from.is_empty():return
+	to.append(data.surfaces.duplicate(true));data.surfaces=from.pop_back();_edit_rebuild()
+func _edit_transform()->void:
+	var a:Array=data.surfaces[mesh_surface].a;var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX];var flags:=_selection_for(mesh_surface)
+	var center:=Vector3.ZERO;var count:=0
+	for i in range(pts.size()):
+		if flags[i]:center+=pts[i];count+=1
+	if count==0:_text("Select vertices first");return
+	center/=count;_edit_record();var b:=Basis.from_euler(edit_rotation*PI/180.0)
+	for i in range(pts.size()):
+		if flags[i]:pts[i]=center+b*((pts[i]-center)*edit_scale)+edit_move
+	a[Mesh.ARRAY_VERTEX]=pts;Advanced.normals(a);_edit_rebuild()
+func _edit_color(c:Color)->void:
+	_edit_record();var m:=StandardMaterial3D.new();m.albedo_color=c;m.roughness=0.85;data.surfaces[mesh_surface].material=m;_edit_rebuild()
+func _sculpt_at(pos:Vector2)->void:
+	last_brush_ms=Time.get_ticks_msec()
+	var a:Array=data.surfaces[mesh_surface].a;var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
+	if a[Mesh.ARRAY_NORMAL]==null:Advanced.normals(a)
+	var n:PackedVector3Array=a[Mesh.ARRAY_NORMAL];var affected:=PackedInt32Array();var weights:=PackedFloat32Array();var center:=Vector3.ZERO
+	for i in range(pts.size()):
+		if camera.is_position_behind(pts[i]):continue
+		var d:float=_project(pts[i]).distance_to(pos)
+		if d<brush_radius:affected.append(i);weights.append(pow(1.0-d/brush_radius,2.0));center+=pts[i]
+	if affected.is_empty():return
+	center/=affected.size()
+	var ref:=pts.duplicate();var symmetry:Dictionary={}
+	if mirror:
+		for i in range(ref.size()):symmetry[Vector3i((ref[i]*1000.0).round())]=i
+	for j in range(affected.size()):
+		var i:int=affected[j];var w:float=weights[j]*sculpt_strength
+		match sculpt_brush:
+			"Inflate":pts[i]+=n[i]*w
+			"Deflate":pts[i]-=n[i]*w
+			"Smooth":pts[i]=pts[i].lerp(center,minf(w*3.0,0.5))
+			"Flatten":pts[i]-=n[i]*((pts[i]-center).dot(n[i]))*minf(w*5.0,0.5)
+			"Grab":pts[i]+=_world_delta(pos,previous,pts[i])*weights[j]
+		if mirror:
+			var target:=Vector3(-ref[i].x,ref[i].y,ref[i].z)
+			var k:int=symmetry.get(Vector3i((target*1000.0).round()),-1)
+			if k>=0 and k!=i:
+				var delta:Vector3=pts[i]-ref[i];pts[k]=ref[k]+Vector3(-delta.x,delta.y,delta.z)
+	a[Mesh.ARRAY_VERTEX]=pts;Advanced.normals(a);_edit_rebuild()
+func _advanced_export()->void:
+	picker.file_mode=FileDialog.FILE_MODE_SAVE_FILE;picker.filters=PackedStringArray(["*.glb ; glTF binary"]);picker.current_file="EditedModel.glb";picker.set_meta("purpose","glb");picker.popup_centered_ratio(0.85)

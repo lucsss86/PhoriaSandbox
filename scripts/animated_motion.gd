@@ -154,14 +154,11 @@ func _sample_actor(id:int,name:String,phase:float)->PackedFloat32Array:
 		var neutral:=Quaternion(float(v[0]),float(v[1]),float(v[2]),float(v[3])).normalized()
 		var rot:=(_q(f,i)*male_asset_rotations[i].inverse()*neutral).normalized()
 		_write(out,i,_p(f,i),rot)
-	if feminine:
-		# Same Homer timing and authored motion, with small mirrored shoulder and wrist offsets.
-		var sway:float=sin(TAU*phase)*0.02
-		for arm in [14,15,16,18,19,20]:
-			var side:float=-1.0 if arm<17 else 1.0
-			var amount:float=0.045 if arm in [14,18] else 0.07 if arm in [15,19] else 0.035
-			var rot:Quaternion=(_q(out,arm)*Quaternion(Vector3.RIGHT,side*(amount+sway))).normalized()
-			_write(out,arm,_p(out,arm),rot)
+	if feminine and clips.has("wilma_idle"):
+		var authored:=_sample("wilma_idle",phase)
+		if authored.size()==N*7:
+			for i in [14,15,16,18,19,20]:
+				_write(out,i,_p(out,i),_q(out,i).slerp(_q(authored,i),0.35).normalized())
 	return _connected_pose(id,out)
 func wilma_idle_target(id:int,actual:PackedFloat32Array,time:float)->PackedFloat32Array:
 	if not _wilma(id) or not clips.has("idle") or actual.size()!=N*7:return PackedFloat32Array()

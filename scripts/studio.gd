@@ -115,6 +115,7 @@ var drag_id := -1
 var drag_part := -1
 var drag_depth := 3.0
 var drag_prop: RigidBody3D
+var grab_prop_local:=Vector3.ZERO
 var rotation_pad
 var drag_goal := Vector3.ZERO
 var pointer := Vector2.ZERO
@@ -382,11 +383,11 @@ func _ready() -> void:
 	get_tree().root.set_layout_direction(Window.LAYOUT_DIRECTION_LTR)
 	var startup_begin:int=Time.get_ticks_msec()
 	presentation_settings=PresentationSettings.new()
-	# Pastel is the default only when no explicit (or legacy) choice exists.
+	# Euphoria Studio is the default only when no explicit (or legacy) choice exists.
 	# Keep the existing settings implementation and all saved user choices.
 	var saved_graphics:=ConfigFile.new()
 	if saved_graphics.load(PresentationSettings.PATH)!=OK or (not saved_graphics.has_section_key("preferences","graphics_style") and not saved_graphics.has_section_key("preferences","playroom_look")):
-		presentation_settings.select_style(2)
+		presentation_settings.select_style(PresentationSettings.STUDIO_STYLE)
 	GlassUI.set_blur_enabled(bool(presentation_settings.values.ui_blur))
 	# Schedule the frontend even if a native SDK fails to initialize.
 	if DisplayServer.get_name()=="headless" or "--studio-direct" in OS.get_cmdline_user_args():frontend_active=false
@@ -1520,12 +1521,13 @@ func _sync_native_network()->void:
 		# Skip foreign animation owners; the native hazard controller can preempt
 		# the arm weights on the very same step.
 		if agents[id].get("character_model","")=="Wilma" and recovery!=null:
-			var physical_role:bool=sandbox!=null and sandbox.brain.physical(id)
+			var physical_role:bool=manual_pose or (sandbox!=null and (sandbox.brain.physical(id) or sandbox.brain.living.motion.owns(id) or sandbox.brain.living.vehicles.owns(id)))
 			var desired:Vector3=native_move_inputs.get(id,Vector3.ZERO)
-			var eligible:bool=not foreign and not fighter_animation and not physical_role and not runtime.task_running(id) and runtime.is_balancing(id) and not runtime.is_fallen(id) and desired.length()<0.10 and runtime.velocity(id).length()<0.28 and recovery.feet_supported(id)
+			var eligible:bool=not foreign and not fighter_animation and not physical_role and (not runtime.task_running(id) or runtime.is_balancing(id)) and runtime.is_balancing(id) and not runtime.is_fallen(id) and desired.length()<0.10 and runtime.velocity(id).length()<0.28 and recovery.feet_supported(id)
 			if eligible and not recovery.has_cuts(id):
 				var f:PackedFloat32Array=recovery.wilma_idle_target(id,runtime.part_frames(id),sim_elapsed+float(id)*0.73)
-				if f.size()==147 and runtime.follow_arms(id,f,0.72)>=0:wilma_idle_owned[id]=true
+				var weight:float=minf(float(wilma_idle_owned.get(id,0.0))+0.045,0.64)
+				if f.size()==147 and runtime.follow_arms(id,f,weight)>=0:wilma_idle_owned[id]=weight
 			elif wilma_idle_owned.has(id):
 				# Never clear another owner's new animation. PSAnimate's short
 				# timeout and native reaction gate handle foreign handoff.
@@ -2131,6 +2133,7 @@ func _input(event:InputEvent)->void:
 	if sandbox!=null and sandbox.brain.cortex.input_passthrough(event):return
 	if is_instance_valid(creator_studio):return
 	if frontend_active or frontend_input_blocked:return
+	if lan!=null and lan.mode_panel_contains(event):return
 	if catalog!=null and catalog.strip_input(event):get_viewport().set_input_as_handled();return
 	if drawn_ui!=null and drawn_ui.strip_input(event):get_viewport().set_input_as_handled();return
 	if is_instance_valid(rotation_pad) and rotation_pad.consume(event):get_viewport().set_input_as_handled();return
@@ -2443,6 +2446,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		else:
 			if Construction.anchored(prop):_set_status("Map geometry is anchored; edit it in Map Maker");return
 			drag_prop = prop
+			grab_prop_local=prop.to_local(object_hit["position"])
 			prop.freeze=false
 			prop.sleeping=false
 			drag_depth = from.distance_to(prop.global_position)
@@ -2555,6 +2559,7 @@ func _step_homer_grab(dt:float)->void:
 
 
 func _end_pointer() -> void:
+	if sandbox!=null and is_instance_valid(sandbox.grab_overlay):sandbox.grab_overlay.hide()
 	if map_maker!=null:map_maker.end_drag()
 	if animator!=null:animator.end_drag()
 	grab_touch=-1
@@ -3930,9 +3935,9 @@ func _refresh_showcase_floor()->void:
 	# Exact Mobile floor materials: original center plus standard-material extensions.
 	floor_visual.material_override=floor_material
 	if stage=="Room" or stage in PlayroomMaps.NAMES:
-		if playroom_floor==null:playroom_floor=ExpandedPlayroom.grid(Color.WHITE,Color("#dedfe1"))
-		playroom_floor.set_shader_parameter("surface_color",Color.WHITE)
-		playroom_floor.set_shader_parameter("grid_color",Color("#dedfe1"))
+		if playroom_floor==null:playroom_floor=ExpandedPlayroom.grid(Color("#e9e9e9"),Color("#d6d7d9"))
+		playroom_floor.set_shader_parameter("surface_color",Color("#e9e9e9"))
+		playroom_floor.set_shader_parameter("grid_color",Color("#d6d7d9"))
 		playroom_floor.set_shader_parameter("studio_white",presentation_settings.is_soft_studio())
 		floor_visual.material_override=playroom_floor
 	floor_visual.visible=stage!="Construct Complex XL"
