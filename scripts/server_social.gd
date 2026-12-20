@@ -413,11 +413,14 @@ func _update_held()->void:
 				if is_instance_valid(node):node.queue_free()
 			hold_markers.erase(id)
 	for id in desired:
-		if hold_markers.has(id):continue
+		if hold_markers.has(id):
+			var existing:Label3D=hold_markers[id][0]
+			existing.global_position=desired[id].global_position+Vector3.UP*(Vector3(desired[id].get_meta("half",Vector3.ONE*.5)).length()+.25)
+			continue
 		var body:RigidBody3D=desired[id]
 		var nodes:Array=[]
-		var title:=Label3D.new();title.text=display_name(id);title.billboard=BaseMaterial3D.BILLBOARD_ENABLED;title.font_size=32;title.outline_size=8;title.pixel_size=.004;body.add_child(title);title.position=Vector3.UP*(Vector3(body.get_meta("half",Vector3.ONE*.5)).y+.25);nodes.append(title)
-		var material:=StandardMaterial3D.new();material.albedo_color=Color.WHITE;material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.cull_mode=BaseMaterial3D.CULL_FRONT;material.grow_enabled=true;material.grow_amount=.025
+		var title:=Label3D.new();title.text=display_name(id);title.billboard=BaseMaterial3D.BILLBOARD_ENABLED;title.font_size=32;title.outline_size=8;title.pixel_size=.004;body.add_child(title);title.global_position=body.global_position+Vector3.UP*(Vector3(body.get_meta("half",Vector3.ONE*.5)).length()+.25);nodes.append(title)
+		var material:=StandardMaterial3D.new();material.albedo_color=Color.WHITE;material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.cull_mode=BaseMaterial3D.CULL_FRONT;material.grow=true;material.grow_amount=.025
 		for mesh in body.find_children("*","MeshInstance3D",true,false):
 			var outline:=MeshInstance3D.new();outline.mesh=mesh.mesh;outline.material_override=material;outline.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;mesh.add_child(outline);nodes.append(outline)
 		hold_markers[id]=nodes
