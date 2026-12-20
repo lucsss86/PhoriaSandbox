@@ -1,0 +1,21 @@
+# Frozen v3.4 SDK for Arm32Android-phoria
+Approved source: 88e19e37a4a8fd58af964adf5f2b2c3d76587961
+Git bin tree: 62965473c535d7564be787b88bef01d109a1d041
+
+100644 blob f0152a08229a22c3719277727d582d619356cfbc	bin/arm32/libdelirium_room.so
+100644 blob 74744693d95c5a77346e71276e67f1adc105c784	bin/arm32/libdelirium_skate.so
+100755 blob 9cf829420956429b0c38eaa94545fc0f4fb9464c	bin/arm32/libdelirium_studio.so
+100644 blob f6e000ca01e62f1f560359ceed5ff9fe6129b137	bin/delirium_studio.gdextension
+100644 blob 6db40cbfcbd9f71e2b8f5593fe9b8637cd38585a	bin/delirium_studio.gdextension.uid
+100644 blob f0152a08229a22c3719277727d582d619356cfbc	bin/libdelirium_room.so
+100644 blob 74744693d95c5a77346e71276e67f1adc105c784	bin/libdelirium_skate.so
+100755 blob 9cf829420956429b0c38eaa94545fc0f4fb9464c	bin/libdelirium_studio.so
+100644 blob db27c561fe12c9fdb93b4b4b39e3667be90cc795	bin/libph_euphoria_runtime.so
+100644 blob 7d72de4c0895d1d33fb54a9cb107c8b343054b18	bin/linux/libdelirium_room.so
+100644 blob ad570348e0fd31c5bac4cb59741837bd0f5e2290	bin/linux/libdelirium_skate.so
+100755 blob 6c97aeafadc7bb68dfbd0e3f1f647c8ee333b0b8	bin/linux/libdelirium_studio.so
+100644 blob 4a694e2387690392b2d400b350a5bb7c10164c55	bin/windows/delirium_physics.dll
+100644 blob b5a378ef2a04b3cf9a52636d05cc439a48174887	bin/windows/delirium_skate.dll
+100755 blob 2cd925a5ff79277aac998d2e5c415574c9ad8234	bin/windows/delirium_studio.dll
+100644 blob 9d9e9c6cea392bb27389875124c97ab3a84ab499	bin/windows/vcruntime140.dll
+100644 blob 85f85e63b117b60171212f2ad143781fef6806b3	bin/windows/vcruntime140_1.dll
