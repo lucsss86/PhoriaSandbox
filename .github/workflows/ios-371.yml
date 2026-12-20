@@ -43,11 +43,20 @@ jobs:
               p=Path('sdk/crates')/name/'Cargo.toml'
               s=p.read_text()
               import re
-              p.write_text(re.sub(r'crate-type\s*=\s*\[[^\]]*\]', 'crate-type = ["staticlib"]', s))
+              p.write_text(re.sub(r'crate-type\s*=\s*\[[^\]]*\]', 'crate-type = ["rlib"]', s))
+          root=Path('sdk')
+          p=root/'Cargo.toml'
+          s=p.read_text()
+          s=re.sub(r'(members\s*=\s*\[)',r'\1\n    "crates/phoria-ios",',s,count=1)
+          p.write_text(s)
+          d=root/'crates/phoria-ios'
+          (d/'src').mkdir(parents=True,exist_ok=True)
+          (d/'Cargo.toml').write_text('[package]\nname="phoria-ios"\nversion="0.1.0"\nedition="2021"\n[lib]\ncrate-type=["staticlib"]\n[dependencies]\nphysics={package="delirium-sdk",path="../delirium-sdk",features=["hybrid"]}\nskate={package="godot-skate",path="../godot-skate"}\n')
+          (d/'src/lib.rs').write_text('extern crate physics;\nextern crate skate;\n')
           PY
       - name: Compile native iOS libraries
         working-directory: sdk
-        run: cargo build --release --target aarch64-apple-ios -p delirium-sdk -p godot-skate --features delirium-sdk/hybrid
+        run: cargo build --release --target aarch64-apple-ios -p phoria-ios
       - name: Build iOS bridge
         run: |
           mkdir -p game/bin/ios
@@ -60,7 +69,7 @@ jobs:
           p.write_text(p.read_text().replace('dlopen("libdelirium_skate.so",2)', 'dlopen(0,2)'))
           PY
           xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 -O2 -fvisibility=hidden -c game/bridge/bridge.c -o /tmp/bridge.o
-          xcrun libtool -static -o game/bin/ios/libdelirium_studio.a /tmp/bridge.o sdk/target/aarch64-apple-ios/release/libdelirium_physics.a sdk/target/aarch64-apple-ios/release/libdelirium_skate.a
+          xcrun libtool -static -o game/bin/ios/libdelirium_studio.a /tmp/bridge.o sdk/target/aarch64-apple-ios/release/libphoria_ios.a
           xcodebuild -create-xcframework -library game/bin/ios/libdelirium_studio.a -output game/bin/ios/DeliriumStudio.xcframework
           python3 - <<'PY'
           from pathlib import Path
