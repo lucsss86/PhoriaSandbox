@@ -1,4 +1,4 @@
-name: Phoria 3.7.1 iOS ARM64
+name: Phoria 3.8.0 iOS ARM64
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: v3.7.1-beta
+          ref: ${{ github.sha }}
           path: game
           lfs: true
       - uses: actions/checkout@v4
@@ -99,8 +99,8 @@ jobs:
           [preset.4.options]
           application/app_store_team_id="0000000000"
           application/bundle_identifier="org.delirium.studio"
-          application/short_version="3.7.1"
-          application/version="75"
+          application/short_version="3.8.0"
+          application/version="76"
           application/export_project_only=true
           architectures/arm64=true
           EOF
@@ -118,9 +118,9 @@ jobs:
           test -n "$app"
           cp -R "$app" /tmp/package/Payload/
           cd /tmp/package
-          zip -qry Phoria-3.7.1-iOS-unsigned.ipa Payload
+          zip -qry Phoria-3.8.0-iOS-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: Phoria-3.7.1-iOS-unsigned
+          name: Phoria-3.8.0-iOS-unsigned
           path: /tmp/package/*.ipa
           if-no-files-found: error
