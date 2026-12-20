@@ -1,37 +1,10 @@
-name: Install verified finite-mass SDK
+name: Frozen SDK - install-finite-mass-sdk.yml
 on:
-  push:
-    paths: ['.github/workflows/install-finite-mass-sdk.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  install:
+  locked:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - run: sudo apt-get update -qq && sudo apt-get install -y clang lld binutils
-      - name: Install and verify pinned SDK
-        run: |
-          set -eux
-          base=https://raw.githubusercontent.com/lucsss86/Open-Delirium-PlusPlus/9fad7865cc0d8466b19d651814cca374ec025046/SDK/bin
-          curl -fL "$base/android/libdelirium_room.so" -o bin/libdelirium_room.so
-          curl -fL "$base/linux/libdelirium_room.so" -o bin/linux/libdelirium_room.so
-          curl -fL "$base/windows/delirium_physics.dll" -o bin/windows/delirium_physics.dll
-          echo '994ca4537c43e355ba3696ccc52afe39dd6f5ea585547b28341a60baaf782fd1  bin/libdelirium_room.so' | sha256sum -c
-          echo 'fd16b32f40488c12683493589384393bfd76ca830af3cddef270c0c39b661e67  bin/linux/libdelirium_room.so' | sha256sum -c
-          echo '32537cac84256f43a04fdbf1785068a6e2931a62f8f4c757ba4f0c99fd5cf992  bin/windows/delirium_physics.dll' | sha256sum -c
-          bash bridge/build_linux.sh
-          bash bridge/build.sh
-          python bridge/build_windows.py
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f bin/libdelirium_room.so bin/libdelirium_studio.so bin/linux/libdelirium_room.so bin/linux/libdelirium_studio.so bin/windows/delirium_physics.dll bin/windows/delirium_studio.dll
-          git diff --cached --quiet || git commit -m "Install verified finite mass SDK and matching sandbox bridges"
-          git push origin HEAD:main
-      - uses: actions/upload-artifact@v4
-        with:
-          name: phoria-finite-mass-binaries
-          path: bin/
+      - run: 'echo "Native SDK frozen by owner. Existing binaries only." && exit 1'

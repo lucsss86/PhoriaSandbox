@@ -1,0 +1,2 @@
+# Phoria instructions
+Owner requires the exact v3.4 native SDK: network fix, no balancing brace, windmill airborne only, Yield fix. Never recompile, regenerate, update or replace any native SDK or bridge binaries without new explicit owner authorization. Use existing binaries for exports. Approved native binary snapshot: ae5c87210632bf935637b23f2abc994bf234851a. This branch preserves its own extension configuration. No approved iOS native archive is currently available: stop rather than compiling/substituting one.
