@@ -95,7 +95,7 @@ func setup(studio,config)->void:
 	panel=VBoxContainer.new();panel.add_theme_constant_override("separation",12);root.add_child(panel);panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=0.49;panel.offset_left=0;panel.offset_right=-32;panel.offset_top=46;panel.offset_bottom=-30
 	_build_catalog_skin()
 	tabs=HFlowContainer.new();tabs.add_theme_constant_override("h_separation",4);tabs.add_theme_constant_override("v_separation",4);panel.add_child(tabs)
-	for name in ["Maps","Animator","Multiplayer","Settings","Credits","Updates"]:
+	for name in ["Maps","Animator","Multiplayer","Workshop","Settings","Credits","Updates"]:
 		var button:=_button(tabs,name.to_upper(),_switch_tab.bind(name));button.toggle_mode=true;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;menu_buttons[name]=button
 	var line:=HSeparator.new();panel.add_child(line)
 	content=VBoxContainer.new();content.size_flags_vertical=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",10);panel.add_child(content)
@@ -182,6 +182,12 @@ func _label(parent:Control,title:String,sz:int=18)->Label:
 func _scroll(parent:Control)->VBoxContainer:
 	var sc:=ScrollContainer.new();sc.size_flags_vertical=Control.SIZE_EXPAND_FILL;sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;sc.scroll_deadzone=12;parent.add_child(sc)
 	var v:=VBoxContainer.new();v.size_flags_horizontal=Control.SIZE_EXPAND_FILL;v.add_theme_constant_override("separation",10);sc.add_child(v);return v
+var workshop
+func _workshop()->void:
+	if host.lan==null:_label(content,"Multiplayer runtime unavailable");return
+	if not is_instance_valid(workshop):
+		workshop=preload("res://scripts/workshop_panel.gd").new();add_child(workshop);workshop.setup(self)
+	workshop.build(content)
 func _switch_tab(tab:String)->void:
 	active_tab=tab
 	for key in menu_buttons:menu_buttons[key].set_pressed_no_signal(key==tab)
@@ -190,6 +196,7 @@ func _switch_tab(tab:String)->void:
 		"Maps":_maps()
 		"Animator":_animation_gallery()
 		"Multiplayer":_servers()
+		"Workshop":_workshop()
 		"Settings":_settings()
 		"Credits":_credits()
 		"Updates":_updates()
@@ -369,7 +376,7 @@ func _credits()->void:
 	var v:=_scroll(content);_label(v,"PHORIA:SANDBOX",32);_label(v,"Original Delirium project — PVCPC\nIndependent Godot sandbox adaptation\nNative physics and animation research\nSkate 3 and GTA IV are separate original works. This project is not endorsed by their publishers.",19);_label(v,"Engine: Godot 4\nThird-party licenses and source notes are included in the project archive.",17)
 	if launched:_button(content,"Resume game",_resume)
 func _updates()->void:
-	var v:=_scroll(content);_label(v,"Presentation rework",28);_label(v,"New branded intro and map transitions\nNative physical menu Fred (AI disabled)\nShared studio lighting and pale floor\nPersistent graphics, controls, physics and reaction preferences\nExisting Sandbox Player, combat, emotes and native gameplay retained",19)
+	var v:=_scroll(content);_label(v,"3.8.0 — The community update!!",28);_label(v,"New Workshop, Playroom and Physical Homer multiplayer, directional player avatars, grab outlines and a reworked server browser.",19);_label(v,"Presentation rework",22);_label(v,"New branded intro and map transitions\nNative physical menu Fred (AI disabled)\nShared studio lighting and pale floor\nPersistent graphics, controls, physics and reaction preferences\nExisting Sandbox Player, combat, emotes and native gameplay retained",19)
 	_label(v,"Previous: Weapon aim & physical contact\nOffboard emotes, selection-space reconstruction, walking polish and AI recovery.",17)
 	if launched:_button(content,"Resume game",_resume)
 func _build_overlay()->void:
@@ -520,7 +527,7 @@ func _show_host_room()->void:
 	_label(v,"Server name",16)
 	lan_name=LineEdit.new();lan_name.text="Phoria:Sandbox";lan_name.max_length=40;v.add_child(lan_name)
 	_label(v,"Game mode",16)
-	var game_mode:=OptionButton.new();game_mode.custom_minimum_size.y=44;game_mode.add_item("Sandbox",5);game_mode.add_item("Skate 3",4);v.add_child(game_mode)
+	var game_mode:=OptionButton.new();game_mode.custom_minimum_size.y=44;game_mode.add_item("Sandbox",5);game_mode.add_item("Playroom",0);game_mode.add_item("Physical Homer",2);game_mode.add_item("Skate 3",4);v.add_child(game_mode)
 	_label(v,"Map",16)
 	var map_picker:=OptionButton.new();map_picker.custom_minimum_size.y=44;v.add_child(map_picker)
 	for map_name in MAPS:
@@ -562,7 +569,7 @@ func _refresh_internet_list()->void:
 	for key in directory.rooms:
 		var d:Dictionary=directory.rooms[key]
 		var address:String=d["address"];var p:int=d["port"]
-		var title:String="%s · %s (%s) · %s · %s · %d/4"%[d["name"],d["region"],d["country"],"Skate 3" if int(d["mode"])==4 else "Sandbox",d["map"],d["players"]]
+		var title:String="%s · %s (%s) · %s · %s · %d/4"%[d["name"],d["region"],d["country"],host.SESSION_NAMES[int(d["mode"])],d["map"],d["players"]]
 		if not query.is_empty() and not title.to_lower().contains(query):continue
 		var row:=HBoxContainer.new();internet_results.add_child(row)
 		var label:=_label(row,title,14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -584,7 +591,7 @@ func _refresh_lan_list()->void:
 		var d:Dictionary=host.lan.discovered[key]
 		var address:String=d["address"];var p:int=d["port"]
 		var row:=HBoxContainer.new();lan_results.add_child(row)
-		var label:=_label(row,"%s · %s · %d/4"%[d["name"],"Skate" if int(d.get("mode",5))==4 else "Sandbox",d["players"]],14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var label:=_label(row,"%s · %s · %d/4"%[d["name"],host.SESSION_NAMES[clampi(int(d.get("mode",5)),0,5)],d["players"]],14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var b:=_button(row,"Join",func():lan_address.text=address;lan_port.value=p;host.lan.join_room(address,p));b.disabled=int(d["players"])>=4
 func _host_lan(mode:int=5)->void:
 	if busy or host.lan==null:return

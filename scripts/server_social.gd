@@ -175,7 +175,9 @@ func refresh_roster()->void:
 func _receive_roster(rows:Dictionary,level:int)->void:
 	if not lan.is_client():return
 	roster=rows
-	if not avatar_sent:avatar_sent=true;_upload_avatar.rpc_id(1,custom_avatar)
+	if not avatar_sent:
+		avatar_sent=true
+		if not custom_avatar.is_empty():_upload_avatar.rpc_id(1,custom_avatar)
 	restriction=clampi(level,0,2);_refresh_page()
 @rpc("authority","call_remote","reliable")
 func _challenge(nonce:String)->void:
@@ -256,14 +258,14 @@ func reset()->void:
 	avatar_sent=false;round_textures.clear();roster.clear();identities.clear();challenges.clear();last_chat.clear();last_admin.clear();history.clear();blacklist.clear();restriction=1;active_page=""
 	for marker in markers.values():
 		if is_instance_valid(marker):marker.queue_free()
-	markers.clear()
+	markers.clear();_clear_hold_markers()
 	if is_instance_valid(layer):layer.queue_free()
 	layer=null;panel=null;chat_log=null;chat_text=null
 func contains(event:InputEvent)->bool:
 	if not is_instance_valid(layer) or not layer.visible:return false
 	if event is InputEventKey and is_instance_valid(chat_text) and chat_text.has_focus():return true
 	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
-		return bar.get_global_rect().has_point(event.position) or (is_instance_valid(panel) and panel.visible and panel.get_global_rect().has_point(event.position))
+		return (bar.visible and bar.get_global_rect().has_point(event.position)) or (is_instance_valid(panel) and panel.visible and panel.get_global_rect().has_point(event.position))
 	return false
 func _process(dt:float)->void:
 	if lan==null:return
@@ -272,10 +274,15 @@ func _process(dt:float)->void:
 		if is_instance_valid(layer):layer.hide()
 		for marker in markers.values():
 			if is_instance_valid(marker):marker.hide()
+		_clear_hold_markers()
 		return
 	if not is_instance_valid(layer):_build_ui()
 	layer.show()
+	var obstructed:bool=lan.host._expanded_spawn_active() or (lan.host.drawer.visible and lan.host.drawer.get_global_rect().end.x>bar.get_global_rect().position.x)
+	bar.visible=not obstructed
+	panel.visible=not obstructed and not active_page.is_empty()
 	_update_markers()
+	_update_held()
 	ui_clock+=dt
 	if ui_clock>1.0:
 		ui_clock=0.0
@@ -284,12 +291,12 @@ func _process(dt:float)->void:
 			if stamp!=room_stamp:room_stamp=stamp;_refresh_page()
 func _build_ui()->void:
 	layer=CanvasLayer.new();layer.layer=95;add_child(layer)
-	bar=HBoxContainer.new();layer.add_child(bar);bar.position=Vector2(12,52)
+	bar=HBoxContainer.new();layer.add_child(bar);bar.position=Vector2(12,52);bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);bar.grow_horizontal=Control.GROW_DIRECTION_BEGIN;bar.offset_top=52;bar.offset_right=-12
 	for page in ["Chat","Servers","Host panel","Creator panel"]:
 		var b:=_button(bar,page,_open.bind(page))
 		if page=="Host panel":b.visible=lan.is_host()
 		if page=="Creator panel":b.name="CreatorPanel";b.visible=is_creator(multiplayer.get_unique_id())
-	panel=PanelContainer.new();layer.add_child(panel);panel.position=Vector2(12,95);panel.custom_minimum_size=Vector2(380,0);panel.hide()
+	panel=PanelContainer.new();layer.add_child(panel);panel.position=Vector2(12,95);panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);panel.grow_horizontal=Control.GROW_DIRECTION_BEGIN;panel.offset_top=140;panel.offset_right=-12;panel.custom_minimum_size=Vector2(380,0);panel.hide()
 	content=VBoxContainer.new();panel.add_child(content)
 func _open(page:String)->void:
 	if active_page==page:active_page="";panel.hide();return
@@ -352,20 +359,68 @@ func _update_markers()->void:
 			markers[id].queue_free();markers.erase(id)
 	for id in roster:
 		if id==me:continue
-		var rid:int=int(roster[id].get("actor",-1))
-		var actor:int=rid if lan.is_host() else int(lan.remote_actors.get(rid,-1))
-		if not lan.host.agents.has(actor):
-			if markers.has(id):markers[id].hide()
-			continue
-		var nodes:Array=lan.host.agents[actor]["nodes"]
-		if nodes.size()<=12:continue
+		var playroom:bool=lan.room_mode==0
+		var at:=Vector3.ZERO
+		var orientation:=Basis.IDENTITY
+		if playroom:
+			if not lan.player_views.has(id):continue
+			var view:Transform3D=lan.player_views[id];at=view.origin;orientation=view.basis
+		else:
+			var rid:int=int(roster[id].get("actor",-1))
+			var actor:int=rid if lan.is_host() else int(lan.remote_actors.get(rid,-1))
+			if not lan.host.agents.has(actor):
+				if markers.has(id):markers[id].hide()
+				continue
+			var nodes:Array=lan.host.agents[actor]["nodes"]
+			if nodes.size()<=12:continue
+			at=nodes[12].global_position+Vector3.UP*.42
 		if not markers.has(id):
 			var root:=Node3D.new();lan.host.add_child(root);markers[id]=root
-			var label:=Label3D.new();label.name="Username";label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.font_size=32;label.outline_size=8;label.pixel_size=.004;label.no_depth_test=true;root.add_child(label);label.position.y=.28
-			var sprite:=Sprite3D.new();sprite.name="Profile";sprite.billboard=BaseMaterial3D.BILLBOARD_ENABLED;sprite.pixel_size=.0014;sprite.no_depth_test=false;root.add_child(sprite)
-		var root:Node3D=markers[id];root.show();root.global_position=nodes[12].global_position+Vector3.UP*.42
-		var label:Label3D=root.get_node("Username");label.text=display_name(id);label.modulate=Color.BLACK if is_creator(id) else Color.WHITE;label.outline_modulate=Color.WHITE if is_creator(id) else Color.BLACK
-		var sprite:Sprite3D=root.get_node("Profile");sprite.texture=_player_avatar(id);sprite.visible=true;sprite.no_depth_test=true
+			var label:=Label3D.new();label.name="Username";label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.font_size=32;label.outline_size=8;label.pixel_size=.004;root.add_child(label);label.position.y=.28
+			var face:=Sprite3D.new();face.name="Profile";face.billboard=BaseMaterial3D.BILLBOARD_DISABLED if playroom else BaseMaterial3D.BILLBOARD_ENABLED;face.pixel_size=.005 if playroom else .0014;root.add_child(face)
+			if playroom:
+				var rim:=MeshInstance3D.new();var cylinder:=CylinderMesh.new();cylinder.top_radius=.24;cylinder.bottom_radius=.24;cylinder.height=.055;cylinder.radial_segments=48;rim.mesh=cylinder;rim.rotation.x=PI/2
+				var black:=StandardMaterial3D.new();black.albedo_color=Color.BLACK;black.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;rim.material_override=black;root.add_child(rim)
+				face.position.z=.029
+				var back:=Sprite3D.new();back.name="Back";back.pixel_size=.005;back.rotation.y=PI;back.position.z=-.029;root.add_child(back)
+		var root:Node3D=markers[id];root.show();root.global_transform=Transform3D(orientation,at)
+		var label:Label3D=root.get_node("Username");label.global_position=at+Vector3.UP*(.4 if playroom else .28);label.text=display_name(id);label.modulate=Color.BLACK if is_creator(id) else Color.WHITE;label.outline_modulate=Color.WHITE if is_creator(id) else Color.BLACK
+		var sprite:Sprite3D=root.get_node("Profile");sprite.texture=_player_avatar(id)
+		if playroom:root.get_node("Back").texture=sprite.texture
+
+var hold_markers:Dictionary={}
+func _clear_hold_markers()->void:
+	for row in hold_markers.values():
+		for node in row:
+			if is_instance_valid(node):node.queue_free()
+	hold_markers.clear()
+
+func _update_held()->void:
+	var desired:Dictionary={}
+	if not lan.skate_room:
+		for id in lan.held_props:
+			if id==multiplayer.get_unique_id():continue
+			var key:String=lan.held_props[id]
+			var body:RigidBody3D
+			if lan.is_host():
+				for prop in lan.host.props:
+					if is_instance_valid(prop) and str(prop.get_meta("map_id",""))==key:body=prop;break
+			else:body=lan.remote_props.get(key)
+			if is_instance_valid(body):desired[id]=body
+	for id in hold_markers.keys():
+		if not desired.has(id) or not is_instance_valid(hold_markers[id][0]) or hold_markers[id][0].get_parent()!=desired[id]:
+			for node in hold_markers[id]:
+				if is_instance_valid(node):node.queue_free()
+			hold_markers.erase(id)
+	for id in desired:
+		if hold_markers.has(id):continue
+		var body:RigidBody3D=desired[id]
+		var nodes:Array=[]
+		var title:=Label3D.new();title.text=display_name(id);title.billboard=BaseMaterial3D.BILLBOARD_ENABLED;title.font_size=32;title.outline_size=8;title.pixel_size=.004;body.add_child(title);title.position=Vector3.UP*(Vector3(body.get_meta("half",Vector3.ONE*.5)).y+.25);nodes.append(title)
+		var material:=StandardMaterial3D.new();material.albedo_color=Color.WHITE;material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.cull_mode=BaseMaterial3D.CULL_FRONT;material.grow_enabled=true;material.grow_amount=.025
+		for mesh in body.find_children("*","MeshInstance3D",true,false):
+			var outline:=MeshInstance3D.new();outline.mesh=mesh.mesh;outline.material_override=material;outline.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;mesh.add_child(outline);nodes.append(outline)
+		hold_markers[id]=nodes
 
 var avatar_sent:=false
 var round_textures:Dictionary={}

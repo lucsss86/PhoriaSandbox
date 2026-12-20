@@ -1,3 +1,4 @@
+import {workshop} from "./workshop.mjs";
 const TTL = 65;
 const regions = { AF:'Africa', AN:'Antarctica', AS:'Asia', EU:'Europe', NA:'North America', OC:'Oceania', SA:'South America' };
 const reply = (body, status=200) => Response.json(body, {status, headers:{'Cache-Control':'no-store'}});
@@ -6,6 +7,7 @@ const clean = (s, limit) => typeof s === 'string' ? s.replace(/[\x00-\x1f\x7f]/g
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if(url.pathname === '/workshop') return workshop(req,env);
     if(url.pathname !== '/rooms') return reply({error:'not found'},404);
     const now = Math.floor(Date.now()/1000);
     try {
@@ -24,7 +26,7 @@ export default {
       while(true) { const {done,value}=await reader.read(); if(done) break; bytes+=value.byteLength; if(bytes>4096){await reader.cancel();return reply({error:'too large'},413);} raw+=decoder.decode(value,{stream:true}); }
       raw+=decoder.decode();
       let data; try{data=JSON.parse(raw)}catch{return reply({error:'invalid JSON'},400)}
-      if(!data || typeof data!=='object' || !/^[a-f0-9]{32}$/.test(data.id??'') || !/^[a-f0-9]{64}$/.test(data.token??'') || !validInt(data.port,1024,65535) || data.port===24561 || !validInt(data.players,1,4) || ![4,5].includes(data.mode) || !validInt(data.protocol,1,10000)) return reply({error:'invalid room'},400);
+      if(!data || typeof data!=='object' || !/^[a-f0-9]{32}$/.test(data.id??'') || !/^[a-f0-9]{64}$/.test(data.token??'') || !validInt(data.port,1024,65535) || data.port===24561 || !validInt(data.players,1,4) || ![0,2,4,5].includes(data.mode) || !validInt(data.protocol,1,10000)) return reply({error:'invalid room'},400);
       // Cloudflare supplies the edge-observed address; ignore any claimed address in JSON.
       const address=req.headers.get('CF-Connecting-IP')??'';
       if(!/^[0-9a-f:.]{3,45}$/i.test(address)) return reply({error:'missing edge address'},400);
