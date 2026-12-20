@@ -1,0 +1,353 @@
+extends Node
+const PROFILE="user://server_profile.cfg"
+const CREDENTIAL="user://creator.phoriadev"
+const BANS="user://server_bans.cfg"
+const AVATARS=["Fred","Wilma","Homer","Endorphin"]
+const AVATAR_PATHS=["res://assets/skins/preview_fred.png","res://assets/skins/preview_wilma.png","res://assets/skins/preview_homer.png","res://assets/skins/preview_endorphin.png"]
+const LEVELS=["Zero restriction","Minimum","Restrictive"]
+const SEVERE=["nigger","nigga","faggot","kike","chink","spic","tranny","retard","macaco","viado","bicha"]
+const SWEAR=["fuck","shit","bitch","cunt","asshole","motherfucker","whore","puta","caralho","merda","porra","fodase"]
+const RESERVED=["creator","admin","moderator","developer","staff"]
+var lan
+var username="Player"
+var avatar:=0
+var install_id=""
+var credential:CryptoKey
+var public_key:=CryptoKey.new()
+var crypto:=Crypto.new()
+var roster:Dictionary={}
+var identities:Dictionary={}
+var challenges:Dictionary={}
+var bans:Dictionary={}
+var last_chat:Dictionary={}
+var last_admin:Dictionary={}
+var restriction:=1
+var blacklist:Array=[]
+var history:Array[String]=[]
+var layer:CanvasLayer
+var bar:HBoxContainer
+var panel:PanelContainer
+var content:VBoxContainer
+var active_page=""
+var chat_text:LineEdit
+var chat_log:RichTextLabel
+var markers:Dictionary={}
+var status=""
+var join_dialog:ConfirmationDialog
+var ui_clock:=0.0
+var room_stamp=""
+var textures:Dictionary={}
+const PUBLIC_PEM = """-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAhmf7WqLv4ZlbibhjtiPe
+XGnXoy/dF8nwL69Aq3YvZdjnVKyYbI+VB3HIdqhcCTGUmWkGmMWPBzrmo7/QuXC2
+gYu9SOc/OPL0USi020geJwT4mumHFaT2xAiABL3TJruME/7vpoYeDlxc81Un6IS1
+eLA/3KnFdmqONLAlE8Vuzy+a8dJzWfAs6DnNfBhiVVjIdFJxr33y/l+MDmbP80no
+9obw/qPkoKfikhh9JVfC3rBn1aMsRRbvhOFM53csh+YMCF4EM8bSLViaPeMNzZp5
+33Q5s5XqaUnUdmkgB5k2m9UlgkRQhzLlBwBdwuqQKvkprHL/mJ7tKgyIDsZ4w6iv
+fQIDAQAB
+-----END PUBLIC KEY-----
+"""
+func setup(server)->void:
+	lan=server
+	public_key.load_from_string(PUBLIC_PEM,true)
+	var cfg:=ConfigFile.new();cfg.load(PROFILE)
+	username=str(cfg.get_value("profile","name","Player"))
+	if not valid_name(username):username="Player"
+	avatar=clampi(int(cfg.get_value("profile","avatar",0)),0,3)
+	install_id=str(cfg.get_value("profile","id",""))
+	if not valid_install(install_id):install_id=crypto.generate_random_bytes(16).hex_encode()
+	_save_profile()
+	var ban_cfg:=ConfigFile.new()
+	if ban_cfg.load(BANS)==OK:
+		var saved:Variant=ban_cfg.get_value("server","ids",{})
+		if saved is Dictionary:bans=saved
+	if FileAccess.file_exists(CREDENTIAL):_load_credential(FileAccess.get_file_as_string(CREDENTIAL))
+func valid_install(id:String)->bool:return id.length()==32 and id.is_valid_hex_number()
+func _save_profile()->void:
+	var cfg:=ConfigFile.new()
+	cfg.set_value("profile","name",username);cfg.set_value("profile","avatar",avatar);cfg.set_value("profile","id",install_id);cfg.save(PROFILE)
+func _save_bans()->void:
+	var cfg:=ConfigFile.new();cfg.set_value("server","ids",bans);cfg.save(BANS)
+func normalized(value:String)->String:
+	var out=""
+	for ch in value.to_lower():
+		var c:String={"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s","á":"a","à":"a","ã":"a","é":"e","í":"i","ó":"o","ú":"u","ç":"c"}.get(ch,ch)
+		if c in "abcdefghijklmnopqrstuvwxyz0123456789":out+=c
+	return out
+func _matches(value:String,words:Array)->bool:
+	var text:=normalized(value)
+	for word in words:
+		var key:=normalized(str(word))
+		if not key.is_empty() and text.contains(key):return true
+	return false
+func valid_name(value:String)->bool:
+	if value.length()<1 or value.length()>20 or value!=value.strip_edges():return false
+	for ch in value:
+		if not ch in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-":return false
+	return not _matches(value,SEVERE+SWEAR+RESERVED) and not normalized(value).is_empty()
+func allowed_chat(value:String)->bool:
+	if value.length()<1 or value.length()>240:return false
+	for i in range(value.length()):
+		if value.unicode_at(i)<32 or value.unicode_at(i)==127:return false
+	return not _matches(value,blacklist) and (restriction<1 or not _matches(value,SEVERE)) and (restriction<2 or not _matches(value,SWEAR))
+func _proof(nonce:String)->PackedByteArray:return ("phoria-dev-v1:"+nonce).sha256_buffer()
+func _load_credential(pem:String)->bool:
+	if pem.length()>8192:return false
+	var key:=CryptoKey.new()
+	if key.load_from_string(pem)!=OK or key.is_public_only():return false
+	var proof:=_proof("local-credential-validation")
+	if not crypto.verify(HashingContext.HASH_SHA256,proof,crypto.sign(HashingContext.HASH_SHA256,proof,key),public_key):return false
+	credential=key;return true
+func _button(parent:Node,title:String,action:Callable)->Button:
+	var b:=Button.new();b.text=title;parent.add_child(b);b.pressed.connect(action);return b
+func _label(parent:Node,title:String)->Label:
+	var l:=Label.new();l.text=title;l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;parent.add_child(l);return l
+func profile_controls(parent:VBoxContainer)->void:
+	_label(parent,"Your multiplayer profile")
+	var name_box:=LineEdit.new();name_box.max_length=20;name_box.text=username;parent.add_child(name_box)
+	var picker:=OptionButton.new();parent.add_child(picker)
+	for i in range(AVATARS.size()):picker.add_icon_item(avatar_texture(i),AVATARS[i])
+	picker.select(avatar)
+	var hint:=_label(parent,"Creator credential loaded" if credential!=null else "Username: up to 20 characters")
+	_button(parent,"Save profile",func():
+		var n:=name_box.text.strip_edges()
+		if not valid_name(n):hint.text="Name rejected. Choose a different name.";return
+		username=n;avatar=picker.selected;_save_profile();hint.text="Profile saved; applies next time you join.")
+	_button(parent,"Import Creator .phoriadev",func():
+		var dialog:=FileDialog.new();dialog.access=FileDialog.ACCESS_FILESYSTEM;dialog.use_native_dialog=true;dialog.file_mode=FileDialog.FILE_MODE_OPEN_FILE;dialog.filters=PackedStringArray(["*.* ; All files"]);parent.add_child(dialog)
+		dialog.file_selected.connect(func(path:String):
+			var f:=FileAccess.open(path,FileAccess.READ)
+			if f==null or f.get_length()>8192:hint.text="Invalid credential file";dialog.queue_free();return
+			var pem:=f.get_as_text();f.close()
+			if _load_credential(pem):
+				var out:=FileAccess.open(CREDENTIAL,FileAccess.WRITE)
+				if out!=null:out.store_string(pem);out.close();hint.text="Creator credential verified. Rejoin to activate."
+				else:hint.text="Verified for this session; could not save."
+			else:hint.text="Invalid Creator credential."
+			dialog.queue_free())
+		dialog.canceled.connect(dialog.queue_free);dialog.popup_centered_ratio(.85))
+	_button(parent,"Forget Creator credential",func():
+		credential=null;DirAccess.remove_absolute(CREDENTIAL);hint.text="Credential removed; applies on next join.")
+func avatar_texture(index:int)->Texture2D:
+	index=clampi(index,0,3)
+	if not textures.has(index):
+		var path:String=AVATAR_PATHS[index]
+		if ResourceLoader.exists(path):textures[index]=preload("res://scripts/profile_thumbnail.gd").texture(path)
+		else:textures[index]=null
+	return textures[index]
+func start_host()->void:
+	roster[1]={"name":username,"avatar":avatar,"creator":credential!=null,"actor":-1}
+	identities[1]=install_id
+	refresh_roster()
+func admission(name_value:String,avatar_value:int,id:String)->String:
+	if not valid_name(name_value) or not valid_install(id) or avatar_value<0 or avatar_value>=4:return "Invalid profile"
+	if bans.has(id.sha256_text()):return "Banned from this server"
+	for current in identities.values():
+		if current==id:return "Profile is already connected"
+	return ""
+func add_guest(peer_id:int,name_value:String,avatar_value:int,id:String)->void:
+	roster[peer_id]={"name":name_value,"avatar":avatar_value,"creator":false,"actor":-1}
+	identities[peer_id]=id
+	refresh_roster()
+	var nonce:=crypto.generate_random_bytes(32).hex_encode()
+	challenges[peer_id]={"nonce":nonce,"expires":Time.get_ticks_msec()+15000}
+	_challenge.rpc_id(peer_id,nonce)
+func remove_guest(peer_id:int)->void:
+	roster.erase(peer_id);identities.erase(peer_id);challenges.erase(peer_id);last_chat.erase(peer_id);last_admin.erase(peer_id);refresh_roster()
+func refresh_roster()->void:
+	if not lan.is_host():return
+	for id in roster:
+		roster[id].actor=int(lan.host.sandbox.hero) if id==1 and not lan.skate_room else int(lan.guests.get(id,-1))
+	for id in lan.guests:
+		if roster.has(id):_receive_roster.rpc_id(id,roster,restriction)
+	_refresh_page()
+@rpc("authority","call_remote","reliable")
+func _receive_roster(rows:Dictionary,level:int)->void:
+	if not lan.is_client():return
+	roster=rows;restriction=clampi(level,0,2);_refresh_page()
+@rpc("authority","call_remote","reliable")
+func _challenge(nonce:String)->void:
+	if not lan.is_client() or credential==null or nonce.length()!=64 or not nonce.is_valid_hex_number():return
+	var sig:=crypto.sign(HashingContext.HASH_SHA256,_proof(nonce),credential)
+	if not sig.is_empty():_claim.rpc_id(1,sig)
+@rpc("any_peer","call_remote","reliable")
+func _claim(sig:PackedByteArray)->void:
+	var id:=multiplayer.get_remote_sender_id()
+	if not lan.is_host() or not challenges.has(id) or not roster.has(id):return
+	var pending:Dictionary=challenges[id];challenges.erase(id)
+	if Time.get_ticks_msec()>int(pending.expires) or sig.size()>512:return
+	if crypto.verify(HashingContext.HASH_SHA256,_proof(pending.nonce),sig,public_key):
+		roster[id].creator=true;refresh_roster()
+func display_name(id:int)->String:
+	var row:Dictionary=roster.get(id,{})
+	return str(row.get("name","Player"))+(" (Creator😛)" if bool(row.get("creator",false)) else "")
+func is_creator(id:int)->bool:return bool(roster.get(id,{}).get("creator",false))
+func _can_admin(id:int)->bool:return id==1 or (roster.has(id) and is_creator(id))
+func _local_admin()->bool:return _can_admin(multiplayer.get_unique_id())
+func _send_text()->void:
+	if not is_instance_valid(chat_text):return
+	var value:=chat_text.text.strip_edges();chat_text.clear()
+	if lan.is_host():_handle_chat(1,value)
+	else:_submit_chat.rpc_id(1,value)
+@rpc("any_peer","call_remote","reliable")
+func _submit_chat(value:String)->void:
+	if lan.is_host():_handle_chat(multiplayer.get_remote_sender_id(),value)
+func _handle_chat(id:int,value:String)->void:
+	if not roster.has(id):return
+	var now:=Time.get_ticks_msec()
+	if now-int(last_chat.get(id,-10000))<1000:return
+	last_chat[id]=now
+	if not allowed_chat(value):
+		if id==1:_append("Message blocked by server rules.")
+		else:_notice.rpc_id(id,"Message blocked by server rules.")
+		return
+	var line:=display_name(id)+": "+value
+	_append(line)
+	for guest in lan.guests:
+		if roster.has(guest):_deliver_chat.rpc_id(guest,line)
+@rpc("authority","call_remote","reliable")
+func _deliver_chat(line:String)->void:
+	if lan.is_client():_append(line.left(300))
+@rpc("authority","call_remote","reliable")
+func _notice(message:String)->void:_append(message.left(150))
+func _append(line:String)->void:
+	history.append(line)
+	if history.size()>50:history.pop_front()
+	if is_instance_valid(chat_log):chat_log.text="\n".join(history);chat_log.scroll_to_line(chat_log.get_line_count()-1)
+func _admin(kind:String,target:int,value:String="")->void:
+	if lan.is_host():_handle_admin(1,kind,target,value)
+	else:_admin_request.rpc_id(1,kind,target,value)
+@rpc("any_peer","call_remote","reliable")
+func _admin_request(kind:String,target:int,value:String)->void:
+	if lan.is_host():_handle_admin(multiplayer.get_remote_sender_id(),kind,target,value)
+func _handle_admin(sender:int,kind:String,target:int,value:String)->void:
+	if not _can_admin(sender) or not roster.has(sender):return
+	var now:=Time.get_ticks_msec()
+	if now-int(last_admin.get(sender,-10000))<350:return
+	last_admin[sender]=now
+	match kind:
+		"restriction":restriction=clampi(target,0,2);refresh_roster()
+		"blacklist":
+			if value.length()>1024:return
+			blacklist=[]
+			for word in value.split(",",false,31):
+				var w:=word.strip_edges().left(48)
+				if normalized(w).length()>=2:blacklist.append(w)
+			refresh_roster()
+		"kick","ban":
+			if target<=1 or target==sender or not roster.has(target) or not identities.has(target):return
+			if kind=="ban":bans[str(identities[target]).sha256_text()]=true;_save_bans()
+			lan.peer.disconnect_peer(target)
+		"clear_bans":
+			if sender==1:bans.clear();_save_bans();_refresh_page()
+func reset()->void:
+	roster.clear();identities.clear();challenges.clear();last_chat.clear();last_admin.clear();history.clear();blacklist.clear();restriction=1;active_page=""
+	for marker in markers.values():
+		if is_instance_valid(marker):marker.queue_free()
+	markers.clear()
+	if is_instance_valid(layer):layer.queue_free()
+	layer=null;panel=null;chat_log=null;chat_text=null
+func contains(event:InputEvent)->bool:
+	if not is_instance_valid(layer) or not layer.visible:return false
+	if event is InputEventKey and is_instance_valid(chat_text) and chat_text.has_focus():return true
+	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
+		return bar.get_global_rect().has_point(event.position) or (is_instance_valid(panel) and panel.visible and panel.get_global_rect().has_point(event.position))
+	return false
+func _process(dt:float)->void:
+	if lan==null:return
+	var live:bool=(lan.ready_for_clients or lan.world_ready) and not lan.host.frontend_active
+	if not live:
+		if is_instance_valid(layer):layer.hide()
+		for marker in markers.values():
+			if is_instance_valid(marker):marker.hide()
+		return
+	if not is_instance_valid(layer):_build_ui()
+	layer.show()
+	_update_markers()
+	ui_clock+=dt
+	if ui_clock>1.0:
+		ui_clock=0.0
+		if active_page=="Servers" and not is_instance_valid(join_dialog):
+			var stamp:String=JSON.stringify(lan.internet.rooms)
+			if stamp!=room_stamp:room_stamp=stamp;_refresh_page()
+func _build_ui()->void:
+	layer=CanvasLayer.new();layer.layer=95;add_child(layer)
+	bar=HBoxContainer.new();layer.add_child(bar);bar.position=Vector2(12,52)
+	for page in ["Chat","Servers","Host panel","Creator panel"]:
+		var b:=_button(bar,page,_open.bind(page))
+		if page=="Host panel":b.visible=lan.is_host()
+		if page=="Creator panel":b.name="CreatorPanel";b.visible=is_creator(multiplayer.get_unique_id())
+	panel=PanelContainer.new();layer.add_child(panel);panel.position=Vector2(12,95);panel.custom_minimum_size=Vector2(380,0);panel.hide()
+	content=VBoxContainer.new();panel.add_child(content)
+func _open(page:String)->void:
+	if active_page==page:active_page="";panel.hide();return
+	active_page=page;panel.show();_refresh_page()
+func _refresh_page()->void:
+	if not is_instance_valid(panel):return
+	var creator_button=bar.get_node_or_null("CreatorPanel")
+	if creator_button!=null:creator_button.visible=is_creator(multiplayer.get_unique_id())
+	if active_page.is_empty() or active_page=="Chat" and is_instance_valid(chat_log):return
+	for child in content.get_children():content.remove_child(child);child.queue_free()
+	chat_log=null;chat_text=null
+	_label(content,active_page)
+	if active_page=="Chat":
+		_label(content,"Server chat • "+LEVELS[restriction])
+		chat_log=RichTextLabel.new();chat_log.bbcode_enabled=false;chat_log.custom_minimum_size=Vector2(380,180);chat_log.scroll_following=true;chat_log.text="\n".join(history);content.add_child(chat_log)
+		chat_text=LineEdit.new();chat_text.placeholder_text="Message";chat_text.max_length=240;content.add_child(chat_text);chat_text.text_submitted.connect(func(_value):_send_text())
+		_button(content,"Send",_send_text)
+	elif active_page=="Servers":
+		_label(content,"In this room: "+str(roster.size()))
+		for id in roster:_label(content,display_name(id))
+		_button(content,"Refresh public rooms",func():lan.internet.refresh())
+		var shown:=0
+		for room in lan.internet.rooms.values():
+			if shown>=6:break
+			shown+=1
+			var row:=HBoxContainer.new();content.add_child(row)
+			_label(row,str(room.get("name","Room"))+" • "+str(room.get("players",0))+"/4")
+			var address:String=str(room.get("address",""))
+			var port:int=int(room.get("port",0))
+			var button:=_button(row,"Join",func():_confirm_join(address,port))
+			button.disabled=int(room.get("players",0))>=4
+		_button(content,"Leave to server browser",func():lan.stop(true))
+	elif _local_admin():
+		var picker:=OptionButton.new();content.add_child(picker)
+		for title in LEVELS:picker.add_item(title)
+		picker.select(restriction);picker.item_selected.connect(func(i):_admin("restriction",i))
+		var words:=LineEdit.new();words.placeholder_text="Custom blacklist, comma separated";words.max_length=1024;words.text=",".join(blacklist);content.add_child(words)
+		_button(content,"Save blacklist",func():_admin("blacklist",0,words.text))
+		for id in roster:
+			if id==1 or id==multiplayer.get_unique_id():continue
+			var row:=HBoxContainer.new();content.add_child(row);_label(row,display_name(id))
+			_button(row,"Kick",_admin.bind("kick",id));_button(row,"Ban",_admin.bind("ban",id))
+		if lan.is_host():_button(content,"Clear local bans",_admin.bind("clear_bans",0))
+	else:_label(content,"Not authorized.")
+func _confirm_join(address:String,port:int)->void:
+	if is_instance_valid(join_dialog):return
+	join_dialog=ConfirmationDialog.new();join_dialog.dialog_text="Leave this room and join the selected server?";layer.add_child(join_dialog)
+	join_dialog.confirmed.connect(func():
+		join_dialog.queue_free();join_dialog=null;lan.stop(true);lan.join_room(address,port))
+	join_dialog.canceled.connect(func():join_dialog.queue_free();join_dialog=null)
+	join_dialog.popup_centered()
+func _update_markers()->void:
+	if lan.skate_room:return
+	var me:=multiplayer.get_unique_id()
+	for id in markers.keys():
+		if not roster.has(id) or id==me:
+			markers[id].queue_free();markers.erase(id)
+	for id in roster:
+		if id==me:continue
+		var rid:int=int(roster[id].get("actor",-1))
+		var actor:int=rid if lan.is_host() else int(lan.remote_actors.get(rid,-1))
+		if not lan.host.agents.has(actor):
+			if markers.has(id):markers[id].hide()
+			continue
+		var nodes:Array=lan.host.agents[actor]["nodes"]
+		if nodes.size()<=12:continue
+		if not markers.has(id):
+			var root:=Node3D.new();lan.host.add_child(root);markers[id]=root
+			var label:=Label3D.new();label.name="Username";label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.font_size=32;label.outline_size=8;label.pixel_size=.004;label.no_depth_test=true;root.add_child(label);label.position.y=.28
+			var sprite:=Sprite3D.new();sprite.name="Profile";sprite.billboard=BaseMaterial3D.BILLBOARD_ENABLED;sprite.pixel_size=.0014;sprite.no_depth_test=false;root.add_child(sprite)
+		var root:Node3D=markers[id];root.show();root.global_position=nodes[12].global_position+Vector3.UP*.42
+		var label:Label3D=root.get_node("Username");label.text=display_name(id);label.modulate=Color.BLACK if is_creator(id) else Color.WHITE;label.outline_modulate=Color.WHITE if is_creator(id) else Color.BLACK
+		var sprite:Sprite3D=root.get_node("Profile");sprite.texture=avatar_texture(int(roster[id].get("avatar",0)));sprite.visible=lan.host.stage=="Room" or str(lan.host.stage).to_lower().contains("playroom")
