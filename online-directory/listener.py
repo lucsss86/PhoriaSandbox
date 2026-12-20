@@ -49,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
         if ip in self.server.trusted_proxies:
             try:ip=str(ipaddress.ip_address(self.headers.get("X-Real-IP","")))
             except ValueError:return self.reply(400,{"error":"missing trusted proxy address"})
-        if not isinstance(d.get("id"),str) or not re.fullmatch(r"[a-f0-9]{32}",d["id"]) or not isinstance(d.get("token"),str) or not re.fullmatch(r"[a-f0-9]{64}",d["token"]) or not integer(d.get("port"),1024,65535) or d["port"]==24561 or not integer(d.get("players"),1,4) or d.get("mode") not in (4,5) or not integer(d.get("protocol"),1,10000):return self.reply(400,{"error":"invalid room"})
+        if not isinstance(d.get("id"),str) or not re.fullmatch(r"[a-f0-9]{32}",d["id"]) or not isinstance(d.get("token"),str) or not re.fullmatch(r"[a-f0-9]{64}",d["token"]) or not integer(d.get("port"),1024,65535) or d["port"]==24561 or not integer(d.get("players"),1,4) or d.get("mode") not in (0,2,4,5) or not integer(d.get("protocol"),1,10000):return self.reply(400,{"error":"invalid room"})
         now=time.time()
         with LOCK:
             prune(now)
