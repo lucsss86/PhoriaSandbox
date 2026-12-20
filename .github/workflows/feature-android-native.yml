@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bits: ${{ fromJSON(github.ref_name == 'main' && '[32,64]' || contains(github.ref_name, '32') && '[32]' || '[64]') }}
+        bits: ${{ fromJSON(contains(github.event.head_commit.message || '', '[arm64-only]') && '[64]' || github.ref_name == 'main' && '[32,64]' || contains(github.ref_name, '32') && '[32]' || '[64]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
