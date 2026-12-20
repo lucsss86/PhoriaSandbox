@@ -11,6 +11,9 @@ const RESERVED=["creator","admin","moderator","developer","staff"]
 var lan
 var username="Player"
 var avatar:=0
+var custom_avatar:=PackedByteArray()
+const AVATAR_SIZE:=96
+const AVATAR_BYTES:=36864
 var install_id=""
 var credential:CryptoKey
 var public_key:=CryptoKey.new()
@@ -54,6 +57,8 @@ func setup(server)->void:
 	username=str(cfg.get_value("profile","name","Player"))
 	if not valid_name(username):username="Player"
 	avatar=clampi(int(cfg.get_value("profile","avatar",0)),0,3)
+	custom_avatar=cfg.get_value("profile","image",PackedByteArray())
+	if custom_avatar.size()!=AVATAR_BYTES:custom_avatar=PackedByteArray()
 	install_id=str(cfg.get_value("profile","id",""))
 	if not valid_install(install_id):install_id=crypto.generate_random_bytes(16).hex_encode()
 	_save_profile()
@@ -65,7 +70,7 @@ func setup(server)->void:
 func valid_install(id:String)->bool:return id.length()==32 and id.is_valid_hex_number()
 func _save_profile()->void:
 	var cfg:=ConfigFile.new()
-	cfg.set_value("profile","name",username);cfg.set_value("profile","avatar",avatar);cfg.set_value("profile","id",install_id);cfg.save(PROFILE)
+	cfg.set_value("profile","image",custom_avatar);cfg.set_value("profile","name",username);cfg.set_value("profile","avatar",avatar);cfg.set_value("profile","id",install_id);cfg.save(PROFILE)
 func _save_bans()->void:
 	var cfg:=ConfigFile.new();cfg.set_value("server","ids",bans);cfg.save(BANS)
 func normalized(value:String)->String:
@@ -108,6 +113,11 @@ func profile_controls(parent:VBoxContainer)->void:
 	var picker:=OptionButton.new();parent.add_child(picker)
 	for i in range(AVATARS.size()):picker.add_icon_item(avatar_texture(i),AVATARS[i])
 	picker.select(avatar)
+	var preview:=TextureRect.new();preview.custom_minimum_size=Vector2(96,96);preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;parent.add_child(preview)
+	preview.texture=_round_avatar(avatar,custom_avatar)
+	_button(parent,"Import and crop image",func():_pick_avatar(parent,preview))
+	_button(parent,"Use default avatar",func():custom_avatar=PackedByteArray();preview.texture=_round_avatar(picker.selected,custom_avatar);_save_profile())
+	picker.item_selected.connect(func(i):preview.texture=_round_avatar(i,custom_avatar))
 	var hint:=_label(parent,"Creator credential loaded" if credential!=null else "Username: up to 20 characters")
 	_button(parent,"Save profile",func():
 		var n:=name_box.text.strip_edges()
@@ -136,7 +146,7 @@ func avatar_texture(index:int)->Texture2D:
 		else:textures[index]=null
 	return textures[index]
 func start_host()->void:
-	roster[1]={"name":username,"avatar":avatar,"creator":credential!=null,"actor":-1}
+	roster[1]={"name":username,"avatar":avatar,"image":custom_avatar,"creator":credential!=null,"actor":-1}
 	identities[1]=install_id
 	refresh_roster()
 func admission(name_value:String,avatar_value:int,id:String)->String:
@@ -164,7 +174,9 @@ func refresh_roster()->void:
 @rpc("authority","call_remote","reliable")
 func _receive_roster(rows:Dictionary,level:int)->void:
 	if not lan.is_client():return
-	roster=rows;restriction=clampi(level,0,2);_refresh_page()
+	roster=rows
+	if not avatar_sent:avatar_sent=true;_upload_avatar.rpc_id(1,custom_avatar)
+	restriction=clampi(level,0,2);_refresh_page()
 @rpc("authority","call_remote","reliable")
 func _challenge(nonce:String)->void:
 	if not lan.is_client() or credential==null or nonce.length()!=64 or not nonce.is_valid_hex_number():return
@@ -241,7 +253,7 @@ func _handle_admin(sender:int,kind:String,target:int,value:String)->void:
 		"clear_bans":
 			if sender==1:bans.clear();_save_bans();_refresh_page()
 func reset()->void:
-	roster.clear();identities.clear();challenges.clear();last_chat.clear();last_admin.clear();history.clear();blacklist.clear();restriction=1;active_page=""
+	avatar_sent=false;round_textures.clear();roster.clear();identities.clear();challenges.clear();last_chat.clear();last_admin.clear();history.clear();blacklist.clear();restriction=1;active_page=""
 	for marker in markers.values():
 		if is_instance_valid(marker):marker.queue_free()
 	markers.clear()
@@ -297,7 +309,10 @@ func _refresh_page()->void:
 		_button(content,"Send",_send_text)
 	elif active_page=="Servers":
 		_label(content,"In this room: "+str(roster.size()))
-		for id in roster:_label(content,display_name(id))
+		for id in roster:
+			var row:=HBoxContainer.new();content.add_child(row)
+			var pic:=TextureRect.new();pic.custom_minimum_size=Vector2(44,44);pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;pic.texture=_player_avatar(id);row.add_child(pic)
+			_label(row,display_name(id))
 		_button(content,"Refresh public rooms",func():lan.internet.refresh())
 		var shown:=0
 		for room in lan.internet.rooms.values():
@@ -350,4 +365,77 @@ func _update_markers()->void:
 			var sprite:=Sprite3D.new();sprite.name="Profile";sprite.billboard=BaseMaterial3D.BILLBOARD_ENABLED;sprite.pixel_size=.0014;sprite.no_depth_test=false;root.add_child(sprite)
 		var root:Node3D=markers[id];root.show();root.global_position=nodes[12].global_position+Vector3.UP*.42
 		var label:Label3D=root.get_node("Username");label.text=display_name(id);label.modulate=Color.BLACK if is_creator(id) else Color.WHITE;label.outline_modulate=Color.WHITE if is_creator(id) else Color.BLACK
-		var sprite:Sprite3D=root.get_node("Profile");sprite.texture=avatar_texture(int(roster[id].get("avatar",0)));sprite.visible=lan.host.stage=="Room" or str(lan.host.stage).to_lower().contains("playroom")
+		var sprite:Sprite3D=root.get_node("Profile");sprite.texture=_player_avatar(id);sprite.visible=true;sprite.no_depth_test=true
+
+var avatar_sent:=false
+var round_textures:Dictionary={}
+@rpc("any_peer","call_remote","reliable")
+func _upload_avatar(data:PackedByteArray)->void:
+	var id:=multiplayer.get_remote_sender_id()
+	if not lan.is_host() or not roster.has(id) or roster[id].has("image"):return
+	if data.size()!=0 and data.size()!=AVATAR_BYTES:return
+	roster[id].image=data
+	refresh_roster()
+
+func _player_avatar(id:int)->Texture2D:
+	var row:Dictionary=roster.get(id,{})
+	var data:PackedByteArray=row.get("image",PackedByteArray())
+	return _round_avatar(int(row.get("avatar",0)),data)
+
+func _round_avatar(index:int,data:PackedByteArray)->Texture2D:
+	var key:=str(index)+":"+str(hash(data))
+	if round_textures.has(key):return round_textures[key]
+	var img:Image
+	if data.size()==AVATAR_BYTES:
+		img=Image.create_from_data(AVATAR_SIZE,AVATAR_SIZE,false,Image.FORMAT_RGBA8,data)
+	else:
+		var tex:=avatar_texture(index)
+		if tex==null:return null
+		img=tex.get_image()
+		if img.is_compressed():img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(AVATAR_SIZE,AVATAR_SIZE,Image.INTERPOLATE_LANCZOS)
+	for y in range(AVATAR_SIZE):
+		for x in range(AVATAR_SIZE):
+			var d:=Vector2(x+.5,y+.5).distance_to(Vector2(48,48))
+			var color:=img.get_pixel(x,y)
+			if d>=44.0:color=Color.WHITE
+			color.a*=clampf(48.0-d,0.0,1.0)
+			img.set_pixel(x,y,color)
+	var result:=ImageTexture.create_from_image(img)
+	if round_textures.size()>32:round_textures.clear()
+	round_textures[key]=result
+	return result
+
+func _pick_avatar(parent:Control,preview:TextureRect)->void:
+	var dialog:=FileDialog.new();dialog.access=FileDialog.ACCESS_FILESYSTEM;dialog.file_mode=FileDialog.FILE_MODE_OPEN_FILE;dialog.use_native_dialog=true;dialog.filters=PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Images"]);parent.add_child(dialog)
+	dialog.file_selected.connect(func(path:String):
+		var file:=FileAccess.open(path,FileAccess.READ)
+		if file==null or file.get_length()>8388608:dialog.queue_free();return
+		file.close()
+		var img:=Image.new()
+		if img.load(path)!=OK or img.is_empty():dialog.queue_free();return
+		img.convert(Image.FORMAT_RGBA8)
+		_crop_avatar(parent,preview,img)
+		dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free);dialog.popup_centered_ratio(.85)
+
+func _crop_avatar(parent:Control,preview:TextureRect,img:Image)->void:
+	var dialog:=ConfirmationDialog.new();dialog.title="Crop profile picture";dialog.ok_button_text="Use picture";parent.add_child(dialog)
+	var box:=VBoxContainer.new();dialog.add_child(box)
+	var picture:=TextureRect.new();picture.custom_minimum_size=Vector2(160,160);picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;box.add_child(picture)
+	var sliders:Array[HSlider]=[]
+	for title in ["Zoom","Horizontal position","Vertical position"]:
+		_label(box,title)
+		var slider:=HSlider.new();slider.min_value=0;slider.max_value=1;slider.step=.01;slider.value=.5 if title!="Zoom" else 0.0;slider.custom_minimum_size=Vector2(220,36);box.add_child(slider);sliders.append(slider)
+	var crop:=func()->PackedByteArray:
+		var side:=maxi(1,int(mini(img.get_width(),img.get_height())/lerpf(1.0,4.0,sliders[0].value)))
+		var x:=int((img.get_width()-side)*sliders[1].value)
+		var y:=int((img.get_height()-side)*sliders[2].value)
+		var result:=img.get_region(Rect2i(x,y,side,side))
+		result.resize(AVATAR_SIZE,AVATAR_SIZE,Image.INTERPOLATE_LANCZOS)
+		return result.get_data()
+	for slider in sliders:slider.value_changed.connect(func(_v):picture.texture=_round_avatar(avatar,crop.call()))
+	picture.texture=_round_avatar(avatar,crop.call())
+	dialog.confirmed.connect(func():custom_avatar=crop.call();_save_profile();preview.texture=_round_avatar(avatar,custom_avatar);dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free);dialog.popup_centered()
