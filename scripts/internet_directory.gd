@@ -1,5 +1,6 @@
 extends Node
 ## HTTPS room directory only. Gameplay continues directly through existing ENet.
+const DEFAULT_ENDPOINT := "https://phoria-directory.pages.dev"
 const CONFIG_PATH := "user://internet_rooms.cfg"
 const HEARTBEAT_SECONDS := 20.0
 const REFRESH_SECONDS := 8.0
@@ -19,10 +20,11 @@ var lan
 
 func setup(local_server) -> void:
 	lan = local_server
-	endpoint = str(ProjectSettings.get_setting("network/delirium/directory_url", ""))
+	endpoint = str(ProjectSettings.get_setting("network/delirium/directory_url", DEFAULT_ENDPOINT))
 	var config := ConfigFile.new()
 	if config.load(CONFIG_PATH) == OK:
 		endpoint = str(config.get_value("directory", "endpoint", endpoint))
+	if endpoint.is_empty():endpoint=DEFAULT_ENDPOINT
 	list_request = HTTPRequest.new()
 	list_request.timeout = 6.0
 	list_request.body_size_limit = 262144
@@ -44,7 +46,7 @@ func configure(value: String) -> bool:
 		directory_status = "Use a valid HTTPS directory URL"
 		return false
 	list_request.cancel_request()
-	endpoint = url
+	endpoint = DEFAULT_ENDPOINT if url.is_empty() else url
 	rooms.clear()
 	var config := ConfigFile.new()
 	config.set_value("directory", "endpoint", endpoint)
