@@ -4297,7 +4297,7 @@ func _adopt_player()->void:
 		selected=id;agents[id]["player_owned"]=true
 
 func _set_session(next:int)->void:
-	if lan!=null and (lan.ready_for_clients or lan.world_ready) and next!=(4 if lan.skate_room else 5):
+	if lan!=null and (lan.ready_for_clients or lan.world_ready) and next!=lan.room_mode:
 		_set_status("Leave the LAN room before changing modes");return
 	if sandbox_meat!=null and next!=5:sandbox_meat.clear()
 	if gesture_wheel != null: gesture_wheel.close_wheel()

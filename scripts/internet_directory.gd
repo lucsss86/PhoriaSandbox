@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 	if next_heartbeat > 0.0: return
 	next_heartbeat = HEARTBEAT_SECONDS
 	if publish_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED: return
-	var payload := {"id": room_id, "token": owner_token, "name": lan.room_name, "port": lan.port, "players": lan.guests.size() + 1, "mode": 4 if lan.skate_room else 5, "map": str(lan.host.stage).left(64), "protocol": lan.PROTOCOL}
+	var payload := {"id": room_id, "token": owner_token, "name": lan.room_name, "port": lan.port, "players": lan.guests.size() + 1, "mode": lan.room_mode, "map": str(lan.host.stage).left(64), "protocol": lan.PROTOCOL}
 	var err := publish_request.request(endpoint + "/rooms", PackedStringArray(["Content-Type: application/json"]), HTTPClient.METHOD_POST, JSON.stringify(payload))
 	if err != OK: publish_status = "Public listing request failed (%d)" % err
 
@@ -112,7 +112,7 @@ func _list_done(result: int, code: int, _headers: PackedStringArray, body: Packe
 		var addr := str(item.get("address", ""))
 		var p := int(item.get("port", 0))
 		var game_mode := int(item.get("mode", 0))
-		if not addr.is_valid_ip_address() or p < 1024 or p > 65535 or game_mode not in [4, 5] or int(item.get("protocol", 0)) != lan.PROTOCOL: continue
+		if not addr.is_valid_ip_address() or p < 1024 or p > 65535 or game_mode not in [0, 2, 4, 5] or int(item.get("protocol", 0)) != lan.PROTOCOL: continue
 		if str(item.get("id", "")) == room_id: continue
 		rooms[addr + ":" + str(p)] = {"address": addr, "port": p, "name": str(item.get("name", "Delirium")).left(40), "mode": game_mode, "players": clampi(int(item.get("players", 1)), 1, 4), "region": str(item.get("region", "Unknown")).left(24), "country": str(item.get("country", "XX")).left(2), "map": str(item.get("map", "Room")).left(64)}
 		if rooms.size() >= 200: break

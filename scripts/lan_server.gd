@@ -2,7 +2,15 @@ extends Node
 ## LAN first release. One host owns the real physics world, guests send bounded
 ## movement/action requests and receive native pose + prop snapshots. No central
 ## services, UPnP, public relay, or client-authoritative physics.
-const PROTOCOL:=7
+const PROTOCOL:=8
+var room_mode:=5
+var player_views:Dictionary={}
+var held_props:Dictionary={}
+var local_held:=""
+var held_point:=Vector2.ZERO
+var held_depth:=3.0
+var remote_goals:Dictionary={}
+var view_times:Dictionary={}
 var social
 const MODES=["Character","Sandbox","Spectator"]
 var allowed_modes:Array=["Character","Sandbox","Spectator"]
@@ -89,15 +97,16 @@ func host_room(title:String,listen_port:int,mode:int=5)->bool:
 	if err!=OK:peer=null;status="Cannot bind host port (%d)"%err;return false
 	multiplayer.multiplayer_peer=peer;role="host";room_name=title.strip_edges().left(40)
 	if room_name.is_empty():room_name="Phoria:Sandbox"
-	port=listen_port;skate_room=mode==4;ready_for_clients=false;status="Starting local server"
+	port=listen_port;room_mode=mode;skate_room=mode==4;ready_for_clients=false;status="Starting local server"
 	announcer=PacketPeerUDP.new();announcer.set_broadcast_enabled(true);announcer.set_dest_address("255.255.255.255",DISCOVERY_PORT)
 	return true
 func start_world()->void:
-	ready_for_clients=is_host() and not host.frontend_active and ((skate_room and host.session_mode==4 and host.skate.active) or (not skate_room and host.session_mode==5 and host.agents.has(host.sandbox.hero)))
+	ready_for_clients=is_host() and not host.frontend_active and ((skate_room and host.session_mode==4 and host.skate.active) or (not skate_room and host.session_mode==room_mode and (room_mode==0 or host.agents.has(host.sandbox.hero))))
 	status="Hosting %s · UDP %d · %s"%[room_name,port,local_addresses()] if ready_for_clients else "Could not start selected mode"
 	if not ready_for_clients:stop(false);status="Could not start selected mode"
 	else:
 		if skate_room:skate_rules.add(1)
+		if room_mode==0:host.free_move=true;host.follow=false;host._update_layout()
 		social.start_host()
 func join_room(address:String,remote_port:int)->bool:
 	stop(false)
@@ -120,6 +129,7 @@ func stop(return_to_menu:bool=true)->void:
 	if is_instance_valid(internet):internet.end_public()
 	var previous:String=role
 	var was_skate:bool=skate_room
+	player_views.clear();held_props.clear();remote_goals.clear();view_times.clear();local_held="";room_mode=5
 	_clear_skate_visuals();skate_room=false;skate_spawn_offset=0.0;skate_sequence=0;skate_frames.clear();skate_seen.clear();skate_last_sequence.clear()
 	skate_rules.reset();skate_stats.clear();skate_event_seen=0;last_stats_at=-1000;pending_contact=false;pending_contact_at=0;contact_count=0
 	if is_instance_valid(stats_label):stats_label.get_parent().queue_free();stats_label=null
@@ -146,9 +156,10 @@ func stop(return_to_menu:bool=true)->void:
 	if host!=null:host.touch_stick=Vector2.ZERO;host.stick=Vector2.ZERO
 	status="Offline"
 	if return_to_menu and previous!="offline" and host!=null and is_instance_valid(host.frontend):
-		host.frontend.show_menu();host.frontend._switch_tab("Servers")
+		host.frontend.show_menu();host.frontend._switch_tab("Multiplayer")
 func _peer_disconnected(peer_id:int)->void:
 	if not is_host():return
+	player_views.erase(peer_id);held_props.erase(peer_id);remote_goals.erase(peer_id);view_times.erase(peer_id)
 	if skate_room:
 		guests.erase(peer_id);skate_rules.remove(peer_id);skate_frames.erase(peer_id);skate_seen.erase(peer_id);skate_last_sequence.erase(peer_id);_remove_skate_visual(peer_id);social.remove_guest(peer_id);return
 	if guests.has(peer_id):
@@ -168,7 +179,7 @@ func _request_join(version:int,username:String,avatar:int,install_id:String)->vo
 	if not is_host():return
 	var sender:=multiplayer.get_remote_sender_id()
 	if sender<=1 or guests.has(sender):return
-	if version!=PROTOCOL or not ready_for_clients or host.frontend_active or guests.size()>=MAX_CLIENTS or (not skate_room and host.agents.size()>=host.MAX_AGENTS):
+	if version!=PROTOCOL or not ready_for_clients or host.frontend_active or guests.size()>=MAX_CLIENTS or (not skate_room and room_mode!=0 and host.agents.size()>=host.MAX_AGENTS):
 		_rejected.rpc_id(sender,"Server is busy, full or uses a different version");return
 	var denied:String=social.admission(username,avatar,install_id)
 	if not denied.is_empty():_rejected.rpc_id(sender,denied);return
@@ -179,17 +190,17 @@ func _request_join(version:int,username:String,avatar:int,install_id:String)->vo
 		_send_skate_map.rpc_id(sender,str(host.stage),room_name,slot)
 		social.add_guest(sender,username,avatar,install_id)
 		return
-	var id:int=_spawn_guest(sender)
-	if id<0:_rejected.rpc_id(sender,"No free Homer slot");return
+	var id:int=-sender if room_mode==0 else _spawn_guest(sender)
+	if id<0 and room_mode!=0:_rejected.rpc_id(sender,"No free Homer slot");return
 	guests[sender]=id;guest_modes[sender]=allowed_modes[0];remote_inputs[sender]={"move":Vector2.ZERO,"yaw":0.0,"run":false,"at":Time.get_ticks_msec(),"last_action":0,"respawn_at":0}
-	_send_map.rpc_id(sender,str(host.stage),id,room_name,allowed_modes,guest_modes[sender])
+	_send_map.rpc_id(sender,str(host.stage),id,room_name,allowed_modes,guest_modes[sender],room_mode)
 	_send_snapshot(sender)
 	social.add_guest(sender,username,avatar,install_id)
 @rpc("authority","call_remote","reliable")
 func _rejected(reason:String)->void:
 	if is_client():stop(false);status=reason.left(150)
 @rpc("authority","call_remote","reliable")
-func _send_map(stage:String,id:int,title:String,rules:Array,mode:String)->void:
+func _send_map(stage:String,id:int,title:String,rules:Array,mode:String,game_mode:int)->void:
 	if not is_client() or world_ready:return
 	# Host owns all geometry. Built-in static geometry is recreated using the
 	# same stage; custom objects arrive in the prop snapshot.
@@ -197,11 +208,12 @@ func _send_map(stage:String,id:int,title:String,rules:Array,mode:String)->void:
 	host._set_session(0);host._set_stage(stage)
 	for a in host.agents.keys():host.selected=a;host._remove_homer()
 	host._clear_props()
-	host.session_mode=5;host.player_mode=true;host.infinite_health=false;host.follow=true;host.free_move=false;host.dock_visible=false
-	host._refresh_mode_picker();host._set_tool("Camera");host._update_layout()
+	room_mode=game_mode if game_mode in [0,2,5] else 5
+	host.session_mode=room_mode;host.player_mode=room_mode!=0;host.infinite_health=room_mode==0;host.follow=room_mode!=0;host.free_move=room_mode==0;host.dock_visible=false
+	host._refresh_mode_picker();host._set_tool("Grab" if room_mode==0 else "Camera");host._update_layout()
 	own_remote_id=id;room_name=title.left(40);world_ready=true
 	host.frontend.launched=true;host.frontend.previous_running=false;host.frontend._enter_game();host.frontend.root.hide()
-	host.running=false;status="Joined "+room_name;allowed_modes=rules;local_mode=mode;_build_mode_panel()
+	host.running=false;status="Joined "+room_name;allowed_modes=rules;local_mode=mode;if_not_playroom_panel()
 @rpc("any_peer","call_remote","unreliable_ordered",2)
 func _input_packet(move:Vector2,heading:float,run:bool)->void:
 	if not is_host() or skate_room:return
@@ -278,7 +290,7 @@ func _make_snapshot()->Dictionary:
 		var row:Dictionary=host.map_maker.describe(body)
 		# No client-supplied map edits, script strings or physics parameters.
 		objects.append(row)
-	return {"actors":actors,"objects":objects,"paused":not host.running or host.frontend_active}
+	return {"actors":actors,"objects":objects,"paused":not host.running or host.frontend_active,"views":player_views,"held":held_props}
 func _send_snapshot(to:int=0)->void:
 	if not ready_for_clients:return
 	serial+=1;var packet:=_make_snapshot()
@@ -289,8 +301,9 @@ func _send_snapshot(to:int=0)->void:
 func _snapshot(sequence:int,packet:Dictionary)->void:
 	if not is_client() or not world_ready or sequence<=last_snapshot:return
 	last_snapshot=sequence;join_clock=0.0
+	player_views=packet.get("views",{});held_props=packet.get("held",{})
 	var actors:Variant=packet.get("actors",[]);var objects:Variant=packet.get("objects",[])
-	if not actors is Array or actors.size()>8 or not objects is Array or objects.size()>host.MAX_PROPS:return
+	if not actors is Array or actors.size()>host.MAX_AGENTS or not objects is Array or objects.size()>host.MAX_PROPS:return
 	var present:Dictionary={};var new_poses:Dictionary={}
 	for row in actors:
 		if not row is Array or row.size()!=5 or not row[1] is PackedFloat32Array or row[1].size()!=147:continue
@@ -345,6 +358,10 @@ func client_tick(dt:float)->void:
 		var move:Vector2=Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))+host.touch_stick+host.stick
 		if local_mode!="Character" or host.frontend_active or (is_instance_valid(host.player_vitals) and host.player_vitals.death_active):move=Vector2.ZERO
 		_input_packet.rpc_id(1,move.limit_length(1.0),host.yaw,PCBindings.down("sprint"))
+		if room_mode==0 and is_instance_valid(host.cam):
+			var vp:Vector2=host._view_point(held_point)
+			var goal:Vector3=host.cam.project_ray_origin(vp)+host.cam.project_ray_normal(vp)*held_depth
+			_view_packet.rpc_id(1,host.cam.global_transform,local_held,goal)
 	interpolation=minf(1.0,interpolation+dt/SNAPSHOT_INTERVAL)
 	for local in latest_pose:
 		if not host.agents.has(local):continue
@@ -359,6 +376,8 @@ func client_tick(dt:float)->void:
 		host.runtime.animation_pose(local,state);host._update_homer(local)
 func _process(dt:float)->void:
 	if host==null:return
+	if is_instance_valid(mode_layer):
+		mode_layer.visible=not host.frontend_active and not host._expanded_spawn_active() and (not host.drawer.visible or host.drawer.get_global_rect().end.x<mode_layer.get_child(0).get_global_rect().position.x)
 	var now:=Time.get_ticks_msec()
 	if listener!=null:
 		var packets:int=mini(listener.get_available_packet_count(),16)
@@ -374,8 +393,13 @@ func _process(dt:float)->void:
 			if now-int(discovered[key]["at"])>5000:discovered.erase(key)
 	if is_host() and ready_for_clients:
 		broadcast_clock+=dt;clock+=dt
+		if room_mode==0 and is_instance_valid(host.cam):player_views[1]=host.cam.global_transform
+		if not skate_room:
+			if is_instance_valid(host.drag_prop):held_props[1]=str(host.map_maker.describe(host.drag_prop).id)
+			else:held_props.erase(1)
+			if room_mode==0:_drive_held(now)
 		if broadcast_clock>=1.5 and announcer!=null:
-			broadcast_clock=0.0;announcer.put_packet(JSON.stringify({"magic":"DELIRIUM_LAN","version":PROTOCOL,"name":room_name,"port":port,"players":guests.size()+1,"mode":4 if skate_room else 5}).to_utf8_buffer())
+			broadcast_clock=0.0;announcer.put_packet(JSON.stringify({"magic":"DELIRIUM_LAN","version":PROTOCOL,"name":room_name,"port":port,"players":guests.size()+1,"mode":room_mode}).to_utf8_buffer())
 		if clock>=SNAPSHOT_INTERVAL and (skate_room or not guests.is_empty()):
 			clock=0.0
 			if skate_room:_skate_host_snapshot()
@@ -402,6 +426,7 @@ var movement_finger:=-1
 var right_drag:=false
 func client_event(event:InputEvent)->bool:
 	if not is_client() or not world_ready:return false
+	if room_mode==0:return _playroom_event(event)
 	if is_instance_valid(host.player_vitals) and host.player_vitals.death_active:return false
 	if event is InputEventKey:
 		if event.pressed and not event.echo:
@@ -454,7 +479,7 @@ func _send_skate_map(stage:String,title:String,slot:int)->void:
 	if not host.skate.can_enter():
 		stop(false);status="Native Skate unavailable on this device";return
 	host._set_session(0);host._set_stage(stage)
-	skate_room=true;skate_spawn_offset=float(slot)*2.5
+	room_mode=4;skate_room=true;skate_spawn_offset=float(slot)*2.5
 	host._set_session(4)
 	if not host.skate.active or host.session_mode!=4:
 		stop(false);status="Native Skate failed to start";return
@@ -683,15 +708,19 @@ func _confirm_guest_mode(mode:String)->void:
 @rpc("any_peer","call_remote","reliable")
 func _sandbox_command(kind:String)->void:
 	var sender:=multiplayer.get_remote_sender_id()
-	if not is_host() or skate_room or not guests.has(sender) or guest_modes.get(sender)!="Sandbox" or not "Sandbox" in allowed_modes or host.frontend_active:return
+	if not is_host() or skate_room or not guests.has(sender) or (room_mode!=0 and (guest_modes.get(sender)!="Sandbox" or not "Sandbox" in allowed_modes)) or host.frontend_active:return
 	var r:Dictionary=remote_inputs[sender]
 	var now:=Time.get_ticks_msec()
 	if now-int(r.get("last_spawn",0))<1000:return
 	r["last_spawn"]=now
 	var id:int=guests[sender]
-	if not host.agents.has(id):return
-	var center:Vector3=host.runtime.center(id)
-	var at:=Vector3(center.x,center.z,-center.y)+Vector3(1.4,0.0,0.0)
+	if room_mode!=0 and not host.agents.has(id):return
+	var at:Vector3
+	if room_mode==0:
+		if not player_views.has(sender):return
+		var camera:Transform3D=player_views[sender];at=camera.origin-camera.basis.z*2.0
+	else:
+		var center:Vector3=host.runtime.center(id);at=Vector3(center.x,center.z,-center.y)+Vector3(1.4,0.0,0.0)
 	var saved:int=host.selected
 	if kind=="Fred" and host.agents.size()<host.MAX_AGENTS:
 		var old:String=host.selected_model;host.select_character_model("Fred");host.sandbox.spawn("Homer",at);host.select_character_model(old)
@@ -699,7 +728,7 @@ func _sandbox_command(kind:String)->void:
 	if host.agents.has(saved):host.selected=saved
 func mode_panel_contains(event:InputEvent)->bool:
 	if social!=null and social.contains(event):return true
-	if not is_instance_valid(mode_layer) or mode_layer.get_child_count()==0:return false
+	if not is_instance_valid(mode_layer) or not mode_layer.visible or mode_layer.get_child_count()==0:return false
 	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		return mode_layer.get_child(0).get_global_rect().has_point(event.position)
 	return false
@@ -710,6 +739,7 @@ func _build_mode_panel()->void:
 	_clear_mode_panel()
 	mode_layer=CanvasLayer.new();mode_layer.layer=90;add_child(mode_layer)
 	var panel:=HBoxContainer.new();mode_layer.add_child(panel);panel.position=Vector2(12,105)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);panel.grow_horizontal=Control.GROW_DIRECTION_BEGIN;panel.offset_top=102;panel.offset_right=-12
 	mode_select=OptionButton.new();panel.add_child(mode_select)
 	for mode in allowed_modes:mode_select.add_item(mode)
 	mode_select.item_selected.connect(func(i):_choose_guest_mode.rpc_id(1,mode_select.get_item_text(i)))
@@ -721,4 +751,84 @@ func _build_mode_panel()->void:
 func _update_mode_panel()->void:
 	if not is_instance_valid(mode_select):return
 	mode_select.select(allowed_modes.find(local_mode))
-	mode_tools.visible=local_mode=="Sandbox";mode_status.text="Mode: "+local_mode
+	mode_tools.visible=room_mode==0 or local_mode=="Sandbox";mode_status.text="Mode: "+local_mode
+
+func if_not_playroom_panel()->void:
+	_build_mode_panel()
+	if room_mode==0:
+		mode_select.hide();mode_status.hide();mode_tools.show()
+
+@rpc("any_peer","call_remote","unreliable_ordered",2)
+func _view_packet(view:Transform3D,held:String,goal:Vector3)->void:
+	var sender:=multiplayer.get_remote_sender_id()
+	if not is_host() or room_mode!=0 or not guests.has(sender) or not view.is_finite() or view.origin.length()>10000.0:return
+	var now:=Time.get_ticks_msec()
+	if now-int(view_times.get(sender,0))<30:return
+	view_times[sender]=now
+	if not goal.is_finite() or goal.distance_to(view.origin)>16.0:return
+	var basis:=view.basis.orthonormalized()
+	if not basis.is_finite() or absf(basis.determinant()-1.0)>.01:return
+	var clean:=Transform3D(basis,view.origin)
+	player_views[sender]=clean
+	if held.is_empty():held_props.erase(sender);remote_goals.erase(sender);return
+	if held.length()>100:return
+	for other in held_props:
+		if other!=sender and held_props[other]==held:return
+	for body in host.props:
+		if not is_instance_valid(body) or body.freeze or body==host.drag_prop or str(body.get_meta("map_id",""))!=held:continue
+		if body.global_position.distance_to(clean.origin)>15.0:break
+		held_props[sender]=held;remote_goals[sender]=goal;return
+	held_props.erase(sender);remote_goals.erase(sender)
+
+func _drive_held(now:int)->void:
+	for sender in remote_goals.keys():
+		if now-int(view_times.get(sender,0))>500 or not held_props.has(sender):
+			remote_goals.erase(sender);held_props.erase(sender);continue
+		for body in host.props:
+			if not is_instance_valid(body) or body.freeze or body==host.drag_prop or str(body.get_meta("map_id",""))!=held_props[sender]:continue
+			var goal:Vector3=remote_goals[sender]
+			body.apply_central_force(((goal-body.global_position)*30.0-body.linear_velocity*8.0).limit_length(25.0)*body.mass)
+			break
+
+func _pick_remote_prop(point:Vector2)->void:
+	if not is_instance_valid(host.cam) or not host._inside_view(point):return
+	var ray:Vector3=host.cam.project_ray_normal(host._view_point(point))
+	var origin:Vector3=host.cam.project_ray_origin(host._view_point(point))
+	held_point=point;local_held=""
+	var closest:=15.0
+	for key in remote_props:
+		var body:RigidBody3D=remote_props[key]
+		if not is_instance_valid(body):continue
+		var offset:=body.global_position-origin
+		var d:=offset.dot(ray)
+		if d>0.0 and d<closest and (offset-ray*d).length()<maxf(.25,Vector3(body.get_meta("half",Vector3.ONE*.5)).length()):
+			closest=d;held_depth=d;local_held=key
+
+func _playroom_event(event:InputEvent)->bool:
+	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_RIGHT:right_drag=event.pressed
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:_pick_remote_prop(event.position)
+			else:local_held=""
+		return true
+	if event is InputEventMouseMotion:
+		if right_drag:host._orbit_touch(event.relative)
+		if not local_held.is_empty():held_point=event.position
+		return true
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			var action:String=host.mobile_hud.hit(event.position) if is_instance_valid(host.mobile_hud) else ""
+			if action=="Move":movement_finger=event.index;host.touch_stick=host.mobile_hud.movement(event.position)
+			elif action=="":
+				camera_fingers[event.index]=event.position;_pick_remote_prop(event.position)
+		else:
+			if event.index==movement_finger:movement_finger=-1;host.touch_stick=Vector2.ZERO;host.mobile_hud.release_move()
+			camera_fingers.erase(event.index);local_held=""
+		return true
+	if event is InputEventScreenDrag:
+		if event.index==movement_finger:host.touch_stick=host.mobile_hud.movement(event.position)
+		elif camera_fingers.has(event.index):
+			if local_held.is_empty():host._orbit_touch(event.relative)
+			else:held_point=event.position
+		return true
+	return event is InputEventKey
