@@ -95,7 +95,7 @@ func setup(studio,config)->void:
 	panel=VBoxContainer.new();panel.add_theme_constant_override("separation",12);root.add_child(panel);panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=0.49;panel.offset_left=0;panel.offset_right=-32;panel.offset_top=46;panel.offset_bottom=-30
 	_build_catalog_skin()
 	tabs=HFlowContainer.new();tabs.add_theme_constant_override("h_separation",4);tabs.add_theme_constant_override("v_separation",4);panel.add_child(tabs)
-	for name in ["Maps","Animator","Servers","Settings","Credits","Updates"]:
+	for name in ["Maps","Animator","Multiplayer","Settings","Credits","Updates"]:
 		var button:=_button(tabs,name.to_upper(),_switch_tab.bind(name));button.toggle_mode=true;button.size_flags_horizontal=Control.SIZE_EXPAND_FILL;menu_buttons[name]=button
 	var line:=HSeparator.new();panel.add_child(line)
 	content=VBoxContainer.new();content.size_flags_vertical=Control.SIZE_EXPAND_FILL;content.add_theme_constant_override("separation",10);panel.add_child(content)
@@ -189,7 +189,7 @@ func _switch_tab(tab:String)->void:
 	match tab:
 		"Maps":_maps()
 		"Animator":_animation_gallery()
-		"Servers":_servers()
+		"Multiplayer":_servers()
 		"Settings":_settings()
 		"Credits":_credits()
 		"Updates":_updates()
@@ -466,8 +466,8 @@ func _responsive()->void:
 	if dark_catalog_theme!=null:dark_catalog_theme.default_font_size=ui_theme.default_font_size
 func _process(dt:float)->void:
 	if host!=null and host.lan!=null and is_instance_valid(host.lan.internet):
-		host.lan.internet.browser_open=active_tab=="Servers" and is_instance_valid(root) and root.visible
-	if active_tab=="Servers" and is_instance_valid(lan_status) and host.lan!=null:
+		host.lan.internet.browser_open=active_tab=="Multiplayer" and is_instance_valid(root) and root.visible
+	if active_tab=="Multiplayer" and is_instance_valid(lan_status) and host.lan!=null:
 		lan_status.text=host.lan.status
 		_refresh_lan_list()
 		_refresh_internet_list()
@@ -481,41 +481,69 @@ func _process(dt:float)->void:
 var server_mode_checks:Dictionary={}
 func _servers()->void:
 	var v:=_scroll(content)
-	_label(v,"SERVERS · INTERNET / LAN",26)
-	_label(v,"Host on your device. LAN rooms use Wi-Fi discovery; public rooms use an online directory and direct UDP connections. No dedicated gameplay server is needed.",15)
+	_label(v,"MULTIPLAYER",26)
 	if host.lan==null:_label(v,"Native runtime unavailable",16);return
 	host.lan.browse()
 	host.lan.internet.refresh()
-	host.lan.social.profile_controls(v)
-	lan_status=_label(v,host.lan.status,16)
+	lan_status=_label(v,host.lan.status,14)
 	selected_label=lan_status
-	_label(v,"Hosting address: "+host.lan.local_addresses(),14)
-	_label(v,"Map: "+launch_map+" (change it in Maps before hosting)",15)
-	lan_name=LineEdit.new();lan_name.placeholder_text="Room name";lan_name.text="Phoria:Sandbox";lan_name.max_length=40;v.add_child(lan_name)
-	lan_port=SpinBox.new();lan_port.min_value=1024;lan_port.max_value=65535;lan_port.value=24560;lan_port.prefix="UDP port  ";v.add_child(lan_port)
-	internet_public=CheckBox.new();internet_public.text="List my room publicly (shares public IP and port)";v.add_child(internet_public)
-	_label(v,"Allowed guest modes",16)
-	server_mode_checks.clear()
-	for mode in host.lan.MODES:
-		var check:=CheckBox.new();check.text=mode;check.button_pressed=true;v.add_child(check);server_mode_checks[mode]=check
-	_button(v,"HOST SERVER · SANDBOX",_host_lan.bind(5))
-	_button(v,"HOST SERVER · SKATE 3",_host_lan.bind(4))
-	_label(v,"INTERNET SERVERS",20)
-	internet_url=LineEdit.new();internet_url.placeholder_text="HTTPS room directory URL";internet_url.text=host.lan.internet.endpoint;v.add_child(internet_url)
-	_button(v,"Save directory URL / refresh",_configure_directory)
-	internet_status=_label(v,host.lan.internet.directory_status,14)
-	internet_filter=LineEdit.new();internet_filter.placeholder_text="Filter by name, region, mode or map";v.add_child(internet_filter)
-	internet_results=VBoxContainer.new();v.add_child(internet_results);internet_stamp="";_refresh_internet_list()
-	_button(v,"Refresh internet rooms",func():host.lan.internet.refresh())
-	var sep:=HSeparator.new();v.add_child(sep)
-	lan_address=LineEdit.new();lan_address.placeholder_text="Host device IP (e.g. 192.168.1.20)";v.add_child(lan_address)
-	_button(v,"JOIN BY IP",func():host.lan.join_room(lan_address.text,int(lan_port.value)))
-	_label(v,"LOCAL NETWORK ROOMS",17)
-	lan_results=VBoxContainer.new();v.add_child(lan_results);lan_list_stamp="";_refresh_lan_list()
-	_button(v,"Refresh LAN discovery",func():host.lan.browse();host.lan.discovered.clear();lan_list_stamp="";_refresh_lan_list())
+	var actions:=HBoxContainer.new();v.add_child(actions)
+	_button(actions,"Create server",func():_switch_tab("Multiplayer");_show_host_room())
+	_button(actions,"Refresh",func():host.lan.internet.refresh();host.lan.browse();lan_list_stamp="";_refresh_lan_list())
+	var tabs:=TabContainer.new();tabs.custom_minimum_size.y=260;tabs.size_flags_vertical=Control.SIZE_EXPAND_FILL;v.add_child(tabs)
+	var online:=VBoxContainer.new();online.name="Internet";tabs.add_child(online)
+	internet_status=_label(online,host.lan.internet.directory_status,14)
+	internet_filter=LineEdit.new();internet_filter.placeholder_text="Search servers";online.add_child(internet_filter)
+	internet_results=_scroll(online);internet_stamp="";_refresh_internet_list()
+	var local:=VBoxContainer.new();local.name="LAN";tabs.add_child(local)
+	lan_results=_scroll(local);lan_list_stamp=""
+	var direct:=VBoxContainer.new();direct.name="Direct connect";tabs.add_child(direct)
+	lan_address=LineEdit.new();lan_address.placeholder_text="Server IP address";direct.add_child(lan_address)
+	lan_port=SpinBox.new();lan_port.min_value=1024;lan_port.max_value=65535;lan_port.value=24560;lan_port.prefix="Port  ";direct.add_child(lan_port)
+	_button(direct,"Connect",func():host.lan.join_room(lan_address.text,int(lan_port.value)))
+	_refresh_lan_list()
+	var profile:=VBoxContainer.new();profile.name="Profile";tabs.add_child(profile)
+	host.lan.social.profile_controls(profile)
+	var advanced:=VBoxContainer.new();advanced.name="Advanced";tabs.add_child(advanced)
+	internet_url=LineEdit.new();internet_url.placeholder_text="HTTPS room directory URL";internet_url.text=host.lan.internet.endpoint;advanced.add_child(internet_url)
+	_button(advanced,"Save directory",_configure_directory)
 	_button(v,"Leave / stop server",func():host.lan.stop(false);lan_status.text=host.lan.status)
 	if launched:_button(v,"Resume",_resume)
-	_label(v,"Public hosting requires the host UDP port to be reachable from the internet (router forwarding or public IPv6). CGNAT may prevent joining. No automatic router changes or relay. Public listing does not prove reachability.",13)
+
+func _show_host_room()->void:
+	for child in content.get_children():content.remove_child(child);child.queue_free()
+	var v:=_scroll(content)
+	_button(v,"Back to server browser",func():_switch_tab("Multiplayer"))
+	_label(v,"CREATE SERVER",26)
+	lan_status=_label(v,host.lan.status,14)
+	selected_label=lan_status
+	_label(v,"Server name",16)
+	lan_name=LineEdit.new();lan_name.text="Phoria:Sandbox";lan_name.max_length=40;v.add_child(lan_name)
+	_label(v,"Game mode",16)
+	var game_mode:=OptionButton.new();game_mode.custom_minimum_size.y=44;game_mode.add_item("Sandbox",5);game_mode.add_item("Skate 3",4);v.add_child(game_mode)
+	_label(v,"Map",16)
+	var map_picker:=OptionButton.new();map_picker.custom_minimum_size.y=44;v.add_child(map_picker)
+	for map_name in MAPS:
+		map_picker.add_item(str(map_name))
+		if str(map_name)==launch_map:map_picker.select(map_picker.item_count-1)
+	_label(v,"Visibility",16)
+	internet_public=CheckBox.new();internet_public.text="Public internet server";v.add_child(internet_public)
+	_label(v,"Off: LAN only. Public rooms require a reachable UDP port.",13)
+	_label(v,"Allowed guest modes",16)
+	server_mode_checks.clear()
+	for guest_mode in host.lan.MODES:
+		var check:=CheckBox.new();check.text=guest_mode;check.button_pressed=true;v.add_child(check);server_mode_checks[guest_mode]=check
+	var advanced:=VBoxContainer.new();v.add_child(advanced);advanced.hide()
+	_button(v,"Advanced hosting settings",func():advanced.visible=not advanced.visible)
+	lan_port=SpinBox.new();lan_port.min_value=1024;lan_port.max_value=65535;lan_port.value=24560;lan_port.prefix="UDP port  ";advanced.add_child(lan_port)
+	_label(advanced,"Hosting address: "+host.lan.local_addresses(),14)
+	_label(v,"Maximum players: 4",14)
+	_button(v,"Start server",func():
+		if map_picker.selected>=0:launch_map=map_picker.get_item_text(map_picker.selected)
+		_host_lan(game_mode.get_selected_id())
+	)
+	_apply_catalog_skin(true)
+
 func _configure_directory()->void:
 	if host.lan.internet.configure(internet_url.text):host.lan.internet.refresh()
 	_refresh_internet_list()
