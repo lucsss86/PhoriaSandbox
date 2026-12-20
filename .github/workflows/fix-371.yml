@@ -1,4 +1,4 @@
-name: Phoria 3.7.1 Beta exports
+name: Phoria 3.8.0 Beta exports
 on:
   push:
     paths: ['.github/workflows/fix-371.yml', 'scripts/presentation_settings.gd']
@@ -41,8 +41,8 @@ jobs:
       - name: Select restored native binaries
         run: |
           if [[ "$BITS" == 32 ]]; then cp bin/arm32/*.so bin/; fi
-          sed -i 's/version\/name="[^"]*"/version\/name="3.7.1 Beta"/g; s/version\/code=[0-9]*/version\/code=74/g' export_presets.cfg
-          sed -i 's/config\/version="[^"]*"/config\/version="3.7.1 Beta"/' project.godot
+          sed -i 's/version\/name="[^"]*"/version\/name="3.8.0 Beta"/g; s/version\/code=[0-9]*/version\/code=76/g' export_presets.cfg
+          sed -i 's/config\/version="[^"]*"/config\/version="3.8.0 Beta"/' project.godot
       - uses: actions/cache@v4
         with:
           path: ~/.cache/optiphoria-godot
@@ -83,22 +83,22 @@ jobs:
           "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/optiphoria-import.log
           if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/optiphoria-import.log; then exit 1; fi
           preset="Android"; if [[ "$BITS" == 32 ]]; then preset="Android ARM32"; fi
-          "$GODOT_BIN" --headless --path . --export-release "$preset" "/tmp/optiphoria-out/Phoria-3.7.1-Fix-ARM$BITS.apk" 2>&1 | tee /tmp/optiphoria-export.log
-          python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "/tmp/optiphoria-out/Phoria-3.7.1-Fix-ARM$BITS.apk"
-          python3 tools/verify_optiphoria.py "$BITS" "/tmp/optiphoria-out/Phoria-3.7.1-Fix-ARM$BITS.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "/tmp/optiphoria-out/Phoria-3.7.1-Fix-ARM$BITS.apk" | tee /tmp/optiphoria-badging.log
+          "$GODOT_BIN" --headless --path . --export-release "$preset" "/tmp/optiphoria-out/Phoria-3.8.0-Fix-ARM$BITS.apk" 2>&1 | tee /tmp/optiphoria-export.log
+          python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "/tmp/optiphoria-out/Phoria-3.8.0-Fix-ARM$BITS.apk"
+          python3 tools/verify_optiphoria.py "$BITS" "/tmp/optiphoria-out/Phoria-3.8.0-Fix-ARM$BITS.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "/tmp/optiphoria-out/Phoria-3.8.0-Fix-ARM$BITS.apk" | tee /tmp/optiphoria-badging.log
           grep -q "sdkVersion:'26'" /tmp/optiphoria-badging.log
           cd /tmp/optiphoria-out
           sha256sum *.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Phoria-3.7.1-Fix-ARM${{ env.BITS }}-APK
+          name: Phoria-3.8.0-Fix-ARM${{ env.BITS }}-APK
           path: /tmp/optiphoria-out/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Phoria-3.7.1-Fix-ARM${{ env.BITS }}-logs
+          name: Phoria-3.8.0-Fix-ARM${{ env.BITS }}-logs
           path: /tmp/optiphoria-*.log
           if-no-files-found: ignore
   windows:
@@ -123,8 +123,8 @@ jobs:
           unzip -jo /tmp/templates.tpz 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
       - name: Set fix version
         run: |
-          sed -i 's/config\/version="[^"]*"/config\/version="3.7.1 Beta"/' project.godot
-          sed -i 's/application\/file_version="[^"]*"/application\/file_version="3.7.1.0"/g; s/application\/product_version="[^"]*"/application\/product_version="3.7.1.0"/g' export_presets.cfg
+          sed -i 's/config\/version="[^"]*"/config\/version="3.8.0 Beta"/' project.godot
+          sed -i 's/application\/file_version="[^"]*"/application\/file_version="3.8.0.0"/g; s/application\/product_version="[^"]*"/application\/product_version="3.8.0.0"/g' export_presets.cfg
       - name: Export Windows
         run: |
           set -euxo pipefail
@@ -135,7 +135,7 @@ jobs:
           cp bin/windows/*.dll out/
       - uses: actions/upload-artifact@v4
         with:
-          name: Phoria-3.7.1-Fix-${{ env.BUILD_LABEL }}
+          name: Phoria-3.8.0-Fix-${{ env.BUILD_LABEL }}
           path: out/
           if-no-files-found: error
   linux:
@@ -160,8 +160,8 @@ jobs:
           unzip -jo /tmp/templates.tpz 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
       - name: Set fix version
         run: |
-          sed -i 's/config\/version="[^"]*"/config\/version="3.7.1 Beta"/' project.godot
-          sed -i 's/application\/file_version="[^"]*"/application\/file_version="3.7.1.0"/g; s/application\/product_version="[^"]*"/application\/product_version="3.7.1.0"/g' export_presets.cfg
+          sed -i 's/config\/version="[^"]*"/config\/version="3.8.0 Beta"/' project.godot
+          sed -i 's/application\/file_version="[^"]*"/application\/file_version="3.8.0.0"/g; s/application\/product_version="[^"]*"/application\/product_version="3.8.0.0"/g' export_presets.cfg
       - name: Export Linux
         run: |
           set -euxo pipefail
@@ -173,9 +173,9 @@ jobs:
           chmod +x out/Phoria.x86_64
           out/Phoria.x86_64 --headless --audio-driver Dummy --quit-after 180
           out/Phoria.x86_64 --headless --audio-driver Dummy -- --verify-linux-skate
-          tar -czf Phoria-3.7.1-Fix-Linux-x64.tar.gz -C out .
+          tar -czf Phoria-3.8.0-Fix-Linux-x64.tar.gz -C out .
       - uses: actions/upload-artifact@v4
         with:
-          name: Phoria-3.7.1-Fix-Linux-x64
-          path: Phoria-3.7.1-Fix-Linux-x64.tar.gz
+          name: Phoria-3.8.0-Fix-Linux-x64
+          path: Phoria-3.8.0-Fix-Linux-x64.tar.gz
           if-no-files-found: error
