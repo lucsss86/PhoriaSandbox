@@ -83,11 +83,7 @@ func sense_center(id:int)->Vector3:
 	return sense_positions[id]
 var simulation_time := 0.0
 var held_fire_at:float=0.0
-var beam: MeshInstance3D
-var beam_mesh: ImmediateMesh
-var beam_material: StandardMaterial3D
-var grab_overlay:Line2D
-var grab_dot:Polygon2D
+var grab_overlay
 var hold_rotate := false
 var undo_stack: Array = []
 func _init(host)->void:
@@ -97,14 +93,9 @@ func _init(host)->void:
 	rng.seed=48161
 	var data=JSON.parse_string(FileAccess.get_file_as_string("res://assets/gtaiv/sandbox/profiles.json"))
 	if data is Dictionary:combat_data=data
-	beam_mesh=ImmediateMesh.new()
-	beam_material=StandardMaterial3D.new();beam_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;beam_material.albedo_color=Color(0.15,0.85,1.0)
-	beam=MeshInstance3D.new();beam.mesh=beam_mesh;studio.add_child(beam);beam.hide()
-	grab_overlay=Line2D.new();grab_overlay.width=4.0;grab_overlay.antialiased=true;grab_overlay.default_color=Color(0.15,0.95,1.0,0.95);grab_overlay.z_index=2
-	studio.render_image.add_child(grab_overlay);grab_overlay.hide()
-	grab_dot=Polygon2D.new();grab_dot.color=Color(0.9,1.0,1.0);var points:=PackedVector2Array()
-	for i in range(24):points.append(Vector2.RIGHT.rotated(float(i)*TAU/24.0)*6.0)
-	grab_dot.polygon=points;grab_overlay.add_child(grab_dot)
+	grab_overlay=preload("res://scripts/grab_indicator.gd").new()
+	studio.render_image.add_child(grab_overlay)
+	grab_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 func spawn(role:String,at:Vector3=Vector3.INF,body:String="Average",team:int=0,custom:PackedFloat32Array=PackedFloat32Array())->int:
 	var smart:bool=role.begins_with("Smart ")
 	if smart:role=role.trim_prefix("Smart ")
@@ -223,7 +214,7 @@ func clear()->void:
 	hero_melee.clear();hero_queued=false;hero_combo=0
 	sense_positions.clear();sense_velocities.clear();roles.clear();brains.clear();pending.clear();last_attack.clear();role_weapon.clear();undo_stack.clear();hero=-1;selected_body=-1;selected_prop=null
 	simulation_time=0.0;ai_clock=0.0;held_fire_at=0.0
-	beam.hide();grab_overlay.hide()
+	grab_overlay.hide()
 func _hostile(a:int,b:int)->bool:
 	if a==b:return false
 	var x:String=roles.get(a,"Homer")
@@ -623,25 +614,25 @@ func tackle_target()->void:
 
 func beam_tick()->void:
 	player_tools.visual_tick()
-	if player_tools.equipped():beam.hide();grab_overlay.hide();return
-	if not studio._holding():beam.hide();grab_overlay.hide();return
-	beam.show();beam_mesh.clear_surfaces();beam_mesh.surface_begin(Mesh.PRIMITIVE_LINES,beam_material)
-	var a:Vector3=player_tools.muzzle()
-	var end:Vector3=studio.drag_goal
-	if studio.drag_id>=0:
+	if player_tools.equipped() or studio.frontend_active or not studio._holding():
+		grab_overlay.hide();return
+	var end:Vector3=Vector3.INF
+	if studio.drag_id>=0 and studio.agents.has(studio.drag_id):
 		var f:PackedFloat32Array=studio.runtime.part_frames(studio.drag_id)
 		var j:int=studio.drag_part*7
 		if j>=0 and j+6<f.size():
 			var q:Quaternion=studio.ZUP*Quaternion(f[j+3],f[j+4],f[j+5],f[j+6])
 			end=Vector3(f[j],f[j+2],-f[j+1])+q*studio.grab_anchor_local
-	elif studio.animal_drag_id>=0:end=studio._sdk_animal_anchor()
-	elif is_instance_valid(studio.drag_prop):end=studio.drag_prop.global_position
-	beam_mesh.surface_add_vertex(a);beam_mesh.surface_add_vertex(end);beam_mesh.surface_end()
-	if studio.cam.is_position_behind(end):grab_overlay.hide();return
+	elif studio.animal_drag_id>=0 and studio.sdk_animals.has(studio.animal_drag_id):
+		end=studio._sdk_animal_anchor()
+	elif is_instance_valid(studio.drag_prop):
+		end=studio.drag_prop.to_global(studio.grab_prop_local)
+	if not end.is_finite() or studio.cam.is_position_behind(end):
+		grab_overlay.hide();return
 	var sz:Vector2=studio.render_image.size
 	var pixel:Vector2=studio.cam.unproject_position(end)*sz/Vector2(studio.render_view.size).max(Vector2.ONE)
-	grab_overlay.points=PackedVector2Array([Vector2(sz.x*0.78,sz.y*0.93),pixel])
-	grab_dot.position=pixel;grab_overlay.show()
+	var finger:Vector2=studio.render_image.get_global_transform().affine_inverse()*studio.pointer
+	grab_overlay.update_grab(pixel,finger,clampf(sz.y/720.0,0.65,1.5))
 func release_part_pin(id:int,part:int)->void:
 	if not part_pins.has(id) or not part_pins[id].has(part):return
 	if studio.agents.has(id):studio.runtime.release(id,part)

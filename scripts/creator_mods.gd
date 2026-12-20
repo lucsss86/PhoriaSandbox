@@ -1,3 +1,4 @@
+# Originally made by R_4d.
 extends RefCounted
 ## Data-only user mods. Imported files are never loaded as scripts or Godot resources.
 const Author=preload("res://scripts/creator_authoring.gd")

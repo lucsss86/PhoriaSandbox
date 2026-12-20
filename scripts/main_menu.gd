@@ -262,7 +262,7 @@ func _settings()->void:
 	settings_rows.add_theme_constant_override("separation",10)
 	settings_scroll.add_child(settings_rows)
 	_show_settings_category("Graphics")
-	_button(content,"Reset preferences to defaults",func():settings.reset();settings.select_style(2);launch_map=str(settings.values.map);launch_mode=int(settings.values.mode);settings.save();_apply_preferences();_switch_tab("Settings"))
+	_button(content,"Reset preferences to defaults",func():settings.reset();settings.select_style(settings.STUDIO_STYLE);launch_map=str(settings.values.map);launch_mode=int(settings.values.mode);settings.save();_apply_preferences();_switch_tab("Settings"))
 	if launched:_button(content,"Resume game",_resume)
 func _show_settings_category(group:String)->void:
 	if not is_instance_valid(settings_rows) or (group not in ["Music","PC Bindings","Mods"] and not settings.GROUPS.has(group)):return
@@ -478,12 +478,15 @@ func _process(dt:float)->void:
 	elapsed+=dt
 	if intro_done and is_instance_valid(icon):icon.position=icon_home
 
+var server_mode_checks:Dictionary={}
 func _servers()->void:
 	var v:=_scroll(content)
 	_label(v,"SERVERS · INTERNET / LAN",26)
 	_label(v,"Host on your device. LAN rooms use Wi-Fi discovery; public rooms use an online directory and direct UDP connections. No dedicated gameplay server is needed.",15)
 	if host.lan==null:_label(v,"Native runtime unavailable",16);return
 	host.lan.browse()
+	host.lan.internet.refresh()
+	host.lan.social.profile_controls(v)
 	lan_status=_label(v,host.lan.status,16)
 	selected_label=lan_status
 	_label(v,"Hosting address: "+host.lan.local_addresses(),14)
@@ -491,6 +494,10 @@ func _servers()->void:
 	lan_name=LineEdit.new();lan_name.placeholder_text="Room name";lan_name.text="Phoria:Sandbox";lan_name.max_length=40;v.add_child(lan_name)
 	lan_port=SpinBox.new();lan_port.min_value=1024;lan_port.max_value=65535;lan_port.value=24560;lan_port.prefix="UDP port  ";v.add_child(lan_port)
 	internet_public=CheckBox.new();internet_public.text="List my room publicly (shares public IP and port)";v.add_child(internet_public)
+	_label(v,"Allowed guest modes",16)
+	server_mode_checks.clear()
+	for mode in host.lan.MODES:
+		var check:=CheckBox.new();check.text=mode;check.button_pressed=true;v.add_child(check);server_mode_checks[mode]=check
 	_button(v,"HOST SERVER · SANDBOX",_host_lan.bind(5))
 	_button(v,"HOST SERVER · SKATE 3",_host_lan.bind(4))
 	_label(v,"INTERNET SERVERS",20)
@@ -529,10 +536,12 @@ func _refresh_internet_list()->void:
 		var address:String=d["address"];var p:int=d["port"]
 		var title:String="%s · %s (%s) · %s · %s · %d/4"%[d["name"],d["region"],d["country"],"Skate 3" if int(d["mode"])==4 else "Sandbox",d["map"],d["players"]]
 		if not query.is_empty() and not title.to_lower().contains(query):continue
-		var b:=_button(internet_results,title,func():host.lan.join_room(address,p))
+		var row:=HBoxContainer.new();internet_results.add_child(row)
+		var label:=_label(row,title,14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var b:=_button(row,"Join",func():host.lan.join_room(address,p))
 		b.disabled=int(d["players"])>=4
 		shown+=1
-	if shown==0:_label(internet_results,"No matching internet rooms. Configure a directory to browse worldwide.",13)
+	if shown==0:_label(internet_results,"No matching internet rooms. Refresh to check again.",13)
 func _refresh_lan_list()->void:
 	if not is_instance_valid(lan_results) or host.lan==null:return
 	var fingerprint:=PackedStringArray()
@@ -546,7 +555,9 @@ func _refresh_lan_list()->void:
 	for key in host.lan.discovered:
 		var d:Dictionary=host.lan.discovered[key]
 		var address:String=d["address"];var p:int=d["port"]
-		_button(lan_results,"%s · %s · %d/4 · %s:%d"%[d["name"],"Skate" if int(d.get("mode",5))==4 else "Sandbox",d["players"],address,p],func():lan_address.text=address;lan_port.value=p;host.lan.join_room(address,p))
+		var row:=HBoxContainer.new();lan_results.add_child(row)
+		var label:=_label(row,"%s · %s · %d/4"%[d["name"],"Skate" if int(d.get("mode",5))==4 else "Sandbox",d["players"]],14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var b:=_button(row,"Join",func():lan_address.text=address;lan_port.value=p;host.lan.join_room(address,p));b.disabled=int(d["players"])>=4
 func _host_lan(mode:int=5)->void:
 	if busy or host.lan==null:return
 	if mode==4 and launch_map not in MAPS:
@@ -556,8 +567,13 @@ func _host_lan(mode:int=5)->void:
 	var publish:bool=is_instance_valid(internet_public) and internet_public.button_pressed
 	if publish and host.lan.internet.endpoint.is_empty():
 		host.lan.status="Save a directory URL before public hosting";return
+	var rules:Array=[]
+	for name in server_mode_checks:
+		if is_instance_valid(server_mode_checks[name]) and server_mode_checks[name].button_pressed:rules.append(name)
+	if rules.is_empty() and mode==5:lan_status.text="Enable at least one mode";return
 	if not host.lan.host_room(lan_name.text,int(lan_port.value),mode):
 		lan_status.text=host.lan.status;return
+	host.lan.set_allowed_modes(rules)
 	if publish and not host.lan.internet.begin_public():
 		host.lan.stop(false);host.lan.status="Could not start public listing";return
 	lan_launching=true;launch_mode=mode

@@ -1,3 +1,32 @@
+# Linux x86-64
+
+The real Rust Skate Session can be built for Linux with:
+
+```sh
+bash skate_native/build_linux.sh /path/to/matching/Open-Delirium-PlusPlus bin/linux
+```
+
+Use matching workspace revision `9fad786` (full commit in `linux-build.json`).
+Tested with Rust 1.100.1. Install matching Godot 4.7.2 export templates, then
+export the `Linux x86_64` preset. The GDExtension dependency list includes the
+new `bin/linux/libdelirium_skate.so`; no gameplay code or other SDK library was
+replaced. Build provenance and checksums are in `linux-build.json`.
+The current complete package requires glibc 2.39+, due to its existing physics
+SDK (the new skate library itself requires glibc 2.35+).
+
+Editor/native check:
+`godot --headless --path . --script tests/linux_skate_runtime.gd`
+
+Exported-package check:
+`./DeliriumSandbox.x86_64 --headless -- --verify-linux-skate`
+
+The check creates a real Session, validates a 206-float pose, advances simulation
+ticks with input, verifies finite output, remounts and closes. Packaged resources
+are extracted through the same asset preparation path as the game. This is not
+a replacement skate implementation.
+
+---
+
 > **Packaged build:** The Android ARM64 native library compiled successfully on GitHub Actions and is already installed in this project. No additional library installation is required for the included Android target. Runtime gameplay remains untested. Earlier source-build instructions below are for rebuilding.
 
 # Native Skate Session build (required for gameplay)

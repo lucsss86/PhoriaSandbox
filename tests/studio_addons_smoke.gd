@@ -8,12 +8,12 @@ func _ready()->void:
 func run_test()->void:
  await get_tree().process_frame
  _set_stage("Room");_set_session(0);sandbox.ai_enabled=false;running=false
- presentation_settings.select_style(4);presentation_settings.apply_graphics(self)
- check(presentation_settings.style_names()[4]=="Soft Studio Overhead","official style")
+ presentation_settings.select_style(3);presentation_settings.apply_graphics(self)
+ check(presentation_settings.style_names()[3]=="Euphoria Studio","official style")
  check(not key_light.shadow_enabled and not screen_ao_active and not environment.ssao_enabled,"projected shadows and AO disabled")
  check(key_light.light_energy>0 and environment.ambient_light_energy>0,"lighting retained")
  check(environment.background_color==Color.WHITE and environment.background_mode==Environment.BG_COLOR,"white sky")
- check(playroom_floor.get_shader_parameter("surface_color")==Color.WHITE and playroom_floor.get_shader_parameter("grid_color")==Color("#dedfe1"),"white pale grid")
+ check(playroom_floor.get_shader_parameter("surface_color")==Color("#e9e9e9") and playroom_floor.get_shader_parameter("grid_color")==Color("#d6d7d9"),"white pale grid")
  check(studio_prop_shadows_only and contact_shadows and contact_shadow_opacity<0.2,"soft props only")
  for id in agents.keys():selected=id;_remove_homer()
  select_character_model("Wilma");var actor:int=sandbox.spawn("Homer",Vector3.ZERO)
