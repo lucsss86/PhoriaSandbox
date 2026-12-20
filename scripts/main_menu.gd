@@ -485,6 +485,8 @@ func _servers()->void:
 	_label(v,"Host on your device. LAN rooms use Wi-Fi discovery; public rooms use an online directory and direct UDP connections. No dedicated gameplay server is needed.",15)
 	if host.lan==null:_label(v,"Native runtime unavailable",16);return
 	host.lan.browse()
+	host.lan.internet.refresh()
+	host.lan.social.profile_controls(v)
 	lan_status=_label(v,host.lan.status,16)
 	selected_label=lan_status
 	_label(v,"Hosting address: "+host.lan.local_addresses(),14)
@@ -539,7 +541,7 @@ func _refresh_internet_list()->void:
 		var b:=_button(row,"Join",func():host.lan.join_room(address,p))
 		b.disabled=int(d["players"])>=4
 		shown+=1
-	if shown==0:_label(internet_results,"No matching internet rooms. Configure a directory to browse worldwide.",13)
+	if shown==0:_label(internet_results,"No matching internet rooms. Refresh to check again.",13)
 func _refresh_lan_list()->void:
 	if not is_instance_valid(lan_results) or host.lan==null:return
 	var fingerprint:=PackedStringArray()
