@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 120
     env:
       IPHONEOS_DEPLOYMENT_TARGET: '15.0'
@@ -24,6 +24,13 @@ jobs:
           repository: lucsss86/Open-Delirium-PlusPlus
           ref: 4b0531414fc78ea247cae9c626b3dde32a8f75d0
           path: sdk
+      - name: Select Xcode 26 SDK
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          test -n "$xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
