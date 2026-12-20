@@ -23,4 +23,5 @@ jobs:
           ipa=$(find ios -type f -name '*.ipa' -print -quit)
           test -n "$ipa"
           cp "$ipa" Phoria-3.7.1-Beta-iOS.ipa
-          gh release upload v3.7.1-beta Phoria-3.7.1-Beta-iOS.ipa
+          gh release create v3.7.1-ios Phoria-3.7.1-Beta-iOS.ipa --target 83fdab7cc36b8a1dfb06b2d3781309d66fd785a8 --title "3.7.1 - Ipa build!!!" --notes "First iOS build of Phoria!! You'll need to sideload the IPA. Not tested on an actual iPhone yet." --prerelease
+          gh release delete-asset v3.7.1-beta Phoria-3.7.1-Beta-iOS.ipa --yes || true
