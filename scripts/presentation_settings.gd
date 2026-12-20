@@ -21,7 +21,7 @@ const PLAYROOM_DEFAULTS={"ambient":0.12,"sun":0.82,"fill":0.0,"elevation":59.0,"
 const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Studio"]
 const SHOWCASE_DEFAULTS={"ambient":0.68,"sun":0.58,"fill":0.0,"floor":0.80,"background":0.88,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.35,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":false,"ui_blur":false}
 const STUDIO_STYLE=3
-const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":75.0,"azimuth":-15.0,"floor":1.0,"background":1.0,"roughness":1.0,"specular":0.0,"shadows":false,"ssao":false,"contact":true,"contact_opacity":0.18,"contact_prop":1.35,"contact_height":1.0,"contact_fade":1.0,"grid":true,"outdoor_sky":false,"fog":false,"msaa":false,"ui_blur":false}
+const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":75.0,"azimuth":-15.0,"floor":1.0,"background":1.0,"roughness":1.0,"specular":0.0,"shadows":false,"ssao":false,"contact":false,"contact_opacity":0.18,"contact_prop":1.35,"contact_height":1.0,"contact_fade":1.0,"grid":true,"outdoor_sky":false,"fog":false,"msaa":false,"ui_blur":false}
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
 var _style_root:Node
@@ -140,7 +140,7 @@ func apply_filter(image:TextureRect)->void:
 	image.material=mat
 func _apply_style_mesh(node:Node)->void:
 	if not is_instance_valid(node):return
-	if node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.name=="ScreenSpaceAO":return
+	if node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.is_in_group("shadow19_internal") or node.name=="ScreenSpaceAO":return
 	if node is MeshInstance3D and node.mesh!=null and node.material_overlay==null:
 		var base:Material=node.get_active_material(0)
 		if (base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED) or (node==_style_root.floor_visual and _target_styles.has("floor")):
@@ -289,6 +289,10 @@ func apply_graphics(host)->void:
 	material(host.material_body)
 	host.body_shader_overrides["roughness"]=float(graphics_value("roughness"));host.body_shader_overrides["metallic_specular"]=float(graphics_value("specular"))
 	for id in host.agents:host._apply_body_palette(id)
+	var projection=host.get_node_or_null("Shadow19Projection")
+	if is_soft_studio() and projection==null:
+		projection=preload("res://scripts/shadow19_projector.gd").new();projection.name="Shadow19Projection";host.add_child(projection);projection.setup(host)
+	if projection!=null:projection.set_enabled(is_soft_studio())
 	host.studio_prop_shadows_only=is_soft_studio()
 	host.shadows=bool(graphics_value("shadows"));host.contact_shadows=bool(graphics_value("contact"));host.contact_shadow_opacity=float(graphics_value("contact_opacity"))
 	host.contact_shadow_body_size=float(graphics_value("contact_body"));host.contact_shadow_foot_size=float(graphics_value("contact_foot"));host.contact_shadow_prop_size=float(graphics_value("contact_prop"))
