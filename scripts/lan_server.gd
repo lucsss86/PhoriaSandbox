@@ -2,7 +2,8 @@ extends Node
 ## LAN first release. One host owns the real physics world, guests send bounded
 ## movement/action requests and receive native pose + prop snapshots. No central
 ## services, UPnP, public relay, or client-authoritative physics.
-const PROTOCOL:=6
+const PROTOCOL:=7
+var social
 const MODES=["Character","Sandbox","Spectator"]
 var allowed_modes:Array=["Character","Sandbox","Spectator"]
 var guest_modes:Dictionary={}
@@ -61,6 +62,7 @@ var pose_from:Dictionary={}
 var interpolation:=0.0
 func setup(studio)->void:
 	host=studio
+	social=preload("res://scripts/server_social.gd").new();social.name="ServerSocial";add_child(social);social.setup(self)
 	internet=InternetDirectory.new();add_child(internet);internet.setup(self)
 	multiplayer.peer_disconnected.connect(_peer_disconnected)
 	multiplayer.connected_to_server.connect(_connected)
@@ -94,7 +96,9 @@ func start_world()->void:
 	ready_for_clients=is_host() and not host.frontend_active and ((skate_room and host.session_mode==4 and host.skate.active) or (not skate_room and host.session_mode==5 and host.agents.has(host.sandbox.hero)))
 	status="Hosting %s · UDP %d · %s"%[room_name,port,local_addresses()] if ready_for_clients else "Could not start selected mode"
 	if not ready_for_clients:stop(false);status="Could not start selected mode"
-	elif skate_room:skate_rules.add(1)
+	else:
+		if skate_room:skate_rules.add(1)
+		social.start_host()
 func join_room(address:String,remote_port:int)->bool:
 	stop(false)
 	host._sdk_clear_animals()
@@ -106,12 +110,13 @@ func join_room(address:String,remote_port:int)->bool:
 	role="client";world_ready=false;join_clock=0.0;port=remote_port;last_snapshot=-1
 	multiplayer.multiplayer_peer=peer;status="Connecting to %s:%d…"%[address,remote_port];return true
 func _connected()->void:
-	if is_client():status="Connected; requesting the host's map";_request_join.rpc_id(1,PROTOCOL)
+	if is_client():status="Connected; requesting the host's map";_request_join.rpc_id(1,PROTOCOL,social.username,social.avatar,social.install_id)
 func _connection_failed()->void:
 	if is_client():stop(false);status="Connection failed. Check network, firewall, host IP and forwarded UDP port."
 func _server_disconnected()->void:
 	if is_client():stop(true);status="Host disconnected"
 func stop(return_to_menu:bool=true)->void:
+	if social!=null:social.reset()
 	if is_instance_valid(internet):internet.end_public()
 	var previous:String=role
 	var was_skate:bool=skate_room
@@ -145,12 +150,12 @@ func stop(return_to_menu:bool=true)->void:
 func _peer_disconnected(peer_id:int)->void:
 	if not is_host():return
 	if skate_room:
-		guests.erase(peer_id);skate_rules.remove(peer_id);skate_frames.erase(peer_id);skate_seen.erase(peer_id);skate_last_sequence.erase(peer_id);_remove_skate_visual(peer_id);return
+		guests.erase(peer_id);skate_rules.remove(peer_id);skate_frames.erase(peer_id);skate_seen.erase(peer_id);skate_last_sequence.erase(peer_id);_remove_skate_visual(peer_id);social.remove_guest(peer_id);return
 	if guests.has(peer_id):
 		var id:int=guests[peer_id];var saved:int=host.selected
 		if host.agents.has(id):host.selected=id;host._remove_homer()
 		if host.agents.has(saved):host.selected=saved
-	guests.erase(peer_id);remote_inputs.erase(peer_id);guest_modes.erase(peer_id)
+	guests.erase(peer_id);remote_inputs.erase(peer_id);guest_modes.erase(peer_id);social.remove_guest(peer_id)
 func _spawn_guest(peer_id:int)->int:
 	var saved:int=host.selected
 	var at:Vector3=host._default_spawn_position(guests.size()+1)
@@ -159,23 +164,27 @@ func _spawn_guest(peer_id:int)->int:
 	if host.agents.has(saved):host.selected=saved
 	return id
 @rpc("any_peer","call_remote","reliable")
-func _request_join(version:int)->void:
+func _request_join(version:int,username:String,avatar:int,install_id:String)->void:
 	if not is_host():return
 	var sender:=multiplayer.get_remote_sender_id()
 	if sender<=1 or guests.has(sender):return
 	if version!=PROTOCOL or not ready_for_clients or host.frontend_active or guests.size()>=MAX_CLIENTS or (not skate_room and host.agents.size()>=host.MAX_AGENTS):
 		_rejected.rpc_id(sender,"Server is busy, full or uses a different version");return
+	var denied:String=social.admission(username,avatar,install_id)
+	if not denied.is_empty():_rejected.rpc_id(sender,denied);return
 	if skate_room:
 		var slot:int=1
 		while slot in guests.values():slot+=1
 		guests[sender]=slot;skate_rules.add(sender)
 		_send_skate_map.rpc_id(sender,str(host.stage),room_name,slot)
+		social.add_guest(sender,username,avatar,install_id)
 		return
 	var id:int=_spawn_guest(sender)
 	if id<0:_rejected.rpc_id(sender,"No free Homer slot");return
 	guests[sender]=id;guest_modes[sender]=allowed_modes[0];remote_inputs[sender]={"move":Vector2.ZERO,"yaw":0.0,"run":false,"at":Time.get_ticks_msec(),"last_action":0,"respawn_at":0}
 	_send_map.rpc_id(sender,str(host.stage),id,room_name,allowed_modes,guest_modes[sender])
 	_send_snapshot(sender)
+	social.add_guest(sender,username,avatar,install_id)
 @rpc("authority","call_remote","reliable")
 func _rejected(reason:String)->void:
 	if is_client():stop(false);status=reason.left(150)
@@ -216,7 +225,7 @@ func _action(kind:String)->void:
 		row["respawn_at"]=now;var saved:int=host.selected;host.selected=id;host._remove_homer();guests.erase(sender)
 		var replacement:int=_spawn_guest(sender)
 		if host.agents.has(saved):host.selected=saved
-		if replacement>=0:guests[sender]=replacement;_set_own_actor.rpc_id(sender,replacement)
+		if replacement>=0:guests[sender]=replacement;_set_own_actor.rpc_id(sender,replacement);social.refresh_roster()
 		return
 	if not host.sandbox._alive(id) or host.recovery.shot_locked(id) or host.recovery.rising(id):return
 	match kind:
@@ -650,7 +659,9 @@ func _render_skate_visuals(dt:float)->void:
 			if part.visible:part.global_transform=part.global_transform.interpolate_with(_skate_transform(board,i,false),alpha)
 		var tag:Label3D=visual["label"]
 		if nodes.size()>12:tag.global_position=nodes[12].global_position+Vector3.UP*0.45
-		tag.text=("Host" if peer_id==1 else "Skater %d"%peer_id)+(" · Bail" if frame["bail"] else " · "+str(frame["trick"]) if not str(frame["trick"]).is_empty() else "")
+		tag.text=social.display_name(peer_id)+(" · Bail" if frame["bail"] else " · "+str(frame["trick"]) if not str(frame["trick"]).is_empty() else "")
+		tag.modulate=Color.BLACK if social.is_creator(peer_id) else Color.WHITE
+		tag.outline_modulate=Color.WHITE if social.is_creator(peer_id) else Color.BLACK
 		visual["fresh"]=false
 
 func set_allowed_modes(rules:Array)->void:
@@ -687,6 +698,7 @@ func _sandbox_command(kind:String)->void:
 	elif kind=="Block" and host.props.size()<host.MAX_PROPS:host._spawn_prop("Block",at)
 	if host.agents.has(saved):host.selected=saved
 func mode_panel_contains(event:InputEvent)->bool:
+	if social!=null and social.contains(event):return true
 	if not is_instance_valid(mode_layer) or mode_layer.get_child_count()==0:return false
 	if event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		return mode_layer.get_child(0).get_global_rect().has_point(event.position)
