@@ -1,6 +1,9 @@
 extends Node
 const ENDPOINT="https://phoria-directory.pages.dev/workshop"
-const MAX_BYTES=8*1024*1024
+const MAX_BYTES=50*1024*1024
+const MAX_PREVIEW_BYTES=8*1024*1024
+const RAW_CHUNK=360000
+const TRANSFER_BATCH=8
 const LIBRARY="user://workshop.cfg"
 const TYPES=["phoriaaddon","phoriamod","phoriastyle"]
 var menu
@@ -12,6 +15,7 @@ var index:=0
 var installed:Dictionary={}
 var request:HTTPRequest
 var busy:=false
+var transferring:=false
 var selected_path:=""
 var preview:=PackedByteArray()
 
@@ -45,7 +49,7 @@ func build(parent:Control)->void:
 		"Dev log":_reports(content)
 
 func _select(title:String)->void:
-	if busy:return
+	if busy or transferring:return
 	page=title;menu._switch_tab("Workshop")
 
 func _notice(message:String)->void:
@@ -67,7 +71,7 @@ func _call(payload:Dictionary={},suffix:String="")->Dictionary:
 	return body
 
 func _fetch_catalog()->void:
-	var result:Dictionary=await _call({},"?offset="+str(index))
+	var result:Dictionary=await _call({},"?v=2&offset="+str(index))
 	if not is_instance_valid(grid) or menu.active_tab!="Workshop" or page!="Addons":return
 	if result.has("error"):_notice(result.error);return
 	_notice("No addons on this page." if result.get("addons",[]).is_empty() else "Community addons")
@@ -112,14 +116,31 @@ func _download(row:Dictionary)->void:
 	var id:String=row.id
 	var kind:String=str(row.get("kind",""))
 	if not kind in TYPES:return
-	var result:Dictionary=await _call({},"?id="+id)
-	if result.has("error"):_notice(result.error);return
-	var data:=Marshalls.base64_to_raw(str(result.get("data","")))
-	if data.is_empty() or data.size()>MAX_BYTES:_notice("Invalid package size");return
+	if busy or transferring:return
+	transferring=true
 	var temp:String="user://workshop_download."+kind
 	var file:=FileAccess.open(temp,FileAccess.WRITE)
-	if file==null:_notice("Cannot save package");return
-	file.store_buffer(data);file.close()
+	if file==null:transferring=false;_notice("Cannot save package");return
+	var part:=0
+	var total:=0
+	var failure:=""
+	while true:
+		var result:Dictionary=await _call({},"?id="+id+"&part="+str(part))
+		if result.has("error"):failure=str(result.error);break
+		var parts:Variant=result.get("parts")
+		if not parts is Array or parts.is_empty() or parts.size()>TRANSFER_BATCH:failure="Invalid download response";break
+		for encoded in parts:
+			var chunk:=Marshalls.base64_to_raw(str(encoded))
+			if chunk.is_empty() or chunk.size()>RAW_CHUNK or total+chunk.size()>MAX_BYTES:failure="Invalid package size";break
+			file.store_buffer(chunk);total+=chunk.size()
+		if not failure.is_empty():break
+		_notice("Downloading %.1f MB…" % (float(total)/1048576.0))
+		var next:Variant=result.get("next")
+		if next==null:break
+		if int(next)!=part+parts.size():failure="Invalid download sequence";break
+		part=int(next)
+	file.close();transferring=false
+	if not failure.is_empty() or total<4:DirAccess.remove_absolute(temp);_notice(failure if not failure.is_empty() else "Invalid package");return
 	if not _package(temp):DirAccess.remove_absolute(temp);_notice("Invalid package");return
 	var archive:=temp
 	if kind!="phoriaaddon":
@@ -128,7 +149,7 @@ func _download(row:Dictionary)->void:
 		if zip.open(archive)!=OK:DirAccess.remove_absolute(temp);_notice("Cannot create library package");return
 		var member:="package."+kind
 		zip.start_file("manifest.json");zip.write_file(JSON.stringify({"format":"phoriaaddon","version":1,"id":"workshop_"+id,"name":str(row.name).left(80),"packages":[member]}).to_utf8_buffer());zip.close_file()
-		zip.start_file(member);zip.write_file(data);zip.close_file();zip.close()
+		zip.start_file(member);zip.write_file(FileAccess.get_file_as_bytes(temp));zip.close_file();zip.close()
 	var local:String=host.phoria_addons.install(archive)
 	DirAccess.remove_absolute(temp)
 	if archive!=temp:DirAccess.remove_absolute(archive)
@@ -180,14 +201,14 @@ func _upload(parent:VBoxContainer)->void:
 	var filename:Label=menu._label(parent,"No package selected" if selected_path.is_empty() else selected_path.get_file(),14)
 	menu._button(parent,"Choose addon file",func():_file(PackedStringArray(["*.phoriaaddon,*.phoriamod,*.phoriastyle ; Phoria packages"]),func(path:String):
 		var f:=FileAccess.open(path,FileAccess.READ)
-		if f==null or f.get_length()>MAX_BYTES or not path.get_extension().to_lower() in TYPES:_notice("Choose a Phoria package of up to 8 MB");return
+		if f==null or f.get_length()>MAX_BYTES or not path.get_extension().to_lower() in TYPES:_notice("Choose a Phoria package of up to 50 MB");return
 		f.close()
 		if not _package(path):_notice("Invalid Phoria package");return
 		selected_path=path;filename.text=path.get_file()))
 	var pic:=TextureRect.new();pic.custom_minimum_size=Vector2(160,90);pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;parent.add_child(pic)
 	menu._button(parent,"Choose rectangular preview",func():_file(PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Images"]),func(path:String):
 		var f:=FileAccess.open(path,FileAccess.READ)
-		if f==null or f.get_length()>MAX_BYTES:_notice("Image too large");return
+		if f==null or f.get_length()>MAX_PREVIEW_BYTES:_notice("Image too large");return
 		f.close()
 		var img:=Image.new()
 		if img.load(path)!=OK or img.is_empty():_notice("Invalid image");return
@@ -200,12 +221,34 @@ func _upload(parent:VBoxContainer)->void:
 			img.resize(160,90,Image.INTERPOLATE_NEAREST);img.resize(320,180,Image.INTERPOLATE_NEAREST);preview=img.save_png_to_buffer()
 			break
 		pic.texture=ImageTexture.create_from_image(img)))
-	menu._label(parent,"Only upload addons and images you have permission to share. Your username is public.",13)
+	menu._label(parent,"Maximum package size: 50 MB. Only upload addons and images you have permission to share. Your username is public.",13)
 	menu._button(parent,"Publish addon",func():
 		if name_box.text.strip_edges().is_empty() or desc.text.strip_edges().is_empty() or selected_path.is_empty() or preview.is_empty():_notice("Choose a package, preview, name and description.");return
-		var bytes:=FileAccess.get_file_as_bytes(selected_path)
-		if bytes.is_empty() or bytes.size()>MAX_BYTES:_notice("Package unavailable or too large");return
-		var result:Dictionary=await _call({"action":"upload","install":host.lan.social.install_id,"author":host.lan.social.username,"name":name_box.text,"description":desc.text.left(500),"kind":selected_path.get_extension().to_lower(),"data":Marshalls.raw_to_base64(bytes),"preview":Marshalls.raw_to_base64(preview)})
+		if busy or transferring:return
+		var source:=FileAccess.open(selected_path,FileAccess.READ)
+		if source==null or source.get_length()<4 or source.get_length()>MAX_BYTES:_notice("Package unavailable or too large");return
+		var size:int=source.get_length()
+		var install:String=host.lan.social.install_id
+		transferring=true
+		var result:Dictionary=await _call({"action":"upload_begin","install":install,"author":host.lan.social.username,"name":name_box.text,"description":desc.text.left(500),"kind":selected_path.get_extension().to_lower(),"size":size,"preview":Marshalls.raw_to_base64(preview)})
+		if not result.has("error"):
+			var id:String=str(result.get("id",""))
+			var token:String=str(result.get("token",""))
+			var part:=0
+			while source.get_position()<size:
+				var chunks:Array[String]=[]
+				for i in range(TRANSFER_BATCH):
+					if source.get_position()>=size:break
+					var chunk:=source.get_buffer(mini(RAW_CHUNK,size-source.get_position()))
+					if chunk.is_empty():break
+					chunks.append(Marshalls.raw_to_base64(chunk))
+				if chunks.is_empty():result={"error":"Could not read package"};break
+				result=await _call({"action":"upload_parts","install":install,"id":id,"token":token,"start":part,"parts":chunks})
+				if result.has("error"):break
+				part+=chunks.size()
+				_notice("Uploading %d%%…" % int(100.0*source.get_position()/size))
+			if not result.has("error"):result=await _call({"action":"upload_finish","install":install,"id":id,"token":token})
+		source.close();transferring=false
 		if result.has("error"):_notice(result.error);return
 		selected_path="";preview=PackedByteArray();index=0
 		if menu.active_tab=="Workshop":_select("Addons"))
