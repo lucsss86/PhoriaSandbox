@@ -1,7 +1,7 @@
 name: Phoria 3.7.1 Beta exports
 on:
   push:
-    paths: ['.github/workflows/fix-371.yml']
+    paths: ['.github/workflows/fix-371.yml', 'scripts/presentation_settings.gd']
   workflow_dispatch:
 permissions:
   contents: read
