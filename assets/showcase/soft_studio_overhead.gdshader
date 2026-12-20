@@ -27,14 +27,14 @@ vec3 studio_grade(vec3 s, vec3 world_normal, vec2 uv) {
 
     // Upward normals get a pale soft highlight. Each individual curved
     // segment rolls into a deep blue underside, irrespective of cast shadows.
-    float up = dot(normalize(world_normal), normalize(vec3(-0.04, 1.0, -0.08)));
+    float up = dot(normalize(world_normal), normalize(vec3(-0.12, 1.0, -0.38)));
     vec3 underside = vec3(0.115, 0.185, 0.365);
     vec3 side = vec3(0.510, 0.635, 0.810);
     vec3 top = vec3(0.695, 0.805, 0.915);
     vec3 studio = mix(underside, side, smoothstep(-0.70, 0.22, up));
     studio = mix(studio, top, smoothstep(0.02, 0.82, up));
     // Small residual original-color contribution preserves material details.
-    c = mix(c, studio * 0.94 + s * 0.06, blue * 0.96);
+    c = mix(c, studio, blue * 0.96);
 
     vec2 p = (uv - vec2(0.5)) * vec2(2.0, 1.20);
     float edge = smoothstep(0.12, 1.14, dot(p,p));
