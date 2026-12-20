@@ -25,6 +25,8 @@ const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":75.0,"a
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
 var _style_root:Node
+var _target_styles:Dictionary={}
+var _original_overlays:Dictionary={}
 var _styled_meshes:Dictionary={}
 func style_names()->Array:
 	var names:Array=STYLE_NAMES.duplicate()
@@ -94,7 +96,20 @@ func graphics_value(key:String)->Variant:
 	if mobile_profile and key=="render_scale" and not bool(values.get("opti_full_graphics",true)):
 		return minf(float(value),0.90)
 	return value
+func _style_environment()->Dictionary:
+	return shader_styles.environment_for(style_index()-STYLE_NAMES.size())
 func _graphics_value_base(key:String)->Variant:
+	var custom:Dictionary=_style_environment()
+	var graphics:Variant=custom.get("graphics",{})
+	if graphics is Dictionary and graphics.has(key) and values.has(key) and GROUPS.Graphics.any(func(row):return row[0]==key):
+		var v:Variant=graphics[key]
+		var original:Variant=values[key]
+		if original is bool and v is bool:return v
+		if (original is float or original is int) and (v is float or v is int):
+			for group in [GROUPS.Graphics]:
+				for row in group:
+					if row[0]==key and row.size()>=5:return clampf(float(v),float(row[3]),float(row[4]))
+
 	if key=="playroom_look":return style_index()==1
 	var preset:Dictionary=PLAYROOM_DEFAULTS if style_index()==1 else PASTEL_DEFAULTS if style_index()==2 else STUDIO_DEFAULTS if is_soft_studio() else {}
 	if preset.has(key):
@@ -124,26 +139,39 @@ func apply_filter(image:TextureRect)->void:
 		mat=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"canvas_item")
 	image.material=mat
 func _apply_style_mesh(node:Node)->void:
-	if not is_instance_valid(node) or _spatial_style==null:return
+	if not is_instance_valid(node):return
 	if node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.name=="ScreenSpaceAO":return
 	if node is MeshInstance3D and node.mesh!=null and node.material_overlay==null:
 		var base:Material=node.get_active_material(0)
-		if base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED:
-			node.material_overlay=_spatial_style
+		if (base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED) or (node==_style_root.floor_visual and _target_styles.has("floor")):
+			var target:String="floor" if node==_style_root.floor_visual else "objects"
+			var ancestor:Node=node
+			while ancestor!=null and ancestor!=_style_root:
+				if ancestor.name.to_lower().contains("floor"):target="floor";break
+				if ancestor.has_meta("flow_actor") or ancestor.has_meta("body_part") or ancestor.name.to_lower().contains("homer") or ancestor.name.to_lower().contains("fred"):target="body";break
+				ancestor=ancestor.get_parent()
+			var chosen:ShaderMaterial=_target_styles.get(target,_spatial_style)
+			if chosen==null:return
+			node.material_overlay=chosen
+			_original_overlays[node.get_instance_id()]=chosen
 			_styled_meshes[node.get_instance_id()]=weakref(node)
 func _style_new_node(node:Node)->void:
 	if is_instance_valid(_style_root) and _style_root.is_ancestor_of(node):_apply_style_mesh.call_deferred(node)
 func _refresh_spatial(host:Node)->void:
 	for ref in _styled_meshes.values():
 		var mesh=ref.get_ref()
-		if is_instance_valid(mesh) and mesh.material_overlay==_spatial_style:mesh.material_overlay=null
-	_styled_meshes.clear()
+		if is_instance_valid(mesh) and mesh.material_overlay==_original_overlays.get(mesh.get_instance_id()):mesh.material_overlay=null
+	_styled_meshes.clear();_original_overlays.clear();_target_styles.clear()
 	_spatial_style=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"spatial") if style_index()>=STYLE_NAMES.size() else null
+	if style_index()>=STYLE_NAMES.size():
+		for target in ["body","objects","floor"]:
+			var mat:ShaderMaterial=shader_styles.material_for(style_index()-STYLE_NAMES.size(),target)
+			if mat!=null:_target_styles[target]=mat
 	if is_soft_studio():
 		_spatial_style=ShaderMaterial.new();_spatial_style.shader=preload("res://assets/showcase/soft_studio_overhead.gdshader")
 	_style_root=host
 	if not host.get_tree().node_added.is_connected(_style_new_node):host.get_tree().node_added.connect(_style_new_node)
-	if _spatial_style!=null:
+	if _spatial_style!=null or not _target_styles.is_empty():
 		for node in host.find_children("*","MeshInstance3D",true,false):_apply_style_mesh(node)
 func load_awareness(defaults:Dictionary)->void:
 	awareness_defaults=defaults.duplicate(true)
@@ -172,7 +200,7 @@ func background()->Color:
 	var x:float=float(graphics_value("background"))
 	return Color(x-0.01,x,x+0.02,1.0) if bool(graphics_value("playroom_look")) else Color(x*0.97,x*0.99,x,1.0)
 func floor_color()->Color:
-	if is_soft_studio():return Color("#e9e9e9")
+	if is_soft_studio():return Color.from_string(str(_style_environment().get("floor_color","")),Color("#e9e9e9"))
 	var x:float=float(graphics_value("floor"))
 	return Color(x-0.01,x,x+0.02,1.0) if bool(graphics_value("playroom_look")) else Color(x*0.99,x,x*1.015,1.0)
 func material(mat:StandardMaterial3D)->void:
@@ -213,11 +241,18 @@ func lighting(env:Environment,key:DirectionalLight3D,fill:DirectionalLight3D,flo
 	key.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_fade_start=0.85
 	fill.rotation_degrees=Vector3(-25,135,0);fill.light_color=Color(0.82,0.90,1.0);fill.light_energy=float(graphics_value("fill"))
-	floor_mat.albedo_color=floor_color();floor_mat.roughness=1.0 if playroom else 0.98;floor_mat.metallic_specular=0.5 if playroom else 0.08
+	var custom:Dictionary=_style_environment()
+	env.background_color=Color.from_string(str(custom.get("background_color","")),env.background_color)
+	env.ambient_light_color=Color.from_string(str(custom.get("ambient_color","")),env.ambient_light_color)
+	env.fog_light_color=Color.from_string(str(custom.get("fog_color","")),env.fog_light_color)
+	env.fog_density=clampf(float(custom.get("fog_density",0.008)),0.0,1.0)
+	key.light_color=Color.from_string(str(custom.get("sun_color","")),key.light_color)
+	fill.light_color=Color.from_string(str(custom.get("fill_color","")),fill.light_color)
+	floor_mat.albedo_color=Color.from_string(str(custom.get("floor_color","")),floor_color());floor_mat.roughness=1.0 if playroom else 0.98;floor_mat.metallic_specular=0.5 if playroom else 0.08
 func style_world(host)->void:
 	if is_instance_valid(host.playroom_floor):
-		host.playroom_floor.set_shader_parameter("surface_color",Color("#e9e9e9"))
-		host.playroom_floor.set_shader_parameter("grid_color",Color("#d6d7d9"))
+		host.playroom_floor.set_shader_parameter("surface_color",Color.from_string(str(_style_environment().get("floor_color","")),Color("#e9e9e9")))
+		host.playroom_floor.set_shader_parameter("grid_color",Color.from_string(str(_style_environment().get("grid_color","")),Color("#d6d7d9")))
 		host.playroom_floor.set_shader_parameter("studio_white",is_soft_studio())
 	var playroom:bool=style_index()==1
 	var pastel:bool=style_index()==2
