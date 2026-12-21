@@ -46,6 +46,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
+          components: llvm-tools-preview
       - name: Prepare native SDK
         run: |
           python3 - <<'PY'
@@ -100,8 +101,10 @@ jobs:
       - name: Verify symbols and archive the one-time native iOS SDK
         run: |
           set -euo pipefail
-          xcrun nm -gU game/bin/ios/libdelirium_studio.a > /tmp/ios-symbols.txt
-          for symbol in nm_agent_network_program nm_agent_network_status delirium_studio_init; do grep -q "_$symbol$" /tmp/ios-symbols.txt; done
+          nm="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/llvm-nm"
+          test -x "$nm"
+          "$nm" --defined-only --extern-only game/bin/ios/libdelirium_studio.a > /tmp/ios-symbols.txt
+          for symbol in nm_agent_network_program nm_agent_network_status delirium_studio_init; do grep -E "[[:space:]]_?$symbol$" /tmp/ios-symbols.txt; done
           mkdir -p /tmp/ios-sdk-archive
           cp -R game/bin/ios/DeliriumStudio.xcframework /tmp/ios-sdk-archive/
           printf 'SDK source: 2ff3653bf97b6edf44e1572fbdea45a8fd4b871c\nGame bridge: e007b2dbf86940977449e91e179748e535ef955d\nPlatform: iOS ARM64 only\nNo physics source patches\n' > /tmp/ios-sdk-archive/PROVENANCE.txt
