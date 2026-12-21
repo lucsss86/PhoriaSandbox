@@ -1,4 +1,4 @@
-name: Euphoria Studio -0.22 visual-only v3.8.0 release
+name: Euphoria Studio restricted SSAO v3.8.0 release
 on:
   push:
     branches: [main]
@@ -14,6 +14,46 @@ env:
   GODOT_SILENCE_ROOT_WARNING: '1'
   BUILD_LABEL: Windows-Normal
 jobs:
+  ssao_validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+          ref: ${{ github.sha }}
+      - name: Check frozen SDK and install Godot graphics test dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:bin)" = d7b2de845b52ee79d5131f114cbb446c31eaf6a0
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0
+          mkdir -p /tmp/godot
+          curl -fL --retry 4 "https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -qo /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+      - name: Import, toggle regression test and actual Godot SSAO render
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          XDG_DATA_HOME: /tmp/studio-ssao-ci
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/ssao-import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/ssao-import.log; then exit 1; fi
+          "$GODOT_BIN" --headless --path . res://tests/studio_receiver_ao_smoke.tscn --quit-after 240 2>&1 | tee /tmp/ssao-toggle.log
+          grep -F STUDIO_RECEIVER_AO_PASS /tmp/ssao-toggle.log
+          timeout 180 xvfb-run -a "$GODOT_BIN" --path . --rendering-method gl_compatibility --audio-driver Dummy res://tests/studio_ssao_preview.tscn 2>&1 | tee /tmp/ssao-gpu.log
+          if grep -Ei 'shader compilation failed|shader error|script error|parse error' /tmp/ssao-gpu.log; then exit 1; fi
+          grep -F STUDIO_SSAO_GPU_PASS /tmp/ssao-gpu.log
+          git diff --exit-code HEAD -- bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-SSAO-Godot-preview
+          path: |
+            /tmp/studio-ssao-ci/**/studio_ssao_on.png
+            /tmp/studio-ssao-ci/**/studio_ssao_off.png
+          if-no-files-found: error
   android:
     if: github.ref_name == 'main'
     strategy:
@@ -299,7 +339,7 @@ jobs:
           unzip -q /tmp/ios-archive/Phoria-v34-iOS-native-sdk.zip -d /tmp/ios-sdk
           (cd /tmp/ios-sdk && shasum -a 256 -c SHA256SUMS.txt)
           grep -Fx 'SDK source: 2ff3653bf97b6edf44e1572fbdea45a8fd4b871c' /tmp/ios-sdk/PROVENANCE.txt
-          grep -Fx 'Game bridge: e007b2dbf86940977449e91e179748e535ef955d' /tmp/ios-sdk/PROVENANCE.txt
+          grep -Fx 'Game bridge: 893e391d8b4b779a80271ea579e7f7e721ef5dbd' /tmp/ios-sdk/PROVENANCE.txt
           cp -R /tmp/ios-sdk/DeliriumStudio.xcframework game/bin/ios/
           archive=$(find game/bin/ios/DeliriumStudio.xcframework -name libdelirium_studio.a -type f | head -1)
           test -n "$archive"
@@ -361,7 +401,7 @@ jobs:
           if-no-files-found: error
 
   replace:
-    needs: [android, windows, windows_noavx, linux, ios]
+    needs: [ssao_validation, android, windows, windows_noavx, linux, ios]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -382,7 +422,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD:bin)" = d7b2de845b52ee79d5131f114cbb446c31eaf6a0
           current=$(gh api repos/${{ github.repository }}/git/ref/tags/v3.8.0 --jq .object.sha)
-          test "$current" = e007b2dbf86940977449e91e179748e535ef955d || test "$current" = "${{ github.sha }}"
+          test "$current" = 893e391d8b4b779a80271ea579e7f7e721ef5dbd || test "$current" = "${{ github.sha }}"
           mkdir release
           cp artifacts/Phoria-3.8.0-v34-SDK-ARM32-APK/*.apk artifacts/Phoria-3.8.0-v34-SDK-ARM64-APK/*.apk release/
           (cd artifacts/Phoria-3.8.0-v34-SDK-Windows-Normal && zip -qr ../../release/Phoria-3.8.0-Windows-AVX.zip .)
@@ -398,8 +438,8 @@ jobs:
           # Keep the original iOS SDK asset byte-for-byte; replace only application packages and checksum list.
           rm release/Phoria-v34-iOS-native-sdk.zip
           gh release view v3.8.0 --json body --jq .body > /tmp/release-notes.md
-          if ! grep -Fq 'Euphoria Studio visual correction:' /tmp/release-notes.md; then
-            printf '\n\n**Euphoria Studio visual correction:** slightly bluer -0.22 body shading, soft geometry-only ambient occlusion and no stacked shadow passes. All native SDK binaries remain frozen, including iOS.\n' >> /tmp/release-notes.md
+          if ! grep -Fq 'Euphoria Studio SSAO correction:' /tmp/release-notes.md; then
+            printf '\n\n**Euphoria Studio SSAO correction:** real depth-based soft contact AO on floor and geometry only, with the existing SSAO toggle. Keeps the approved -0.22 body grading, 0.20 m radius, 1.95 intensity and 17% darkness limit. Native SDK and Animator unchanged.\n' >> /tmp/release-notes.md
           fi
           gh release upload v3.8.0 release/* --clobber
           gh api --method PATCH repos/${{ github.repository }}/git/refs/tags/v3.8.0 -f sha="${{ github.sha }}" -F force=true >/dev/null

@@ -21,12 +21,14 @@ const PLAYROOM_DEFAULTS={"ambient":0.12,"sun":0.82,"fill":0.0,"elevation":59.0,"
 const STYLE_NAMES=["Basic","0.9.3 Playroom","Pastel Playroom","Euphoria Studio"]
 const SHOWCASE_DEFAULTS={"ambient":0.68,"sun":0.58,"fill":0.0,"floor":0.80,"background":0.88,"roughness":1.0,"specular":0.0,"shadows":false,"contact":true,"contact_opacity":0.35,"ssao":false,"msaa":false,"outdoor_sky":false,"fog":false,"grid":false,"ui_blur":false}
 const STUDIO_STYLE=3
+const STUDIO_AO_RADIUS=0.20
+const STUDIO_AO_STRENGTH=1.95
+const STUDIO_AO_MAX_DARKNESS=0.17
 const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":75.0,"azimuth":-15.0,"floor":1.0,"background":1.0,"roughness":1.0,"specular":0.0,"shadows":false,"ssao":false,"contact":false,"contact_opacity":0.18,"contact_prop":1.35,"contact_height":1.0,"contact_fade":1.0,"grid":true,"outdoor_sky":false,"fog":false,"msaa":false,"ui_blur":false}
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
 var _studio_receiver_style:ShaderMaterial
 var _studio_grid_ao:ShaderMaterial
-var _studio_ao=preload("res://scripts/studio_receiver_ao.gd").new()
 var _style_root:Node
 var _target_styles:Dictionary={}
 var _original_overlays:Dictionary={}
@@ -114,6 +116,7 @@ func _graphics_value_base(key:String)->Variant:
 					if row[0]==key and row.size()>=5:return clampf(float(v),float(row[3]),float(row[4]))
 
 	if key=="playroom_look":return style_index()==1
+	if key=="ssao" and is_soft_studio():return bool(values.get("ssao",true))
 	var preset:Dictionary=PLAYROOM_DEFAULTS if style_index()==1 else PASTEL_DEFAULTS if style_index()==2 else STUDIO_DEFAULTS if is_soft_studio() else {}
 	if preset.has(key):
 		if mobile_profile and key=="msaa":return false
@@ -161,8 +164,8 @@ func _apply_style_mesh(node:Node)->void:
 	var opaque:bool=base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED
 	if is_soft_studio():
 		if target=="body" and opaque:chosen=_spatial_style
-		elif target!="body" and opaque:chosen=_studio_receiver_style
-		elif target!="body" and base is ShaderMaterial and base.shader==preload("res://assets/showcase/playroom_grid.gdshader"):chosen=_studio_grid_ao
+		elif target!="body" and opaque:chosen=_studio_receiver_style if bool(graphics_value("ssao")) else _spatial_style
+		elif target!="body" and bool(graphics_value("ssao")) and base is ShaderMaterial and base.shader==preload("res://assets/showcase/playroom_grid.gdshader"):chosen=_studio_grid_ao
 	elif opaque or (node==_style_root.floor_visual and _target_styles.has("floor")):
 		chosen=_target_styles.get(target,_spatial_style)
 	if chosen==null:return
@@ -170,9 +173,12 @@ func _apply_style_mesh(node:Node)->void:
 	_original_overlays[node.get_instance_id()]=chosen
 	_styled_meshes[node.get_instance_id()]=weakref(node)
 
-func tick_studio_ao(host,delta:float)->void:
-	if is_soft_studio() and _studio_receiver_style!=null and _studio_grid_ao!=null:
-		_studio_ao.update(host,delta,[_studio_receiver_style,_studio_grid_ao],mobile_profile)
+# Shared by the in-game geometry and menu Fred. Match the approved render.
+func configure_studio_ao(receiver:ShaderMaterial)->void:
+	receiver.set_shader_parameter("studio_ao_mobile",mobile_profile)
+	receiver.set_shader_parameter("studio_ao_radius",STUDIO_AO_RADIUS)
+	receiver.set_shader_parameter("studio_ao_strength",STUDIO_AO_STRENGTH)
+	receiver.set_shader_parameter("studio_ao_max_darkness",STUDIO_AO_MAX_DARKNESS)
 
 func _style_new_node(node:Node)->void:
 	if is_instance_valid(_style_root) and _style_root.is_ancestor_of(node):_apply_style_mesh.call_deferred(node)
@@ -189,10 +195,10 @@ func _refresh_spatial(host:Node)->void:
 			if mat!=null:_target_styles[target]=mat
 	if is_soft_studio():
 		_spatial_style=ShaderMaterial.new();_spatial_style.shader=preload("res://assets/showcase/soft_studio_overhead.gdshader")
-		_studio_receiver_style=ShaderMaterial.new();_studio_receiver_style.shader=_spatial_style.shader
-		_studio_receiver_style.set_shader_parameter("studio_geometry_receiver",true)
-		_studio_grid_ao=ShaderMaterial.new();_studio_grid_ao.shader=preload("res://assets/showcase/studio_receiver_ao.gdshader")
-		_studio_ao.clock=1.0
+		if bool(graphics_value("ssao")):
+			_studio_receiver_style=ShaderMaterial.new();_studio_receiver_style.shader=preload("res://assets/showcase/studio_geometry_grade.gdshader")
+			_studio_grid_ao=ShaderMaterial.new();_studio_grid_ao.shader=preload("res://assets/showcase/studio_receiver_ao.gdshader")
+			for receiver in [_studio_receiver_style,_studio_grid_ao]:configure_studio_ao(receiver)
 	_style_root=host
 	if not host.get_tree().node_added.is_connected(_style_new_node):host.get_tree().node_added.connect(_style_new_node)
 	if _spatial_style!=null or not _target_styles.is_empty():
@@ -256,7 +262,7 @@ func lighting(env:Environment,key:DirectionalLight3D,fill:DirectionalLight3D,flo
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color("#9db7e7") if pastel else Color(0.85,0.90,1.0) if playroom else Color(0.90,0.94,1.0);env.ambient_light_energy=float(graphics_value("ambient"))
 	env.ambient_light_sky_contribution=0.0 if playroom or pastel or is_soft_studio() else 1.0
 	env.fog_enabled=bool(graphics_value("fog"));env.fog_light_color=background();env.fog_density=0.008
-	env.ssao_enabled=bool(graphics_value("ssao")) and RenderingServer.get_current_rendering_method()=="forward_plus"
+	env.ssao_enabled=not is_soft_studio() and bool(graphics_value("ssao")) and RenderingServer.get_current_rendering_method()=="forward_plus"
 	env.ssao_radius=0.40;env.ssao_intensity=0.85
 	key.rotation_degrees=Vector3(-float(graphics_value("elevation")),float(graphics_value("azimuth")),0);key.light_color=Color("#fff3e8") if pastel else Color.WHITE if playroom else Color(1.0,0.98,0.96);key.light_energy=float(graphics_value("sun"))
 	key.shadow_enabled=bool(graphics_value("shadows"));key.shadow_blur=float(graphics_value("shadow_blur"));key.shadow_bias=float(graphics_value("shadow_bias"));key.shadow_normal_bias=float(graphics_value("normal_bias"));key.directional_shadow_max_distance=float(graphics_value("shadow_distance"))
@@ -323,7 +329,7 @@ func apply_graphics(host)->void:
 	host.shadows=bool(graphics_value("shadows"));host.contact_shadows=bool(graphics_value("contact"));host.contact_shadow_opacity=float(graphics_value("contact_opacity"))
 	host.contact_shadow_body_size=float(graphics_value("contact_body"));host.contact_shadow_foot_size=float(graphics_value("contact_foot"));host.contact_shadow_prop_size=float(graphics_value("contact_prop"))
 	host.contact_shadow_fade=float(graphics_value("contact_fade"));host.contact_shadow_offset=float(graphics_value("contact_offset"));host.contact_shadow_height=float(graphics_value("contact_height"))
-	host.show_grid=bool(graphics_value("grid"));host.grid_visual.visible=host.show_grid and host.stage not in (["Room","Living City XXL","Radical Skate Park XL","Construct Complex XL"]+preload("res://scripts/playroom_maps.gd").NAMES);host._refresh_contact_tuning();host._set_screen_ao(bool(graphics_value("ssao")),mobile_profile)
+	host.show_grid=bool(graphics_value("grid"));host.grid_visual.visible=host.show_grid and host.stage not in (["Room","Living City XXL","Radical Skate Park XL","Construct Complex XL"]+preload("res://scripts/playroom_maps.gd").NAMES);host._refresh_contact_tuning();host._set_screen_ao(not is_soft_studio() and bool(graphics_value("ssao")),mobile_profile)
 	host.render_scale=float(graphics_value("render_scale"));host.render_view.msaa_3d=Viewport.MSAA_4X if bool(graphics_value("msaa")) else Viewport.MSAA_DISABLED;host._resize_render()
 
 func apply(host)->void:

@@ -32,8 +32,6 @@ var floor_mat:StandardMaterial3D
 var floor_node:MeshInstance3D
 var studio_body_material:ShaderMaterial
 var studio_ao_material:ShaderMaterial
-var studio_ao=preload("res://scripts/studio_receiver_ao.gd").new()
-var studio_ao_clock:=0.0
 var blob:MeshInstance3D
 var config
 var camera:Camera3D
@@ -107,8 +105,8 @@ func refresh()->void:
 		for node in parts:node.material_overlay=studio_body_material
 		for node in features:
 			if is_instance_valid(node):node.material_overlay=studio_body_material
-		floor_node.material_overlay=studio_ao_material
-		studio_ao.update_menu(parts,rig,studio_ao_material)
+		floor_node.material_overlay=studio_ao_material if bool(config.graphics_value("ssao")) else null
+		config.configure_studio_ao(studio_ao_material)
 	else:
 		for node in parts:node.material_overlay=null
 		for node in features:
@@ -228,13 +226,6 @@ func _physics_process(delta:float)->void:
 			push_warning("Menu native step failed: "+str(runtime.last_error()));native_failed=true;set_physics_process(false);return
 		accumulator-=dt
 	_render_native()
-func _process(delta:float)->void:
-	if config==null or not config.is_soft_studio() or studio_ao_material==null:return
-	studio_ao_clock+=delta
-	if studio_ao_clock>=0.10:
-		studio_ao_clock=0.0
-		studio_ao.update_menu(parts,rig,studio_ao_material)
-
 func _render_native()->void:
 	var f:PackedFloat32Array=runtime.part_frames(actor)
 	if f.size()!=147:return

@@ -1739,7 +1739,6 @@ func _rotation_tick(dt:float)->void:
 		runtime.animal_hit(animal_drag_id,animal_drag_part,p+arm,impulse,0.0);runtime.animal_hit(animal_drag_id,animal_drag_part,p-arm,-impulse,0.0)
 func _process(delta:float) -> void:
 	if is_instance_valid(creator_studio):return
-	if presentation_settings!=null and not frontend_active:presentation_settings.tick_studio_ao(self,delta)
 	_sync_sandbox_mouse()
 	_rotation_tick(delta)
 	MusicManager.set_context(frontend_active)
