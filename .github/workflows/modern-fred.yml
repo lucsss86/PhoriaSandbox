@@ -1,0 +1,405 @@
+name: Modern Fred frozen SDK builds
+on:
+  push:
+    branches: [modern-fred-v8]
+  workflow_dispatch:
+concurrency:
+  group: modern-fred-v8
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: 4.7.2-stable
+  GODOT_SILENCE_ROOT_WARNING: '1'
+  BUILD_LABEL: Windows-Normal
+jobs:
+  ssao_validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+          ref: ${{ github.sha }}
+      - name: Check frozen SDK and install Godot graphics test dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:bin)" = d7b2de845b52ee79d5131f114cbb446c31eaf6a0
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0
+          mkdir -p /tmp/godot
+          curl -fL --retry 4 "https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -qo /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+      - name: Import, toggle regression test and actual Godot SSAO render
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          XDG_DATA_HOME: /tmp/studio-ssao-ci
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/ssao-import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/ssao-import.log; then exit 1; fi
+          "$GODOT_BIN" --headless --path . res://tests/studio_receiver_ao_smoke.tscn --quit-after 240 2>&1 | tee /tmp/ssao-toggle.log
+          grep -F STUDIO_RECEIVER_AO_PASS /tmp/ssao-toggle.log
+          timeout 180 xvfb-run -a "$GODOT_BIN" --path . --rendering-method gl_compatibility --audio-driver Dummy res://tests/studio_ssao_preview.tscn 2>&1 | tee /tmp/ssao-gpu.log
+          if grep -Ei 'shader compilation failed|shader error|script error|parse error' /tmp/ssao-gpu.log; then exit 1; fi
+          grep -F STUDIO_SSAO_GPU_PASS /tmp/ssao-gpu.log
+          git diff --exit-code HEAD -- bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-SSAO-Godot-preview
+          path: |
+            /tmp/studio-ssao-ci/**/studio_ssao_on.png
+            /tmp/studio-ssao-ci/**/studio_ssao_off.png
+          if-no-files-found: error
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        bits: [32, 64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+          ref: ${{ github.sha }}
+      - name: Verify frozen SDK tree and byte identities
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:bin)" = "d7b2de845b52ee79d5131f114cbb446c31eaf6a0"
+          git diff --exit-code HEAD -- bin
+          git ls-tree -r HEAD bin
+      - name: Select isolated ABI
+        run: |
+          if [[ "${{ matrix.bits }}" == 32 ]]; then
+            echo 'BITS=32' >> "$GITHUB_ENV"
+            echo 'TARGET=armv7-linux-androideabi' >> "$GITHUB_ENV"
+            echo 'CLANG=armv7a-linux-androideabi26-clang' >> "$GITHUB_ENV"
+          else
+            echo 'BITS=64' >> "$GITHUB_ENV"
+            echo 'TARGET=aarch64-linux-android' >> "$GITHUB_ENV"
+            echo 'CLANG=aarch64-linux-android26-clang' >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash tools/setup_feature_android.sh
+      - name: Select restored native binaries
+        run: |
+          if [[ "$BITS" == 32 ]]; then cp bin/arm32/*.so bin/; fi
+          sed -i 's/version\/name="[^"]*"/version\/name="3.8.0"/g; s/version\/code=[0-9]*/version\/code=77/g' export_presets.cfg
+          sed -i 's/config\/version="[^"]*"/config\/version="3.8.0"/' project.godot
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/optiphoria-godot
+          key: optiphoria-godot-${{ env.GODOT_VERSION }}-v1
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/optiphoria-signing
+          key: ${{ startsWith(github.ref_name, 'OptiPhoria-') && 'optiphoria' || 'delirium' }}-signing-${{ env.BITS }}-v1
+      - name: Install editor, release template and signing key
+        run: |
+          set -euxo pipefail
+          cache="$HOME/.cache/optiphoria-godot"
+          mkdir -p "$cache" /tmp/godot "$HOME/.cache/optiphoria-signing"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          if [[ ! -s "$cache/editor.zip" ]]; then curl -fL --retry 4 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o "$cache/editor.zip"; fi
+          unzip -qo "$cache/editor.zip" -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+          if [[ ! -s "$cache/android_release.apk" ]]; then
+            curl -fL --retry 4 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/godot.tpz
+            unzip -jo /tmp/godot.tpz 'templates/android_release.apk' -d "$cache"
+            rm /tmp/godot.tpz
+          fi
+          dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$dest" "$HOME/.config/godot"
+          cp "$cache/android_release.apk" "$dest/"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+          key="$HOME/.cache/optiphoria-signing/debug.keystore"
+          if [[ ! -s "$key" ]]; then keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=R_4d OptiPhoria ARM$BITS"; fi
+          echo "OPTI_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key" >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey' >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android' >> "$GITHUB_ENV"
+      - name: Import and export release APK
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/optiphoria-out
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/optiphoria-import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/optiphoria-import.log; then exit 1; fi
+          preset="Android"; if [[ "$BITS" == 32 ]]; then preset="Android ARM32"; fi
+          "$GODOT_BIN" --headless --path . --export-release "$preset" "/tmp/optiphoria-out/Phoria-3.8.0-ARM$BITS.apk" 2>&1 | tee /tmp/optiphoria-export.log
+          python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "/tmp/optiphoria-out/Phoria-3.8.0-ARM$BITS.apk"
+          python3 tools/verify_optiphoria.py "$BITS" "/tmp/optiphoria-out/Phoria-3.8.0-ARM$BITS.apk"
+          python3 - "$BITS" "/tmp/optiphoria-out/Phoria-3.8.0-ARM$BITS.apk" <<'PYAPK'
+          from pathlib import Path
+          import sys,zipfile
+          abi='arm64-v8a' if sys.argv[1]=='64' else 'armeabi-v7a'
+          with zipfile.ZipFile(sys.argv[2]) as z:
+              for name in ('libdelirium_room.so','libdelirium_studio.so','libdelirium_skate.so'):
+                  assert z.read('lib/'+abi+'/'+name)==Path('bin',name).read_bytes(),name+' modified in export'
+              if abi=='arm64-v8a':
+                  assert z.read('lib/'+abi+'/libph_euphoria_runtime.so')==Path('bin/libph_euphoria_runtime.so').read_bytes()
+          print('Frozen native libraries are byte-identical in APK')
+          PYAPK
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "/tmp/optiphoria-out/Phoria-3.8.0-ARM$BITS.apk" | tee /tmp/optiphoria-badging.log
+          grep -q "sdkVersion:'26'" /tmp/optiphoria-badging.log
+          cd /tmp/optiphoria-out
+          sha256sum *.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-3.8.0-v34-SDK-ARM${{ env.BITS }}-APK
+          path: /tmp/optiphoria-out/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Phoria-3.8.0-ARM${{ env.BITS }}-logs
+          path: /tmp/optiphoria-*.log
+          if-no-files-found: ignore
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          ref: ${{ github.sha }}
+      - name: Verify frozen SDK tree and byte identities
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:bin)" = "d7b2de845b52ee79d5131f114cbb446c31eaf6a0"
+          git diff --exit-code HEAD -- bin
+          git ls-tree -r HEAD bin
+      - name: Install Godot
+        run: |
+          sudo apt-get update -qq
+          mkdir -p /tmp/godot "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo '/tmp/godot' >> "$GITHUB_PATH"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -jo /tmp/templates.tpz 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Set fix version
+        run: |
+          sed -i 's/config\/version="[^"]*"/config\/version="3.8.0"/' project.godot
+          sed -i 's/application\/file_version="[^"]*"/application\/file_version="3.8.0.0"/g; s/application\/product_version="[^"]*"/application\/product_version="3.8.0.0"/g' export_presets.cfg
+      - name: Export Windows
+        run: |
+          set -euxo pipefail
+          GODOT=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+          "$GODOT" --headless --editor --path . --import --quit 2>&1 | tee /tmp/desktop-import.log
+          if grep -E "Parse Error:|SCRIPT ERROR:|Failed to load script" /tmp/desktop-import.log; then exit 1; fi
+          mkdir -p out
+          "$GODOT" --headless --path . --export-release 'Windows Desktop x64' out/Phoria.exe
+          cp bin/windows/*.dll out/
+          for f in bin/windows/*.dll; do cmp "$f" "out/$(basename "$f")"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-3.8.0-v34-SDK-${{ env.BUILD_LABEL }}
+          path: out/
+          if-no-files-found: error
+  windows_noavx:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          ref: ${{ github.sha }}
+      - name: Select the verified no-AVX binaries only
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 1ad2e8d7103a9b8f355d9ccbe14d0c37e1317599
+          test "$(git rev-parse FETCH_HEAD:bin)" = 6630274dcdf970b8d36f4854b5a18a77ae5e0fb7
+          git checkout FETCH_HEAD -- bin
+          git lfs checkout bin
+      - name: Verify frozen SDK tree and byte identities
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse FETCH_HEAD:bin)" = "6630274dcdf970b8d36f4854b5a18a77ae5e0fb7"
+          git diff --exit-code FETCH_HEAD -- bin
+          git ls-tree -r FETCH_HEAD bin
+      - name: Install Godot
+        run: |
+          sudo apt-get update -qq
+          mkdir -p /tmp/godot "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo '/tmp/godot' >> "$GITHUB_PATH"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -jo /tmp/templates.tpz 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Set fix version
+        run: |
+          sed -i 's/config\/version="[^"]*"/config\/version="3.8.0"/' project.godot
+          sed -i 's/application\/file_version="[^"]*"/application\/file_version="3.8.0.0"/g; s/application\/product_version="[^"]*"/application\/product_version="3.8.0.0"/g' export_presets.cfg
+      - name: Export Windows
+        run: |
+          set -euxo pipefail
+          GODOT=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+          "$GODOT" --headless --editor --path . --import --quit 2>&1 | tee /tmp/desktop-import.log
+          if grep -E "Parse Error:|SCRIPT ERROR:|Failed to load script" /tmp/desktop-import.log; then exit 1; fi
+          mkdir -p out
+          "$GODOT" --headless --path . --export-release 'Windows Desktop x64' out/Phoria.exe
+          cp bin/windows/*.dll out/
+          for f in bin/windows/*.dll; do cmp "$f" "out/$(basename "$f")"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-3.8.0-v34-SDK-Windows-NoAVX
+          path: out/
+          if-no-files-found: error
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          ref: ${{ github.sha }}
+      - name: Verify frozen SDK tree and byte identities
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:bin)" = "d7b2de845b52ee79d5131f114cbb446c31eaf6a0"
+          git diff --exit-code HEAD -- bin
+          git ls-tree -r HEAD bin
+      - name: Install Godot
+        run: |
+          sudo apt-get update -qq
+          mkdir -p /tmp/godot "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo '/tmp/godot' >> "$GITHUB_PATH"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          unzip -jo /tmp/templates.tpz 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Set fix version
+        run: |
+          sed -i 's/config\/version="[^"]*"/config\/version="3.8.0"/' project.godot
+          sed -i 's/application\/file_version="[^"]*"/application\/file_version="3.8.0.0"/g; s/application\/product_version="[^"]*"/application\/product_version="3.8.0.0"/g' export_presets.cfg
+      - name: Export Linux
+        run: |
+          set -euxo pipefail
+          GODOT=/tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+          "$GODOT" --headless --editor --path . --import --quit 2>&1 | tee /tmp/desktop-import.log
+          if grep -E "Parse Error:|SCRIPT ERROR:|Failed to load script" /tmp/desktop-import.log; then exit 1; fi
+          mkdir -p out
+          "$GODOT" --headless --path . --export-release 'Linux x86_64' out/Phoria.x86_64
+          cp bin/linux/*.so out/
+          for f in bin/linux/*.so; do cmp "$f" "out/$(basename "$f")"; done
+          chmod +x out/Phoria.x86_64
+          "$GODOT" --headless --path . res://tests/studio_receiver_ao_smoke.tscn --quit-after 120 2>&1 | tee /tmp/studio-ao-test.log
+          grep -q STUDIO_RECEIVER_AO_PASS /tmp/studio-ao-test.log
+          if grep -E "SCRIPT ERROR:|ERROR:" /tmp/studio-ao-test.log; then exit 1; fi
+          out/Phoria.x86_64 --headless --audio-driver Dummy --quit-after 180
+          out/Phoria.x86_64 --headless --audio-driver Dummy -- --verify-linux-skate
+          tar -czf Phoria-3.8.0-Linux-x64.tar.gz -C out .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-3.8.0-v34-SDK-Linux-x64
+          path: Phoria-3.8.0-Linux-x64.tar.gz
+          if-no-files-found: error
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: '15.0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: game
+          lfs: true
+      - name: Verify original frozen platform tree
+        run: |
+          test "$(git -C game rev-parse HEAD:bin)" = d7b2de845b52ee79d5131f114cbb446c31eaf6a0
+          git -C game diff --exit-code HEAD -- bin
+      - name: Select Xcode 26 SDK
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          test -n "$xcode"
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+      - name: Reuse previously approved iOS SDK, verify archive and provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17398851376 --jq .digest | grep -Fx sha256:d3adcbb21a66f3a60e301732bfea02ae437da633e81f269483449eb126c0fa4c
+          gh run download 50706652846 -R "${{ github.repository }}" -n Phoria-v34-iOS-native-sdk -D /tmp/ios-archive
+          mkdir -p /tmp/ios-sdk game/bin/ios
+          unzip -q /tmp/ios-archive/Phoria-v34-iOS-native-sdk.zip -d /tmp/ios-sdk
+          (cd /tmp/ios-sdk && shasum -a 256 -c SHA256SUMS.txt)
+          grep -Fx 'SDK source: 2ff3653bf97b6edf44e1572fbdea45a8fd4b871c' /tmp/ios-sdk/PROVENANCE.txt
+          grep -Fx 'Game bridge: e007b2dbf86940977449e91e179748e535ef955d' /tmp/ios-sdk/PROVENANCE.txt
+          cp -R /tmp/ios-sdk/DeliriumStudio.xcframework game/bin/ios/
+          archive=$(find game/bin/ios/DeliriumStudio.xcframework -name libdelirium_studio.a -type f | head -1)
+          test -n "$archive"
+          cp "$archive" game/bin/ios/libdelirium_studio.a
+          cmp "$archive" game/bin/ios/libdelirium_studio.a
+          python3 - <<'PYIOS'
+          from pathlib import Path
+          p=Path('game/bin/delirium_studio.gdextension')
+          p.write_text(p.read_text().replace('[libraries]', '[libraries]\nios.arm64 = "res://bin/ios/DeliriumStudio.xcframework"'))
+          PYIOS
+      - name: Install Godot
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          curl -fL "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.zip
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          unzip -jo /tmp/templates.zip 'templates/ios.zip' -d "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+      - name: Export iOS Xcode project
+        working-directory: game
+        run: |
+          cat >> export_presets.cfg <<'EOF'
+
+          [preset.4]
+          name="iOS"
+          platform="iOS"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.nmb,*.qsa,*.json,*.md,*.txt,*.art,*.dat,*.xml,*.wad,*.wft,*.abin,*.stategraph,*.pat,*.shk,*.cfg,*.lua,*.f32,assets/skate3/*,assets/skate_hud/*,assets/ost/*"
+          exclude_filter="docs/*,tests/*,tools/*,bridge/*,native093/*,skate_native/*,bin/linux/*,bin/windows/*,bin/arm32/*,bin/*.so"
+          [preset.4.options]
+          application/app_store_team_id="0000000000"
+          application/bundle_identifier="org.delirium.studio"
+          application/short_version="3.8.0"
+          application/version="77"
+          application/export_project_only=true
+          architectures/arm64=true
+          EOF
+          GODOT=/tmp/godot/Godot.app/Contents/MacOS/Godot
+          mkdir -p /tmp/ios-export
+          "$GODOT" --headless --editor --path . --import --quit 2>&1 | tee /tmp/ios-import.log
+          if grep -E "Parse Error:|SCRIPT ERROR:|Failed to load script" /tmp/ios-import.log; then exit 1; fi
+          "$GODOT" --headless --path . --export-release iOS /tmp/ios-export/Phoria.ipa
+      - name: Build unsigned app and package IPA
+        run: |
+          project=$(find /tmp/ios-export -name '*.xcodeproj' -type d | head -1)
+          test -n "$project"
+          xcodebuild -project "$project" -scheme Phoria -configuration Release -sdk iphoneos -arch arm64 -derivedDataPath /tmp/phoria-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO OTHER_LDFLAGS="$(printf '%s' '$(inherited)') -force_load $GITHUB_WORKSPACE/game/bin/ios/libdelirium_studio.a" build
+          mkdir -p /tmp/package/Payload
+          app=$(find /tmp/phoria-build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$app"
+          cp -R "$app" /tmp/package/Payload/
+          cd /tmp/package
+          zip -qry Phoria-3.8.0-iOS-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-3.8.0-iOS-unsigned
+          path: /tmp/package/*.ipa
+          if-no-files-found: error
+
