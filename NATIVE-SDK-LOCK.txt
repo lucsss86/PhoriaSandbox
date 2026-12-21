@@ -19,3 +19,12 @@ Git bin tree: d7b2de845b52ee79d5131f114cbb446c31eaf6a0
 100755 blob 2cd925a5ff79277aac998d2e5c415574c9ad8234	bin/windows/delirium_studio.dll
 100644 blob 9d9e9c6cea392bb27389875124c97ab3a84ab499	bin/windows/vcruntime140.dll
 100644 blob 85f85e63b117b60171212f2ad143781fef6806b3	bin/windows/vcruntime140_1.dll
+
+# iOS-only approved archive (not tracked in bin)
+Upstream source: 2ff3653bf97b6edf44e1572fbdea45a8fd4b871c
+Game bridge: e007b2dbf86940977449e91e179748e535ef955d
+GitHub Actions run: 50706652846
+Artifact: 17398851376, Phoria-v34-iOS-native-sdk
+Artifact outer ZIP digest: sha256:d3adcbb21a66f3a60e301732bfea02ae437da633e81f269483449eb126c0fa4c
+Release archive filename: Phoria-v34-iOS-native-sdk.zip
+Validate internal SHA256SUMS.txt before reuse. No native recompilation allowed.
