@@ -29,6 +29,11 @@ var env:Environment
 var key:DirectionalLight3D
 var fill:DirectionalLight3D
 var floor_mat:StandardMaterial3D
+var floor_node:MeshInstance3D
+var studio_body_material:ShaderMaterial
+var studio_ao_material:ShaderMaterial
+var studio_ao=preload("res://scripts/studio_receiver_ao.gd").new()
+var studio_ao_clock:=0.0
 var blob:MeshInstance3D
 var config
 var camera:Camera3D
@@ -36,6 +41,7 @@ var clock:float=0.0
 var wave_enabled:bool=true
 var accumulator:float=0.0
 func setup(settings,native_runtime,definition:Array,skin=null)->void:
+	add_to_group("studio_menu_managed")
 	config=settings
 	runtime=native_runtime
 	rig=definition.duplicate(true)
@@ -49,7 +55,7 @@ func setup(settings,native_runtime,definition:Array,skin=null)->void:
 	fill=DirectionalLight3D.new();add_child(fill)
 	floor_mat=StandardMaterial3D.new()
 	var floor_mesh:=BoxMesh.new();floor_mesh.size=Vector3(100,0.3,100)
-	var floor_node:=MeshInstance3D.new();floor_node.mesh=floor_mesh;floor_node.position.y=-0.15;floor_node.material_override=floor_mat;add_child(floor_node)
+	floor_node=MeshInstance3D.new();floor_node.mesh=floor_mesh;floor_node.position.y=-0.15;floor_node.material_override=floor_mat;add_child(floor_node)
 	floor_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shadow:=PlaneMesh.new();shadow.size=Vector2(1.0,0.75)
 	var shadow_mat:=StandardMaterial3D.new();shadow_mat.albedo_texture=preload("res://assets/showcase/contact.png");shadow_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;shadow_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;shadow_mat.depth_draw_mode=BaseMaterial3D.DEPTH_DRAW_DISABLED
@@ -94,6 +100,20 @@ func refresh()->void:
 	if env==null:return
 	config.lighting(env,key,fill,floor_mat)
 	for node in parts:config.material(node.material_override)
+	if config.is_soft_studio():
+		if studio_body_material==null:
+			studio_body_material=ShaderMaterial.new();studio_body_material.shader=preload("res://assets/showcase/soft_studio_overhead.gdshader")
+			studio_ao_material=ShaderMaterial.new();studio_ao_material.shader=preload("res://assets/showcase/studio_receiver_ao.gdshader")
+		for node in parts:node.material_overlay=studio_body_material
+		for node in features:
+			if is_instance_valid(node):node.material_overlay=studio_body_material
+		floor_node.material_overlay=studio_ao_material
+		studio_ao.update_menu(parts,rig,studio_ao_material)
+	else:
+		for node in parts:node.material_overlay=null
+		for node in features:
+			if is_instance_valid(node):node.material_overlay=null
+		floor_node.material_overlay=null
 	blob.visible=bool(config.graphics_value("contact")) and bool(config.graphics_value("shadows")) and not config.is_soft_studio()
 	blob.material_override.albedo_color=Color(1,1,1,float(config.graphics_value("contact_opacity")))
 	var previous:bool=wave_enabled
@@ -208,6 +228,13 @@ func _physics_process(delta:float)->void:
 			push_warning("Menu native step failed: "+str(runtime.last_error()));native_failed=true;set_physics_process(false);return
 		accumulator-=dt
 	_render_native()
+func _process(delta:float)->void:
+	if config==null or not config.is_soft_studio() or studio_ao_material==null:return
+	studio_ao_clock+=delta
+	if studio_ao_clock>=0.10:
+		studio_ao_clock=0.0
+		studio_ao.update_menu(parts,rig,studio_ao_material)
+
 func _render_native()->void:
 	var f:PackedFloat32Array=runtime.part_frames(actor)
 	if f.size()!=147:return
