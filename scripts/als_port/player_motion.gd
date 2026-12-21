@@ -611,20 +611,22 @@ func _actor_slide(origin:Vector3,proposed:Vector3,dt:float)->Vector3:
 	var delta:Vector3=core.horizontal(proposed-origin)
 	if delta.length_squared()<0.000001:return proposed
 	var corrected:Vector3=delta
+	var reach:float=.47+delta.length()
 	for other in host.agents:
-		if other==actor or not host.sandbox._alive(other):continue
+		if other==actor:continue
 		var center:Vector3=host.runtime.center(other)
 		if absf(center.y-origin.y-0.75)>0.95:continue
 		var rel:Vector3=core.horizontal(origin-center)
 		var clearance:float=0.43
-		var reach:float=clearance+corrected.length()+0.04
+		
 		var rel_sq:float=rel.length_squared()
-		if rel_sq>=reach*reach:continue
+		if rel_sq>=reach*reach or not host.sandbox._alive(other):continue
 		var distance:float=sqrt(rel_sq)
 		var normal:Vector3=rel/distance if rel_sq>=0.0001 else -delta.normalized()
 		if corrected.dot(normal)<0.0:
 			corrected-=normal*corrected.dot(normal)
 			if distance<clearance:corrected+=normal*minf(clearance-distance,dt*0.9)
+			reach=.47+corrected.length()
 			var into:float=core.velocity.dot(normal)
 			if into<0.0:core.velocity-=normal*into
 	return origin+corrected+Vector3.UP*(proposed.y-origin.y)

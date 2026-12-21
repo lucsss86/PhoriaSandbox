@@ -697,12 +697,13 @@ func _refresh_shadow_mode()->void:
 var fred_skin=preload("res://scripts/fred_skin.gd").new(self)
 var als_mannequin=preload("res://scripts/als_mannequin.gd").new(self)
 var endorphin_character=preload("res://scripts/endorphin_character.gd").new(self)
+var modern_fred=preload("res://scripts/modern_fred.gd").new(self)
 var selected_model:String="Fred"
 var wilma_eye_style:String="Homer"
 var wilma_character_text:String=""
 var wilma_rig:Array=[]
 func select_character_model(name:String)->void:
-	if name not in ["Homer","Fred","Wilma","ALS","Endorphin"] and not creator_mods.entries.has(name):return
+	if name not in ["Homer","Fred","Modern Fred","Wilma","ALS","Endorphin"] and not creator_mods.entries.has(name):return
 	selected_model=name;fred_skin.set_enabled(name=="Fred")
 func _load_wilma()->bool:
 	if not wilma_rig.is_empty():return true
@@ -814,6 +815,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	elif model=="ALS":
 		if not als_mannequin.attach(id):_set_status("ALS skin binding failed")
 	elif model=="Fred":fred_skin.apply(id)
+	elif model=="Modern Fred":modern_fred.apply(id)
 	elif model=="Wilma":
 		root.name="Wilma_%d"%id
 		agents[id]["wilma_eyes"]=wilma_eye_style
@@ -881,7 +883,7 @@ func _update_homer(id:int) -> void:
 	var frames:=PackedFloat32Array()
 	# The visual actor uses the same connected ALS packet that was accepted
 	# by Euphoria. Physical ownership and non-player actors use native frames.
-	if session_mode==5 and player_motion!=null and player_motion.player_port!=null:
+	if session_mode==5 and player_motion!=null and player_motion.player_port!=null and player_motion.player_port.direct_pose_actor==id:
 		frames=player_motion.player_port.render_pose(id)
 	if frames.is_empty():frames=runtime.part_frames(id)
 	if frames.size() != rig.size()*7:
@@ -904,7 +906,8 @@ func _update_homer(id:int) -> void:
 	if agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
 	var blob:MeshInstance3D=agents[id].get("contact_shadow")
 	var shadow_due:bool=not agents[id].has("ao_frame") or Engine.get_physics_frames()-int(agents[id].get("ao_frame",0))>=(4 if OS.has_feature("mobile") else 2)
-	if is_instance_valid(blob) and shadow_due:
+	if is_instance_valid(blob) and shadow_due and (not agents[id].get("ao_off",false) or (contact_shadows and not studio_prop_shadows_only and not screen_ao_active)):
+		agents[id]["ao_off"]=not contact_shadows or studio_prop_shadows_only or screen_ao_active
 		agents[id]["ao_frame"]=Engine.get_physics_frames()
 		var low:float=minf(nodes[3].position.y,nodes[6].position.y)
 		var center:Vector3=nodes[0].position
@@ -1439,7 +1442,7 @@ func _sync_native_network()->void:
 			runtime.native_hazard(id,0,0);runtime.network_enable(id,0)
 			runtime.network_lock(id,0 if transitioning else 1)
 			continue
-		var foreign:bool=float(agents[id]["health"])<=0.0 or _skate_owns(id) or _native_owns(id) or taxi_holds.has(id) or gta_task_holds.has(id) or runtime.is_dead(id) or (player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied)
+		var foreign:bool=_skate_owns(id) or _native_owns(id) or taxi_holds.has(id) or gta_task_holds.has(id) or (player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied)
 		foreign=foreign or (player_motion!=null and player_motion.physical_actor==id) or (runtime.has_method("native_jumping") and runtime.native_jumping(id))
 		foreign=foreign or (fire_system!=null and fire_system.active(id)) or (injuries!=null and injuries.owns(id)) or native_following.has(id) or native_walk_aim.has(id)
 		if recovery!=null:foreign=foreign or recovery.active(id) or recovery.frozen.has(id) or recovery.shot_locked(id) or recovery.action_states.has(id) or recovery.aim_states.has(id)
@@ -1507,7 +1510,7 @@ func _sync_native_network()->void:
 				# Do not clear a new foreign owner's pose. The native short timeout handles handoff.
 				if not foreign and not fighter_animation and not physical_role:creator_mods.Author.stop_idle(runtime,id)
 				a["custom_idle_owned"]=false
-		if agents[id].has("als_skin") and recovery!=null:
+		if (agents[id].has("als_skin") or agents[id].get("character_model")=="Modern Fred") and recovery!=null:
 			var physical_role:bool=manual_pose or (sandbox!=null and (sandbox.brain.physical(id) or sandbox.brain.living.motion.owns(id) or sandbox.brain.living.vehicles.owns(id)))
 			var desired:Vector3=native_move_inputs.get(id,Vector3.ZERO)
 			var busy:bool=foreign or fighter_animation or physical_role or (runtime.task_running(id) and not runtime.is_balancing(id))
@@ -1516,7 +1519,10 @@ func _sync_native_network()->void:
 			if eligible:
 				idle_frames=runtime.part_frames(id)
 				eligible=idle_frames.size()==147 and recovery.feet_supported(id,idle_frames) and not recovery.has_cuts(id)
-			als_mannequin.idle_tick(id,eligible,busy,sim_elapsed+float(id)*.73,idle_frames)
+			if agents[id].has("als_skin"):
+				als_mannequin.idle_tick(id,eligible,busy,sim_elapsed+float(id)*.73,idle_frames)
+			elif agents[id].get("fred_skin",false):
+				modern_fred.idle(id,eligible,busy,sim_elapsed,idle_frames)
 		# Idle supplies a low-priority native muscle target, not a kinematic pose.
 		# Skip foreign animation owners; the native hazard controller can preempt
 		# the arm weights on the very same step.
@@ -1672,7 +1678,8 @@ func _physics_process(delta:float) -> void:
 	_sdk_update_animals()
 	for id in agents:
 		var level:int=actor_lod.get(id,0)
-		if level==0 or (level==1 and posmod(Engine.get_physics_frames()+id,4)==0):_update_homer(id)
+		var stride:int=4 if level==1 else int(agents[id].get("visual_stride",1))
+		if level<2 and (stride==1 or posmod(Engine.get_physics_frames()+id,stride)==0 or id==selected or id==drag_id or (sandbox!=null and id==sandbox.hero)):_update_homer(id)
 	if fire_system!=null and steps>0:fire_system.render()
 	live_ms = (Time.get_ticks_usec()-start)/1000.0
 	native_live_ms=native_us/1000.0
@@ -1682,12 +1689,23 @@ func _physics_process(delta:float) -> void:
 func _update_actor_lod()->void:
 	var now:float=Time.get_ticks_msec()*0.001
 	if cam==null or now<lod_next:return
-	lod_next=now+0.25
+	lod_next=now+0.18
+	var mobile:=OS.has_feature("mobile")
+	var crowded:=agents.size()>=(4 if mobile else 8)
+	var eye:Vector3=cam.global_position
+	var forward:Vector3=-cam.global_basis.z
 	for id in agents:
-		var d:float=runtime.center(id).distance_to(cam.global_position)
+		var offset:Vector3=runtime.center(id)-eye
+		var d:float=offset.length()
 		var essential:bool=id==selected or id==drag_id or (sandbox!=null and id==sandbox.hero)
 		var level:int=0 if essential or d<(20.0 if OS.has_feature("mobile") else 35.0) else (1 if d<(55.0 if OS.has_feature("mobile") else 90.0) else 2)
 		if session_mode==3 or session_mode==4:level=0
+		# Only thin visual submissions. Native actors, AI and contacts keep ticking.
+		var stride:=1
+		if crowded and not essential and session_mode not in [3,4] and level==0:
+			if offset.dot(forward)<-2.0:stride=4
+			elif d>(8.0 if mobile else 16.0):stride=2
+		agents[id]["visual_stride"]=stride
 		if int(actor_lod.get(id,0))!=level:
 			agents[id].root.visible=level<2
 			if level<2:_update_homer(id)
@@ -4608,8 +4626,8 @@ const ReferenceMuscles=preload("res://scripts/muscle_reference.gd")
 
 func _draw_bones(id:int,nodes:Array)->void:
 	var xray:=_xray_actor(id)
-	var ghost:bool=_skate_visual_actor(id) and (show_bones or xray)
-	var shell:float=_debug_shell_alpha(id)
+	var ghost:bool=(show_bones or xray) and _skate_visual_actor(id)
+	var shell:float=_debug_shell_alpha(id) if xray or show_bones or bone_only else 1.0
 	# Restore original palette/opacity when debug views are turned off. Avoid modifying a shared material.
 	if float(agents[id].get("debug_shell",-1.0))!=shell:
 		agents[id]["debug_shell"]=shell

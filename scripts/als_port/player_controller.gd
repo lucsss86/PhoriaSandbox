@@ -161,7 +161,9 @@ func _apply_pose(f:PackedFloat32Array,dt:float,armed:bool,traversing:bool,from_a
 	if entry_age<.22 and entry_pose.size()==147:
 		var shifted:PackedFloat32Array=entry_pose.duplicate()
 		var shift:Vector3=h.recovery._p(f,0)-h.recovery._p(shifted,0);shift.z=0.0
-		for i in range(21):h.recovery._write(shifted,i,h.recovery._p(shifted,i)+shift,h.recovery._q(shifted,i))
+		for j in range(0,147,7):
+			shifted[j]+=shift.x
+			shifted[j+1]+=shift.y
 		f=off.blend(shifted,f,smoothstep(0.0,.22,entry_age))
 		for i in range(1,21):h.sandbox.player_tools._reattach(f,f,rig,i,true)
 	f=actions.apply(off,f,dt,armed,traversing)
@@ -275,7 +277,7 @@ func tick(move:Vector2,dt:float)->bool:
 	# The mapper reuses its output buffer. Each accepted frame must own a
 	# snapshot so previous-pose velocity and renderer change detection cannot
 	# alias the next sample (which otherwise leaves the visible mesh frozen).
-	var f:PackedFloat32Array=mapping.sample().duplicate()
+	var f:PackedFloat32Array=mapping.sample()
 	if f.size()!=147:last_error=mapping.last_error;failures+=1;suspend();return false
 	var traversing:bool=driver.traversal.action!=ALSTraversal.Action.NONE
 	if not _apply_pose(f,dt,armed,traversing,true):failures+=1;suspend();return true

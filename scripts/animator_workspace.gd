@@ -473,7 +473,7 @@ func refresh_shelf()->void:
 		return
 	host.catalog._category(category)
 	if category=="Models":
-		var names:Array=["Homer","Fred","Wilma","ALS","Endorphin"]
+		var names:Array=["Homer","Fred","Modern Fred","Wilma","ALS","Endorphin"]
 		for id in host.creator_mods.entries:
 			if host.creator_mods.entries[id].type=="character":names.append(id)
 		for model_name in names:
