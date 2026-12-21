@@ -339,7 +339,7 @@ jobs:
           unzip -q /tmp/ios-archive/Phoria-v34-iOS-native-sdk.zip -d /tmp/ios-sdk
           (cd /tmp/ios-sdk && shasum -a 256 -c SHA256SUMS.txt)
           grep -Fx 'SDK source: 2ff3653bf97b6edf44e1572fbdea45a8fd4b871c' /tmp/ios-sdk/PROVENANCE.txt
-          grep -Fx 'Game bridge: 893e391d8b4b779a80271ea579e7f7e721ef5dbd' /tmp/ios-sdk/PROVENANCE.txt
+          grep -Fx 'Game bridge: e007b2dbf86940977449e91e179748e535ef955d' /tmp/ios-sdk/PROVENANCE.txt
           cp -R /tmp/ios-sdk/DeliriumStudio.xcframework game/bin/ios/
           archive=$(find game/bin/ios/DeliriumStudio.xcframework -name libdelirium_studio.a -type f | head -1)
           test -n "$archive"
