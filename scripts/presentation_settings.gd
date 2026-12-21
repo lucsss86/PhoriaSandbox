@@ -24,6 +24,9 @@ const STUDIO_STYLE=3
 const STUDIO_DEFAULTS={"ambient":0.46,"sun":0.77,"fill":0.17,"elevation":75.0,"azimuth":-15.0,"floor":1.0,"background":1.0,"roughness":1.0,"specular":0.0,"shadows":false,"ssao":false,"contact":false,"contact_opacity":0.18,"contact_prop":1.35,"contact_height":1.0,"contact_fade":1.0,"grid":true,"outdoor_sky":false,"fog":false,"msaa":false,"ui_blur":false}
 var shader_styles=preload("res://scripts/shader_styles.gd").new()
 var _spatial_style:ShaderMaterial
+var _studio_receiver_style:ShaderMaterial
+var _studio_grid_ao:ShaderMaterial
+var _studio_ao=preload("res://scripts/studio_receiver_ao.gd").new()
 var _style_root:Node
 var _target_styles:Dictionary={}
 var _original_overlays:Dictionary={}
@@ -141,20 +144,36 @@ func apply_filter(image:TextureRect)->void:
 func _apply_style_mesh(node:Node)->void:
 	if not is_instance_valid(node):return
 	if node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.is_in_group("shadow19_internal") or node.name=="ScreenSpaceAO":return
-	if node is MeshInstance3D and node.mesh!=null and node.material_overlay==null:
-		var base:Material=node.get_active_material(0)
-		if (base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED) or (node==_style_root.floor_visual and _target_styles.has("floor")):
-			var target:String="floor" if node==_style_root.floor_visual else "objects"
-			var ancestor:Node=node
-			while ancestor!=null and ancestor!=_style_root:
-				if ancestor.name.to_lower().contains("floor"):target="floor";break
-				if ancestor.has_meta("flow_actor") or ancestor.has_meta("body_part") or ancestor.name.to_lower().contains("homer") or ancestor.name.to_lower().contains("fred"):target="body";break
-				ancestor=ancestor.get_parent()
-			var chosen:ShaderMaterial=_target_styles.get(target,_spatial_style)
-			if chosen==null:return
-			node.material_overlay=chosen
-			_original_overlays[node.get_instance_id()]=chosen
-			_styled_meshes[node.get_instance_id()]=weakref(node)
+	if not node is GeometryInstance3D or node.material_overlay!=null:return
+	var base:Material
+	if node is MeshInstance3D and node.mesh!=null:base=node.get_active_material(0)
+	elif is_soft_studio() and node is MultiMeshInstance3D and node.multimesh!=null:base=node.material_override
+	else:return
+	var target:String="floor" if node==_style_root.floor_visual else "objects"
+	var ancestor:Node=node
+	while ancestor!=null and ancestor!=_style_root:
+		if ancestor.is_in_group("studio_menu_managed"):return
+		if ancestor.has_meta("flow_actor") or ancestor.has_meta("body_part") or ancestor.name.to_lower().contains("homer") or ancestor.name.to_lower().contains("fred"):
+			target="body";break
+		if ancestor.name.to_lower().contains("floor"):target="floor"
+		ancestor=ancestor.get_parent()
+	var chosen:ShaderMaterial
+	var opaque:bool=base is BaseMaterial3D and base.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED
+	if is_soft_studio():
+		if target=="body" and opaque:chosen=_spatial_style
+		elif target!="body" and opaque:chosen=_studio_receiver_style
+		elif target!="body" and base is ShaderMaterial and base.shader==preload("res://assets/showcase/playroom_grid.gdshader"):chosen=_studio_grid_ao
+	elif opaque or (node==_style_root.floor_visual and _target_styles.has("floor")):
+		chosen=_target_styles.get(target,_spatial_style)
+	if chosen==null:return
+	node.material_overlay=chosen
+	_original_overlays[node.get_instance_id()]=chosen
+	_styled_meshes[node.get_instance_id()]=weakref(node)
+
+func tick_studio_ao(host,delta:float)->void:
+	if is_soft_studio() and _studio_receiver_style!=null and _studio_grid_ao!=null:
+		_studio_ao.update(host,delta,[_studio_receiver_style,_studio_grid_ao],mobile_profile)
+
 func _style_new_node(node:Node)->void:
 	if is_instance_valid(_style_root) and _style_root.is_ancestor_of(node):_apply_style_mesh.call_deferred(node)
 func _refresh_spatial(host:Node)->void:
@@ -162,6 +181,7 @@ func _refresh_spatial(host:Node)->void:
 		var mesh=ref.get_ref()
 		if is_instance_valid(mesh) and mesh.material_overlay==_original_overlays.get(mesh.get_instance_id()):mesh.material_overlay=null
 	_styled_meshes.clear();_original_overlays.clear();_target_styles.clear()
+	_studio_receiver_style=null;_studio_grid_ao=null
 	_spatial_style=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"spatial") if style_index()>=STYLE_NAMES.size() else null
 	if style_index()>=STYLE_NAMES.size():
 		for target in ["body","objects","floor"]:
@@ -169,10 +189,16 @@ func _refresh_spatial(host:Node)->void:
 			if mat!=null:_target_styles[target]=mat
 	if is_soft_studio():
 		_spatial_style=ShaderMaterial.new();_spatial_style.shader=preload("res://assets/showcase/soft_studio_overhead.gdshader")
+		_studio_receiver_style=ShaderMaterial.new();_studio_receiver_style.shader=_spatial_style.shader
+		_studio_receiver_style.set_shader_parameter("studio_geometry_receiver",true)
+		_studio_grid_ao=ShaderMaterial.new();_studio_grid_ao.shader=preload("res://assets/showcase/studio_receiver_ao.gdshader")
+		_studio_ao.clock=1.0
 	_style_root=host
 	if not host.get_tree().node_added.is_connected(_style_new_node):host.get_tree().node_added.connect(_style_new_node)
 	if _spatial_style!=null or not _target_styles.is_empty():
 		for node in host.find_children("*","MeshInstance3D",true,false):_apply_style_mesh(node)
+		if is_soft_studio():
+			for node in host.find_children("*","MultiMeshInstance3D",true,false):_apply_style_mesh(node)
 func load_awareness(defaults:Dictionary)->void:
 	awareness_defaults=defaults.duplicate(true)
 	var cfg:=ConfigFile.new();cfg.load(PATH)

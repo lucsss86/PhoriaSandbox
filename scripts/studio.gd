@@ -683,14 +683,14 @@ func _refresh_contact_tuning()->void:
 
 func _ao_supported(shade:MeshInstance3D,on:bool)->void:
 	if bool(shade.get_meta("ao_supported",false))!=on:shade.set_meta("ao_supported",on)
-	var visible_now:bool=on and contact_shadows and not screen_ao_active and (not studio_prop_shadows_only or shade.get_meta("ao_kind","prop")=="prop") and (not shade.get_meta("studio_geometry_only",false) or studio_prop_shadows_only)
+	var visible_now:bool=on and contact_shadows and not screen_ao_active and not studio_prop_shadows_only and not shade.get_meta("studio_geometry_only",false)
 	if shade.visible!=visible_now:shade.visible=visible_now
 
 func _refresh_shadow_mode()->void:
 	# Directional shadows stay independent; fake contact planes are an SSAO-off fallback.
 	key_light.shadow_enabled=shadows
 	for n in get_tree().get_nodes_in_group("showcase_contact_ao"):
-		n.visible=contact_shadows and not screen_ao_active and bool(n.get_meta("ao_supported",false)) and (not studio_prop_shadows_only or n.get_meta("ao_kind","prop")=="prop") and (not n.get_meta("studio_geometry_only",false) or studio_prop_shadows_only)
+		n.visible=contact_shadows and not screen_ao_active and bool(n.get_meta("ao_supported",false)) and not studio_prop_shadows_only and not n.get_meta("studio_geometry_only",false)
 	for id in agents:
 		agents[id].erase("ao_frame")
 
@@ -1739,6 +1739,7 @@ func _rotation_tick(dt:float)->void:
 		runtime.animal_hit(animal_drag_id,animal_drag_part,p+arm,impulse,0.0);runtime.animal_hit(animal_drag_id,animal_drag_part,p-arm,-impulse,0.0)
 func _process(delta:float) -> void:
 	if is_instance_valid(creator_studio):return
+	if presentation_settings!=null and not frontend_active:presentation_settings.tick_studio_ao(self,delta)
 	_sync_sandbox_mouse()
 	_rotation_tick(delta)
 	MusicManager.set_context(frontend_active)
@@ -3955,7 +3956,9 @@ func _refresh_showcase_floor()->void:
 			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# Keep the existing map geometry and camera ranges independent of lighting preferences.
 	if is_instance_valid(cam):cam.far=(160.0 if OS.has_feature("mobile") else 320.0) if floor_extent>100.0 else (180.0 if OS.has_feature("mobile") else (260.0 if district else 180.0))
-	if presentation_settings!=null:presentation_settings.style_world(self)
+	if presentation_settings!=null:
+		presentation_settings.style_world(self)
+		presentation_settings._refresh_spatial(self)
 	if is_instance_valid(key_light):_refresh_shadow_mode()
 	if not is_instance_valid(static_map_batches):
 		static_map_batches=preload("res://scripts/static_map_batches.gd").new();add_child(static_map_batches)

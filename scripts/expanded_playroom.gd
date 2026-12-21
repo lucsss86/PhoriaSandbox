@@ -37,7 +37,7 @@ func solid(label:String,p:Vector3,s:Vector3,m:Material)->StaticBody3D:
 	var mesh:MeshInstance3D=body.get_child(1);mesh.material_override=m
 	if mesh.has_meta("baseplate_block"):mesh.remove_meta("baseplate_block")
 	for c in body.get_children():
-		if c.is_in_group("showcase_contact_ao"):c.set_meta("studio_geometry_only",true);c.visible=h.studio_prop_shadows_only
+		if c.is_in_group("showcase_contact_ao"):c.set_meta("studio_geometry_only",true);c.visible=false
 	return body
 func deck(label:String,x:float,z:float,w:float,d:float,y:float,m:Material,thick:float=0.65)->StaticBody3D:
 	return solid(label,Vector3(x,y-thick/2,z),Vector3(w,thick,d),m)

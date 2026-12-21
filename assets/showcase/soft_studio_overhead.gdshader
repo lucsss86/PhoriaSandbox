@@ -1,5 +1,12 @@
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://assets/showcase/studio_receiver_ao.gdshaderinc"
+uniform bool studio_geometry_receiver = false;
+uniform float blue_shading_offset = -0.22;
+varying vec3 receiver_position;
+void vertex() {
+    receiver_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_nearest;
 vec3 studio_grade(vec3 s, vec3 world_normal, vec2 uv) {
     float y = dot(s, vec3(0.2126, 0.7152, 0.0722));
@@ -21,8 +28,15 @@ vec3 studio_grade(vec3 s, vec3 world_normal, vec2 uv) {
     vec3 underside = vec3(0.075, 0.125, 0.265);
     vec3 side = vec3(0.440, 0.565, 0.765);
     vec3 top = vec3(0.620, 0.755, 0.910);
-    vec3 studio = mix(underside, side, smoothstep(-1.01, -0.09, up));
-    studio = mix(studio, top, smoothstep(-0.29, 0.51, up));
+    // Approved blue gradient: blend in linear light, then return to the
+    // sRGB grading space. Keep the original non-blue palette below.
+    float blue_up = up - blue_shading_offset;
+    vec3 blue_low = pow(vec3(0.065, 0.105, 0.245), vec3(2.2));
+    vec3 blue_mid = pow(vec3(0.36, 0.49, 0.75), vec3(2.2));
+    vec3 blue_high = pow(vec3(0.54, 0.70, 0.92), vec3(2.2));
+    vec3 studio = mix(blue_low, blue_mid, smoothstep(-0.93, 0.02, blue_up));
+    studio = mix(studio, blue_high, smoothstep(-0.15, 0.83, blue_up));
+    studio = pow(studio, vec3(1.0 / 2.2));
     c = mix(c, studio * 0.94 + s * 0.06, blue * 0.96);
     vec2 p = (uv - vec2(0.5)) * vec2(2.0, 1.20);
     float edge = smoothstep(0.12, 1.14, dot(p,p));
@@ -52,6 +66,7 @@ void fragment() {
     if (!OUTPUT_IS_SRGB) {
         graded = pow(graded, vec3(2.2));
     }
+    if (studio_geometry_receiver) { graded *= 1.0 - studio_receiver_occlusion(receiver_position, world_normal); }
     ALBEDO = graded;
     ALPHA = 1.0;
 }
