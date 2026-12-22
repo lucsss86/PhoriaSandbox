@@ -1,0 +1,43 @@
+name: Publish 3.8.2 Full
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-382.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish five successful exports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh run download 51087065835 -n Phoria-3.8.2-v34-SDK-ARM64-APK -D arm64
+          gh run download 51087065835 -n Phoria-3.8.2-v34-SDK-ARM32-APK -D arm32
+          gh run download 51087065835 -n Phoria-3.8.2-v34-SDK-Windows-Normal -D windows
+          gh run download 51087065835 -n Phoria-3.8.2-v34-SDK-Windows-NoAVX -D noavx
+          gh run download 51087065835 -n Phoria-3.8.2-v34-SDK-Linux-x64 -D linux
+          cp arm64/*.apk arm32/*.apk release/
+          (cd windows && zip -qr ../release/Phoria-3.8.2-Windows-AVX.zip .)
+          (cd noavx && zip -qr ../release/Phoria-3.8.2-Windows-NoAVX.zip .)
+          cp linux/*.tar.gz release/
+          test "$(find release -type f | wc -l)" -eq 5
+          cat > /tmp/notes.md <<'EOF'
+          Yooo! 3.8.2 is here!! 😛
+
+          - Optimized the game, especially when using ALS and spawning multiple characters.
+          - Added Modern Fred and Modern Wilma! New models, improved hitboxes and support for the normal and team colors.
+          - Added a new gun that shoots red tracers with a laser sound!
+          - The default violence level is now 0. If you want to change it, just go to Gameplay Settings and change the violence level!
+
+          Windows (AVX and NoAVX), Android (32 and 64 bit) and Linux are available. iOS is still pending.
+
+          Have fun!!
+          EOF
+          gh release create v3.8.2 release/* --target 10cbed588e415917010e86356b0092f3fca26042 --title 'Phoria:Sandbox 3.8.2 Full! - optimizations,new gun,and new models!' --notes-file /tmp/notes.md
