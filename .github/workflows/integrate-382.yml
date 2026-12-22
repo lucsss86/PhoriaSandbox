@@ -1,0 +1,68 @@
+name: Integrate 3.8.2 patch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/integrate-382.yml']
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download Test --pattern PhoriaSandbox-3.8.2-missing-files.zip --dir "$RUNNER_TEMP"
+      - name: Validate and integrate using Git Data API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,json,base64,urllib.request,zipfile,re
+          root='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']
+          def api(p,d=None,m=None):
+              req=urllib.request.Request(root+p,data=None if d is None else json.dumps(d).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Content-Type':'application/json'},method=m)
+              return json.load(urllib.request.urlopen(req))
+          allowed={'scripts/lan_server.gd','scripts/animator_workspace.gd','scripts/spawn_catalog.gd','scripts/impact_fx.gd','scripts/studio.gd','scripts/modern_fred.gd','scripts/phoria_addons.gd','scripts/presentation_settings.gd','assets/skins/preview_modern_wilma.png','assets/skins/preview_modern_fred.png','assets/skins/modern_fred.glb','assets/skins/modern_wilma.glb'}
+          files={}
+          with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'],'PhoriaSandbox-3.8.2-missing-files.zip')) as z:
+              for n in z.namelist():
+                  if n.endswith('/'): continue
+                  p=next((p for p in allowed if n==p or n.endswith('/'+p)),None)
+                  if p:
+                      assert p not in files
+                      files[p]=z.read(n)
+                  else: print('Ignoring non-patch entry',n)
+          assert {'assets/skins/modern_wilma.glb','assets/skins/modern_fred.glb','scripts/studio.gd','scripts/modern_fred.gd'} <= files.keys(),list(files)
+          print('Patch files:',list(files))
+          prepared=[]
+          for branch in ['main','PC-NoAVX']:
+              head=api('/git/ref/heads/'+branch)['object']['sha']
+              base=api('/git/commits/'+head)['tree']['sha']
+              entries=[]
+              for p,data in files.items():
+                  if p=='scripts/studio.gd':
+                      old=base64.b64decode(api('/contents/'+p+'?ref='+branch)['content']).decode()
+                      s=data.decode()
+                      if branch=='PC-NoAVX' and 'presentation_settings.tick_studio_ao(self,delta)' in old and 'presentation_settings.tick_studio_ao(self,delta)' not in s:
+                          line='if presentation_settings!=null and not frontend_active:presentation_settings.tick_studio_ao(self,delta)'
+                          pos=old.index(line)
+                          after=old[pos+len(line):].lstrip('\n\t')
+                          anchor=after[:100]
+                          assert s.count(anchor)==1,'NoAVX AO merge anchor ambiguous'
+                          s=s.replace(anchor,line+'\n\t'+anchor,1)
+                      data=s.encode()
+                  sha=api('/git/blobs',{'encoding':'base64','content':base64.b64encode(data).decode()})['sha']
+                  entries.append({'path':p,'mode':'100644','type':'blob','sha':sha})
+              tree=api('/git/trees',{'base_tree':base,'tree':entries})['sha']
+              commit=api('/git/commits',{'message':'Integrate remaining Phoria 3.8.2 character and gameplay patch','tree':tree,'parents':[head]})['sha']
+              prepared.append((branch,head,commit))
+          for branch,head,commit in prepared:
+              assert api('/git/ref/heads/'+branch)['object']['sha']==head,'Branch changed concurrently'
+              api('/git/refs/heads/'+branch,{'sha':commit,'force':False},'PATCH')
+              print(branch,commit)
+          PY
