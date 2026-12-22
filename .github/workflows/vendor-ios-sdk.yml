@@ -23,18 +23,37 @@ jobs:
           gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/17398851376/zip > sdk/ios/Phoria-v34-iOS-native-sdk.zip
           echo 'd3adcbb21a66f3a60e301732bfea02ae437da633e81f269483449eb126c0fa4c  sdk/ios/Phoria-v34-iOS-native-sdk.zip' | sha256sum -c -
           unzip -t sdk/ios/Phoria-v34-iOS-native-sdk.zip
-      - name: Commit verified archive through GitHub API
+      - name: Extract verified SDK
+        run: |
+          unzip -p sdk/ios/Phoria-v34-iOS-native-sdk.zip Phoria-v34-iOS-native-sdk.zip > "$RUNNER_TEMP/ios.zip"
+          unzip -o "$RUNNER_TEMP/ios.zip" -d sdk/ios
+          (cd sdk/ios && sha256sum -c SHA256SUMS.txt)
+      - name: Commit extracted files through API
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
-          import os, json, base64, urllib.request
+          import os,json,base64,urllib.request,urllib.error
           from pathlib import Path
-          path = 'sdk/ios/Phoria-v34-iOS-native-sdk.zip'
-          url = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY'] + '/contents/' + path
-          headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'}
-          data = {'message': 'Vendor exact approved iOS v3.4 SDK archive (no rebuild)', 'branch': 'main', 'content': base64.b64encode(Path(path).read_bytes()).decode()}
-          req = urllib.request.Request(url, data=json.dumps(data).encode(), headers=headers, method='PUT')
-          with urllib.request.urlopen(req) as response:
-              print(json.load(response)['commit']['sha'])
+          root='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']
+          def api(p,d=None,m=None):
+              req=urllib.request.Request(root+p,data=None if d is None else json.dumps(d).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Content-Type':'application/json'},method=m)
+              return json.load(urllib.request.urlopen(req))
+          head=api('/git/ref/heads/main')['object']['sha']
+          base=api('/git/commits/'+head)['tree']['sha']
+          entries=[]
+          for p in Path('sdk/ios').rglob('*'):
+              if p.is_file() and p.suffix!='.zip':
+                  sha=api('/git/blobs',{'encoding':'base64','content':base64.b64encode(p.read_bytes()).decode()})['sha']
+                  entries.append({'path':str(p),'mode':'100644','type':'blob','sha':sha})
+          archive='sdk/ios/Phoria-v34-iOS-native-sdk.zip'
+          try:
+              api('/contents/'+archive+'?ref=main')
+              entries.append({'path':archive,'mode':'100644','type':'blob','sha':None})
+          except urllib.error.HTTPError as e:
+              if e.code!=404: raise
+          tree=api('/git/trees',{'base_tree':base,'tree':entries})['sha']
+          commit=api('/git/commits',{'message':'Vendor extracted verified iOS SDK','tree':tree,'parents':[head]})['sha']
+          api('/git/refs/heads/main',{'sha':commit,'force':False},'PATCH')
+          print(commit)
           PY
