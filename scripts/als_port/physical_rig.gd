@@ -153,6 +153,9 @@ func bind(source:Skeleton3D,rig:Array)->bool:
 
 func sample()->PackedFloat32Array:
 	if offsets.size()!=21:return PackedFloat32Array()
+	# Each caller owns the snapshot. Replacing the buffer avoids copying the previous sample.
+	output=PackedFloat32Array()
+	output.resize(147)
 	var transform:Transform3D=skeleton.global_transform if skeleton.is_inside_tree() else Transform3D.IDENTITY
 	var world_q:Quaternion=nq(transform.basis.orthonormalized().get_rotation_quaternion())
 	for j in range(spine.size()):spine_current[j]=skeleton.get_bone_global_pose(spine[j])
