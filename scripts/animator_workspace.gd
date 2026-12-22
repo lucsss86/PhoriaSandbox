@@ -473,11 +473,11 @@ func refresh_shelf()->void:
 		return
 	host.catalog._category(category)
 	if category=="Models":
-		var names:Array=["Homer","Fred","Modern Fred","Wilma","ALS","Endorphin"]
+		var names:Array=["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"]
 		for id in host.creator_mods.entries:
 			if host.creator_mods.entries[id].type=="character":names.append(id)
 		for model_name in names:
-			var path:String="res://assets/skins/preview_"+str(model_name).to_lower()+".png"
+			var path:String="res://assets/skins/preview_"+str(model_name).to_lower().replace(" ","_")+".png"
 			var tex:Texture2D=load(path) if ResourceLoader.exists(path) else host.catalog._cached_model_preview(model_name)
 			if tex==null:tex=load("res://assets/ui/editor/homer.svg")
 			add_spawn_card(str(model_name),{"kind":"actor","role":"Homer","body":"Average","model":model_name},tex)

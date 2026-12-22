@@ -698,12 +698,13 @@ var fred_skin=preload("res://scripts/fred_skin.gd").new(self)
 var als_mannequin=preload("res://scripts/als_mannequin.gd").new(self)
 var endorphin_character=preload("res://scripts/endorphin_character.gd").new(self)
 var modern_fred=preload("res://scripts/modern_fred.gd").new(self)
+var modern_wilma=preload("res://scripts/modern_fred.gd").new(self,true)
 var selected_model:String="Fred"
 var wilma_eye_style:String="Homer"
 var wilma_character_text:String=""
 var wilma_rig:Array=[]
 func select_character_model(name:String)->void:
-	if name not in ["Homer","Fred","Modern Fred","Wilma","ALS","Endorphin"] and not creator_mods.entries.has(name):return
+	if name not in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"] and not creator_mods.entries.has(name):return
 	selected_model=name;fred_skin.set_enabled(name=="Fred")
 func _load_wilma()->bool:
 	if not wilma_rig.is_empty():return true
@@ -740,6 +741,8 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		if not _load_wilma() or not runtime.has_method("spawn_character"):
 			_set_status("Wilma native rig unavailable — update the native bridge");return
 		id=runtime.spawn_character(pos,0.0,wilma_character_text,body,randi(),custom)
+	elif model=="Modern Fred":
+		id=modern_fred.spawn_native(pos,body,custom,binding_ref)
 	elif model=="ALS":
 		id=als_mannequin.spawn_native(pos,body,custom)
 	elif model=="Endorphin":
@@ -770,7 +773,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	if model=="Wilma":actor_rig[0]["model_slot"]="wilma"
 	for part_index in range(actor_rig.size()):
 		var p:Dictionary=actor_rig[part_index]
-		if dims.size()==63 and (body!="Average" or model in ["Wilma","Endorphin"] or bound_model):
+		if dims.size()==63 and (body!="Average" or model in ["Wilma","Endorphin","Modern Fred"] or bound_model):
 			var ratio:float=dims[part_index*3+1]/maxf(float(p["radius"]),0.001)
 			p["mass"]=dims[part_index*3];p["radius"]=dims[part_index*3+1];p["half"]=dims[part_index*3+2]
 			if p.get("boxed")!=null:
@@ -803,6 +806,9 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		nodes[part_index].set_meta("flow_part",actor_rig[part_index])
 	agents[id] = {"root":root,"nodes":nodes,"face":face.create(root) if face != null else [],"health":200.0,"body":body,"team":team,"rig":actor_rig,"custom":custom.duplicate()}
 	agents[id]["character_model"]=model
+	if binding_ref.has("modern_centers"):
+		agents[id]["modern_centers"]=binding_ref.modern_centers
+		agents[id]["modern_visual_rig"]=binding_ref.modern_visual_rig
 	if custom_model:
 		agents[id]["native_fitted"]=native_fitted
 		if not creator_mods.attach_character(self,id,model,binding_ref):
@@ -816,6 +822,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		if not als_mannequin.attach(id):_set_status("ALS skin binding failed")
 	elif model=="Fred":fred_skin.apply(id)
 	elif model=="Modern Fred":modern_fred.apply(id)
+	elif model=="Modern Wilma":modern_wilma.apply(id)
 	elif model=="Wilma":
 		root.name="Wilma_%d"%id
 		agents[id]["wilma_eyes"]=wilma_eye_style
@@ -900,6 +907,7 @@ func _update_homer(id:int) -> void:
 			# Local geometry axes are exactly the SDK's; only change the world basis.
 			nodes[i].transform = Transform3D(Basis(ZUP*q),Vector3(frames[j],frames[j+2],-frames[j+1]))
 			if nodes[i].has_meta("flow_cut") and not runtime.is_severed(id,i):nodes[i].remove_meta("flow_cut")
+		if agents[id].has("modern_profile"):agents[id].modern_profile.pose(agents[id],id)
 		agents[id]["rendered_frames"]=frames
 		if agents[id].has("custom_skeleton") and not agents[id].get("native_endorphin",false):creator_mods.update_character(agents[id],runtime,id,frames)
 		if agents[id].has("als_skin") and not agents[id].get("als_direct_visual",false):als_mannequin.update(agents[id])
@@ -1510,7 +1518,7 @@ func _sync_native_network()->void:
 				# Do not clear a new foreign owner's pose. The native short timeout handles handoff.
 				if not foreign and not fighter_animation and not physical_role:creator_mods.Author.stop_idle(runtime,id)
 				a["custom_idle_owned"]=false
-		if (agents[id].has("als_skin") or agents[id].get("character_model")=="Modern Fred") and recovery!=null:
+		if (agents[id].has("als_skin") or agents[id].has("modern_profile")) and recovery!=null:
 			var physical_role:bool=manual_pose or (sandbox!=null and (sandbox.brain.physical(id) or sandbox.brain.living.motion.owns(id) or sandbox.brain.living.vehicles.owns(id)))
 			var desired:Vector3=native_move_inputs.get(id,Vector3.ZERO)
 			var busy:bool=foreign or fighter_animation or physical_role or (runtime.task_running(id) and not runtime.is_balancing(id))
@@ -1522,7 +1530,7 @@ func _sync_native_network()->void:
 			if agents[id].has("als_skin"):
 				als_mannequin.idle_tick(id,eligible,busy,sim_elapsed+float(id)*.73,idle_frames)
 			elif agents[id].get("fred_skin",false):
-				modern_fred.idle(id,eligible,busy,sim_elapsed,idle_frames)
+				agents[id].modern_profile.idle(id,eligible,busy,sim_elapsed,idle_frames)
 		# Idle supplies a low-priority native muscle target, not a kinematic pose.
 		# Skip foreign animation owners; the native hazard controller can preempt
 		# the arm weights on the very same step.
