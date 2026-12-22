@@ -1,0 +1,82 @@
+name: Phoria 3.8.2 iOS only
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ios-382-only.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: '15.0'
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 10cbed588e415917010e86356b0092f3fca26042
+          path: game
+          lfs: true
+      - name: Install verified frozen iOS SDK
+        run: |
+          (cd game/sdk/ios && shasum -a 256 -c SHA256SUMS.txt)
+          mkdir -p game/bin/ios
+          cp -R game/sdk/ios/DeliriumStudio.xcframework game/bin/ios/
+          cp game/bin/ios/DeliriumStudio.xcframework/ios-arm64/libdelirium_studio.a game/bin/ios/
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('game/bin/delirium_studio.gdextension')
+          s=p.read_text()
+          if 'ios.arm64' not in s:
+              p.write_text(s.replace('[libraries]', '[libraries]\nios.arm64 = "res://bin/ios/DeliriumStudio.xcframework"'))
+          PY
+      - name: Install Godot
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          curl -fL "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.zip
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          unzip -jo /tmp/templates.zip 'templates/ios.zip' -d "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+      - name: Export iOS Xcode project
+        working-directory: game
+        run: |
+          cat >> export_presets.cfg <<'EOF'
+
+          [preset.4]
+          name="iOS"
+          platform="iOS"
+          runnable=true
+          export_filter="all_resources"
+          include_filter="*.nmb,*.qsa,*.json,*.md,*.txt,*.art,*.dat,*.xml,*.wad,*.wft,*.abin,*.stategraph,*.pat,*.shk,*.cfg,*.lua,*.f32,assets/skate3/*,assets/skate_hud/*,assets/ost/*"
+          exclude_filter="sdk/*,docs/*,tests/*,tools/*,bridge/*,native093/*,skate_native/*,bin/linux/*,bin/windows/*,bin/arm32/*,bin/*.so"
+          [preset.4.options]
+          application/app_store_team_id="0000000000"
+          application/bundle_identifier="org.delirium.studio"
+          application/short_version="3.8.2"
+          application/version="78"
+          application/export_project_only=true
+          architectures/arm64=true
+          EOF
+          GODOT=/tmp/godot/Godot.app/Contents/MacOS/Godot
+          mkdir -p /tmp/ios-export
+          "$GODOT" --headless --editor --path . --import --quit
+          "$GODOT" --headless --path . --export-release iOS /tmp/ios-export/Phoria.ipa
+      - name: Build unsigned app and package IPA
+        run: |
+          project=$(find /tmp/ios-export -name '*.xcodeproj' -type d | head -1)
+          test -n "$project"
+          xcodebuild -project "$project" -scheme Phoria -configuration Release -sdk iphoneos -arch arm64 -derivedDataPath /tmp/phoria-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO OTHER_LDFLAGS="$(printf '%s' '$(inherited)') -force_load $GITHUB_WORKSPACE/game/bin/ios/libdelirium_studio.a" build
+          mkdir -p /tmp/package/Payload
+          app=$(find /tmp/phoria-build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$app"
+          cp -R "$app" /tmp/package/Payload/
+          cd /tmp/package
+          zip -qry Phoria-3.8.2-iOS-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-3.8.2-iOS-unsigned
+          path: /tmp/package/*.ipa
+          if-no-files-found: error
