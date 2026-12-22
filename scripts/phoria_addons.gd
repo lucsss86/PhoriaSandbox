@@ -70,7 +70,7 @@ func install(path:String)->String:
 func _refresh_catalogs()->void:
  if not is_instance_valid(host):return
  host.creator_mods.cache.clear();host.creator_mods.refresh()
- if host.selected_model not in ["Homer","Fred","Modern Fred","Wilma","ALS","Endorphin"] and not host.creator_mods.entries.has(host.selected_model):host.select_character_model("Fred")
+ if host.selected_model not in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"] and not host.creator_mods.entries.has(host.selected_model):host.select_character_model("Fred")
  var settings=host.presentation_settings
  var selected:String=str(settings.values.get("shader_style_id",""))
  settings.shader_styles.refresh()

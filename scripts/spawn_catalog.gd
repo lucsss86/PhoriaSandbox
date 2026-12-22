@@ -263,6 +263,7 @@ func _category(name:String)->void:
 			for model in ["Homer","Fred","Wilma"]:
 				_model_card(cards,model,model,Profiles.texture("res://assets/skins/preview_"+model.to_lower()+".png"))
 			_model_card(cards,"Modern Fred","Modern Fred",Profiles.texture("res://assets/skins/preview_modern_fred.png"))
+			_model_card(cards,"Modern Wilma","Modern Wilma",Profiles.texture("res://assets/skins/preview_modern_wilma.png"))
 			if host.selected_model=="Modern Fred":host.modern_fred.panel(listing)
 			_model_card(cards,"ALS","ALS Mannequin",load("res://assets/skins/preview_als.png"))
 			_model_card(cards,"Endorphin","Endorphin",Profiles.texture("res://assets/skins/preview_endorphin.png"))

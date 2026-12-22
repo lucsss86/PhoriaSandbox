@@ -101,7 +101,7 @@ func _jet_visual(d:Dictionary,velocity:Vector3)->void:
 	node.basis=Basis(Quaternion(Vector3.UP,axis))
 	node.scale=Vector3(diameter/sqrt(stretch),diameter*stretch,diameter/sqrt(stretch))
 var enabled:=true
-var violence_level:int=2
+var violence_level:int=0
 var impact_mist
 func set_violence_level(level:int)->void:
 	level=clampi(level,0,2)
