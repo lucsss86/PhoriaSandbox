@@ -341,12 +341,13 @@ func idle_target(id:int,time:float,actual:PackedFloat32Array=PackedFloat32Array(
 	if actual.is_empty():actual=host.runtime.part_frames(id)
 	if actual.size()!=147:return PackedFloat32Array()
 	var recovery=host.recovery
-	var turn:=Quaternion(Vector3.BACK,recovery._body_heading(actual)-float(fit.headings[first]))
+	var heading:float=recovery._body_heading(actual)
+	var turn:=Quaternion(Vector3.BACK,heading-float(fit.headings[first]))
 	var origin:Vector3=recovery._p(actual,0)-turn*recovery._p(f,0).lerp(recovery._p(next,0),alpha)
 	var out:=PackedFloat32Array();out.resize(147)
-	var neutral_turn:=Quaternion(Vector3.BACK,recovery._body_heading(actual)-float(fit.neutral_heading))
+	var neutral_turn:=Quaternion(Vector3.BACK,heading-float(fit.neutral_heading))
 	# Side is the fitted left-to-right hip axis; native Z is up.
-	var side:=Vector3(cos(recovery._body_heading(actual)),sin(recovery._body_heading(actual)),0)
+	var side:=Vector3(cos(heading),sin(heading),0)
 	var forward:=Vector3(-side.y,side.x,0)
 	for i in range(21):
 		var q:Quaternion=(turn*fit.rotations[first][i].slerp(fit.rotations[second][i],alpha)).normalized()
@@ -387,6 +388,9 @@ func idle_target(id:int,time:float,actual:PackedFloat32Array=PackedFloat32Array(
 func idle_tick(id:int,eligible:bool,foreign:bool,time:float,actual:PackedFloat32Array=PackedFloat32Array())->void:
 	var d:Dictionary=host.agents[id].als_skin
 	if eligible:
+		# Stable pose has a 180ms hold. Sample at 30Hz while idle only.
+		if d.get("idle_owned",false) and absf(time-float(d.get("sample_time",-1.0)))<.032:return
+		d.sample_time=time
 		var f:PackedFloat32Array=idle_target(id,time,actual)
 		if f.size()==147:
 			# Low-priority muscle target: native balance, hazards and reactions win.

@@ -262,6 +262,8 @@ func _category(name:String)->void:
 			var cards:=GridContainer.new();cards.columns=3 if expanded else 2;cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL;listing.add_child(cards);item_grid=cards
 			for model in ["Homer","Fred","Wilma"]:
 				_model_card(cards,model,model,Profiles.texture("res://assets/skins/preview_"+model.to_lower()+".png"))
+			_model_card(cards,"Modern Fred","Modern Fred",Profiles.texture("res://assets/skins/preview_modern_fred.png"))
+			if host.selected_model=="Modern Fred":host.modern_fred.panel(listing)
 			_model_card(cards,"ALS","ALS Mannequin",load("res://assets/skins/preview_als.png"))
 			_model_card(cards,"Endorphin","Endorphin",Profiles.texture("res://assets/skins/preview_endorphin.png"))
 			for key in host.creator_mods.entries:

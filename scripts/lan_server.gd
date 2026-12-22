@@ -315,7 +315,7 @@ func _snapshot(sequence:int,packet:Dictionary)->void:
 		if not remote_actors.has(remote) or not host.agents.has(remote_actors[remote]):
 			var old_model:String=host.selected_model
 			var model:String=str(row[4])
-			if model in ["Homer","Fred","Wilma","ALS","Endorphin"]:host.select_character_model(model)
+			if model in ["Homer","Fred","Modern Fred","Wilma","ALS","Endorphin"]:host.select_character_model(model)
 			var body:String=str(row[3]) if str(row[3]) in preload("res://scripts/spawn_catalog.gd").BODIES else "Average"
 			var id:int=host.sandbox.spawn("Homer",Vector3(f[0],f[2],-f[1]),body)
 			host.select_character_model(old_model)
