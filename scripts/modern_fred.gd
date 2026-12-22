@@ -88,6 +88,21 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 		var size:Vector3=_size(original[i])
 		var radial:float=clampf(maxf(bounds.size.x/maxf(size.x,.001),bounds.size.z/maxf(size.z,.001)),.35,2.5)
 		var axial:float=clampf(bounds.size.y/maxf(size.y,.001),.35,2.5)
+		# Fred's frozen binding ABI exposes one transverse scale and one axial scale.
+		# Fit the narrower transverse dimension instead of inflating both axes.
+		if not wilma:
+			var part:Dictionary=original[i]
+			var target:Vector3=bounds.size*.98
+			radial=clampf(minf(target.x/maxf(size.x,.001),target.z/maxf(size.z,.001)),.05,2.5)
+			if part.get("boxed")!=null:
+				axial=clampf(target.y/maxf(size.y,.001),.05,2.5)
+			else:
+				# Capsule length includes both rounded ends, not just its straight segment.
+				var radius:float=float(part.radius)
+				radial=minf(radial,target.y/maxf(2.0*radius,.001))
+				var fitted_radius:float=radius*radial
+				var fitted_half:float=maxf(.0005,target.y*.5-fitted_radius)
+				axial=clampf(fitted_half/maxf(float(part.half),.001),.05,2.5)
 		edits.append_array(PackedFloat32Array([center.x,center.y,center.z,radial,axial]))
 	var id:int=host.runtime.spawn_bound(at,body,seed,custom,PackedFloat32Array(),77.0,edits)
 	if id>=0:
