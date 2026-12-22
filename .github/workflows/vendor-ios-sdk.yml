@@ -28,32 +28,13 @@ jobs:
           unzip -p sdk/ios/Phoria-v34-iOS-native-sdk.zip Phoria-v34-iOS-native-sdk.zip > "$RUNNER_TEMP/ios.zip"
           unzip -o "$RUNNER_TEMP/ios.zip" -d sdk/ios
           (cd sdk/ios && sha256sum -c SHA256SUMS.txt)
-      - name: Commit extracted files through API
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Commit extracted files from GitHub runner
         run: |
-          python3 - <<'PY'
-          import os,json,base64,urllib.request,urllib.error
-          from pathlib import Path
-          root='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']
-          def api(p,d=None,m=None):
-              req=urllib.request.Request(root+p,data=None if d is None else json.dumps(d).encode(),headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Content-Type':'application/json'},method=m)
-              return json.load(urllib.request.urlopen(req))
-          head=api('/git/ref/heads/main')['object']['sha']
-          base=api('/git/commits/'+head)['tree']['sha']
-          entries=[]
-          for p in Path('sdk/ios').rglob('*'):
-              if p.is_file() and p.suffix!='.zip':
-                  sha=api('/git/blobs',{'encoding':'base64','content':base64.b64encode(p.read_bytes()).decode()})['sha']
-                  entries.append({'path':str(p),'mode':'100644','type':'blob','sha':sha})
-          archive='sdk/ios/Phoria-v34-iOS-native-sdk.zip'
-          try:
-              api('/contents/'+archive+'?ref=main')
-              entries.append({'path':archive,'mode':'100644','type':'blob','sha':None})
-          except urllib.error.HTTPError as e:
-              if e.code!=404: raise
-          tree=api('/git/trees',{'base_tree':base,'tree':entries})['sha']
-          commit=api('/git/commits',{'message':'Vendor extracted verified iOS SDK','tree':tree,'parents':[head]})['sha']
-          api('/git/refs/heads/main',{'sha':commit,'force':False},'PATCH')
-          print(commit)
-          PY
+          set -euo pipefail
+          rm sdk/ios/Phoria-v34-iOS-native-sdk.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f sdk/ios
+          git commit -m "Vendor verified extracted iOS v3.4 SDK without rebuilding"
+          git pull --rebase origin main
+          git push origin HEAD:main
