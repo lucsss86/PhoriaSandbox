@@ -113,15 +113,6 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 # Each pivot is expressed in the parent body frame, preserving each source limb length.
 func pose(a:Dictionary,id:int)->void:
 	var nodes:Array=a.nodes
-	# Native frames already track the fitted rigid bodies. Rebuilding the
-	# visual chain from parent pivots makes meshes drift away during motion.
-	if not wilma and a.has("modern_centers"):
-		var visual_rig:Array=a.get("modern_visual_rig",a.rig)
-		for i in 21:
-			if nodes[i].has_meta("flow_cut"):continue
-			var mesh_center:Vector3=mesh_for(i,visual_rig[i]).get_aabb().get_center()
-			nodes[i].position-=nodes[i].basis*mesh_center
-		return
 	var offsets:Array=a.modern_offsets
 	# Reconstruct original body origins before applying the existing visual chain.
 	if a.has("modern_centers"):
