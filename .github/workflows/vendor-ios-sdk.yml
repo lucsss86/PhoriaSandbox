@@ -1,0 +1,40 @@
+name: Vendor approved iOS SDK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/vendor-ios-sdk.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Retrieve and verify frozen archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p sdk/ios
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/17398851376/zip > sdk/ios/Phoria-v34-iOS-native-sdk.zip
+          echo 'd3adcbb21a66f3a60e301732bfea02ae437da633e81f269483449eb126c0fa4c  sdk/ios/Phoria-v34-iOS-native-sdk.zip' | sha256sum -c -
+          unzip -t sdk/ios/Phoria-v34-iOS-native-sdk.zip
+      - name: Commit verified archive through GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, urllib.request
+          from pathlib import Path
+          path = 'sdk/ios/Phoria-v34-iOS-native-sdk.zip'
+          url = 'https://api.github.com/repos/' + os.environ['GITHUB_REPOSITORY'] + '/contents/' + path
+          headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'}
+          data = {'message': 'Vendor exact approved iOS v3.4 SDK archive (no rebuild)', 'branch': 'main', 'content': base64.b64encode(Path(path).read_bytes()).decode()}
+          req = urllib.request.Request(url, data=json.dumps(data).encode(), headers=headers, method='PUT')
+          with urllib.request.urlopen(req) as response:
+              print(json.load(response)['commit']['sha'])
+          PY
