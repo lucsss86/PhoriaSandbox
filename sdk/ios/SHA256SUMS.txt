@@ -1,0 +1,3 @@
+a15828c4adc25b424c1a5565e7f467d8d814af77f1240e227c0e921e97f62a99  ./PROVENANCE.txt
+9d26ce7bee765bcc6a29d0796d5380fb1571e9bc723e18551ce411918d2353d5  ./DeliriumStudio.xcframework/ios-arm64/libdelirium_studio.a
+116d64a12088460ab308cedf9c24d9afe7ca726959ca7638cf5f8c04946a5d2b  ./DeliriumStudio.xcframework/Info.plist

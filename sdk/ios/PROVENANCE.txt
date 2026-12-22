@@ -1,0 +1,4 @@
+SDK source: 2ff3653bf97b6edf44e1572fbdea45a8fd4b871c
+Game bridge: e007b2dbf86940977449e91e179748e535ef955d
+Platform: iOS ARM64 only
+No physics source patches
