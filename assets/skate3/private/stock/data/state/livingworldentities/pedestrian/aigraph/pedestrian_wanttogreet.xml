@@ -1,0 +1,103 @@
+<state name="PedestrianWantToGreet" active="true" interruptable="false">
+
+  <behaviour name="InvalidateNavTargetsOnEnd"/>
+
+  <!-- Greets don't like exiting to scatter so this is here to explicity break them out -->
+  <transition target="Scatter">
+    <expression>
+      <condition name="ShouldScatter"/>
+      <expression op="not">
+        <condition name="IsZombieMode"/>
+      </expression>
+    </expression>
+  </transition>
+  
+  <state name="GreetPerp" active="true" interruptable="false">
+    <expression>
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="greet" mask="always"/>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="greet"/>
+    <behaviour name="UnsetWantOnEnd" want="greet"/>
+
+    <state name="DoGreet" active="true" interruptable="false">
+      <behaviour name="ChannelGreetWantTarget" want="greet" unsetWant="false" returnGreet="false"/>
+
+      <state name="WatchGreetTarget" active="true" interruptable="false">
+        <expression>
+          <condition name="DistanceToWantTarget" want="greet" less="3.5" mask="precond"/> <!-- need to get this close to stop -->
+          <condition name="DistanceToWantTarget" want="greet" less="5.0" mask="sustain"/> <!-- need to get outside this to approach -->
+        </expression>
+
+        <behaviour name="StopAndFaceWantTarget" want="greet"/>
+      </state>
+
+      <state name="ApproachGreetTarget" active="true" interruptable="false">
+        <behaviour name="ApproachWantTarget" want="greet" speed="2.0"/>
+      </state>
+
+      <transition target="WatchReturnGreet">
+        <expression>
+          <condition name="SimpleTimerExpired" timerName="InterestTimer"/> <!-- interest timer gets set by ChannelGreetWantTarget -->
+        </expression>
+      </transition>
+    </state>
+
+    <state name="WatchReturnGreet" active="true" interruptable="false">
+      <state name="WaitOutTimer" active="true" interruptable="false">
+        <behaviour name="StopAndFaceWantTarget" want="greet"/>
+        <behaviour name="SetSimpleTimer" length="5.0"/>
+
+        <transition target="ExitGreet">
+          <expression>
+            <condition name="SimpleTimerExpired"/>
+          </expression>
+        </transition>
+      </state>
+
+      <state name="ExitGreet" active="false" interruptable="false">
+        <behaviour name="UnsetWant" want="greet"/>
+      </state>
+    </state>
+  </state>
+
+  <state name="ReturnGreet" active="true" interruptable="false">
+    <expression op="and">
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="returngreet" mask="always"/>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="returngreet"/>
+    <behaviour name="UnsetWantOnEnd" want="returngreet"/>
+
+    <state name="WatchGreet" active="true" interruptable="false">
+      <state name="WaitOutTimer" active="true" interruptable="false">
+        <behaviour name="SetSimpleTimer" length="5.0"/>
+
+        <transition target="DoGreet">
+          <expression>
+            <condition name="SimpleTimerExpired"/>
+          </expression>
+        </transition>
+
+        <state name="WatchGreetTarget" active="true" interruptable="false">
+          <expression>
+            <condition name="DistanceToWantTarget" want="returngreet" less="3.5" mask="precond"/> <!-- need to get this close to stop -->
+            <condition name="DistanceToWantTarget" want="returngreet" less="5.0" mask="sustain"/> <!-- need to get outside this to approach -->
+          </expression>
+
+          <behaviour name="StopAndFaceWantTarget" want="returngreet"/>
+        </state>
+
+        <state name="ApproachGreetTarget" active="true" interruptable="false">
+          <behaviour name="WatchWantTargetWithoutInterruptingLocomotion" want="returngreet"/>
+        </state>
+      </state>
+
+      <state name="DoGreet" active="true" interruptable="false">
+        <behaviour name="ChannelGreetWantTarget" want="returngreet" unsetWant="true" returnGreet="true"/>
+        <behaviour name="StopAndFaceWantTarget" want="returngreet"/>
+      </state>
+    </state>
+  </state>
+  
+</state>

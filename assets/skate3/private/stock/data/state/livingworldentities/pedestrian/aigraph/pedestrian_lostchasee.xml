@@ -1,0 +1,25 @@
+<state name="LostChasee" active="true" interruptable="ActiveChase">
+
+  <state name="SearchForChasee" active="true" interruptable="ActiveChase">
+    <expression op="not">
+      <condition name = "CanSeeChasee" mask="always"/>
+    </expression>
+
+    <behaviour name="LostChasee"/>
+    <behaviour name="StartInvestigateTimer"/>
+    <behaviour name="EndInvestigateTimer"/>
+    <behaviour name="GiveUpBeingPrimaryChaser" timeout="1.0"/>
+  <!--behaviour name="SendSpeechEvent" speechevent="PedstrianLostChasee" /-->
+      
+    <transition target="GiveUpOnLostChasee">
+      <expression>
+        <condition name="InvestigateTimeExceeded"/>
+      </expression>
+    </transition>
+  </state>
+  
+  <state name="GiveUpOnLostChasee" active="false" interruptable="ActiveChase">
+    <behaviour name="ChaserEndChase" reason="lostinterest"/>
+  </state>
+
+</state>

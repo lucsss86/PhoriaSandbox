@@ -1,0 +1,382 @@
+<state name="$TRICK_NAME$">
+    <behaviour name="CreateAttribute" attName="FlipTrick" always="1.0"/>
+
+    <behaviour name="IsDoingTrick"/>
+    <behaviour name="MonitorUnderflip"/>
+
+    <state name="In">
+        <expression>
+            <condition name="HasIntent" intent="$TRICK_NAME$" mask="precond"/>
+        </expression>
+
+        <behaviour name="CreateAttribute" attName="MinJump" always="$MIN_JUMP$"/>
+        <behaviour name="ScoringTrick" trick="$TRICK_NAME$"/>
+
+        <state name="GrindOutAssist">
+            <expression op="or">
+                <condition name="IsGrinding" grindName="BS_LIP" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_LIP" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_BOARD" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_BOARD" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_FEEBLE" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_FEEBLE" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_SMITH" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_SMITH" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_WILLY" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_WILLY" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_OVERWILLY" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_OVERWILLY" mask="precond"/>
+            </expression>
+
+            <state name="Takeoff" interruptable="false">
+                <behaviour name="PlayAnimation" anim="$GRIND_OUT_NAME$" transType="channelblend" time="0.75" useChannelFromWeights="true"/>
+
+                <transition target="LeftGround">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                    </expression>
+                </transition>
+            </state>
+
+            <state name="LeftGround" interruptable="false" active="false">
+                <behaviour name="PlayAnimation" time="0.1" anim="$ANIM_NAME$_A" transitionUnder="true"/>
+                <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" rename="TrickHeight" setToValue="1.0"/>
+
+                <transition target="End.Out.Out1">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                    </expression>
+                </transition>
+                <transition target="Cyc.Cyc1">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                    </expression>
+                </transition>
+            </state>
+        </state>
+
+        <state name="TakeOff">
+
+            <transition target="LeftGround">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+
+            <state name="FromManual" interruptable="false">
+                <expression op="or">
+                    <condition name="LastState" state="OnBoard.OnGround.RidingIdle.Riding.Turning.Manual" mask="precond"/>
+                    <condition name="ManualOutTimerIsActive" mask="precond"/>
+                </expression>
+
+                <behaviour name="CreateAttribute" attName="TrickFromManual"/>
+                <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" time="0.05"/>
+                <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" trickFromManual="1.0" from="AnticStrength" rename="TrickHeight"/>
+                <behaviour name="JumpInto" attribute="manualInto"/>
+            </state>
+
+            <state name="FromDropIn">
+                <expression op="or">
+                    <condition name="LastState" state="Mount.Ground.OutOfDropIn" mask="precond"/>
+                    <condition name="LastState" state="Grinding.DroppingIn.Nose" mask="precond"/>
+                    <condition name="LastState" state="Grinding.DroppingIn.Tail" mask="precond"/>
+                </expression>
+
+                <behaviour name="CreateAttribute" attName="OB_DropIn"/>
+                <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" transType="blend" time="0.05" waitForTransitions="false"/>
+                <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" rename="TrickHeight" trickFromGrind="1.0" setToValue="0.6"/>
+                <behaviour name="JumpInto" attribute="manualInto"/>
+
+                <transition target="LeftGround.FromDropIn"/>
+            </state>
+
+            <state name="FromGrind" interruptable="false">
+                <expression>
+                    <condition name="LastState" state="OnBoard.Grinding" mask="precond"/>
+                </expression>
+
+                <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" trickFromGrind="1.0" rename="TrickHeight" setToValue="0.5"/>
+                <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" transType="channelblend" time="0.85" useChannelFromWeights="true"/>
+                <behaviour name="JumpInto" attribute="manualInto"/>
+            </state>
+
+            <state name="FromAntic" interruptable="false">
+                <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" time="0.05"/>
+                <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" from="AnticStrength" rename="TrickHeight"/>
+            </state>
+        </state>
+
+        <state name="LeftGround" interruptable="false" active="false">
+           
+            <state name="FromDropIn" interruptable="false" active="false">
+                <behaviour name="CreateAttribute" attName="OB_DropIn"/>
+            </state>
+    
+            <state name="Default" interruptable="false">
+            </state>
+            
+            <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_NAME$_A" transitionUnder="true">
+                <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+            </behaviour>
+
+            <transition target="UnderflipHalf">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                    <condition name="IsUnderflipRequested"/>
+                </expression>
+            </transition>
+
+            <transition target="DarkCatchHalf">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                    <condition name="IsDarkCatchRequested"/>
+                </expression>
+            </transition>
+            
+            <transition target="End.Out.Out1">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+            <transition target="Cyc.Cyc1">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+        </state>
+
+    </state>
+
+    <state name="Cyc">
+
+
+        <state name="Cyc1" interruptable="false" active="false">
+            <transition target="End.Out.Out2">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+            <transition target="Cyc2.StillDouble">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+
+            <behaviour name="ScoringTrick" trick="$TRICK_NAME$2"/>
+
+            <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_CYC_NAME$1" transitionUnder="true">
+                <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+            </behaviour>
+        </state>
+
+        <state name="Cyc2" interruptable="false" active="false">
+
+            <transition target="End.Out.Out3">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+            <transition target="Cyc3.StillTriple">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+
+            <state name="StillDouble" interruptable="false">
+
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$2"/>
+                <transition target="Triple"/>
+                <transition target="Underflip1AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsUnderflipRequested"/>
+                    </expression>
+                </transition>
+                <transition target="DarkCatch1AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsDarkCatchRequested"/>
+                    </expression>
+                </transition>
+            </state>
+            <state name="Triple" interruptable="false" active="false">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="underflipwindowend" mask="precond"/>
+                </expression>
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$3"/>
+            </state>
+
+            <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_CYC_NAME$2" transitionUnder="true">
+                <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+            </behaviour>
+        </state>
+        
+        <state name="Cyc3" interruptable="false" active="false">
+            <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_CYC_NAME$3" transitionUnder="true">
+                <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+            </behaviour>
+
+            <state name="StillTriple" interruptable="false">
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$3"/>
+
+                <transition target="Quad"/>
+
+                <transition target="Underflip2AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip" />
+                        <condition name="IsUnderflipRequested"/>
+                    </expression>
+                </transition>
+
+                <transition target="DarkCatch2AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip" />
+                        <condition name="IsDarkCatchRequested"/>
+                    </expression>
+                </transition>
+            </state>
+
+            <state name="Quad" interruptable="false" active="false">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="underflipwindowend" mask="precond"/>
+                </expression>
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$4"/>
+            </state>
+
+
+            <transition target="End.Out.Out4">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="End" active="false">
+
+        <transition target="Land">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="InAir">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="OnBoard">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+
+        <state name="Out" active="false">
+            <state name="Out1" interruptable="false" active="false">
+                <expression op="or">
+                    <expression op="not">
+                        <condition name="HasIntent" intent="$TRICK_NAME$Hold" mask="precond"/>
+                    </expression>
+                    <condition name="TimeToLand" less="0.525" mask="precond"/>
+                    <condition name="IsBodyFlipping" mask="precond"/>
+                </expression>
+
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$"/>
+                <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_OUT_NAME$1" transitionUnder="true">
+                    <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+                </behaviour>
+            </state>
+
+            <state name="Out2" interruptable="false" active="false">
+                <expression op="or">
+                    <expression op="not">
+                        <condition name="HasIntent" intent="$TRICK_NAME$Hold" mask="precond"/>
+                    </expression>
+                    <condition name="TimeToLand" less="0.8" mask="precond"/>
+                    <condition name="IsBodyFlipping" mask="precond"/>
+                </expression>
+
+                <transition target="Underflip1AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsUnderflipRequested"/>
+                    </expression>
+                </transition>
+                
+                <transition target="DarkCatch1AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsDarkCatchRequested"/>
+                    </expression>
+                </transition>
+
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$2"/>
+                <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_OUT_NAME$2" transitionUnder="true">
+                    <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+                </behaviour>
+            </state>
+
+            <state name="Out3" interruptable="false" active="false">
+                <expression op="or">
+                    <expression op="not">
+                        <condition name="HasIntent" intent="$TRICK_NAME$Hold" mask="precond"/>
+                    </expression>
+                    <condition name="IsBodyFlipping" mask="precond"/>
+                </expression>
+
+                <transition target="Underflip2AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsUnderflipRequested"/>
+                    </expression>
+                </transition>
+
+                <transition target="DarkCatch2AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsDarkCatchRequested"/>
+                    </expression>
+                </transition>
+
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$3"/>
+                <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_OUT_NAME$3" transitionUnder="false">
+                    <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+                </behaviour>
+            </state>
+
+            <state name="Out4" interruptable="false" active="false">
+                <transition target="Underflip3AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsUnderflipRequested"/>
+                    </expression>
+                </transition>
+
+                <transition target="DarkCatch3AndHalf">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="cantranstounderflip"/>
+                        <condition name="IsDarkCatchRequested"/>
+                    </expression>
+                </transition>
+
+                <behaviour name="ScoringTrick" trick="$TRICK_NAME$4"/>
+                <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_OUT_NAME$4" transitionUnder="false">
+                    <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+                </behaviour>
+            </state>
+        </state>
+    </state>
+
+
+    <include filename="MotionGraphIncludes\Tricks\T_KickFlipUnderflip.xml" UNDERFLIP_NAME="UnderflipHalf" UNDERFLIP_ANIM_NAME="B_$TRICK_NAME$_UNDERFLIP_HALF" UNDERFLIPOUT="$UNDERFLIPOUT$" SCORING_NAME="$TRICK_NAME$_UNDERFLIP"/>
+    <include filename="MotionGraphIncludes\Tricks\T_KickFlipUnderflip.xml" UNDERFLIP_NAME="Underflip1AndHalf" UNDERFLIP_ANIM_NAME="B_$TRICK_NAME$_UNDERFLIP_1ANDHALF" UNDERFLIPOUT="$UNDERFLIPOUT$" SCORING_NAME="$TRICK_NAME$2_UNDERFLIP"/>
+    <include filename="MotionGraphIncludes\Tricks\T_KickFlipUnderflip.xml" UNDERFLIP_NAME="Underflip2AndHalf" UNDERFLIP_ANIM_NAME="B_$TRICK_NAME$_UNDERFLIP_2ANDHALF" UNDERFLIPOUT="$UNDERFLIPOUT$" SCORING_NAME="$TRICK_NAME$3_UNDERFLIP"/>
+    <include filename="MotionGraphIncludes\Tricks\T_KickFlipUnderflip.xml" UNDERFLIP_NAME="Underflip3AndHalf" UNDERFLIP_ANIM_NAME="B_$TRICK_NAME$_UNDERFLIP_3ANDHALF" UNDERFLIPOUT="$UNDERFLIPOUT$" SCORING_NAME="$TRICK_NAME$4_UNDERFLIP"/>
+
+    <include filename="MotionGraphIncludes\Tricks\T_DarkCatch.xml" CATCH_NAME="DarkCatchHalf" CATCH_ANIM_NAME="B_$TRICK_NAME$_DCATCH_HALF" SCORING_NAME="$TRICK_NAME$_DARKCATCH"/>
+    <include filename="MotionGraphIncludes\Tricks\T_DarkCatch.xml" CATCH_NAME="DarkCatch1AndHalf" CATCH_ANIM_NAME="B_$TRICK_NAME$_DCATCH_1ANDHALF" SCORING_NAME="$TRICK_NAME$2_DARKCATCH"/>
+    <include filename="MotionGraphIncludes\Tricks\T_DarkCatch.xml" CATCH_NAME="DarkCatch2AndHalf" CATCH_ANIM_NAME="B_$TRICK_NAME$_DCATCH_2ANDHALF" SCORING_NAME="$TRICK_NAME$3_DARKCATCH"/>
+    <include filename="MotionGraphIncludes\Tricks\T_DarkCatch.xml" CATCH_NAME="DarkCatch3AndHalf" CATCH_ANIM_NAME="B_$TRICK_NAME$_DCATCH_3ANDHALF" SCORING_NAME="$TRICK_NAME$4_DARKCATCH"/>
+
+</state>
+
+

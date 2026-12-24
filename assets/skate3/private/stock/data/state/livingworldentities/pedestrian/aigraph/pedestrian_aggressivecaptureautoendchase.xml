@@ -1,0 +1,31 @@
+<state name="AggressiveCaptureAutoEndChase" active="true" interruptable="ActiveChase">
+
+  <expression>
+    <expression op="not">
+      <condition name="ChaseeHasProtector" mask="always"/>
+    </expression>
+    <condition name="ChaseeCloseEnoughToSatisfyAggressiveChase" mask="always"/>
+    <condition name="ChaseeIsWipedOut" mask="always"/>
+  </expression>
+
+  <behaviour name="ChaserGroupEndChase" reason="aggressivecapture"/>
+
+  <transition target="EndChase">
+  </transition>
+
+  <state name="TauntAfterTakedown" interruptable="false">
+    <expression>
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="angrychase"/>
+    </expression>
+
+    <behaviour name="ActivateRelatedWant" originalWant="angrychase" relatedWant="taunt" deactivateOriginalWant="true"/>
+    <behaviour name="SetWaitingToReactFlagOnBegin"/>
+  </state>
+
+  <state name="NoTaunt" interruptable="false">
+    <!-- if we decide to taunt, this speech event is handled inside the taunt.  otherwise we do it here -->
+    <!-- this has been moved to the code since we need to determine if the target of the takedown was the player or not-->
+    <!--behaviour name="SendSpeechEvent" speechevent="PedestrianTakeDownSuccess" speechvalue="19"  /-->
+  </state>
+
+</state>

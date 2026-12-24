@@ -1,0 +1,62 @@
+<state name="Jump" interruptable="false">
+  <expression>
+    <condition name="HasIntent" intent="ChaseJump" mask="always"/>
+  </expression>
+
+  <behaviour name="LocomotionTurnComplete" />
+
+  <!--If we have a collision we need to override everything and knock the character down-->
+  <transition target="Collision">
+    <expression>
+      <condition name="HasIntent" intent="Collision" />
+    </expression>
+  </transition>
+
+  <state name="JumpInto" interruptable="false">
+    <behaviour name="PlayRemappedAnimation" anim="PedJumpInto" blendTime="0.1"/>
+
+    <transition target="JumpAirUp">
+      <expression>
+        <condition name="WillExpire" InTime="0.01" always="true"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="JumpAirUp" interruptable="false" active="false">
+    <behaviour name="TriggerPedestrianJump"/>
+    <behaviour name="PlayPedestrianTimeScaledJumpAnimation" anim="PedJumpUpwardMotion" blendTime="0.1" originalLength="0.1" inDownwardMotion="false"/>
+
+    <transition target="JumpAirDown">
+      <expression>
+        <condition name="PedestrianJumperInDownwardMotion"/>
+      </expression>
+    </transition>
+
+    <transition target="JumpOut">
+      <expression>
+        <condition name="PedestrianJumperIsLanding"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="JumpAirDown" interruptable="false" active="false">
+    <behaviour name="PlayPedestrianTimeScaledJumpAnimation" anim="PedJumpDownwardMotion" blendTime="0.1" originalLength="0.1333" inDownwardMotion="true"/>
+
+    <transition target="JumpOut">
+      <expression>
+        <condition name="PedestrianJumperIsLanding"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="JumpOut" interruptable="false" active="false">
+    <behaviour name="PlayRemappedAnimation" anim="PedJumpOut" blendTime="0.1"/>
+    <behaviour name="MajorIntentComplete" />
+
+    <transition target="Locomotion">
+      <expression op="not">
+        <condition name="HasIntent" intent="ChaseJump" />
+      </expression>
+    </transition>
+  </state>
+</state>

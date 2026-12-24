@@ -1,0 +1,1468 @@
+{
+  "glb_inputs": 19,
+  "distinct_character_families": 12,
+  "native_cases": 133,
+  "ticks_per_case": 360,
+  "impulse_at_tick": 240,
+  "finite_native_cases": 133,
+  "fully_upright_cases": 123,
+  "average_upright_cases": 19,
+  "invalid_skin_weights": 0,
+  "ablation": {
+    "cases": 244,
+    "correct": 218,
+    "abstained": 26,
+    "wrong": 0
+  },
+  "needs_review": [
+    {
+      "model": "tung_tung_tung_sahur.glb",
+      "body": "Small",
+      "finite": true,
+      "idle_accepted": 5,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 60
+    },
+    {
+      "model": "tung_tung_tung_sahur(1).glb",
+      "body": "Small",
+      "finite": true,
+      "idle_accepted": 5,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 60
+    },
+    {
+      "model": "Tung-Tung-Corrected.glb",
+      "body": "Small",
+      "finite": true,
+      "idle_accepted": 0,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 58
+    },
+    {
+      "model": "Tung-Tung-Corrected.glb",
+      "body": "Stocky",
+      "finite": true,
+      "idle_accepted": 9,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 336
+    },
+    {
+      "model": "hatkidgreg_old.glb",
+      "body": "Small",
+      "finite": true,
+      "idle_accepted": 0,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 41
+    },
+    {
+      "model": "hatkidgreg_old.glb",
+      "body": "Large",
+      "finite": true,
+      "idle_accepted": 0,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 124
+    },
+    {
+      "model": "hatkidgreg_old.glb",
+      "body": "Lanky",
+      "finite": true,
+      "idle_accepted": 0,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 102
+    },
+    {
+      "model": "hatkidgreg_old.glb",
+      "body": "Fat",
+      "finite": true,
+      "idle_accepted": 0,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 59
+    },
+    {
+      "model": "hatkidgreg_old.glb",
+      "body": "Stocky",
+      "finite": true,
+      "idle_accepted": 0,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 31
+    },
+    {
+      "model": "Wilma.glb",
+      "body": "Small",
+      "finite": true,
+      "idle_accepted": 57,
+      "releases_on_impact": true,
+      "total_ticks": 360,
+      "upright_ticks": 213
+    }
+  ],
+  "models": [
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 276,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 275,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 230,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 268,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 301,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 275,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 21,
+          "ready": true
+        }
+      ],
+      "name": "deadpool_fully_rigged_with_facial_rig(1).glb",
+      "named": 21,
+      "review": 0,
+      "vertices": 15963
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 5,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 60
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 317,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 240,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [],
+      "name": "tung_tung_tung_sahur.glb",
+      "named": 0,
+      "review": 0,
+      "vertices": 21026
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 273,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 268,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 276,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 227,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 269,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 249,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 275,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 21,
+          "ready": true
+        }
+      ],
+      "name": "Deadpool_Phoriarig.glb",
+      "named": 21,
+      "review": 0,
+      "vertices": 15963
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 114,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 281,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [],
+      "name": "hatsune_miku.glb",
+      "named": 0,
+      "review": 0,
+      "vertices": 2757
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 21,
+          "ready": true
+        }
+      ],
+      "name": "male_07_deerfromohio.glb",
+      "named": 21,
+      "review": 0,
+      "vertices": 7612
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 223,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 308,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [],
+      "name": "Fred_Homer_Original_Pivots.glb",
+      "named": 0,
+      "review": 0,
+      "vertices": 8221
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 325,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 236,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 325,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 288,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 325,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 325,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 325,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 20,
+          "ready": true
+        }
+      ],
+      "name": "standard_simulation_character.glb",
+      "named": 20,
+      "review": 0,
+      "vertices": 32800
+    },
+    {
+      "anatomical_normalization": true,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 311,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 284,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 310,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 19,
+          "ready": true
+        }
+      ],
+      "name": "boykisser.glb",
+      "named": 19,
+      "review": 0,
+      "vertices": 17559
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 309,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 317,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 313,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [],
+      "name": "re4_leon_s._kennedy_with_vest_armor_3d_model.glb",
+      "named": 0,
+      "review": 0,
+      "vertices": 4271
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 276,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 275,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 230,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 268,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 301,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 275,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 21,
+          "ready": true
+        }
+      ],
+      "name": "deadpool_fully_rigged_with_facial_rig(2).glb",
+      "named": 21,
+      "review": 0,
+      "vertices": 15963
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 19,
+          "ready": true
+        }
+      ],
+      "name": "niko_bellic.glb",
+      "named": 19,
+      "review": 0,
+      "vertices": 11188
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 317,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 312,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 310,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 311,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 308,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 311,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 311,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [],
+      "name": "Fred_Head_Centered_Preview.glb",
+      "named": 0,
+      "review": 0,
+      "vertices": 8221
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 5,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 60
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 317,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 240,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [],
+      "name": "tung_tung_tung_sahur(1).glb",
+      "named": 0,
+      "review": 0,
+      "vertices": 21026
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 309,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 0,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 58
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 232,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 310,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 9,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 336
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 21,
+          "ready": true
+        }
+      ],
+      "name": "Tung-Tung-Corrected.glb",
+      "named": 21,
+      "review": 0,
+      "vertices": 21026
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 276,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 275,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 230,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 268,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 301,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 275,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 21,
+          "ready": true
+        }
+      ],
+      "name": "deadpool_fully_rigged_with_facial_rig.glb",
+      "named": 21,
+      "review": 0,
+      "vertices": 15963
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 241,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 238,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 316,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 21,
+          "ready": true
+        }
+      ],
+      "name": "naturalmotion_euphoria_fred_character_rig.glb",
+      "named": 21,
+      "review": 0,
+      "vertices": 22356
+    },
+    {
+      "anatomical_normalization": true,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 0,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 41
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 0,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 124
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 0,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 102
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 0,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 59
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 0,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 31
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 19,
+          "ready": true
+        }
+      ],
+      "name": "hatkidgreg_old.glb",
+      "named": 19,
+      "review": 0,
+      "vertices": 2451
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 274,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 57,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 213
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 269,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 99,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 172,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 297,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [],
+      "name": "Wilma.glb",
+      "named": 0,
+      "review": 0,
+      "vertices": 12034
+    },
+    {
+      "anatomical_normalization": false,
+      "cases": [
+        {
+          "body": "Average",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Small",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Large",
+          "finite": true,
+          "idle_accepted": 315,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Lanky",
+          "finite": true,
+          "idle_accepted": 318,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Fat",
+          "finite": true,
+          "idle_accepted": 313,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Stocky",
+          "finite": true,
+          "idle_accepted": 314,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        },
+        {
+          "body": "Custom",
+          "finite": true,
+          "idle_accepted": 307,
+          "releases_on_impact": true,
+          "total_ticks": 360,
+          "upright_ticks": 360
+        }
+      ],
+      "invalid_weights": 0,
+      "mapping": [
+        {
+          "inferred": [],
+          "missing": [],
+          "named": 20,
+          "ready": true
+        }
+      ],
+      "name": "als_character.glb",
+      "named": 20,
+      "review": 0,
+      "vertices": 10269
+    }
+  ]
+}

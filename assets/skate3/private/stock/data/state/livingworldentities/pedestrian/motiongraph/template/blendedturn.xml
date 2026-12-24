@@ -1,0 +1,37 @@
+<!--Knockdown template that is instantiated once for each direction the character can be hit-->
+
+<state name="$TURN_INTENT$" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="$TURN_INTENT$"/>
+	</expression>
+	
+	<state name="WaitForBranchFlag" interruptable="false">
+    <expression>
+      <condition name="BranchWindowEnabled"/>
+    </expression>
+
+    <transition target="PlayTurn">
+      <expression>
+        <condition name="InTurnBranchWindow" />
+      </expression>
+    </transition>
+    
+	</state>
+  
+	<state name="PlayTurn" interruptable="false">
+		<behaviour name="PlayRemappedAnimation" anim="$TURN_ANIM$" mirrorOverride="$TURN_MIRRORED$"  blendTime="0.15"/>
+		
+		<transition target="TurnComplete">
+			<expression>
+				<condition name="WillExpire" InTime="0.1" always="true"/>
+			</expression>
+		</transition>
+	</state>
+
+  <state name="TurnComplete" interruptable="false">
+    <behaviour name="LocomotionTurnComplete"/>
+    
+    <transition target="$BASE_SPEED_CYCLE$">
+    </transition>
+  </state>
+</state>

@@ -1,0 +1,12 @@
+Delirium Sandbox / PhoriaSandbox
+Originally made by R_4d.
+
+This credit identifies the original sandbox project and its project-specific
+integration, UI and tools. It does not claim authorship of third-party engines,
+libraries, models, sounds or other assets. Their existing licenses and credits
+remain applicable; see LICENSE and the relevant asset/dependency notices.
+
+The official game displays "made by R_4d" in a small corner overlay.
+The overlay is embedded in the core game controller (scripts/studio.gd).
+This notice and the source headers record the original project attribution
+in source copies.

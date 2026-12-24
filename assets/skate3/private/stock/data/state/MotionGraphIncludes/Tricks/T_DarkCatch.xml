@@ -1,0 +1,12 @@
+<state name="$CATCH_NAME$" interruptable="false" active="false">
+    <behaviour name="PlayAnimation" transType="blend" time="0.1" anim="$CATCH_ANIM_NAME$" transitionUnder="true">
+        <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+    </behaviour>
+    <behaviour name="ScoringTrick" trick="$SCORING_NAME$"/>
+    <behaviour name="SetDark" />
+    <transition target="InAir.InAirDark">
+        <expression>
+            <condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+        </expression>
+    </transition>
+</state>

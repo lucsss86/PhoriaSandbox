@@ -1,0 +1,6 @@
+PASS: all GDScript native calls registered; no duplicate function declarations.
+PASS: 91 native SDK imports resolved.
+PASS: 45 original mono PCM voice files.
+PASS: previous solver libraries unchanged.
+PASS: witness, native aiming/readiness, shot and floating-geometry paths present.
+NOT TESTED: Godot parser, Android launch, live physical behavior or sound quality.

@@ -1,0 +1,32 @@
+<!--Knockdown template that is instantiated once for each direction the character can be hit-->
+
+<state name="$TRANS_INTENT$" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="$TRANS_INTENT$"/>
+	</expression>
+
+	<state name="WaitForBranchFlag" interruptable="false">
+		<expression>
+			<condition name="BranchWindowEnabled"/>
+		</expression>
+
+		<transition target="PlayTransition">
+			<expression>
+				<condition name="InTurnBranchWindow" />
+			</expression>
+		</transition>
+
+	</state>
+
+	<state name="PlayTransition" interruptable="false">
+		<behaviour name="LocomotionTransition"/>
+		<behaviour name="LocomotionTurnComplete"/>
+		<behaviour name="PlayRemappedAnimation" anim="$TRANS_ANIM$" mirrorOverride="$TRANS_MIRRORED$"  blendTime="0.15"/>
+
+		<transition target="$EXIT_STATE$">
+			<expression>
+				<condition name="WillExpire" InTime="0.1" always="true"/>
+			</expression>
+		</transition>
+	</state>
+</state>

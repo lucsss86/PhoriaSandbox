@@ -1,0 +1,75 @@
+<state name="Collision" interruptable="false" >
+	<expression>
+		<condition name="HasIntent" intent="Collision"/>
+	</expression>
+
+	<state name="Standing" interruptable="false">
+		<state name="Colliding" interruptable="false">
+			<behaviour name="SendSpeechEvent" speechevent="PedestrianCollisionStanding" speechvalue="7" />
+			<state name="FromFront" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromFront"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionBackStanding" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+			<state name="FromBack" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromBack"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionFwdStanding" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+			<state name="FromLeft" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromLeft"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionRightStanding" mirrorOverride="false" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+			<state name="FromRight" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromRight"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionLeftStanding" mirrorOverride="false" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+		</state>
+
+
+		<state name="StandingCollisionComplete" active="false" interruptable="false">
+			<behaviour name="MajorIntentComplete" />
+			<behaviour name="SendSpeechEvent" speechevent="PedestrianWandering" speechvalue="1"/>
+			<transition target="$RETURN_STATE$">
+				<expression op="not">
+					<condition name="HasIntent" intent="Collision" />
+				</expression>
+			</transition>
+		</state>
+	</state>
+</state>
+

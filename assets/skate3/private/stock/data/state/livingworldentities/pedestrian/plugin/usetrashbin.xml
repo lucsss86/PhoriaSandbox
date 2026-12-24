@@ -1,0 +1,17 @@
+<state name="PluginAI">
+
+  <behaviour name="DisallowHandPropActions"/>
+  
+  <state name="ExitPlugin">
+    <expression op="not">
+      <condition name="HasHandProp"/>
+    </expression>
+    
+    <behaviour name="ExitPlugin"/>
+  </state>
+
+  <state name="ThrowAwayGarbage">
+    <behaviour name="ThrowHandPropAtTrashBin"/>
+  </state>
+
+</state>

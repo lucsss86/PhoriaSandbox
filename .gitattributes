@@ -1,0 +1,4 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+# Preserve exact byte lengths recorded in the native Skate asset manifest.
+assets/skate3/private/** -text

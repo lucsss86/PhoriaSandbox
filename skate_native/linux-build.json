@@ -1,0 +1,15 @@
+{
+  "target": "x86_64-unknown-linux-gnu",
+  "sdk_repository": "https://github.com/lucsss86/Open-Delirium-PlusPlus",
+  "sdk_commit": "9fad7865cc0d8466b19d651814cca374ec025046",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "skate_abi": 1,
+  "packet_floats": 206,
+  "library_sha256": "ef4110c57d4a26a5bc4eb366ebd3da44e3bcdc5275a798591435ca5d9fae0e3d",
+  "wrapper_sha256": "12f970a3c2fba65472fac0f3e4a48581f1410b1c3baefda9de4853a1f47b4b75",
+  "rails_sha256": "f1c407e6fe164ae515cc4214628db32164693ee59ae9d8f64f737c344058f4da",
+  "cargo_lock_sha256": "87c82ba483a782e842e6082ac55fddd363911c4469936e0381d8d9d291801b59",
+  "minimum_glibc_skate": "2.35",
+  "minimum_glibc_complete_package": "2.39",
+  "note": "Existing Linux physics SDK requires GLIBC 2.39. Reuses current room and GDExtension libraries; only the Skate library was compiled."
+}

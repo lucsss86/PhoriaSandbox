@@ -1,0 +1,16 @@
+<state name="$GRIND_NAME$">
+    <expression>
+        <condition name="IsGrinding" grindName="$GRIND_NAME$" mask="always"/>
+    </expression>
+    
+    <behaviour name="ScoringTrick" trick="$GRIND_NAME$"/>
+        
+    <behaviour name="PlayAnimation" anim="$ANIM$" time="0.3" blendWithCurrentFrame="true"/>
+    <behaviour name="GrindControlFade" distBoardToCogAnimAttribute="DistToCog" twistAnimAttribute="twist" twistMGIntent="GrindBalanceX" mTime="2.5"/>
+    
+    <transition target="InAir">
+        <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="0.3" blendWithCurrentFrame="true" useChannelFromWeights="true"/>
+    </transition>
+
+    <transition target="Trick"/>
+</state>

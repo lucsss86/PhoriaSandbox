@@ -1,0 +1,10 @@
+name: Frozen SDK - ios-371
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  locked:
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'echo "Native SDK frozen by owner. No compilation, installation or replacement allowed. Use export-only jobs with locked SDK binaries." && exit 1'

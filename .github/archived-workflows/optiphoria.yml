@@ -1,0 +1,10 @@
+name: Legacy OptiPhoria build entry
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unified:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Optimization is now standard. Use feature-android-native.yml on main for ARM32 and ARM64."

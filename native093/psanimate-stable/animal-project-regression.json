@@ -1,0 +1,42 @@
+{
+  "profile": "gta1040-expanded",
+  "unresolved_slots": 157,
+  "task_file_loaded": true,
+  "idle": {
+    "pelvis": [
+      0.07747058570384979,
+      -0.05637504532933235,
+      0.9035530686378479
+    ],
+    "head": [
+      0.06548408418893814,
+      -0.16782450675964355,
+      1.6107194423675537
+    ],
+    "state": 0.0,
+    "supported": 1.0
+  },
+  "idle_params": {
+    "bodyStiffness": 9.0,
+    "damping": 0.699999988079071,
+    "elbow": 1.75,
+    "shoulder": 1.0,
+    "headLookAlwaysTimeout": 10.0,
+    "bodyTurnTimeout": 1.0
+  },
+  "placement_max": 0.3207601308822632,
+  "hand_movement_m": 0.07589293770864028,
+  "external_preemption": true,
+  "stale_expiry": true,
+  "same_body_pickup_recovery": {
+    "pelvis": [
+      0.09292974323034286,
+      -0.0476069375872612,
+      0.9014917016029358
+    ],
+    "fallen": 0,
+    "balancing": 1
+  },
+  "knockdown_frames": 19,
+  "native_shot_preemption": true
+}

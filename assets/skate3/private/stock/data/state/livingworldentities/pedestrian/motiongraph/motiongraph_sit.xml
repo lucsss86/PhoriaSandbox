@@ -1,0 +1,55 @@
+<state name="Sit" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="Sit" mask="always"/>
+	</expression>
+
+	<state name="SittingInto" interruptable="false">
+		<expression op="not">
+			<expression op="or">
+				<condition name="LastState" state="Locomotion.Avoid"/>
+				<condition name="LastState" state="Locomotion.Colliding"/>
+			</expression>
+		</expression>
+		<behaviour name="PlayRemappedAnimation" anim="Stand2Sit" blendTime="0.1"/>
+
+		<transition target="SittingCyc">
+			<expression>
+				<condition name="WillExpire" InTime="0.01" always="true"/>
+			</expression>
+		</transition>
+	</state>
+
+	<state name="SittingCyc" interruptable="false">
+		<behaviour name="PlayRemappedAnimation" anim="SitIdleCyc" blendTime="0.1"/>
+
+		<transition target="SittingOut">
+			<expression op="or">
+				<condition name="HasIntent" intent="StandUp"/>
+				<expression op="not">
+					<condition name="HasIntent" intent="Sit"/>
+				</expression>
+			</expression>
+		</transition>
+	</state>
+
+	<state name="SittingOut" interruptable="false" active="false">
+		<behaviour name="PlayRemappedAnimation" anim="Sit2Stand" blendTime="0.1"/>
+
+		<transition target="SitComplete">
+			<expression>
+				<condition name="WillExpire" InTime="0.01" always="true"/>
+			</expression>
+		</transition>
+	</state>
+
+	<state name="SitComplete" interruptable="false" active="false">
+		<behaviour name="MajorIntentComplete" />
+
+		<transition target="Locomotion">
+			<expression op="not">
+				<condition name="HasIntent" intent="Sit"/>
+			</expression>
+		</transition>
+	</state>    
+
+</state>

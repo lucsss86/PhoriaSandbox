@@ -1,0 +1,40 @@
+﻿<state name="$ONE_FOOT_STATE$">
+
+    <behaviour name="ScoringTrick" trick="$SCORING_NAME$"/>
+    <behaviour name="IsDoingTrick"/>
+    
+    <state name="Into" interruptable="false">
+        <expression op="and">
+            <condition name="HasIntent" intent="$WHICH_FOOT_AIR$" mask="precond"/>
+            <condition name="TimeToLand" greater="0.5" mask="precond"/>
+        </expression>
+        
+        <behaviour name="PlayAnimation" anim="$INTO_ANIM$" time ="0.1" applyPosture="false"/>
+
+        <transition target="Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Cyc" active="false" interruptable="false">
+        <behaviour name="PlayAnimation" anim="$CYC_ANIM$" time ="0.1" applyPosture="false"/>
+
+        <transition target="Out"/>
+    </state>
+
+    <state name="Out" active="false" interruptable="false">
+        <expression op="not">
+            <condition name="HasIntent" intent="$WHICH_FOOT_AIR$" mask="precond"/>
+        </expression>
+
+        <behaviour name="PlayAnimation" anim="$FULL_OUT_ANIM$" time ="0.1" playBackSpeed="1.2" applyPosture="false"/>
+
+        <transition target="InAir">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+</state>

@@ -1,0 +1,126 @@
+<state name="Holding">
+    <expression>
+        <condition name="HasIntent" intent="Manual" greater="0.0" mask="always"/>
+    </expression>
+
+    <behaviour name="InCandidateSlidingState"/>
+    <behaviour name="UpdateIsWeightOnNose"/>
+    
+    <state name="Into" interruptable="false">
+        <expression op="not">
+            <condition name="HasIntent" intent="ManualBrake" mask="precond"/>
+        </expression>
+    
+        <behaviour name="AttachIntent" intent="Turn" attr="spin"/> 
+        <behaviour name="PlayAnimation" anim="B_NOSE_MANUAL_INTO" time="0.1" playBackSpeed="1.0"/>
+        
+        <!-- go directly back to idle -->
+        <transition target="Turning.Idle">
+            <expression op="not">
+                <condition name="HasIntent" intent="Manual" greater="0.0" mask="precond"/>
+            </expression>
+        </transition>
+    
+        <transition target="Cycle">
+            <expression>
+		        <condition name="WillExpire" InTime="0.05"/>
+            </expression>
+        </transition>
+        <transition target="Brake">
+            <expression>
+		        <condition name="WillExpire" InTime="0.1"/>
+            </expression>
+        </transition>
+    </state>
+    
+    <state name="Cycle" active="false">
+        <expression op="not">
+            <condition name="HasIntent" intent="ManualBrake" mask="precond"/>
+        </expression>
+        
+        <transition target="NoseManualRevert"/>
+        <transition target="Out"/>
+    
+        <behaviour name="AttachIntent" intent="Manual" attr="balance"/>
+        <behaviour name="AttachIntent" intent="Turn" attr="spin"/>
+    
+        <state name="RollingForwards" interruptable="Cycle">
+            <expression>
+                <condition name="PhysicsSpeedCompare" alongSkateZ="true" greater="0.5" mask="always"/>
+            </expression>
+            
+            <behaviour name="SetManualAngle"/>
+            <behaviour name="PlayAnimation" anim="B_NOSE_MANUAL" time="0.3"/>
+
+            <transition target="Brake"/>
+        </state>
+
+        <state name="RollingBackwardsOrStationary" interruptable="Cycle">
+            <expression op="not">
+                <condition name="PhysicsSpeedCompare" alongSkateZ="true" greater="0.5" mask="always"/>
+            </expression>
+            
+            <behaviour name="PlayAnimation" anim="B_NOSE_MANUAL_LOW" time="0.3"/>
+                                
+            <transition target="Brake"/>
+        </state>
+    </state>
+    
+    <state name="Brake" active="false" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="ManualBrake" mask="always"/>
+        </expression>
+
+        <transition target="Dismount.Ground.Runout"/>
+        
+        <transition target="Cycle">
+            <expression op="not">
+                <condition name="HasIntent" intent="ManualBrake"/>
+            </expression>
+        </transition>
+        <transition target="Out"/>
+
+        <!-- force physics to push nose down -->
+        <behaviour name="CreateAttribute" attName="balance" update="1.0"/>
+        <behaviour name="AttachIntent" intent="ManualBrake" attr="manualbrake"/>
+                            
+        <state name="Moving" interruptable="false">
+            <expression>
+                <condition name="PhysicsSpeedCompare" alongSkateZ="true" abs="true" greater="0.1"/>
+            </expression>
+            
+            <behaviour name="AttachIntent" intent="Turn" attr="spin"/>
+                            
+            <behaviour name="PlayAnimation" anim="S_M_NOSEBRAKE_N_0_CYC" time="0.2"/>
+                                
+            <transition target="Stationary"/>
+        </state>
+                            
+        <state name="Stationary" interruptable="false">
+            <expression op="not">
+                <condition name="PhysicsSpeedCompare" alongSkateZ="true" abs="true" greater="0.1"/>
+            </expression>
+                            
+            <behaviour name="PlayAnimation" anim="M_NOSEBRAKE_STAT_0_CYC" time="0.5"/>
+        </state>
+    </state>
+</state>
+
+<state name="Out" active="false" interruptable="false">
+    <expression op="or">
+        <condition name="PhysicsWantsManualExit"/>
+        <expression op="not">
+            <condition name="HasIntent" intent="Manual" greater="0.0" mask="precond"/>
+        </expression>
+    </expression>
+
+
+    <behaviour name="PlayAnimation" anim="B_NOSE_MANUAL_OUT" time="0.1"/>
+
+    <transition target="Turning">
+        <expression>
+            <condition name="WillExpire" InTime="0.1"/>
+        </expression>
+    </transition>
+</state>
+                    

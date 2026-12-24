@@ -1,0 +1,48 @@
+                    <state name="AnticInto">              
+                        <state name="AnticTail" interruptable="false">
+                            <expression op="or">
+                                <condition name="HasIntent" intent="OllieAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="PopShuvitAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="FSPopShuvitAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="360PopShuvitAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="FS360PopShuvitAnticipation" mask="precond"/>
+                            </expression>
+                        
+                            <behaviour name="PlayAnimation" anim="B_ANTIC_INTO" time="0.2" playBackSpeed="1.2">
+								<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                            </behaviour>
+                            <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+                            
+                            <transition target="AnticCyc">
+                                <expression>
+                                    <condition name="WillExpire" InTime="0.07" waitForTransitions="false"/>
+                                </expression>
+                            </transition>
+                            <transition target="Riding.Turning.AnticOut.AnticTail" waitForTransitions="false"/>
+                        </state>
+                        
+                        <state name="AnticNose" interruptable="false">
+                            <expression op="or">
+                                <condition name="HasIntent" intent="NollieAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="N_PopShuvitAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="N_FSPopShuvitAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="N_360PopShuvitAnticipation" mask="precond"/>
+                                <condition name="HasIntent" intent="N_FS360PopShuvitAnticipation" mask="precond"/>
+                            </expression>
+
+                            <behaviour name="UpdateIsWeightOnNose"/>
+    
+                        
+                            <behaviour name="PlayAnimation" anim="B_N_ANTIC_INTO" time="0.2" playBackSpeed="1.2">
+								<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                            </behaviour>
+                            <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+                            
+                            <transition target="AnticCyc">
+                                <expression>
+                                    <condition name="WillExpire" InTime="0.07" waitForTransitions="false"/>
+                                </expression>
+                            </transition>
+                            <transition target="Riding.Turning.AnticOut.AnticNose" waitForTransitions="false"/>
+                        </state>
+                    </state>

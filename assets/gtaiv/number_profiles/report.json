@@ -1,0 +1,30 @@
+{
+  "source_exe_size": 13822600,
+  "source_sha256": "9b97e454eb445e6467a70c1867c532e4de328d1dc35b2261ff35f669eb409873",
+  "reference_exe_size": 17425752,
+  "reference_blake3": "4b95ceca6a140739d5c3bdd884aef5ff396e11e1da6114ad85fd1c645c14c9b3",
+  "map_slots": 1096,
+  "external_slots": 706,
+  "map_literal_slots": 390,
+  "baseline_entries": 549,
+  "baseline_missing_external_slots": 157,
+  "same_offset_matching_baseline": 0,
+  "same_offset_f32_matching_baseline": 0,
+  "local_matching_slots": 98,
+  "experimental_changes": {
+    "29": {
+      "baseline": 0.75,
+      "candidate": 0.6600000262260437,
+      "source_note": "low: player's damage multiplier for explosion/fire/collision damage (ped.rs scale, bump cut); only known to be a fraction below 1, exact value not derivabl"
+    },
+    "751": {
+      "baseline": 60.0,
+      "candidate": 35.0,
+      "source_note": "low: panel/normal damage threshold and nearer wreck distance band (must be < kv147); guess"
+    }
+  },
+  "unresolved_external_slots": 606,
+  "warning": "Local anchor matches do not establish full executable compatibility. Only the two reviewed differing candidates are used in experimental mode; all unresolved values keep the embedded defaults. No hash/size check was bypassed.",
+  "same_offset_finite": 695,
+  "same_offset_in_bounds": 705
+}

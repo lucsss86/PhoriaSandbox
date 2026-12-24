@@ -1,0 +1,53 @@
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="RightSlideStart" AGIntent="RightSlideStart"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="RightSlide" AGIntent="RightSlide"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="LeftSlideStart" AGIntent="LeftSlideStart"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="LeftSlide" AGIntent="LeftSlide"/>
+
+                <behaviour name="CreateMGIntentFromAGIntent" AGIntent="Trick" MGIntent="Trick"/>
+
+                <!-- Just incase we want to overide the height of the jump for select a trick or AI -->
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="TrickHeight" AGIntent="TrickHeight"/>
+
+                <behaviour name="CreateMGIntentFromAGIntent" AGIntent="GestureSpeed" MGIntent="GestureSpeed"/>
+
+                <state name="TrickFromSquare" interruptable="false">
+                    <expression op="or">
+                        <condition name="HasGestureIntent" group="Square" mask="always"/>
+                        <expression op="and">
+                            <condition name="HasAGIntent" intent="HoldPattern" mask="always"/>
+                            <expression op="or">
+                                <condition name="InParentStateForTime" less="0.4" mask="always"/>
+                                <condition name="PhysFilteredState" state="air" mask="always"/>
+                            </expression>
+                        </expression>
+                    </expression>
+                    <behaviour name="CreateTrickIntentFromGesture" group="Square"/>
+                </state>
+
+                <state name="TrickFromTail" interruptable="false" active="false">
+                    <expression op="or">
+                        <condition name="HasGestureIntent" group="Tail" mask="always"/>
+                        <expression op="and">
+                            <condition name="HasAGIntent" intent="HoldPattern" mask="always"/>
+                            <expression op="or">
+                                <condition name="InParentStateForTime" less="0.4" mask="always"/>
+                                <condition name="PhysFilteredState" state="air" mask="always"/>
+                            </expression>
+                        </expression>
+                    </expression>
+                    <behaviour name="CreateTrickIntentFromGesture" group="Tail"/>
+                </state>
+
+                <state name="TrickFromNose" interruptable="false" active="false">
+                    <expression op="or">
+                        <condition name="HasGestureIntent" group="Nose" mask="always"/>
+                        <expression op="and">
+                            <condition name="HasAGIntent" intent="HoldPattern" mask="always"/>
+                            <expression op="or">
+                                <condition name="InParentStateForTime" less="0.4" mask="always"/>
+                                <condition name="PhysFilteredState" state="air" mask="always"/>
+                            </expression>
+                        </expression>
+                    </expression>
+                    <behaviour name="CreateTrickIntentFromGesture" group="Nose"/>
+                </state>

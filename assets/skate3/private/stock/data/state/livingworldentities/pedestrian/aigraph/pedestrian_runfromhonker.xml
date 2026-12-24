@@ -1,0 +1,12 @@
+<state name="RunFromHonker" interruptable="false">
+  
+  <behaviour name="RunFromHonker" timeout="30"/>
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianRunFromHonker"  speechvalue="22" />
+  
+  <transition target="Wander">
+    <expression op="not">
+      <condition name="IsOnRoad"/>
+    </expression>
+  </transition>
+  
+</state>

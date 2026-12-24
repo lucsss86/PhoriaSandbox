@@ -1,0 +1,498 @@
+            <transition target="Grinding"/>
+
+            <!-- When on ground we always want physics to position the animation -->
+            <behaviour name="ForcePhysics" force="FORCE_PHYSICS_SKATEBOARD"/>
+
+            <behaviour name="AttachIntent" intent="Turn" attr="RawTurn"/>
+            <behaviour name="AttachIntent" intent="GrabWorld" attr="GrabWorld"/>
+
+            <state name="EnterSkitching">
+                <behaviour name="EnterSkitchingBehaviour" />
+                <state name="Into" interruptable="false">
+                    <expression>
+                        <condition name="IsEnteringSkitch" mask="always"/>
+                    </expression>
+
+                    <behaviour name="PlayAnimation" transType="blend" anim="B_SKCH_2H_INTO_REACH" time="0.1" applyPosture="false"/>
+
+                    <include filename="MotionGraphIncludes\Skitching\skitchintoturns.xml"/>
+
+                    <transition target="Cyc">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.01"/>
+                        </expression>
+                    </transition>
+                    <transition target="Skitching"/>
+                    <transition target="RidingIdle">
+                        <expression op="not">
+                            <condition name="IsEnteringSkitch"/>
+                        </expression>
+                    </transition>
+
+
+                </state>
+
+                <state name="Cyc" active="false" interruptable="false">
+                    <expression>
+                        <condition name="IsEnteringSkitch" mask="always"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="B_SKCH_2H_INTO_CYC" time="0.1" applyPosture="false"/>
+
+                    <transition target="Skitching"/>
+                    <transition target="RidingIdle">
+                        <expression op="not">
+                            <condition name="IsEnteringSkitch"/>
+                        </expression>
+                    </transition>
+
+                    <include filename="MotionGraphIncludes\Skitching\skitchintoturns.xml"/>
+                </state>
+            </state>
+
+            <state name="Skitching">
+                <expression>
+                    <condition name="IsSkitching" mask="always" />
+                </expression>
+
+                <behaviour name="SkitchingBehaviour" />
+
+				<include filename="MotionGraphIncludes\Skitching\skitchpush.xml"/>
+				<include filename="MotionGraphIncludes\Skitching\skitchbrake.xml"/>
+				
+                <state name="Skitch2Hand">
+                    <expression>
+                        <condition name="SkitchingPosition" side="both"/>
+                    </expression>
+					
+                    <behaviour name="HandBusy" hand="fs"/>
+                    <behaviour name="EndGesture" hand="fs"/>
+                    <behaviour name="HandBusy" hand="bs"/>
+                    <behaviour name="EndGesture" hand="bs"/>
+                    <transition target="Skitch1HandFS"/>
+                    <transition target="Skitch1HandBS"/>
+					<transition target="SkitchPush.PushInto.Left"/>
+					<transition target="SkitchPush.PushInto.Right"/>
+
+                    <behaviour name="CreateAttribute" attName="WorldGrabRightHand"/>
+                    <behaviour name="CreateAttribute" attName="WorldGrabLeftHand"/>
+
+                    <state name="Absorb" interruptable="false">
+                        <expression>
+                            <condition name="IsSkitchingWithAbsorb" mask="precond"/>
+                        </expression>
+
+                        <behaviour name="EndShimmy" blendtime="0.2" />
+                        
+                        <behaviour name="PlayAnimation" trans="blend" anim="B_SKCH_2H_INTO_ABSORB" time="0.1" applyPosture="false"/>
+
+                        <transition target="Holding">
+                            <expression op="and">
+                                <condition name="WillExpire" InTime="0.5"/>
+                                <expression op="not">
+                                    <condition name="IsSkitchingWithAbsorb"/>
+                                </expression>
+                            </expression>
+                        </transition>
+                        <include filename="MotionGraphIncludes\Skitching\skitchturns.xml"/>
+                    </state>
+
+                    <state name="Holding">
+                        <behaviour name="PlayAnimation" trans="blend" anim="SKITCHING2H" time="0.4" applyPosture="false"/>
+
+                        <state name="ShimmyingLeft">
+                            <expression>
+                                <condition name="IsSkitchShimmying" direction="left" mask="precond"/>
+                            </expression>
+
+                            <transition target="Idle"/>
+                            <behaviour name="SkitchShimmyingBehaviour" direction="left" />
+                            <include filename="MotionGraphIncludes\Skitching\skitchintoturns.xml"/>
+                        </state>
+
+                        <state name="ShimmyingRight">
+                            <expression>
+                                <condition name="IsSkitchShimmying" direction="right" mask="precond"/>
+                            </expression>
+
+                            <transition target="Idle"/>
+                            <behaviour name="SkitchShimmyingBehaviour" direction="right" />
+                            <include filename="MotionGraphIncludes\Skitching\skitchintoturns.xml"/>
+                        </state>
+
+                        <state name="Idle">
+                            <expression op="and">
+                                <expression op="not">
+                                    <condition name="IsSkitchShimmying" direction="right"/>
+                                </expression>
+                                <expression op="not">
+                                    <condition name="IsSkitchShimmying" direction="left"/>
+                                </expression>
+                            </expression>
+                            <behaviour name="EndShimmy" blendtime="0.2" />
+                            <transition target="ShimmyingLeft"/>
+                            <transition target="ShimmyingRight"/>
+                            <include filename="MotionGraphIncludes\Skitching\skitchturns.xml"/>
+                        </state>
+                        <transition target="Absorb"/>
+                    </state>
+                </state>
+
+                <state name="Skitch1HandFS">
+                    <expression>
+                        <condition name="SkitchingPosition" side="front"/>
+                    </expression>
+
+                    <behaviour name="EndShimmy" blendtime="0.1" />
+                    <transition target="Skitch2Hand"/>
+                    <transition target="Skitch1HandBS"/>
+
+                    <behaviour name="HandBusy" hand="bs"/>
+                    <behaviour name="EndGesture" hand="bs"/>
+
+                    <behaviour name="CreateAttribute" attName="WorldGrabRightHand"/>
+                    <behaviour name="PlayAnimation" trans="blend" anim="SKITCHING1HFRONT" time="0.4" applyPosture="false"/>
+
+                    <include filename="MotionGraphIncludes\Skitching\skitchturns.xml"/>
+                </state>
+
+                <state name="Skitch1HandBS">
+                    <expression>
+                        <condition name="SkitchingPosition" side="back"/>
+                    </expression>
+
+                    <behaviour name="EndShimmy" blendtime="0.1" />
+                    <transition target="Skitch2Hand"/>
+                    <transition target="Skitch1HandFS"/>
+
+                    <behaviour name="HandBusy" hand="fs"/>
+                    <behaviour name="EndGesture" hand="fs"/>
+                    
+                    <behaviour name="CreateAttribute" attName="WorldGrabLeftHand"/>
+                    <behaviour name="PlayAnimation" trans="blend" anim="SKITCHING1HBACK" time="0.4" applyPosture="false"/>
+
+                    <include filename="MotionGraphIncludes\Skitching\skitchturns.xml"/>
+                </state>
+
+
+            </state>
+
+            <state name="RidingIdle">
+                <behaviour name="SetScoreAugmentation" augment="RideIdle"/>
+
+                <behaviour name="EndShimmy" blendtime="0.01" />
+
+                <behaviour name="AttachIntent" intent="Manual" attr="InManualZone"/>
+                
+                <behaviour name="Shove" Selection="SHOVE_SELECTION_SPACE" Antic="R_IDLE_READYPOSE" />
+
+                <transition target="EnterSkitching" priority="high"/>
+
+                <transition target="Dismount.Air.Jumpout" priority="urgent"/>
+                <transition target="Dismount.Ground.Runout" priority="urgent"/>
+
+                <include filename="MotionGraphIncludes\random_idle.xml"/>
+
+                <state name="Bumped" active="false" interruptable="false">
+                    <expression op="and">
+                        <condition name="IsBumped" mask="precond"/>
+                        <condition name="SurfaceSlope" less="70" mask="precond"/>
+						<expression op = "not">
+							<condition name="HasIntent" intent="OB_SpawnDismount"/>
+						</expression>
+					</expression>
+
+                    <behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+                    <behaviour name="PlayAnimation" transType="channelblend" anim="B_BUMP" time="0.4" applyPosture="true"/>
+                    <behaviour name="SetBumpCoefficients" X="BumpX" Y="BumpY"/>
+                    <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+
+                    <transition target="Riding.Turning.Anticipation">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.1"/>
+                        </expression>
+                    </transition>
+                    <transition target="Riding.Turning.Switch">
+                        <expression op="and">
+                            <condition name="WillExpire" InTime="0.1"/>
+                            <condition name="IsRidingFakie"/>
+                        </expression>
+                    </transition>
+                    <transition target="Riding">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.1"/>
+                        </expression>
+                    </transition>
+                    <transition target="Riding.Turning.Push"/>
+                </state>
+
+                <state name="Riding">
+
+                    <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+                    <behaviour name="Crouching" crouchName="disttocog"/>
+                    <behaviour name="UpdateManualOutTimer"/>
+
+                    <include filename="MotionGraphIncludes\Brake.xml"/>
+
+                    <include filename="MotionGraphIncludes\Kickturn\Kickturn.xml"/>
+
+                    <state name="Sliding" active="false">
+                        <transition target="Turning.Manual.TailManual.TailManualRevert" priority="high"/>
+                        <transition target="Turning.Manual.NoseManual.NoseManualRevert" priority="high"/>
+                        <transition target="Revert" priority="high"/>
+                        <transition target="Bumped"/>
+
+                        <behaviour name="PowerSlideManualAtt"/>
+                        <behaviour name="IsPowerSliding"/>
+
+                        <state name="Left">
+                            <include filename="MotionGraphIncludes\Sliding\NewLeftSlide.xml"/>
+                        </state>
+
+                        <state name="Right">
+                            <include filename="MotionGraphIncludes\Sliding\NewRightSlide.xml"/>
+                        </state>
+                    </state>
+                    
+                    <state name="HandPlantGround" active="false">
+                        <behaviour name="HandBusy" hand="fs"/>
+                        <behaviour name="HandBusy" hand="bs"/>
+                        <behaviour name="EndGesture" hand="fs"/>
+                        <behaviour name="EndGesture" hand="bs"/>
+                        <behaviour name="DisallowPumping"/>
+                    
+                        <include filename="MotionGraphIncludes\Handplants\T_handplantground.xml" DIRECTION="FS"/>
+                        <include filename="MotionGraphIncludes\Handplants\T_handplantground.xml" DIRECTION="BS"/>
+                    </state>
+
+                    <include filename="MotionGraphIncludes\revert.xml"/>
+
+                    <state name="Turning">
+                        <behaviour name="SetTurning" angleName="angle" dirName="dir" quicknessName="quickness" holdingName="holding"/>
+
+                        <state name="Idle">
+                            <behaviour name="SetScoreAugmentation" augment="RideIdle"/>
+                            <behaviour name="AttachIntent" intent="FakieHardTurn" attr="hardTurn"/>
+                            <behaviour name="Pumping"/>
+                            <behaviour name="ApplyingBodyTilt"/>
+                            <behaviour name="CreateAttribute" attName="Carving" update="1.0"/>
+
+                            <state name="AggressiveOrLoose">
+                                <expression op="or">
+                                    <condition name="IsProSkater" skater="Loose" mask="always"/>
+                                    <condition name="IsProSkater" skater="Aggressive" mask="always"/>
+                                    <condition name="IsProSkater" skater="DannyWay" mask="always"/>
+                                    <condition name="IsProSkater" skater="JerryHsu" mask="always"/>
+                                </expression>
+                                <behaviour name="PlayAnimation" anim="BTREE_RIDING" time="0.4" applyPosture="true"/>
+                            </state>
+
+                            <state name="Default">
+                                <behaviour name="PlayAnimation" anim="BTREE_RIDING" time="0.2" applyPosture="true"/>
+                            </state>
+
+                            <state name="Still">
+                                <expression>
+                                    <condition name="PhysicsSpeedCompare" abs="true" less="0.1" mask="always"/>
+                                </expression>
+
+                                <transition target="Random">
+                                    <expression>
+                                        <condition name="InParentStateForTime" greater="3.0"/>
+                                    </expression>
+                                </transition>
+                            </state>
+
+                            <state name="Moving"/>
+
+                            <transition target="Turning.Push"/>
+                            <transition target="Manual"/>
+                            <transition target="Turning.Anticipation"/>
+                            <transition target="Revert" priority="high"/>
+                            <transition target="Switch">
+                                <expression op="and">
+                                    <condition name="IsRidingFakie"/>
+                                    <expression op="or">
+                                        <condition name="IsRidingSwitch"/>
+                                        <condition name="InParentStateForTime" greater="0.6"/>
+                                    </expression>
+                                </expression>
+                            </transition>
+                            <transition target="Sliding"/>
+                            <transition target="Grabbing"/>
+                            <transition target="Bumped"/>
+                            <transition target="HandPlantGround"/>
+                        </state>
+
+                        <state name="Grabbing">
+                            <include filename="MotionGraphIncludes\GroundGrabs\BSGrab.xml"/>
+                            <include filename="MotionGraphIncludes\GroundGrabs\FSGrab.xml"/>
+                            <include filename="MotionGraphIncludes\GroundGrabs\DBLGrab.xml"/>
+
+                            <transition target="Trick"/>
+                            <transition target="Bumped"/>
+                        </state>
+
+                        <state name="Manual">
+                            <expression op="and">
+                                <condition name="HasIntent" intent="ManualEngageTime" greater="0.2" mask="precond"/>
+                                <expression op="not">
+                                    <expression op="and">
+                                        <condition name="LastState" state="InAir" mask="precond"/>
+                                        <condition name="ComVelCompare" axis="Y" less="-8.0" mask="precond"/>
+                                        <condition name="SurfaceSlope" greater="45" mask="precond"/>
+                                    </expression>
+                                </expression>
+                            </expression>
+
+                            <transition target="Bumped">
+                                <expression>
+                                    <condition name="InStateForTime" state="OnGround" greater="0.5"/>
+                                </expression>
+                            </transition>
+
+                            <behaviour name="CreateAttribute" attName="Manual"/>
+                            <behaviour name="IsManualing"/>
+
+                            <behaviour name="SetManualOutTimer" length="0.1"/>
+
+                            <state name="TailManual">
+                                <expression>
+                                    <condition name="HasIntent" intent="Manual" less="0.0" mask="always"/>
+                                </expression>
+
+                                <behaviour name="SetScoreAugmentation" augment="TailManual"/>
+
+                                <transition target="Trick.TailTrick" priority="med"/>
+                                <transition target="Sliding"/>
+
+                                <include filename="MotionGraphIncludes\Manual\TailManual.xml"/>
+                                <include filename="MotionGraphIncludes\Manual\t_manual_revert.xml" NAME="TailManualRevert" FROM="TailManual" FS_ANIM="B_TAIL_MANUAL_FS_REVERT" BS_ANIM="B_TAIL_MANUAL_BS_REVERT"/>
+                            </state>
+
+                            <state name="NoseManual">
+                                <behaviour name="SetScoreAugmentation" augment="NoseManual"/>
+
+                                <transition target="Trick.NoseTrick" priority="med"/>
+
+                                <include filename="MotionGraphIncludes\Manual\NoseManual.xml"/>
+                                <include filename="MotionGraphIncludes\Manual\t_manual_revert.xml" NAME="NoseManualRevert" FROM="NoseManual.Holding.Cycle" FS_ANIM="B_NOSE_MANUAL_FS_REVERT" BS_ANIM="B_NOSE_MANUAL_BS_REVERT"/>
+                            </state>
+                        </state>
+
+                        <state name="Push">
+                            <expression op="not">
+                                <condition name="DisablePushBrake" mask="precond"/>
+                            </expression>
+
+                            <behaviour name="SetScoreAugmentation" augment="RideIdle"/>
+
+                            <behaviour name="InitPush"/>
+
+                            <!-- All these should cause us to break out of a push -->
+                            <transition target="OnBoard.HippyJump"/>
+                            <transition target="Brake"/>
+                            <transition target="Anticipation.AnticInto.AnticTail">
+                                <expression>
+                                    <condition name="MongoPushFootToFar"/>
+                                    <expression op="or">
+                                        <expression op="and">
+                                            <expression op="not">
+                                                <condition name="CurrentState" state="OnGround.RidingIdle.Riding.Turning.Push.PushStart.Right.Default"/>
+                                            </expression>
+                                            <condition name="IsRidingGoofy"/>
+                                        </expression>
+                                        <expression op="and">
+                                            <expression op="not">
+                                                <condition name="CurrentState" state="OnGround.RidingIdle.Riding.Turning.Push.PushStart.Left.Default"/>
+                                            </expression>
+                                            <expression op="not">
+                                                <condition name="IsRidingGoofy"/>
+                                            </expression>
+                                        </expression>
+                                    </expression>
+                                </expression>
+                                <hook name="MongoPushToAntic" anim="MONGO_PUSH_TO_ANTIC"/>
+                                <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.2"/>
+                            </transition>
+                            <transition target="Anticipation.AnticInto.AnticNose">
+                                <expression>
+                                    <condition name="MongoPushFootToFar"/>
+                                    <expression op="or">
+                                        <expression op="and">
+                                            <expression op="not">
+                                                <condition name="CurrentState" state="OnGround.RidingIdle.Riding.Turning.Push.PushStart.Right.Default"/>
+                                            </expression>
+                                            <condition name="IsRidingGoofy"/>
+                                        </expression>
+                                        <expression op="and">
+                                            <expression op="not">
+                                                <condition name="CurrentState" state="OnGround.RidingIdle.Riding.Turning.Push.PushStart.Left.Default"/>
+                                            </expression>
+                                            <expression op="not">
+                                                <condition name="IsRidingGoofy"/>
+                                            </expression>
+                                        </expression>
+                                    </expression>
+                                </expression>
+                                <hook name="MongoPushToAntic" anim="MONGO_PUSH_TO_NANTIC"/>
+                                <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.2"/>
+                            </transition>
+                            <transition target="Anticipation">
+                                <expression>
+                                    <expression op="not">
+                                        <condition name="MongoPushFootToFar"/>
+                                    </expression>
+                                    <expression op="or">
+                                        <expression op="and">
+                                            <expression op="not">
+                                                <condition name="CurrentState" state="OnGround.RidingIdle.Riding.Turning.Push.PushStart.Right.Default"/>
+                                            </expression>
+                                            <condition name="IsRidingGoofy"/>
+                                        </expression>
+                                        <expression op="and">
+                                            <expression op="not">
+                                                <condition name="CurrentState" state="OnGround.RidingIdle.Riding.Turning.Push.PushStart.Left.Default"/>
+                                            </expression>
+                                            <expression op="not">
+                                                <condition name="IsRidingGoofy"/>
+                                            </expression>
+                                        </expression>
+                                    </expression>
+                                </expression>
+                                <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.2"/>
+                            </transition>
+                            
+                            <transition target="Trick"/>
+                            <transition target="Sliding" priority="high"/>
+                            <transition target="Bumped"/>
+
+                            <transition target="Dismount.Ground.UserDismount"/>
+
+                            <include filename="MotionGraphIncludes\Push.xml"/>
+                        </state>
+
+                        <include filename="MotionGraphIncludes\Anticipations\AnticOut.xml"/>
+
+                        <state name="Anticipation">
+                            <transition target="Bumped"/>
+                            <transition target="Riding.Turning.Push"/>
+                            <transition target="Riding.Turning.Grabbing"/>
+                            <transition target="Trick.TailTrick" priority="med"/>
+                            <transition target="Trick.NoseTrick" priority="med"/>
+
+                            <behaviour name="CreateAttribute" attName="Anticipating"/>
+
+                            <behaviour name="FilterMotionGraphIntent" intent="Compression" filteredIntent="Compression" rampTime="0.2" blendRising="0.166" blendFalling="0.05"/>
+                            <behaviour name="IsAnticipating"/>
+
+                            <include filename="MotionGraphIncludes\Anticipations\AnticInto.xml"/>
+
+                            <include filename="MotionGraphIncludes\Anticipations\AnticCyc.xml"/>
+                        </state>
+
+                        <include filename="MotionGraphIncludes\switch.xml"/>
+
+                    </state>
+
+                </state>
+            </state>

@@ -1,0 +1,81 @@
+<state name="SPECTATE">
+    <state name="PreRecognize">
+        <transition target="ExitPlugin">
+        </transition>
+
+        <transition target="ExitPlugin">
+            <expression op="or">
+                <condition name="MaxRecognizersExceeded" maxrecognizers="4"/>
+                <condition name="IsOnRoad"/>
+            </expression>
+        </transition>
+
+        <transition target="PlayerRecognition"/>
+    </state>
+
+    <state name="PlayerRecognition" interruptable="false">
+        <behaviour name="RegisterRecognizer"/>
+        <behaviour name="TurnToFaceSkater"/>
+        <behaviour name="SuggestVelocity" linear="0.0" overrideRamp="true"/>
+        <transition target="ExitPlugin">
+            <expression op="or">
+                <condition name="MaxRecognizersExceeded"/>
+                <condition name="IsOnRoad"/>
+            </expression>
+        </transition>
+
+        <state name="WaitFaceSkater" interruptable="false">
+            <transition target="RecognizePlayer">
+                <expression>
+                    <condition name="IsFacingSkater" FOVAngle="0.8"/>
+                </expression>
+            </transition>
+        </state>
+
+        <state name="RecognizePlayer" interruptable="false" active="false">
+            <behaviour name="PlayerRecognition"/>
+            <transition target="ChooseToSpectate">
+                <expression op="not">
+                    <expression op="or">
+                        <condition name="IsLocomotionTransitioning"/>
+                        <condition name="IsLocomotionTurning"/>
+                    </expression>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="ChooseToSpectate" interruptable="false" active="false">
+        <transition target="ExitPlugin">
+            <expression>
+                <condition name="SimpleRandom" percentage="20"/>
+            </expression>
+        </transition>
+        <transition target="Spectate"/>
+    </state>
+
+    <state name="Spectate" interruptable="false">
+        <behaviour name="Spectate" shortCheerThreshold="50" longCheerThreshold="400" boredomTime="15"/>
+        <behaviour name="RegisterRecognizer"/>
+        <behaviour name="StandAndWatchSkater"/>
+        <transition target="ExitPlugin">
+            <expression op="or">
+                <condition name="SpectatorIsBored"/>
+                <expression op="not">
+                    <condition name="InSkaterRadius" radius="25.0"/>
+                </expression>
+            </expression> 
+        </transition>
+        <transition target="ExitPlugin">
+            <expression op="or">
+                <condition name="MaxRecognizersExceeded"/>
+                <condition name="IsOnRoad"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="ExitPlugin" interruptable="false">
+        <behaviour name="ExitPlugin"/>
+    </state>
+
+</state>

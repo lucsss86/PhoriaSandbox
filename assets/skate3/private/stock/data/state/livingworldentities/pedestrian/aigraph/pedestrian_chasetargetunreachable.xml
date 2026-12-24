@@ -1,0 +1,85 @@
+<state name="ChaseTargetUnreachable" active="true" interruptable="ActiveChase">
+
+  <behaviour name="SuggestVelocity" linear="0.0"/>
+  <behaviour name="StopAndFaceWantTarget" want="angrychase"/>
+
+  <state name="WarnAndWait" active="true" interruptable="ActiveChase">
+    <expression>
+      <condition name="CannotReachChaseTarget" mask="always"/>
+    </expression>
+    
+    <behaviour name="SetTargetUnreachableTimer"/>
+    <behaviour name="ChannelWarnWantTarget" want="angrychase" deactivateWant="false"/>
+    <behaviour name="RefreshTargetExplicitWantTarget" want="angrychase"/>
+
+    <transition target="UnreachableTimerExpired">
+      <expression>
+        <condition name="SimpleTimerExpired" timerName="TargetUnreachableTimer"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="UnreachableTimerExpired" active="true" interruptable="ActiveChase">
+    <expression>
+      <condition name="CannotReachChaseTarget" mask="precond"/>
+    </expression>
+    
+    <state name="TazeUnreachableTarget" active="true" interruptable="ActiveChase">
+      <expression>
+        <condition name="CanTazeUnreachableTargets"/>
+      </expression>
+
+      <behaviour name="UnregisterTazerOnEnd"/>
+
+      <state name="DrawTazer" interruptable="false">
+        <behaviour name="SetSimpleTimer" length="10.0"/>
+        <behaviour name="SetSimpleTimer" timerName="TazerWaitTime" length="1.5"/>
+        <behaviour name="DrawTazer" want="angrychase"/>
+
+        <transition target="TazeEntity">
+          <expression>
+            <condition name="IsFacingWantTarget" want="angrychase" angle="20.0" distance="15.0" />
+            <condition name="HasLineOfSightToTazeTarget"/>
+            <condition name="SimpleTimerExpired" timerName="TazerWaitTime"/>
+            <condition name="HasDrawnTazer"/>
+          </expression>
+        </transition>
+
+        <transition target="EndTaze">
+          <expression>
+            <condition name="SimpleTimerExpired"/>
+          </expression>
+        </transition>
+      </state>
+
+      <state name="TazeEntity" active="false" interruptable="false">
+        <behaviour name="TazeWantTarget" want="angrychase"/>
+        <behaviour name="RegisterTazer" want="angrychase"/>
+        <behaviour name="SetSimpleTimer" timerName="TazerCycTime" length="2.0"/>
+
+        <transition target="EndTaze">
+          <expression>
+            <condition name="SimpleTimerExpired" timerName="TazerCycTime"/>
+          </expression>
+        </transition>
+      </state>
+
+      <state name="EndTaze" active="false" interruptable="ActiveChase">
+        <behaviour name="EndTaze" want="angrychase"/>
+
+        <transition target="GiveUpAfterWait">
+          <expression op="not">
+            <condition name="IsEndChaseReason" reason="aggressivecapture"/>
+          </expression>
+        </transition>
+      </state>
+    </state> <!-- end TazeUnreachableTarget -->
+
+    <state name="GiveUpAfterWait" active="true" interruptable="ActiveChase">
+      <behaviour name="ChaserEndChase" reason="lostinterest"/>
+      <behaviour name="SuppressMoodAboutChasee" timeout="10.0"/>
+    </state>
+    
+  </state>
+  
+</state>

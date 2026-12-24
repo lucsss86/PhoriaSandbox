@@ -1,0 +1,28 @@
+<state name="$STATE_NAME$">
+    <expression>
+        <condition name="HasAGIntent" intent="$GESTURE_NAME$" mask="always"/>
+    </expression>
+
+    <state name="Regular" interruptable="false">
+        <expression op="or">
+            <expression op="not">
+                <condition name="IsMirrored" mask="always"/>
+            </expression>
+            <condition name="HasAGIntent" intent="DontMirrorTrick" mask="always"/>
+        </expression>
+                    
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="$GESTURE_NAME$" MGIntent="$TRICK_NAME$"/>
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="GestureSpeed" MGIntent="GestureSpeed"/>
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="TrickHeight" MGIntent="TrickHeight"/>
+    </state>
+                
+    <state name="Switch" interruptable="false">
+        <expression>
+            <condition name="IsMirrored" mask="always"/>
+        </expression>
+        
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="$GESTURE_NAME$" MGIntent="$SWITCH_TRICK_NAME$"/>
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="GestureSpeed" MGIntent="GestureSpeed"/>
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="TrickHeight" MGIntent="TrickHeight"/>
+    </state>
+</state>

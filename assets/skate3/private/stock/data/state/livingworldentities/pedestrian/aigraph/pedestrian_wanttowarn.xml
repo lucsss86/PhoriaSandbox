@@ -1,0 +1,11 @@
+<state name="PedestrianWantToWarn" active="true" interruptable="false">
+
+  <expression>
+    <condition name="HasSpecificWantThatNeedsToBeAddressed" want="warn" mask="always"/>
+  </expression>
+
+  <behaviour name="KnowAboutWantTarget" want="warn"/>
+
+  <include filename="aigraph/pedestrian_dowarning.xml"/>
+  
+</state>

@@ -1,0 +1,86 @@
+<state name="MovingObjectNew" interruptable="false" active="false">
+    <expression>
+        <condition name="IsGrabbingObject" mask="always"/>
+    </expression>
+
+    <behaviour name="AttachIntent" intent="OB_ObjectMvZ"   attr="OB_ObjectMvZ"/>
+    <behaviour name="AttachIntent" intent="OB_ObjectMvX" attr="OB_ObjectMvX"/>
+    <behaviour name="AttachIntent" intent="OB_ObjectMvRot" attr="OB_ObjectMvRot"/>
+
+    <!-- Old object moving stuff need to deprecate -->
+    <behaviour name="AttachIntent" intent="OB_MOMag"   attr="OB_MOMag"/>
+    <behaviour name="AttachIntent" intent="OB_MOSteer" attr="OB_MOSteer"/>
+
+    <behaviour name="CreateAttribute"  attName="OB_TRAJ"/>
+    <behaviour name="InitMovingObjects"/>
+
+    <transition target="OffBoard">
+        <expression op="not">
+            <condition name="IsGrabbingObject" mask="always"/>
+        </expression>
+    </transition>
+
+    <!-- ===================== ================== ===================== -->
+    <!-- ===================== Primary Locomotion ===================== -->
+    <!-- ===================== ================== ===================== -->
+
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectquadrant.xml" PUSHPULL="PUSH" PULLPUSH="PULL" ANGLESTART="-110" ANGLEEND="0" LR="LEFT" RL="RIGHT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectquadrant.xml" PUSHPULL="PUSH" PULLPUSH="PULL" ANGLESTART="0" ANGLEEND="110" LR="RIGHT" RL="LEFT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectquadrant.xml" PUSHPULL="PULL" PULLPUSH="PUSH" ANGLESTART="180" ANGLEEND="-110" LR="LEFT" RL="RIGHT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectquadrant.xml" PUSHPULL="PULL" PULLPUSH="PUSH" ANGLESTART="110" ANGLEEND="180" LR="RIGHT" RL="LEFT" CYCBLENDOUTTIME="0.05"/>
+
+
+    <!-- ===================== ==================== ===================== -->
+    <!-- ===================== Transitionary States ===================== -->
+    <!-- ===================== ==================== ===================== -->
+
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectlrtransition.xml" PUSHPULL="PUSH" PULLPUSH="PULL" ANGLESTART="0" ANGLEEND="110" LR="LEFT" RL="RIGHT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectlrtransition.xml" PUSHPULL="PUSH" PULLPUSH="PULL" ANGLESTART="-110" ANGLEEND="0" LR="RIGHT" RL="LEFT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectlrtransition.xml" PUSHPULL="PULL" PULLPUSH="PUSH" ANGLESTART="110" ANGLEEND="180" LR="LEFT" RL="RIGHT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectlrtransition.xml" PUSHPULL="PULL" PULLPUSH="PUSH" ANGLESTART="180" ANGLEEND="-110" LR="RIGHT" RL="LEFT" CYCBLENDOUTTIME="0.05"/>
+
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectfbtransition.xml" PUSHPULL="PUSH" PULLPUSH="PULL" ANGLESTART="180" ANGLEEND="-110" LR="LEFT" RL="RIGHT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectfbtransition.xml" PUSHPULL="PUSH" PULLPUSH="PULL" ANGLESTART="110" ANGLEEND="180" LR="RIGHT" RL="LEFT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectfbtransition.xml" PUSHPULL="PULL" PULLPUSH="PUSH" ANGLESTART="-110" ANGLEEND="0" LR="LEFT" RL="RIGHT" CYCBLENDOUTTIME="0.05"/>
+    <include filename="MotionGraphIncludes\MovingObject\T_movingobjectfbtransition.xml" PUSHPULL="PULL" PULLPUSH="PUSH" ANGLESTART="0" ANGLEEND="110" LR="RIGHT" RL="LEFT" CYCBLENDOUTTIME="0.05"/>
+
+
+
+    <!-- ===================== =========== ===================== -->
+    <!-- ===================== Entry Point ===================== -->
+    <!-- ===================== =========== ===================== -->
+
+    <state name="MVOBJ_Still" active="false" interruptable="false">
+        <expression op="not">
+            <condition name="IsMovingObject" anglestart="-180" angleend="180"  mask="always"/>
+        </expression>
+
+        <behaviour name="MovingObject" direction="still" />
+        <behaviour name="PlayAnimation" trans="blend" anim="MVOBJ_HANDS_ON_CYC" time="0.4" applyPosture="false"/>
+
+        <transition target ="MVOBJ_PUSH_LEFT1" />
+        <transition target ="MVOBJ_PUSH_RIGHT2" />
+        <transition target ="MVOBJ_PULL_LEFT1" />
+        <transition target ="MVOBJ_PULL_RIGHT2" />
+    </state>
+
+    <state name="MVOBJ_Into" interruptable="false">
+        <expression op="not">
+            <condition name="IsMovingObject" anglestart="-180" angleend="180"  mask="always"/>
+        </expression>
+
+        <behaviour name="MovingObject" direction="still" />
+        <behaviour name="PlayAnimation" trans="blend" anim="MVOBJ_HANDS_ON" playBackSpeed="2.0" time="0.1" applyPosture="false"/>
+
+
+        <transition target ="MVOBJ_PUSH_LEFT1" />
+        <transition target ="MVOBJ_PUSH_RIGHT2" />
+        <transition target ="MVOBJ_PULL_LEFT1" />
+        <transition target ="MVOBJ_PULL_RIGHT2" />
+        <transition target ="MVOBJ_Still">
+            <expression>
+                <condition name="WillExpire" InTime="0.1"/>
+            </expression>
+        </transition>
+    </state>
+</state>

@@ -1,0 +1,56 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 498 ms
+Delirium startup: native initialization 10 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 541 ms
+Homer spawned
+Scene: Room
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Homer spawned
+CHECK native weapon power values true
+CHECK flight removed true
+CHECK shot hits a dead Homer below the shooter true
+CHECK corpse stays dead after impact true
+Spawned Box
+PROP before (-0.0, 0.317828, -2.984998) (-0.000062, -0.000017, 0.000017) id 245752670145 freeze false shooter (1.745505, 0.955209, -0.006747)
+PROP immediate (-0.000062, -0.000017, 0.000017)
+PROP after (-0.000002, 0.317829, -2.984997) (0.000002, 0.000096, 0.000035)
+CHECK grounded prop registered gun hit true
+Grounded prop displacement remains unverified: velocity (0.000002, 0.000096, 0.000035)
+CHECK free prop receives weapon impulse true
+CHECK injury flash begins true
+CHECK injury flash fades true
+CHECK injury flash expires true
+Tool: Grab
+Playroom: scene preserved
+Homer spawned
+Scene: Room
+Bandit spawned
+Cop spawned
+CHECK native walking punch starts true
+CHECK Homer moves during punch action true
+Homer spawned
+Scene: Room
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+CHECK player locomotion controller active true
+CHECK player moves during punch true
+CHECK player turns during moving combat true
+RESULT 0 failures
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 20 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

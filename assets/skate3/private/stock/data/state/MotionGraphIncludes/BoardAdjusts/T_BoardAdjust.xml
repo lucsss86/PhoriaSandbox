@@ -1,0 +1,40 @@
+<state name="$NAME$" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="BoardAdjust$NAME$" mask="precond"/>
+    </expression>
+    
+    <!--
+    <behaviour name="ScoringAttribute" attName="$NAME$" signalType="held"/>
+    -->
+
+    <transition target="Lateflip" priority="med"/>
+    <transition target="DarkLateflip" priority="med"/>
+    
+    <behaviour name="FilterMotionGraphIntent" intent="$NAME$BoardAdjustAngle" filteredIntent="BoardAdjustAngle" blend="0.25" blendOut="0.08" clampAcc="0.03" clampVel="0.2"/>
+    <behaviour name="FilterMotionGraphIntent" intent="$NAME$BoardAdjustMag" filteredIntent="BoardAdjustMag" blend="0.25" blendOut="0.08" clampAcc="0.03" clampVel="0.2"/>
+    
+    <state name="Idle">
+        <behaviour name="CreateAttribute" attName="BoardAdjust$NAME$" update="1.0"/>
+
+        <transition target="GrabsTweaks.MuteGrab"/>
+        <transition target="GrabsTweaks.StaleGrab"/>
+        <transition target="InAir">
+            <expression op="and">
+                <expression op="not">
+                    <condition name="HasIntent" intent="BoardAdjust$NAME$"/>
+                </expression>
+                <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustAngle" abs="true" less="0.4"/>
+                <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustMag" abs="true" less="0.4"/>
+            </expression>
+        </transition>        
+        
+        <state name="Air" interruptable="false">
+            <behaviour name="PlayAnimation" anim="$ANIM_NAME$" time="0.2">
+				<param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+				<param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustMag" rename="Magnitude" normalize="false"/>
+            </behaviour>
+            <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog"/>
+            
+        </state>
+    </state>
+</state>

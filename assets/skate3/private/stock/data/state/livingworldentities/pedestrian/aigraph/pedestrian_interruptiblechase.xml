@@ -1,0 +1,23 @@
+<state name="InterruptibleChase" active="true" interruptable="ActiveChase">
+
+  <!--
+      This substate is meant to house all states that can be freely left to outside
+      the chase module as a result of generic conditions like Collision.
+  -->
+  
+  <behaviour name="ChaserEvaluateWhoToTakeDown"/>
+
+  <transition target="Colliding">
+    <expression>
+      <condition name="NeedsToBeginColliding"/>
+    </expression>
+  </transition>
+  
+  <include filename="aigraph/pedestrian_autoendchase.xml"/>
+  <include filename="aigraph/pedestrian_chasetargetunreachable.xml"/>   
+  <include filename="aigraph/pedestrian_chaserexhausted.xml"/>
+  <include filename="aigraph/pedestrian_lostchasee.xml"/>
+  <include filename="aigraph/pedestrian_interceptchasee.xml"/>
+  <include filename="aigraph/pedestrian_secondarychaser.xml"/>
+  
+</state>

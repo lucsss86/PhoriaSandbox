@@ -1,0 +1,3 @@
+a98d51b0dacdde39fab33b574bab4a05e1356c42fc051e7f2f58a515d32635ca  bin/libdelirium_room.so
+fba345fb2e0375e6bbc38b8201184e5c03180bbd62d68de3a12a74c6a81f7700  bin/linux/libdelirium_room.so
+48e82c0c129b6e9a6ad760ac2e08fee421f320f8cbcedff835b665b26f57c2b9  bin/windows/delirium_physics.dll

@@ -1,0 +1,66 @@
+<state name="KickTurn">
+    <expression op="or">
+        <condition name="HasIntent" intent="NewKickTurn" mask="precond"/>
+        <expression op="not">
+            <expression op="or">
+                <condition name="LastState" state="Turning.Idle" mask="precond"/>
+                <condition name="LastState" state="KickTurn" mask="precond"/>
+            </expression>
+        </expression>
+    </expression>
+    
+    <behaviour name="CreateAttribute" attName="KickTurn"/>
+    <behaviour name="ResetTimeSinceKickturn"/>
+            
+    <transition target="Turning.Push" priority="med"/>
+    <transition target="Turning">
+        <expression>
+            <condition name="WillExpire" InTime="0.35"/>
+        </expression>
+        
+        <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3"/>
+    </transition>
+    <transition target="Sliding"/>
+    
+    <state name="FromFakie" interruptable="false">
+        <expression op="and">
+            <condition name="IsRidingFakie" mask="precond"/>
+            <condition name="HasIntent" intent="KickTurn" mask="precond"/>
+        </expression>
+        
+        <behaviour name="PlayAnimation" anim="B_SWITCH_C" time="0.15" playBackSpeed="1.1"/>
+        
+        <transition target="Right">
+            <expression>
+                <condition name="WillExpire" InTime="0.25"/>
+            </expression>
+        </transition>
+        <transition target="Left">
+            <expression>
+                <condition name="WillExpire" InTime="0.25"/>
+            </expression>
+        </transition>
+    </state>
+    
+    <state name="Right" interruptable="false">
+        <expression op="and">
+            <condition name="HasIntent" intent="KickTurn" greater="0.0" mask="precond"/>
+            <condition name="HasIntent" intent="KickTurn" mask="always"/>
+        </expression>
+                
+        <behaviour name="PlayAnimation" anim="B_FS_KICKTURN" mirrorAnim="B_BS_KICKTURN" time="0.2" playBackSpeed="1.15"/>
+        <behaviour name="SetDistComToBoard" attribute="DistToCogKickTurn"/>
+        <behaviour name="KickTurnSteering" spinScale="0.5" maxHeight="0.3"/>
+    </state>
+    
+    <state name="Left" interruptable="false">
+        <expression op="and">
+            <condition name="HasIntent" intent="KickTurn" less="0.0" mask="precond"/>
+            <condition name="HasIntent" intent="KickTurn" mask="always"/>
+        </expression>
+                
+        <behaviour name="PlayAnimation" anim="B_BS_KICKTURN" mirrorAnim="B_FS_KICKTURN" time="0.2" playBackSpeed="1.15"/>
+        <behaviour name="SetDistComToBoard" attribute="DistToCogKickTurn"/>
+        <behaviour name="KickTurnSteering" spinScale="0.5" maxHeight="0.3"/>
+    </state>
+</state>

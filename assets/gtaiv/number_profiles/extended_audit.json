@@ -1,0 +1,675 @@
+{
+  "source_sha256": "9b97e454eb445e6467a70c1867c532e4de328d1dc35b2261ff35f669eb409873",
+  "external_slots": 706,
+  "previous_locally_matched": 98,
+  "additional_locally_matched": 6,
+  "total_locally_matched": 104,
+  "additional_unapplied_candidates": 7,
+  "unmapped": 602,
+  "clusters": 5,
+  "rows": [
+    {
+      "slot": 8,
+      "kind": 2,
+      "offsets": [
+        9777492
+      ],
+      "value": 0.6499999761581421,
+      "baseline": 0.65,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 10,
+      "kind": 2,
+      "offsets": [
+        9463252
+      ],
+      "value": 0.44999998807907104,
+      "baseline": 0.45,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 18,
+      "kind": 2,
+      "offsets": [
+        9754800
+      ],
+      "value": 0.75,
+      "baseline": 0.75,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "previous"
+    },
+    {
+      "slot": 19,
+      "kind": 2,
+      "offsets": [
+        9463304
+      ],
+      "value": 0.949999988079071,
+      "baseline": 0.95,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 29,
+      "kind": 2,
+      "offsets": [
+        9754836
+      ],
+      "value": 0.6600000262260437,
+      "baseline": 0.75,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "candidate_not_applied"
+    },
+    {
+      "slot": 31,
+      "kind": 2,
+      "offsets": [
+        9777480
+      ],
+      "value": 10.0,
+      "baseline": 10.0,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 60,
+      "kind": 2,
+      "offsets": [
+        9463236
+      ],
+      "value": 0.20000000298023224,
+      "baseline": 0.2,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 63,
+      "kind": 2,
+      "offsets": [
+        9754920
+      ],
+      "value": 80.0,
+      "baseline": 80.0,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "previous"
+    },
+    {
+      "slot": 68,
+      "kind": 2,
+      "offsets": [
+        9777496
+      ],
+      "value": 0.05000000074505806,
+      "baseline": 0.05,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 118,
+      "kind": 2,
+      "offsets": [
+        9754776
+      ],
+      "value": 0.019999999552965164,
+      "baseline": 0.02,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "additional_matching"
+    },
+    {
+      "slot": 124,
+      "kind": 2,
+      "offsets": [
+        9777484
+      ],
+      "value": 0.8500000238418579,
+      "baseline": 0.85,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 131,
+      "kind": 2,
+      "offsets": [
+        9754628
+      ],
+      "value": 0.029999999329447746,
+      "baseline": 0.03,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "additional_matching"
+    },
+    {
+      "slot": 143,
+      "kind": 2,
+      "offsets": [
+        9754748
+      ],
+      "value": 0.0020000000949949026,
+      "baseline": 0.005,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "candidate_not_applied"
+    },
+    {
+      "slot": 147,
+      "kind": 2,
+      "offsets": [
+        9463296
+      ],
+      "value": 70.0,
+      "baseline": 70.0,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 149,
+      "kind": 2,
+      "offsets": [
+        12127296,
+        12128928
+      ],
+      "value": 0.7236080169677734,
+      "baseline": 0.723608,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 150,
+      "kind": 2,
+      "offsets": [
+        12127364,
+        12128996
+      ],
+      "value": 0.5257250070571899,
+      "baseline": 0.525725,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 151,
+      "kind": 2,
+      "offsets": [
+        12127400,
+        12129032
+      ],
+      "value": 0.44721901416778564,
+      "baseline": 0.447219,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 152,
+      "kind": 2,
+      "offsets": [
+        12127376,
+        12129008
+      ],
+      "value": 0.2763879895210266,
+      "baseline": 0.276388,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 153,
+      "kind": 2,
+      "offsets": [
+        12127348,
+        12128980
+      ],
+      "value": 0.8506489992141724,
+      "baseline": 0.850649,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 154,
+      "kind": 2,
+      "offsets": [
+        12127440,
+        12129072
+      ],
+      "value": 0.8944259881973267,
+      "baseline": 0.894426,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 155,
+      "kind": 2,
+      "offsets": [
+        12127448,
+        12129080
+      ],
+      "value": 0.4472160041332245,
+      "baseline": 0.447216,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 156,
+      "kind": 2,
+      "offsets": [
+        12127384,
+        12129016
+      ],
+      "value": 0.44721999764442444,
+      "baseline": 0.44722,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 157,
+      "kind": 2,
+      "offsets": [
+        12127472,
+        12129104
+      ],
+      "value": 0.4253230094909668,
+      "baseline": 0.425323,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 158,
+      "kind": 2,
+      "offsets": [
+        12127524,
+        12129156
+      ],
+      "value": 0.3090110123157501,
+      "baseline": 0.309011,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 159,
+      "kind": 2,
+      "offsets": [
+        12127896,
+        12129528
+      ],
+      "value": 0.8506540060043335,
+      "baseline": 0.850654,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 160,
+      "kind": 2,
+      "offsets": [
+        12127888,
+        12129520
+      ],
+      "value": 0.16245600581169128,
+      "baseline": 0.162456,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 161,
+      "kind": 2,
+      "offsets": [
+        12127588,
+        12129220
+      ],
+      "value": 0.49999499320983887,
+      "baseline": 0.499995,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 162,
+      "kind": 2,
+      "offsets": [
+        12127504,
+        12129136
+      ],
+      "value": 0.2628690004348755,
+      "baseline": 0.262869,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 163,
+      "kind": 2,
+      "offsets": [
+        12127620,
+        12129252
+      ],
+      "value": 0.8090119957923889,
+      "baseline": 0.809012,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 164,
+      "kind": 2,
+      "offsets": [
+        12127816,
+        12129448
+      ],
+      "value": 0.525738000869751,
+      "baseline": 0.525738,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 165,
+      "kind": 2,
+      "offsets": [
+        12127536,
+        12129168
+      ],
+      "value": 0.8506479859352112,
+      "baseline": 0.850648,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 166,
+      "kind": 2,
+      "offsets": [
+        12127800,
+        12129432
+      ],
+      "value": 0.5257359743118286,
+      "baseline": 0.525736,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 167,
+      "kind": 2,
+      "offsets": [
+        12127872,
+        12129504
+      ],
+      "value": 0.5257300138473511,
+      "baseline": 0.52573,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 168,
+      "kind": 2,
+      "offsets": [
+        12127880,
+        12129512
+      ],
+      "value": 0.8506519794464111,
+      "baseline": 0.850652,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 169,
+      "kind": 2,
+      "offsets": [
+        12127792,
+        12129424
+      ],
+      "value": 0.6881899833679199,
+      "baseline": 0.68819,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 170,
+      "kind": 2,
+      "offsets": [
+        12127604,
+        12129236
+      ],
+      "value": 0.49999698996543884,
+      "baseline": 0.499997,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 171,
+      "kind": 2,
+      "offsets": [
+        12127632,
+        12129264
+      ],
+      "value": 0.9510579705238342,
+      "baseline": 0.951058,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 172,
+      "kind": 2,
+      "offsets": [
+        12127636,
+        12129268
+      ],
+      "value": 0.3090130090713501,
+      "baseline": 0.309013,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 173,
+      "kind": 2,
+      "offsets": [
+        12127664,
+        12129296
+      ],
+      "value": 0.5877860188484192,
+      "baseline": 0.587786,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 174,
+      "kind": 2,
+      "offsets": [
+        12127748,
+        12129380
+      ],
+      "value": 0.80901700258255,
+      "baseline": 0.809017,
+      "distinct_anchors": 26,
+      "strong_anchors": 26,
+      "status": "previous"
+    },
+    {
+      "slot": 195,
+      "kind": 2,
+      "offsets": [
+        9754900
+      ],
+      "value": 85.0,
+      "baseline": 85.0,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "previous"
+    },
+    {
+      "slot": 492,
+      "kind": 2,
+      "offsets": [
+        9754788
+      ],
+      "value": 0.3799999952316284,
+      "baseline": 0.48,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "candidate_not_applied"
+    },
+    {
+      "slot": 525,
+      "kind": 2,
+      "offsets": [
+        9754628
+      ],
+      "value": 0.029999999329447746,
+      "baseline": 0.03,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "additional_matching"
+    },
+    {
+      "slot": 558,
+      "kind": 2,
+      "offsets": [
+        9754724
+      ],
+      "value": 17.0,
+      "baseline": 17.0,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "additional_matching"
+    },
+    {
+      "slot": 570,
+      "kind": 2,
+      "offsets": [
+        9754768
+      ],
+      "value": 0.004999999888241291,
+      "baseline": 0.005,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "additional_matching"
+    },
+    {
+      "slot": 577,
+      "kind": 2,
+      "offsets": [
+        9754752
+      ],
+      "value": 0.007000000216066837,
+      "baseline": 0.015,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "candidate_not_applied"
+    },
+    {
+      "slot": 584,
+      "kind": 2,
+      "offsets": [
+        9754876
+      ],
+      "value": 55.0,
+      "baseline": 55.0,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "previous"
+    },
+    {
+      "slot": 651,
+      "kind": 2,
+      "offsets": [
+        9777496
+      ],
+      "value": 0.05000000074505806,
+      "baseline": 0.05,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 653,
+      "kind": 2,
+      "offsets": [
+        9754776
+      ],
+      "value": 0.019999999552965164,
+      "baseline": 0.02,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "additional_matching"
+    },
+    {
+      "slot": 751,
+      "kind": 2,
+      "offsets": [
+        9754896
+      ],
+      "value": 35.0,
+      "baseline": 60.0,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "candidate_not_applied"
+    },
+    {
+      "slot": 783,
+      "kind": 2,
+      "offsets": [
+        9463236
+      ],
+      "value": 0.20000000298023224,
+      "baseline": 0.2,
+      "distinct_anchors": 4,
+      "strong_anchors": 3,
+      "status": "previous"
+    },
+    {
+      "slot": 930,
+      "kind": 2,
+      "offsets": [
+        9754736
+      ],
+      "value": 22.0,
+      "baseline": 35.0,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "candidate_not_applied"
+    },
+    {
+      "slot": 1085,
+      "kind": 2,
+      "offsets": [
+        9754716
+      ],
+      "value": 19.0,
+      "baseline": 18.0,
+      "distinct_anchors": 8,
+      "strong_anchors": 4,
+      "status": "candidate_not_applied"
+    }
+  ],
+  "warning": "Anchor matches are evidence, not proof of semantic correspondence. No differing or missing values are applied."
+}

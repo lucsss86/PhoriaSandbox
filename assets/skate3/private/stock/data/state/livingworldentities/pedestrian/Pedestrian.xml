@@ -1,0 +1,33 @@
+<state name="AI">
+
+  <state name="Pedestrian">
+
+    <!-- Behaviours run in EVERY POSSSIBLE state -->
+    <behaviour name="MonitorEnvironment"/>
+    <!-- End all state behaviours -->
+    
+    <include filename="aigraph/pedestrian_initialstate.xml"/>
+
+    <include filename="aigraph/pedestrian_colliding.xml"/>
+
+    <include filename="aigraph/pedestrian_wander.xml"/>
+    <include filename="aigraph/pedestrian_wanderonroad.xml"/>
+    <include filename="aigraph/pedestrian_scatter.xml"/>
+    <include filename="aigraph/pedestrian_zombiefollow.xml"/>
+
+    <include filename="aigraph/pedestrian_runfromhonker.xml"/>
+
+    <include filename="aigraph/pedestrian_plugin.xml"/>
+
+    <include filename="aigraph/pedestrian_addresswants.xml"/>
+
+    <!-- Begin Pedestrian Chase States -->
+
+    <include filename="aigraph/pedestrian_chasechasee.xml"/>
+
+    <!-- End Pedestrian Chase States -->
+
+
+  </state>
+
+</state>

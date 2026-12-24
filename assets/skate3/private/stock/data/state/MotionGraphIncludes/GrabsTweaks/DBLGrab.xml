@@ -1,0 +1,136 @@
+<state name="DBLGrab">
+    
+    <state name="Into" interruptable="false">
+        <expression op="and">
+            <expression op="or">
+                <condition name="HasIntent" intent="DBLGrab" mask="precond"/>
+                <condition name="HasIntent" intent="Coffin" mask="precond"/>
+                <condition name="HasIntent" intent="Superman" mask="precond"/>
+
+            </expression>
+            <expression op="not">
+                <condition name="IsLandingIntoGrind"/>
+            </expression>
+        </expression>
+                
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="EndGesture" hand="fs"/>
+        <behaviour name="EndGesture" hand="bs"/>        
+                
+        <behaviour name="PlayAnimation" anim="GR_GRAB_N_DBL_0_INTO" time ="0.1" playBackSpeed="3.0" applyPosture="false"/>
+                        
+        <transition target="Coffin">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Superman">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Out">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="ToOffBoard" priority="high">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+                    
+    <state name="Cyc" interruptable="false" active="false">
+        <expression>
+            <condition name="HasIntent" intent="DBLGrab" mask="precond"/>
+        </expression>
+
+        <behaviour name="ScoringGrabs" grabName="DBLGrab"/>
+        
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="FilterMotionGraphIntent" intent="TweakX" filteredIntent="TweakX" blend="0.116" blendOut="0.133" clampVel="0.1"/>
+        <behaviour name="FilterMotionGraphIntent" intent="TweakY" filteredIntent="TweakY" blend="0.116" blendOut="0.133" clampVel="0.1"/>
+            
+        <behaviour name="PlayAnimation" anim="BLEND_DBL_TWEAK" time ="0.1" applyPosture="false">
+			<param SetBlend="true" from="filteredIntent" filteredIntent="TweakX" rename="tweak_x" normalize="false"/>
+			<param SetBlend="true" from="filteredIntent" filteredIntent="TweakY" rename="tweak_y" normalize="false"/>
+        </behaviour>
+        
+        <transition target="WipeOut" priority="high">
+            <expression op="or">
+                <expression op="and">
+                    <expression op="or">
+                        <expression op="not">
+                            <condition name="PhysFilteredState" state="air"/>
+                        </expression>
+                        <condition name="TrucksOrDeckInContact"/>
+                    </expression>
+                    <condition name="HasTweak" greaterEqual="0.8"/>
+                </expression>
+                <condition name="PhysicsWantsWipeOut"/>
+            </expression>
+        </transition>
+        
+        <transition target="OnGround.RidingIdle.Riding.Turning.Grabbing.DBLGrab.DBLGrabCyc" priority="high"/>
+        <transition target="Land.GrabLanding.DBLGrab" priority="high"/>  
+        <transition target="FSGrab.FromDBLGrab"/>
+        <transition target="BSGrab.FromDBLGrab"/>
+        <transition target="Coffin"/>
+        <transition target="Superman"/>
+        <transition target="ToOffBoard" priority="high"/>
+        <transition target="Out">
+            <expression>
+                <condition name="HasTweak" less="0.2"/>
+            </expression>
+        </transition>
+    </state>
+                    
+    <state name="Out" interruptable="false" active="false">
+        <expression op="or">
+            <expression op="not">
+                <condition name="HasIntent" intent="DBLGrab" mask="precond"/>
+            </expression>
+            <condition name="IsLandingIntoGrind"/>
+        </expression>
+
+        <behaviour name="PlayAnimation" anim="GR_GRAB_N_DBL_0_OUT" playBackSpeed="2.0" time ="0.1" applyPosture="false"/>
+                        
+        <transition target="InAir">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+            <hook name="OverideNextAnimTransitionHook" time="0.05"/>
+        </transition>
+        <transition target="FSGrab.FromDBLGrab"/>
+        <transition target="BSGrab.FromDBLGrab"/>
+    </state>
+
+    <state name="Superman" interruptable="false" active="false">
+        <include filename="MotionGraphIncludes\GrabsTweaks\Superman.xml"/>
+    </state>
+    
+    <state name="ToOffBoard" active="false" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="OB_Dismount" mask="precond"/>
+        </expression>
+
+        <behaviour name="CreateAttribute" attName="TransitioningOnOffBoard"/>
+        <behaviour name="PlayAnimation" anim="BR_DISMOUNT_DBL_INTO_BR_AIR"  transType="blend" time="0.1" blendWithCurrentFrame="true" applyPosture="false"/>
+        <behaviour name="AirDismounting" />
+      
+        <transition target="Dismount.Air.AirIntoLand">
+            <expression>
+                <condition name="WillExpire" InTime="0.0"/>
+            </expression>
+        </transition>
+    </state>
+</state>
+                    

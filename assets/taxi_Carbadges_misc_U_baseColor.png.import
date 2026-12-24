@@ -1,0 +1,45 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://c5o4d0uvc6g4"
+path.s3tc="res://.godot/imported/taxi_Carbadges_misc_U_baseColor.png-c0e1d5928237c4fdf10d489d7e6d2c91.s3tc.ctex"
+path.etc2="res://.godot/imported/taxi_Carbadges_misc_U_baseColor.png-c0e1d5928237c4fdf10d489d7e6d2c91.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "f736a18dad9d98b3909b2fae25f4b4e5"
+}
+
+[deps]
+
+source_file="res://assets/taxi_Carbadges_misc_U_baseColor.png"
+dest_files=["res://.godot/imported/taxi_Carbadges_misc_U_baseColor.png-c0e1d5928237c4fdf10d489d7e6d2c91.s3tc.ctex", "res://.godot/imported/taxi_Carbadges_misc_U_baseColor.png-c0e1d5928237c4fdf10d489d7e6d2c91.etc2.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

@@ -1,0 +1,71 @@
+                <state name="Random" active="false">
+                    <expression op="and">
+                        <condition name="PhysicsSpeedCompare" abs="true" less="0.1" mask="always"/>
+                        <expression>
+                            <condition name="HasIntent" intent="NoInput" mask="always"/>
+                        </expression>
+                        <condition name="SkateSlope" less="5.0" mask="precond"/>
+                    </expression>
+                    
+                    <transition target="Riding">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.01"/>
+                        </expression>
+                    </transition>
+                    <transition target="OnBoard.OnGround.RidingIdle.Riding.Turning.Push"/>
+                    <transition target="OnBoard.OnGround.RidingIdle.Riding.Turning.Manual"/>
+                    <transition target="Riding.Brake"/>
+                    <transition target="Riding.Turning.Anticipation"/>
+
+                    <state name="RandPJLadd" interruptable="false">
+                        <expression>
+                            <condition name="IsProSkater" skater="PJLadd"/>
+                        </expression>
+                        <behaviour name="PlayAnimation" anim="PRO_PJ_IDLE_STAT" time="0.2"/>
+                    </state>
+
+                    <state name="RandCarroll1" interruptable="false">
+                        <expression op="and">
+                            <condition name="IsProSkater" skater="MikeCarroll"/>
+                            <condition name="RandomCond" mask="precond"/>
+                        </expression>
+                        <behaviour name="PlayAnimation" anim="PRO_MCARROLL_STAND_IDLE_ARMSUP_CYC" time="0.2"/>
+                    </state>
+
+                    <state name="RandCarroll2" interruptable="false">
+                        <expression>
+                            <condition name="IsProSkater" skater="MikeCarroll"/>
+                        </expression>
+                        <behaviour name="PlayAnimation" anim="PRO_MCARROLL_STAND_IDLE_LOOKBACK_CYC" time="0.2"/>
+                    </state>
+
+                    <state name="RandDill" interruptable="false">
+                        <expression>
+                            <condition name="IsProSkater" skater="JasonDill"/>
+                        </expression>
+                        <behaviour name="PlayAnimation" anim="PRO_DILL_STAT_IDLE" time="0.2"/>
+                    </state>
+
+                    <state name="RandHsu" interruptable="false">
+                        <expression>
+                            <condition name="IsProSkater" skater="JerryHsu"/>
+                        </expression>
+                        <behaviour name="PlayAnimation" anim="PRO_HSU_STAT_IDLE" time="0.2"/>
+                    </state>
+                            
+                    <state name="Rand1" interruptable="false">
+                        <expression>
+                            <condition name="RandomCond" mask="precond"/>
+                        </expression>
+                    
+                        <behaviour name="PlayAnimation" anim="R_STAND_STAT_VER1_N_0_CYC" time="0.2"/>
+                    </state>
+                    
+                    <state name="Rand2" interruptable="false">
+                        <expression>
+                            <condition name="RandomCond" mask="precond"/>
+                        </expression>
+                    
+                        <behaviour name="PlayAnimation" anim="R_STAND_STAT_VER2_N_0_CYC" time="0.2"/>
+                    </state>
+                </state>

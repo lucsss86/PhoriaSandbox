@@ -1,0 +1,42 @@
+<state name="$DIRECTION$" interruptable="false">
+
+
+    <state name="NormalOut">
+        <expression op="or">
+            <condition name="GrindTrickOutTypeAllowed" type="normal"  mask="precond"/>
+            <condition name="HasIntent" intent="Ollie" mask="precond"/>
+            <condition name="HasIntent" intent="Nollie" mask="precond"/>
+        </expression>
+
+        <include filename="MotionGraphIncludes\Tricks\T_DarkToLightTrickOut.xml"   
+        TRICK_NAME="darkslideout_$DIRECTION$straight"
+        ANIM_NAME="SS_DSLIDEOUT_$DIRECTION$_0"/>
+
+    </state>
+
+    <state name="LeftOut">
+        <expression>
+            <condition name="GrindTrickOutTypeAllowed" type="left"  mask="precond"/>
+        </expression>
+
+        <include filename="MotionGraphIncludes\Tricks\T_DarkToLightTrickOut.xml"   
+                TRICK_NAME="darkslideout_$DIRECTION$left"
+                ANIM_NAME="SS_DSLIDEOUT_$DIRECTION$_L"/>
+  
+    </state>
+
+    <state name="RightOut">
+        <expression>
+            <condition name="GrindTrickOutTypeAllowed" type="right"  mask="precond"/>
+        </expression>
+
+         <include filename="MotionGraphIncludes\Tricks\T_DarkToLightTrickOut.xml"   
+                TRICK_NAME="darkslideout_$DIRECTION$right"
+                ANIM_NAME="SS_DSLIDEOUT_$DIRECTION$_R"/>
+
+    </state>
+
+
+
+
+</state>

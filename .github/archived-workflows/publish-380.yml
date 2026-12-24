@@ -1,0 +1,32 @@
+name: Publish 3.8.0 Beta
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-380.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect verified builds and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh run download 50674162577 -n Phoria-3.8.0-Fix-ARM64-APK -D arm64
+          gh run download 50674162577 -n Phoria-3.8.0-Fix-ARM32-APK -D arm32
+          gh run download 50674162577 -n Phoria-3.8.0-Fix-Windows-Normal -D windows
+          gh run download 50674192840 -n Phoria-3.8.0-Fix-PC-NoAVX -D noavx
+          gh run download 50674162577 -n Phoria-3.8.0-Fix-Linux-x64 -D linux
+          gh run download 50674167465 -n Phoria-3.8.0-iOS-unsigned -D ios
+          cp arm64/*.apk arm32/*.apk release/
+          (cd windows && zip -qr ../release/Phoria-3.8.0-Windows-AVX.zip .)
+          (cd noavx && zip -qr ../release/Phoria-3.8.0-Windows-NoAVX.zip .)
+          cp linux/*.tar.gz ios/*.ipa release/
+          test "$(find release -type f | wc -l)" -eq 6
+          gh release create v3.8.0-beta release/* --target c803dd2ac350f74de2c87390264ca6b351bbef84 --prerelease --title '3.8.0 Beta - Server rework' --notes '-reworked the servers tab to actually be pretty nice! 😛'

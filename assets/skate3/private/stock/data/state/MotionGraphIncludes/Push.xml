@@ -1,0 +1,297 @@
+
+<state name="PushFromFakie">
+    <expression>
+        <condition name="IsRidingFakie" mask="precond"/>
+    </expression>
+    
+    <transition target="Turning.Idle" priority="high">
+        <expression op="and">
+            <condition name="WillExpire" InTime="0.02"/>
+            <expression op="or">
+                <condition name="DisablePushBrake"/>
+                <condition name="HasIntent" intent="GroundBSGrab"/>
+                <condition name="HasIntent" intent="GroundFSGrab"/>
+                <condition name="HasIntent" intent="GroundDBLGrab"/>
+                <condition name="HasIntent" intent="Coffin"/>
+            </expression>
+        </expression>
+    </transition>
+
+    <behaviour name="ComputeFirstPushStrength"/>
+    <behaviour name="PlayAnimation" anim="B_SWITCH" time="0.15" playBackSpeed="1.25" applyPosture="true"/>
+
+    <state name="Right" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="RightPush" mask="precond"/>
+        </expression>
+
+        <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="false"/>
+
+        <transition target="PushStart.Right.FromFakie">
+            <expression>
+                <condition name="WillExpire" InTime="0.25" waitForTransitions="false"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Left" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="LeftPush" mask="precond"/>
+        </expression>
+        
+        <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="true"/>
+        <transition target="PushStart.Left.FromFakie">
+            <expression>
+                <condition name="WillExpire" InTime="0.25" waitForTransitions="false"/>
+            </expression>
+        </transition>
+    </state>
+</state>
+
+<state name="PushStart">
+	<!--<behaviour name="DebugPush" inState="PushStart"/>-->
+
+	<state name="Right">
+		<expression op="or">
+			<condition name="HasIntent" intent="RightPush" mask="precond"/>
+			<condition name="CurrentState" state="PushFromFakie" mask="precond"/>
+			<condition name="CurrentState" state="Switch" mask="precond"/>
+		</expression>
+
+		<transition target="PushEnd.Right">
+			<expression op="or">
+				<condition name="DisablePushBrake"/>
+				<condition name="HasIntent" intent="GroundBSGrab"/>
+				<condition name="HasIntent" intent="GroundFSGrab"/>
+				<condition name="HasIntent" intent="GroundDBLGrab"/>
+				<condition name="HasIntent" intent="Coffin"/>
+			</expression>
+		</transition>
+
+		<state name="Default" interruptable="false">
+			<behaviour name="ComputeFirstPushStrength"/>
+			<behaviour name="SetPushCoefs"/>
+			<behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="false"/>
+
+			<behaviour name="PlayAnimation" anim="B_MONGO_PUSH_INTO" mirrorAnim="B_PUSH_INTO" time="0.3" transitionUnder="true" applyPosture="true"/>
+
+			<!--<behaviour name="PlayAnimation" anim="R_PUSHLSP_LSTR_N_0_INTO" time ="0.1"/>-->
+		</state>
+
+		<state name="FromFakie" interruptable="false">
+			<behaviour name="SetPushCoefs"/>
+			<behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="false"/>
+
+			<behaviour name="PlayAnimation" anim="B_MONGO_PUSH_INTO" mirrorAnim="B_PUSH_INTO" time="0.3" transitionUnder="true" applyPosture="true"/>
+
+			<!--<behaviour name="PlayAnimation" anim="R_PUSHLSP_LSTR_N_0_INTO" time ="0.1"/>-->
+		</state>
+
+		<transition target="Trick.PushTrick.NoComply.FootPlant">
+			<expression>
+				<condition name="IsRidingGoofy" mask="always"/>
+				<condition name="HasGestureIntent" group="Square" mask="always"/>
+			</expression>
+		</transition>
+		<transition target="PushContact.Right">
+			<expression>
+				<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+			</expression>
+		</transition>
+
+	</state>
+
+	<state name="Left">
+		<expression op="or">
+			<condition name="HasIntent" intent="LeftPush" mask="precond"/>
+			<condition name="CurrentState" state="PushFromFakie" mask="precond"/>
+			<condition name="CurrentState" state="Switch" mask="precond"/>
+		</expression>
+
+		<transition target="PushEnd.Left">
+			<expression op="or">
+				<condition name="DisablePushBrake"/>
+				<condition name="HasIntent" intent="GroundBSGrab"/>
+				<condition name="HasIntent" intent="GroundFSGrab"/>
+				<condition name="HasIntent" intent="GroundDBLGrab"/>
+				<condition name="HasIntent" intent="Coffin"/>
+			</expression>
+		</transition>
+
+		<state name="Default" interruptable="false">
+			<behaviour name="ComputeFirstPushStrength"/>
+			<behaviour name="SetPushCoefs"/>
+			<behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="true"/>
+
+			<behaviour name="PlayAnimation" anim="B_PUSH_INTO" mirrorAnim="B_MONGO_PUSH_INTO" time="0.3" transitionUnder="true" applyPosture="true"/>
+
+			<!--<behaviour name="PlayAnimation" anim="R_PUSHLSP_LSTR_N_0_INTO" time ="0.1"/>-->
+		</state>
+
+		<state name="FromFakie" interruptable="false">
+			<behaviour name="SetPushCoefs"/>
+			<behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="true"/>
+
+			<behaviour name="PlayAnimation" anim="B_PUSH_INTO" mirrorAnim="B_MONGO_PUSH_INTO" time="0.3" transitionUnder="true" applyPosture="true"/>
+
+			<!--<behaviour name="PlayAnimation" anim="R_PUSHLSP_LSTR_N_0_INTO" time ="0.1"/>-->
+
+		</state>
+
+		<transition target="Trick.PushTrick.NoComply.FootPlant">
+			<expression>
+				<expression op="not">
+					<condition name="IsRidingGoofy" mask="always"/>
+				</expression>
+				<condition name="HasGestureIntent" group="Square" mask="always"/>
+			</expression>
+		</transition>
+		<transition target="PushContact.Left">
+			<expression>
+				<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+			</expression>
+		</transition>
+	</state>
+</state>
+
+<state name="PushContact" interruptable="false" active="false">
+    <behaviour name="SetPushCoefs" onFirstUpdateOnly="true"/>
+
+	<!--<behaviour name="DebugPush" inState="Contact"/>-->
+
+	<state name="Right" interruptable="false">
+        <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="false"/>
+        <behaviour name="ComputeRepushDeadline" regularAttributes="false"/>
+
+        <transition target="PushCycle.Right">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        
+        <transition target="PushEnd.Right">
+            <expression op="or">
+                <condition name="DisablePushBrake"/>
+                <condition name="HasIntent" intent="GroundBSGrab"/>
+                <condition name="HasIntent" intent="GroundFSGrab"/>
+                <condition name="HasIntent" intent="GroundDBLGrab"/>
+                <condition name="HasIntent" intent="Coffin"/>
+			</expression>
+        </transition>
+
+        <behaviour name="PlayAnimation" transType="sequence" anim="B_MONGO_PUSH_CYC1" mirrorAnim="B_PUSH_CYC1" transitionUnder="true" applyPosture="true"/>
+        
+            <!--<behaviour name="PlayAnimation" transType="play" anim="R_PUSHLSP_LSTR_N_0_CYC1" time ="0.1"/>-->
+
+    </state>
+
+    <state name="Left" interruptable="false">
+        <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="true"/>
+        <behaviour name="ComputeRepushDeadline" regularAttributes="true"/>
+        
+        <transition target="PushCycle.Left">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        
+        <transition target="PushEnd.Left">
+            <expression op="or">
+                <condition name="DisablePushBrake"/>
+                <condition name="HasIntent" intent="GroundBSGrab"/>
+                <condition name="HasIntent" intent="GroundFSGrab"/>
+                <condition name="HasIntent" intent="GroundDBLGrab"/>
+                <condition name="HasIntent" intent="Coffin"/>
+			</expression>
+        </transition>
+
+        <behaviour name="PlayAnimation" transType="sequence" anim="B_PUSH_CYC1" mirrorAnim="B_MONGO_PUSH_CYC1" transitionUnder="true" applyPosture="true"/>
+        
+        <!--<behaviour name="PlayAnimation" transType="play" anim="R_PUSHLSP_LSTR_N_0_CYC1" time ="0.1"/>-->
+
+    </state>
+</state>
+
+<state name="PushCycle" interruptable="false" active="false">
+    <behaviour name="SetPushCoefs"/>
+
+	<!--<behaviour name="DebugPush" inState="Cycle"/>-->
+
+	<state name="Right" interruptable="false">
+        <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="false"/>
+        <behaviour name="PushCycle" newPushName="RightPush"/>
+
+        <transition target="PushContact.Right">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        
+        <transition target="PushEnd.Right">
+            <expression op="or">
+                <condition name="BreakOutOfPush"/>
+                <condition name="DisablePushBrake"/>
+                <condition name="HasIntent" intent="GroundBSGrab"/>
+                <condition name="HasIntent" intent="GroundFSGrab"/>
+                <condition name="HasIntent" intent="GroundDBLGrab"/>
+                <condition name="HasIntent" intent="Coffin"/>
+				<condition name="IsRidingFakie" mask="always"/>
+            </expression>
+        </transition>
+
+        <behaviour name="PlayAnimation" transType="sequence" anim="B_MONGO_PUSH_CYC2" mirrorAnim="B_PUSH_CYC2" transitionUnder="true" applyPosture="true"/>
+        <!--<behaviour name="PlayAnimation" transType="play" anim="R_PUSHLSP_LSTR_N_0_CYC2" time ="0.1"/>-->
+
+    </state>
+
+    <state name="Left" interruptable="false">
+        <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="true"/>
+        <behaviour name="PushCycle" newPushName="LeftPush"/>
+
+        <transition target="PushContact.Left">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        
+        <transition target="PushEnd.Left">
+            <expression op="or">
+                <condition name="BreakOutOfPush"/>
+                <condition name="DisablePushBrake"/>
+                <condition name="HasIntent" intent="GroundBSGrab"/>
+                <condition name="HasIntent" intent="GroundFSGrab"/>
+                <condition name="HasIntent" intent="GroundDBLGrab"/>
+                <condition name="HasIntent" intent="Coffin"/>
+				<condition name="IsRidingFakie" mask="always"/>
+			</expression>
+        </transition>
+
+        <behaviour name="PlayAnimation" transType="sequence" anim="B_PUSH_CYC2" mirrorAnim="B_MONGO_PUSH_CYC2" transitionUnder="true" applyPosture="true"/>
+        <!--<behaviour name="PlayAnimation" transType="play" anim="R_PUSHLSP_LSTR_N_0_CYC2" time ="0.1"/>-->
+
+    </state>
+</state>
+
+<state name="PushEnd" active="false">
+
+	<state name="Right" interruptable="false">
+        <behaviour name="PlayAnimation" anim="B_PUSH_MONGO_OUT" mirrorAnim="B_PUSH_OUT" time ="0.2" blendWithCurrentFrame="true" applyPosture="true"/>
+        <behaviour name="PushOut" isRightFoot="true"/>
+    </state>
+
+    <state name="Left" interruptable="false">
+        <behaviour name="PlayAnimation" anim="B_PUSH_OUT" mirrorAnim="B_PUSH_MONGO_OUT" time ="0.2" blendWithCurrentFrame="true" applyPosture="true"/>
+        <behaviour name="PushOut" isRightFoot="false"/>
+    </state>
+
+    <transition target="Idle">
+        <expression>
+            <condition name="WillExpire" InTime="0.1"/>
+        </expression>
+    </transition>
+    <transition target="Push">
+        <expression>
+            <condition name="HasIntent" intent="NewPush"/>
+        </expression>  
+    </transition>
+</state>

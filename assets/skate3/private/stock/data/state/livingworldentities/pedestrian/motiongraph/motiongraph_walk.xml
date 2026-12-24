@@ -1,0 +1,210 @@
+<!--Walking is the only state where we are not waiting for an intent because it is our default-->
+<state name="Walk" interruptable="false">
+	<behaviour name="SendSpeechEvent" speechevent="PedestrianWalk" speechvalue="3"/>
+	<!--If we have a collision we need to override everything and knock the character down-->
+	<transition target="Collision">
+		<expression>
+			<condition name="HasIntent" intent="Collision" />
+		</expression>
+	</transition>
+
+	<transition target="Avoid">
+		<expression>
+			<condition name="HasIntent" intent="Avoid" />
+		</expression>
+	</transition>
+
+	<state name="WalkInto" interruptable="false">
+		<expression op="or">
+			<condition name="LastState" state="Locomotion.Shuffle"/>
+			<condition name="LastState" state="Locomotion.Idle"/>
+      			<condition name="LastState" state="Locomotion.Avoid"/>
+			<condition name="LastState" state="Locomotion.ChaseRun"/>
+		</expression>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseRight" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR180" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseLeft" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR180" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight135" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR135" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft135" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR135" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight90" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR90" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft90" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR90" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight45" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR45" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft45" 
+			EXIT_STATE="Walk.WalkCyc"
+			TRANS_ANIM="WalkTurnR45" 
+			TRANS_MIRRORED="true"
+			/>
+
+
+		<state name="WalkIntoDefault" interruptable="false">
+			<state name="WaitForBranchFlag" interruptable="false">
+				<expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="PlayTransition">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+
+			</state>
+
+			<state name="PlayTransition" interruptable="false">
+				<behaviour name="LocomotionTransition"/>
+				<behaviour name="PlayRemappedAnimation" anim="Stand2Walk" blendTime="0.25"/>
+
+				<transition target="Walk.WalkCyc">
+					<expression>
+						<condition name="WillExpire" InTime="0.03" always="true"/>
+					</expression>
+				</transition>
+			</state>
+		</state>
+	</state>
+
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="ReverseRight" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR180" 
+		TURN_ANIM_OUT="WalkTurnR180Out"
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="ReverseLeft" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR180" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight135" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR135" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft135" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR135" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight90" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR90" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft90" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR90" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight45" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR45" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft45" 
+		BASE_SPEED_CYCLE="Walk.WalkCyc"
+		TURN_ANIM="WalkTurnR45" 
+		TURN_MIRRORED="true"
+		/>
+
+
+	<state name="WalkCyc">
+		<state name="Brisk">
+			<expression>
+				<condition name="HasIntent" intent="Brisk" mask="always"/>
+			</expression>
+			
+			<state name="WaitForBranch" interruptable="false">
+				<expression>
+      					<condition name="LastState" state="WalkCyc.Default"/>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="BriskCyc">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+			</state>
+
+			<state name="BriskCyc">
+				<behaviour name="PlayRemappedAnimation" anim="FwdBriskWalkCyc" blendTime="0.1"/>
+			</state>
+		</state>
+		<state name="Default">
+			<state name="WaitForBranch" interruptable="false">
+				<expression>
+      					<condition name="LastState" state="WalkCyc.Brisk"/>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="DefaultCyc">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+			</state>
+
+			<state name="DefaultCyc">
+				<behaviour name="PlayRemappedAnimation" anim="FwdWalkCyc" blendTime="0.1" frameOffsetTag="RegisteredFrameOffset"/>
+			</state>
+		</state>
+	</state>
+</state>

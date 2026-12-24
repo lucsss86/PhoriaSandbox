@@ -1,0 +1,219 @@
+<state name="OnBoard">
+    <transition target="WipeOut" priority="high">
+        <expression op="or">
+            <condition name="HasIntent" intent="WipeOutRequest"/>
+            <condition name="IsPhysicsWiping"/>
+            <condition name="PhysicsWantsWipeOut"/>
+            <condition name="PhysFilteredState" state="wipeout"/>
+        </expression>
+    </transition>
+
+    <behaviour name="AttachIntent" intent="FrontFlip" attr="FrontFlip"/>
+    <behaviour name="AttachIntent" intent="BackFlip" attr="BackFlip"/>
+    <behaviour name="AttachIntent" intent="ExitGrind" attr="ExitGrind"/>
+    <behaviour name="AttachIntent" intent="WantsRightAirGrab" attr="WantsRightAirGrab"/>
+    <behaviour name="AttachIntent" intent="WantsLeftAirGrab" attr="WantsLeftAirGrab"/>
+    <behaviour name="AttachIntent" intent="PhysGrindTranslation" attr="PhysGrindTranslation"/>
+    <behaviour name="AttachIntent" intent="PhysGrindStabilityNudge" attr="PhysGrindStabilityNudge"/>
+    <behaviour name="AttachIntent" intent="PhysGrindUpDown" attr="PhysGrindUpDown"/>
+    <behaviour name="AttachIntent" intent="PhysBodySpin" attr="PhysBodySpin"/>
+    <behaviour name="AttachIntent"  intent="OB_Dismount"  attr="OB_Dismount"/>
+    <behaviour name="AttachIntent"  intent="OB_Toggle"      attr="OB_Toggle"/>
+	<behaviour name="AttachIntent" intent="BodyAdjustX" attr="BodyAdjustX"/>
+	<behaviour name="AttachIntent" intent="BodyAdjustZ" attr="BodyAdjustZ"/>
+
+
+	<behaviour name="SettingBodyTilt"/>
+    <behaviour name="PowerSliding"/>
+    <behaviour name="BodySpin"/>
+    <behaviour name="UpdateTimeSinceKickturn"/>
+    <behaviour name="StoreLandingData"/>
+
+    <state name="Grinding">
+        <expression>
+            <condition name="PhysFilteredState" state="grind" mask="always"/>
+        </expression>
+
+        <include filename="MotionGraphIncludes\Grinds\Grinds.xml"/>
+
+        <transition target="Dismount.Air.Jumpout" priority="urgent"/>
+        <transition target="Dismount.Ground.Runout" priority="urgent"/>
+
+    </state>
+
+
+    <state name="DarkSlideTrick">
+        <expression op="and">
+            <condition name="HasIntent" intent="Trick" mask="precond"/>
+            <condition name="IsDark" mask="precond"/>
+            <condition name="PhysFilteredState" state="grind" mask="precond"/>
+        </expression>
+
+        <behaviour name="ForcePhysics" force="FORCE_ANIM_SKATEBOARD"/>
+        <behaviour name="CreateAttribute" attName="GrindTrick"/>
+
+        <transition target="Dismount.Air.Jumpout" priority="med"/>
+        <transition target="Dismount.Ground.Runout" priority="med"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_DarkGrindTrickOut.xml" DIRECTION="FS" />
+        <include filename="MotionGraphIncludes\Tricks\T_DarkGrindTrickOut.xml" DIRECTION="BS" />
+
+
+    </state>
+
+    <state name="Trick">
+        <expression op="and">
+            <expression op="or">
+                <condition name="PhysFilteredState" state="ground" mask="precond"/>
+                <condition name="PhysFilteredState" state="grind" mask="precond"/>
+            </expression>
+            <expression op="not">
+                <condition name="IsGrabbingObject"/>
+            </expression>
+            <expression op="not">
+                <condition name="IsDark"/>
+            </expression>
+            <condition name="HasIntent" intent="Trick" mask="precond"/>
+            <condition name="AllowedToTrick" mask="precond"/>
+            <condition name="OkToDoTrickOnStairs" mask="precond"/>
+        </expression>
+
+        <transition target="Dismount.Air.UserDismount" priority="med"/>
+
+        <transition target="Dismount.Air.Jumpout" priority="med"/>
+        <transition target="Dismount.Ground.Runout" priority="med"/>
+
+        <include filename="MotionGraphIncludes\Tricks\Tricks.xml"/>
+    </state>
+
+    <state name="HandPlantAir">
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="EndGesture" hand="fs"/>
+        <behaviour name="EndGesture" hand="bs"/>
+        <behaviour name="DisallowPumping"/>
+
+        <include filename="MotionGraphIncludes\Handplants\T_handplantair.xml" DIRECTION="FS" ONEFOOTFRONTNAME="1FTFRONT"  ONEFOOTBACKNAME="1FTBACK"/>
+        <include filename="MotionGraphIncludes\Handplants\T_handplantair.xml" DIRECTION="BS" ONEFOOTFRONTNAME="JUDO"  ONEFOOTBACKNAME="1FTBACK"/>
+
+        <transition target="WipeOut" priority="high">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+    </state>
+
+    <!-- InAir state -->
+    <include filename="MotionGraphIncludes\air.xml"/>
+
+    <!-- Is it safe to put this in ground yet? -->
+    <state name="Land" active="false">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="ground" mask="precond"/>
+            <expression op="not">
+                <condition name="HasTiltToLargeForPreland" mask="precond"/>
+            </expression>
+        </expression>
+
+        <include filename="MotionGraphIncludes\Landing.xml"/>
+
+        <transition target="WipeOut" priority="urgent">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Coffin" interruptable="false" active="false">
+        <include filename="MotionGraphIncludes\GroundGrabs\Coffin.xml"/>
+        <transition target="WipeOut" priority="urgent">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="OnGroundDark">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="ground" mask="always"/>
+            <condition name="IsDark" mask="always"/>
+        </expression>
+
+        <transition target="Dismount.Air.Jumpout" priority="med"/>
+        <transition target="Dismount.Ground.Runout" priority="med" />
+        <transition target="Grinding" />
+
+        <behaviour name="SetDark" />
+
+        <!--            <behaviour name="PlayAnimation" anim="B_DS_IDLE_N_N_CYC" time="0.2" transitionUnder="true">
+            <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+            
+        </behaviour>
+-->
+
+    </state>
+
+    <state name="OnGround">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="ground" mask="always"/>
+            <expression op="not">
+                <condition name="IsDark" mask="always"/>
+            </expression>
+        </expression>
+
+        <include filename="MotionGraphIncludes\ground.xml"/>
+    </state>
+
+
+    <state name="HippyJump">
+        <state name="StartAnticipation">
+            <expression op="and">
+                <condition name="HasIntent" intent="NewPush" mask="always"/>
+                <condition name="HasIntent" intent="RightPush" mask="always"/>
+                <condition name="HasIntent" intent="LeftPush" mask="always"/>
+            </expression>
+            <transition target="Anticipation"/>
+        </state>
+
+        <!-- Pass physics spin values to rotate the player -->
+        <behaviour name="AttachIntent" intent="BodySpin" attr="bodyspin"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_HippyJump.xml"/>
+
+        <transition target="Dismount.Air.HippyRunout" priority="med">
+            <expression op="and">
+                <condition name="PhysFilteredState" state="offboard"/>
+                <expression op="or">
+                    <condition name="HasIntent" intent="OB_Dismount"/>
+                    <condition name="PhysicsWantsRunout"/>
+                </expression>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="LandingOnBoard" active="false" interruptable="false">
+        <expression>
+            <condition name="CanLandOnBoard" mask="precond"/>
+            <condition name="OBTimeToLand" greater="0.05" mask="precond"/>
+        </expression>
+        
+        <behaviour name="OffboardBodyTweakBlend"/>
+        <behaviour name="CreateAttribute" attName="DoLandOnBoard"/>
+        <behaviour name="LandOnBoard"/>
+        <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog" bone="RightToeBase"/>
+        <behaviour name="ApplyingBodyTilt"/>
+
+        <transition target="Land"/>
+        <transition target="WipeOut" priority="high">
+            <expression op="not">
+                <condition name="CanLandOnBoard"/>
+            </expression>
+        </transition>
+
+        <state name="Default" interruptable="false">
+            <behaviour name="PlayAnimation" anim="B_AIR_CYC" time="0.2" transitionUnder="true">
+                <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+            </behaviour>
+        </state>
+    </state>
+</state>

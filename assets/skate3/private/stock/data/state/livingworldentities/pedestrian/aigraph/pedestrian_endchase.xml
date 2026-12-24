@@ -1,0 +1,23 @@
+<state name="EndChase" active="false" interruptable="false">
+  <behaviour name="ClearExhaustionTimer"/>
+  <behaviour name="UnsetIsReactingToMoodEventFlagOnEnd"/>
+  
+  <state name="FromChasingEndChase">
+     <expression>
+      <condition name="IsChasing" mask="always"/>
+    </expression>
+
+    <include filename="aigraph/pedestrian_aggressivecaptureendchase.xml"/>
+    <include filename="aigraph/pedestrian_lostinterestendchase.xml"/>
+    <include filename="aigraph/pedestrian_defaultendchase.xml"/>
+  
+  </state>
+      
+  <state name="ChaseAlreadyEnded" interruptable="true">
+    <behaviour name="UnsetWant" want="angrychase"/>
+    
+    <transition target="Pedestrian"> <!-- this shouldn't be necessary, but we'll force it anyway -->
+    </transition>
+  </state>
+
+</state>

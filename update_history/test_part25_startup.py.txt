@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Offline checks, not a Godot parser. Exact packed-animation and archive provenance."""
+from pathlib import Path
+import hashlib,json,struct,re,zipfile,collections,sys
+root=Path(__file__).resolve().parents[1]
+for name in ['clips','clips-gta1040']:
+    source=root/f'assets/animations/{name}.json'
+    original=json.loads(source.read_text()); index_path=root/f'assets/animations/{name}.index.json'
+    index=json.loads(index_path.read_text()); raw=(root/f'assets/animations/{name}.packed.dat').read_bytes()
+    assert index['source_sha256']==hashlib.sha256(source.read_bytes()).hexdigest()
+    assert index['stride']==147 and len(raw)==index['byte_count']
+    assert original.keys()==index['clips'].keys()
+    offset=0; frames=0
+    for key,clip in original.items():
+        entry=index['clips'][key]; count=len(clip['frames']); assert entry['frame_count']==count and entry['offset']==offset
+        assert {k:v for k,v in entry.items() if k not in ('offset','frame_count')}=={k:v for k,v in clip.items() if k!='frames'}
+        for frame in clip['frames']:
+            expected=struct.pack('<147f',*frame); assert raw[offset:offset+588]==expected,(name,key,frames)
+            offset+=588; frames+=1
+    assert offset==len(raw)
+    print(f'PASS: {name}: {len(original)} clips, {frames} frames, {frames*147} exact float32 values. Startup JSON {source.stat().st_size:,} -> {index_path.stat().st_size:,} bytes.')
+builtins=set('abs absf absi acos acosh angle_difference asin asinh atan atan2 atanh bezier_derivative bezier_interpolate bytes_to_var bytes_to_var_with_objects ceil ceilf ceili clamp clampf clampi cos cosh cubic_interpolate cubic_interpolate_angle cubic_interpolate_angle_in_time cubic_interpolate_in_time db_to_linear deg_to_rad ease error_string exp floor floorf floori fmod fposmod hash inverse_lerp is_equal_approx is_finite is_inf is_nan is_same is_zero_approx lerp lerp_angle lerpf linear_to_db log max maxf maxi min minf mini move_toward nearest_po2 pingpong posmod pow print print_rich print_verbose printerr printraw prints printt push_error push_warning rad_to_deg rand_from_seed randf randf_range randfn randi randi_range randomize remap rid_allocate_id rid_from_int round roundf roundi seed sign signf signi sin sinh smoothstep snapped snappedf snappedi sqrt step_decimals str str_to_var tan tanh type_convert type_string typeof var_to_bytes var_to_bytes_with_objects var_to_str weakref wrap wrapf wrapi char Color8 convert dict_to_inst inst_to_dict len load preload range assert is_instance_valid is_instance_id_valid instance_from_id get_stack print_stack'.split())
+scripts=list((root/'scripts').rglob('*.gd'))+list((root/'tests').rglob('*.gd')); refs=0
+for p in scripts:
+    s=p.read_text()
+    for method in re.findall(r'^\s*(?:static )?func (\w+)\s*\(',s,re.M):
+        assert method not in builtins,(p,method)
+        assert method not in ('_get','_set'),(p,method)
+    for uri in re.findall(r'\b(?:preload|load)\(\s*"res://([^"\n]+)"\s*\)',s):
+        assert (root/uri).is_file(),(p,uri); refs+=1
+s=(root/'scripts/skate_direct/motion_extra.gd').read_text()
+assert not re.search(r'\bremap\s*\(',s) and s.count('_remap_turn_vector(')==3
+assert 'preload("res://scripts/skate_direct/attached_session.gd")' not in (root/'scripts/skate_mode.gd').read_text()
+assert 'preload("res://scripts/skate_direct/motion_host.gd")' not in (root/'scripts/skate_direct/gameplay_owner.gd').read_text()
+print(f'PASS: {len(scripts)} project/test scripts audited for listed global/virtual method collisions; {refs} literal load/preload paths exist. Both remap calls and helper fixed.')
+if len(sys.argv)>1:
+    with zipfile.ZipFile(sys.argv[1]) as z:
+        originals=[n for n in z.namelist() if not n.endswith('/')]; changed=[]
+        for n in originals:
+            p=root/n; assert p.is_file(),n
+            if z.read(n)!=p.read_bytes():changed.append(n)
+        for n in originals:
+            if n.startswith(('assets/','bin/','bridge/','skate_native/')):assert n not in changed,n
+        print(f'PASS: all {len(originals)} original files retained; all original assets, native libraries and native code byte-identical. {len(changed)} original files changed.')
+print('Godot editor/Android launch: NOT tested by this script.')

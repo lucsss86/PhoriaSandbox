@@ -1,0 +1,1 @@
+Map editor: existing drag placement preserved, experimental dark panels, Export .phoriamap, 480x270 viewport thumbnail, camera pose, Settings > Mods > Import map. Versioned data-only package, 2 MiB cap, object/collision budgets, unique install names. Local custom assets are not bundled. Headless 18/18 and rendered 19/19 smoke checks; physical Android untested.

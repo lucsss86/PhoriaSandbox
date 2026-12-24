@@ -1,0 +1,19 @@
+<state name="AutoEndChase" active="true" interruptable="ActiveChase">
+
+  <state name="GiveUpDueToTakedownsAutoEndChase">
+    <expression>
+      <condition name="ChaserShouldGiveUpDueToTakedowns"/>
+    </expression>
+
+    <behaviour name="ChaserEndChase" reason="lostinterest"/>
+
+    <transition target="EndChase">
+    </transition>
+  </state>
+  
+  <include filename="aigraph/pedestrian_chaseendreasonautoendchase.xml"/>
+  <include filename="aigraph/pedestrian_escapedautoendchase.xml"/>
+  <include filename="aigraph/pedestrian_aggressivecaptureautoendchase.xml"/>
+  <include filename="aigraph/pedestrian_nochaserautoendchase.xml"/>
+
+</state>

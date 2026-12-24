@@ -1,0 +1,72 @@
+<state name="Taunt" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="Taunt"/>
+	</expression>
+
+  <!--If we have a collision we need to override everything and knock the character down-->
+    <transition target="Collision">
+        <expression>
+            <condition name="HasIntent" intent="Collision" />
+        </expression>
+    </transition>	
+
+
+    <state name="PlayTaunt" interruptable="false">
+
+        <behaviour name="PlayRemappedAnimation" anim="Taunt" blendTime="0.1"/>
+        
+        <transition target="Taunt.TauntComplete">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+        </transition>
+    </state>
+        
+
+	<state name="TauntComplete" interruptable="false" active="false">
+		<behaviour name="MajorIntentComplete" />
+		
+		<transition target="Locomotion">
+			<expression op="not">
+				<condition name="HasIntent" intent="Taunt" />
+			</expression>
+		</transition>
+	</state>
+</state>
+
+
+<state name="Disappoint" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="Disappoint"/>
+	</expression>
+
+  <!--If we have a collision we need to override everything and knock the character down-->
+    <transition target="Collision">
+        <expression>
+            <condition name="HasIntent" intent="Collision" />
+        </expression>
+    </transition>	
+
+
+    <state name="PlayDisappoint" interruptable="false">
+
+        <behaviour name="PlayRemappedAnimation" anim="Disappoint" blendTime="0.1"/>
+        
+        <transition target="Disappoint.DisappointComplete">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+        </transition>
+    </state>
+        
+
+	<state name="DisappointComplete" interruptable="false" active="false">
+		<behaviour name="MajorIntentComplete" />
+		
+		<transition target="Locomotion">
+			<expression op="not">
+				<condition name="HasIntent" intent="Disappoint" />
+			</expression>
+		</transition>
+	</state>
+</state>

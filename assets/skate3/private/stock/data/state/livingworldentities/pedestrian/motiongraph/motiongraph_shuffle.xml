@@ -1,0 +1,174 @@
+<state name="Shuffle" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="Shuffle" mask="always"/>
+	</expression>
+
+	<!--If we have a collision we need to override everything and knock the character down-->
+	<transition target="Collision">
+		<expression>
+			<condition name="HasIntent" intent="Collision" />
+		</expression>
+	</transition>
+
+	<transition target="Avoid">
+		<expression>
+			<condition name="HasIntent" intent="Avoid" />
+		</expression>
+	</transition>
+
+	<state name="ShuffleInto" interruptable="false">
+		<expression op="or">
+			<condition name="LastState" state="Locomotion.Walk"/>
+			<condition name="LastState" state="Locomotion.Idle"/>
+      <condition name="LastState" state="Locomotion.Avoid"/>
+			<condition name="LastState" state="Locomotion.ChaseRun"/>
+		</expression>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseRight" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR180" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseLeft" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR180" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight135" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR135" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft135" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR135" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight90" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR90" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft90" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR90" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight45" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR45" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft45" 
+			EXIT_STATE="Shuffle.ShuffleDefault"
+			TRANS_ANIM="ShuffleTurnR45" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<state name="ShuffleIntoDefault" interruptable="false">
+			<state name="WaitForBranchFlag" interruptable="false">
+				<expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="PlayTransition">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+
+			</state>
+
+			<state name="PlayTransition" interruptable="false">
+				<behaviour name="LocomotionTransition"/>
+				<behaviour name="PlayRemappedAnimation" anim="Stand2Shuffle" blendTime="0.25"/>
+
+				<transition target="Shuffle.ShuffleDefault">
+					<expression>
+						<condition name="WillExpire" InTime="0.1" always="true"/>
+					</expression>
+				</transition>
+			</state>
+		</state>
+
+	</state>
+
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="ReverseRight" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR180" 
+		TURN_ANIM_OUT="ShuffleTurnR180Out"
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="ReverseLeft" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR180" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight135" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR135" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft135" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR135" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight90" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR90" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft90" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR90" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight45" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR45" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft45" 
+		BASE_SPEED_CYCLE="Shuffle.ShuffleDefault"
+		TURN_ANIM="ShuffleTurnR45" 
+		TURN_MIRRORED="true"
+		/>
+
+	<state name="ShuffleDefault">
+		<behaviour name="LocomotionTurnComplete"/>
+
+		<behaviour name="PlayRemappedAnimation" anim="FwdShuffleCyc" blendTime="0.1" frameOffsetTag="RegisteredFrameOffset"/>
+	</state>
+</state>

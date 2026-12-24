@@ -1,0 +1,26 @@
+<state name="FingerFlip" interruptable="false">
+    <expression op="or">
+        <condition name="HasAGIntent" intent="L_F_Kickflip" mask="always"/>
+        <condition name="HasAGIntent" intent="L_F_Heelflip" mask="always"/>
+        <condition name="HasAGIntent" intent="L_B_Kickflip" mask="always"/>
+        <condition name="HasAGIntent" intent="L_B_Heelflip" mask="always"/>
+        <condition name="HasAGIntent" intent="FingerFlip" mask="always"/>
+    </expression>
+
+
+    <behaviour name="CreateConstMGIntent" MGIntent="FingerFlip"/>
+
+    <transition target="Idle"/>
+</state>
+
+<state name="FingerFlipShuv" interruptable="false">
+    <expression op="or">
+        <condition name="HasAGIntent" intent="BS_Varial" mask="always"/>
+        <condition name="HasAGIntent" intent="FS_Varial" mask="always"/>
+        <condition name="HasAGIntent" intent="FingerFlipShuv" mask="always"/>
+    </expression>
+
+    <behaviour name="CreateConstMGIntent" MGIntent="FingerFlipShuv"/>
+
+    <transition target="$SHUV_TARGET$"/>
+</state>

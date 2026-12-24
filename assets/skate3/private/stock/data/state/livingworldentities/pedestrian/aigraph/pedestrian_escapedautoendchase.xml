@@ -1,0 +1,12 @@
+<state name="EscapedAutoEndChase" active="true" interruptable="ActiveChase">
+
+   <expression>
+     <condition name="ChaseeEscaped" mask="always"/>
+   </expression>
+
+  <behaviour name="SendSpeechEvent" speechevent="PedstrianEscapedEndChase" speechvalue="66" />
+  
+  <transition target="EndChase">
+  </transition>
+
+</state>

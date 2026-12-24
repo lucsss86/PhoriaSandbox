@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 699 ms
+Delirium startup: native initialization 19 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 748 ms
+Homer spawned
+Scene: Empty
+Tool: Grab
+Animator: scene preserved
+CHECK normal posing hides joystick true
+CHECK normal empty touch orbits true
+Tool: Camera
+CHECK only original joystick visible true
+HUD [P: (72.0, 38.78788), S: (1208.0, 426.2121)] center (163.6356, 373.3644) hit Move covers false timeline [P: (8.0, 514.0), S: (1264.0, 202.0)] rail [P: (10.0, 62.0), S: (55.0, 448.0)] spawn [P: (450.0, 469.0), S: (410.0, 40.0)]
+CHECK joystick unobstructed true
+CHECK joystick owns touch and produces movement true
+CHECK joystick flies camera true
+CHECK joystick release resets input true
+CHECK camera rotates during playback true
+CHECK Playroom tilt retained after layout true
+Tool: Grab
+CHECK camera toggle returns to pose true
+CHECK camera toggle keeps playback true
+CHECK desktop empty left drag orbits true
+RESULT 0 failures
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

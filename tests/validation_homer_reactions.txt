@@ -1,0 +1,20 @@
+PASS: 14,336 decision combinations using translated actual pure policy; all seven modes reachable; unidentified sound never triggers retaliation; surrender toggle respected.
+PASS: 7,446 pressure/tremor bounded arithmetic cases.
+PASS: all 43 literal load/preload references resolve and no duplicate top-level functions.
+PASS: six changed scripts pass lexical indentation/delimiter audit (not actual Godot parse).
+PASS: event-to-decision-to-physical pose wiring, AI controls, face and existing voice resources checked.
+LIMITATION: no Godot binary; no actual GDScript parse, live NPC, pose, or performance validation.
+PASS: idle body-turn overlay removed; independent movement/face routing; temporary impact-gaze flag restored; view limits shared.
+PASS: 23,275 angular-limit and constant-height eye-offset cases.
+PASS: 438 signed movement cases; backward displacement opposite the unchanged facing vector.
+PASS: all 12 authored gait-bank references, including original backward and lateral clips, resolve and contain valid shoulder axes.
+LIMITATION: analytical/asset checks only; actual GDScript parser, native balance response and mobile camera behavior not executed.
+PASS: 35 scripts checked for duplicate top-level methods; 43 literal resources resolve.
+PASS: eight changed scripts checked for indentation increases and balanced delimiter counts (lexical heuristic).
+PASS: camera, input, grip and emotion routing markers present.
+PASS: 3075 scalar spring-limit arithmetic cases (not a native climb simulation).
+PASS: common target walk 2.35 m/s; run 3.75 m/s; run target +59.6%; clip turn interpolation 25 vs 16.
+PASS: shared locomotion routes present in native AI/player, selected Homer, and animation gait code.
+PASS: 44,844 scalar acceleration-limit cases; independent arithmetic mirror, not native gait simulation.
+PASS: all 587 native Skate manifest files present; abandoned Direct runtime absent.
+PASS: all native libraries, asset files, and project rendering/physics settings unchanged.

@@ -1,0 +1,9 @@
+CAPTURE session 5 hero 0 weapon pistol
+CAPTURE pose true gun Gun camera (0.047588, 1.626191, -0.167976)
+RUN true feet true blocked false held @RigidBody3D@2070:<RigidBody3D#248504134431> sim 1.36666666666667 state offboard
+CAPTURE weapon ak47
+CHECK armed view active true
+CHECK third person restores gun and arms true
+CHECK reentry true
+CHECK switch to fists true
+RESULT 0 failures

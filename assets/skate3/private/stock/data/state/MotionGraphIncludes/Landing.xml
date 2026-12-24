@@ -1,0 +1,111 @@
+            
+            <transition target="Grinding"/>
+            
+            <behaviour name="CreateAttribute" attName="PlayingLanding"/>
+            <behaviour name="SetScoreAugmentation" augment="Landing"/>
+            <behaviour name="IsLanding"/>
+
+            <!-- When on ground we always want physics to position the animation -->
+            <behaviour name="ForcePhysics" force="FORCE_PHYSICS_SKATEBOARD"/>
+            
+            <!-- Pass physics turning angle -->
+            <behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+
+            <behaviour name="SetLandingData"/>
+            <behaviour name="SetDistComToBoard" attribute="disttocog" adjustForVel="true"/>
+
+            <behaviour name="DisableTricks" length="0.3"/>
+            
+            <state name="Normal">
+                <transition target="InAir"/>
+
+                <state name="Spin" interruptable="false">
+                    <expression>
+                        <condition name="HasLandingType" landingType="spin" mask="precond"/>
+                    </expression>
+                        
+                     <behaviour name="PlayAnimation" anim="B_LAND_NICE" time="0.15"/>
+					<transition target="OnGround.RidingIdle.Riding.Turning.Idle">
+						<expression>
+							<condition name="HasIntent" intent="crouch"/>
+							<condition name="InParentStateForTime" greater="0.3"/>
+						</expression>
+						<hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.0" useChannelFromWeights="true"/>
+					</transition>
+
+				</state>
+                
+                <state name="Sketchy" interruptable="false">
+                    <expression>
+                        <condition name="HasLandingType" landingType="sketchy" mask="precond"/>
+                    </expression>
+                    
+                    <behaviour name="ChooseRandomLanding" numlandings="5"/>
+                    <behaviour name="PlayAnimation" anim="B_LAND_SKETCH" time="0.15"/>
+					<transition target="OnGround.RidingIdle.Riding.Turning.Idle">
+						<expression>
+							<condition name="HasIntent" intent="crouch"/>
+							<condition name="InParentStateForTime" greater="0.4"/>
+						</expression>
+						<hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.0" useChannelFromWeights="true"/>
+					</transition>
+
+
+				</state>
+                
+                <state name="Straight" interruptable="false">
+                    <behaviour name="ChooseRandomLanding" numlandings="3"/>
+                    <behaviour name="PlayAnimation" anim="BLEND_LAND" time="0.15"/>
+					<transition target="OnGround.RidingIdle.Riding.Turning.Idle">
+						<expression>
+							<condition name="HasIntent" intent="crouch"/>
+							<condition name="InParentStateForTime" greater="0.2"/>
+						</expression>
+						<hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.0" useChannelFromWeights="true"/>
+					</transition>
+
+				</state>
+            </state>
+            
+            <state name="GrabLanding" active="false">                
+                <state name="BSGrab" interruptable="false">
+                    <behaviour name="PlayAnimation" anim="L_BSGRAB" time="0.1" applyPosture="false"/>
+                </state>
+
+                <state name="FSGrab" interruptable="false">
+                    <behaviour name="PlayAnimation" anim="L_FSGRAB" time="0.1" applyPosture="false"/>
+                </state>
+                
+                <state name="DBLGrab" interruptable="false">
+                    <behaviour name="PlayAnimation" anim="L_DBLGRAB" time="0.1" applyPosture="false"/>
+                </state>
+            </state>
+            
+            <transition target="Grinding"/>
+            <transition target="Trick"/>
+
+            <transition target="OnGround.RidingIdle.Riding.Turning.Push">
+                <expression>
+                    <condition name="InParentStateForTime" greater="0.1"/>
+                </expression>
+                <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.0" useChannelFromWeights="true"/>
+            </transition>
+            <transition target="OnGround.RidingIdle.Riding.Turning.Anticipation">
+                <expression op="not">
+                    <condition name="HasAnimAttribute" attribute="absorbLand"/>
+                </expression>
+                <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="0.8" useChannelFromWeights="true"/>
+            </transition>
+            <transition target="OnGround.RidingIdle.Riding.Sliding">
+                <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="0.5" useChannelFromWeights="true"/>
+            </transition>
+            <transition target="Dismount.Ground.UserDismount">
+                <expression>
+                    <condition name="InParentStateForTime" greater="0.1"/>
+                </expression>
+            </transition>
+            <transition target="OnBoard">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>

@@ -1,0 +1,22 @@
+﻿<state name="$FINGERFLIP_NAME$" active="false" interruptable="false">
+    <expression op="and">
+        <condition name="HasIntent" intent="FingerFlipShuv" mask="precond"/>
+        <condition name="HasIntent" intent="$GRAB_FULLNAME$" mask="precond"/>
+    </expression>
+
+    <transition target="BoardAdjusts.$ADJUST_NAME$.Grab.Grabbing.Cycle">
+        <expression>
+            <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+    </transition>
+    <transition target="InAir">
+        <expression>
+            <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+    </transition>
+
+    <behaviour name="ScoringTrick" trick="$GRAB_SCORENAME$to$TARGET_GRAB_SCORENAME$_fingerflip"/>
+
+    <behaviour name="PlayAnimation" anim="F_FLIP_$GRAB_SHORTNAME$_TO_$TARGET_GRAB_SHORTNAME$" time="0.05" applyPosture="false"/>
+    
+</state>

@@ -1,0 +1,30 @@
+name: Build Godot Skate runtime
+on:
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use repository Rust toolchain
+        run: |
+          rustup show
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+      - name: Use Android NDK
+        run: |
+          if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ]; then
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          elif [ -n "${ANDROID_NDK_LATEST_HOME:-}" ] && [ -d "$ANDROID_NDK_LATEST_HOME" ]; then
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          else
+            sdkmanager "ndk;27.3.13750724"
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          fi
+      - name: Build real Skate Session library
+        run: bash skate_native/build_library.sh . native-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Delirium-Skate-ARM64
+          path: native-out/arm64-v8a/libdelirium_skate.so
+          if-no-files-found: error

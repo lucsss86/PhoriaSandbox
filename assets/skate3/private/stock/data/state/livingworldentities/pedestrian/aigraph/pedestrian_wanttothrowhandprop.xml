@@ -1,0 +1,34 @@
+<state name="PedestrianWantToThrowHandProp" active="true" interruptable="false">
+
+  <state name="ThrowHandProp" active="true" interruptable="false">
+    <expression>
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="throwhandprop" mask="always"/>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="throwhandprop"/>
+
+    <state name="CanThrowHandProp" active="true" interruptable="false">
+      <expression op="and">
+        <condition name="HasHandProp"/>
+        <condition name="CanAttackThrowHandProp"/>
+      </expression>
+
+      <behaviour name="WatchWantTargetWithoutInterruptingLocomotion" want="throwhandprop"/>
+
+      <state name="FacingTarget" active="true" interruptable="CanThrowHandProp">
+        <expression>
+          <condition name="IsFacingWantTarget" want="throwhandprop" angle="120" distance="20" />
+        </expression>
+        
+        <behaviour name="ThrowHandPropAtWantTarget" want="throwhandprop"/>
+      </state>
+
+      <state name="NotFacingTargetWantTarget" active="true" interruptable="CanThrowHandProp"/>
+    </state>
+
+    <state name="CantThrowHandProp" active="true" interruptable="false">
+      <behaviour name="UnsetWant" want="throwhandprop"/>
+    </state>
+  </state>
+  
+</state>

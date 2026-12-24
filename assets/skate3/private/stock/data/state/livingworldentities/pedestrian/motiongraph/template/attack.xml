@@ -1,0 +1,86 @@
+<state name="Attack$ATTACK_DIRECTION$" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="$ATTACK_DIRECTION$"/>
+	</expression>
+	
+	<transition target="Collision">
+		<expression>
+			<condition name="HasIntent" intent="Collision"/>
+		</expression>
+	</transition>
+
+	<state name="PlayAttack" interruptable="false">
+		<behaviour name="PlayRemappedAnimation" anim="$ATTACK_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.1"/>
+    <behaviour name="SetAttemptingTakedown" />
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianAttemptTakeDown" speechvalue="17" />
+
+    <transition target="Collision">
+		  <expression>
+			  <condition name="HasIntent" intent="Collision"/>
+		  </expression>
+	  </transition>
+			
+		<transition target="AttackComplete">
+			<expression>
+				<condition name="WillExpire" InTime="0.03"/>
+			</expression>
+		</transition>
+	</state>
+		
+		
+	<state name="AttackComplete" interruptable="false">			
+		<behaviour name="IntentStageComplete" />
+    <behaviour name="SetAttemptingTakedown" />
+		
+		<transition target="TakedownSuccessful">
+			<expression>
+				<condition name="HasIntent" intent="TakedownSuccessful"/>
+				<condition name="WillExpire" InTime="0.01"/>
+			</expression>
+		</transition>
+		
+		<transition target="TakedownFailed">
+			<expression>
+				<condition name="HasIntent" intent="TakedownFailed"/>
+				<condition name="WillExpire" InTime="0.01"/>
+			</expression>
+		</transition>
+	</state>
+	
+	<state name="TakedownSuccessful" interruptable="false">
+		<behaviour name="PlayRemappedAnimation" anim="$SUCCESS_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.1"/>
+    <behaviour name="SetAttemptingTakedown" />
+			
+			<transition target="TakedownComplete">
+				<expression>
+					<condition name="WillExpire" InTime="0.01"/>
+				</expression>
+			</transition>
+	</state>
+	
+	<state name="TakedownFailed" interruptable="false">
+		<behaviour name="PlayRemappedAnimation" anim="$FAIL_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.1"/>
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianTakeDownFailure" speechvalue="18" />
+    
+		<transition target="TakedownComplete">
+			<expression>
+				<condition name="WillExpire" InTime="0.01"/>
+			</expression>
+		</transition>
+	</state>
+
+	<state name="TakedownComplete" interruptable="false" active="false">
+		<behaviour name="MajorIntentComplete" />
+		
+		<transition target="Locomotion">
+            <expression op="and">
+                <expression op="not">
+                    <condition name="HasIntent" intent="TakedownSuccessful" />
+                </expression>
+                <expression op="not">
+                    <condition name="HasIntent" intent="TakedownFailed" />
+                </expression>
+            </expression>
+		</transition>
+	</state>
+</state>

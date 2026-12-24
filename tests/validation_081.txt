@@ -1,0 +1,1 @@
+PASS: opaque charcoal-gray shared weapon material, fully rough, no metallic/specular reflection. All other original files except release metadata and README unchanged. ZIP tested. Godot runtime not tested.

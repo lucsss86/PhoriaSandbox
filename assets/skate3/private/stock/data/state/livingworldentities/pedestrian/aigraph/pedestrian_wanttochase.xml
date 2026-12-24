@@ -1,0 +1,24 @@
+<state name="PedestrianWantToChase" active="true" interruptable="false">
+
+  <state name="PedestrianWantToChasePerp">
+    <expression>
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="angrychase" mask="always"/>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="angrychase"/>
+
+    <transition target="ChaseChasee"/>
+  </state>
+
+  <state name="PedestrianWantToChaseVictim">
+    <expression>
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="joinchase" mask="always"/>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="joinchase"/>
+    <behaviour name="ActivateRelatedWant" originalWant="joinchase" relatedWant="angryChase" deactivateOriginalWant="true"/>
+
+    <transition target="ChaseChasee"/>
+  </state>
+  
+</state>

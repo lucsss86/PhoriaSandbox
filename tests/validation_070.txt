@@ -1,0 +1,8 @@
+PASS: four exact GLB hubs/radius, traction and steering flags, drive control math, native obstacle-local grip and cleanup, mobile/desktop routing, unchanged libraries.
+NOT TESTED: Godot parser, wheel suspension dynamics, Android runtime, actual grip success.
+PASS: 90 native method registrations; awareness settings, native live updates, GTA IV parameter checks, swept collision model cases, delimiters in all scripts.
+NOT TESTED: Godot parser, Android load, live physical behavior, exact NaturalMotion controller equivalence.
+PASS: native stance capture, ownership/landing gates, fall eligibility examples, blend weights; no position writes in airborne layer.
+NOT TESTED: Godot parser or Android runtime / physical recovery success.
+PASS: independent desktop button ownership and releases; touch grab and camera routing; tap during orbit; input-time pick ray; pitch sign and focus cleanup (static/math only).
+PASS: actor removal does not call missing forget(); cache erased before native teardown; tree-exit cleanup and repair guards; mode switching retains actor teardown.

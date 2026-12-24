@@ -1,0 +1,13 @@
+{
+  "dead": 1,
+  "balancing": 0,
+  "pelvis_before": 0.9035530686378479,
+  "pelvis_after": 0.18314114212989807,
+  "minimum_pelvis": 0.16855469346046448,
+  "messages": {
+    "stopAllBehaviours": 0,
+    "bodyBalance start=false": 0,
+    "stayUpright start=false": 0
+  },
+  "frames": 240
+}

@@ -1,0 +1,45 @@
+{
+  "movies": [
+    "actionoverlay2",
+    "dpo",
+    "homscoring",
+    "hud_freeskateactivity_overlay",
+    "hud_online_eventlog2",
+    "hudabd",
+    "hudbase",
+    "hudcentral",
+    "hudcountdown",
+    "huddistance",
+    "hudminimap",
+    "hudobjective2",
+    "hudonlinevoting",
+    "hudphonelist",
+    "hudthrowmes",
+    "hudtimer",
+    "hudtutorial",
+    "leaderboardhud",
+    "manualmeter",
+    "online_chyron",
+    "onlineotsstat",
+    "trickanalyser",
+    "trickdisplay2",
+    "tutorial"
+  ],
+  "shapes": 179,
+  "textures": 233,
+  "fonts": [
+    "futuraheavy",
+    "futurashadow",
+    "futuraglow"
+  ],
+  "errors": {},
+  "source": "local user retail BIG archives; upstream Delirium 0.9.3 skate_hud_files.rs",
+  "source_sha256": {
+    "miscload.big": "3673fdc0ca3b6daa72260350dd9263f068ec5999d9604b3c11bfe4f4248942ec",
+    "miscboot.big": "f3a212f9218d5bb0b96f67d6b64e1cf5e01833339e74a8a08fa267bbd5c44f45",
+    "fedynamic.big": "3b8031820836a8147ea46c8e4f021514a56715007e554024c8dd48b52b003408",
+    "fetexture.big": "7fd3c82f1fa950d7c6484c47f5e45e0d5a809102ed74a463b463c12d91b2ed30",
+    "db.big": "b5c5967a2b31b28b4a03b1232061228d3d2c5a84dfc3e27e19e28f8da53ba87a",
+    "fedata.big": "dedc38588165a7deb2733a1b311db6732982795652d9ac57cc1f7f49ee669c7a"
+  }
+}

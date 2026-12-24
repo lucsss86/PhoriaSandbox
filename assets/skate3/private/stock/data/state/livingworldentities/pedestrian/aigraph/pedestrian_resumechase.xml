@@ -1,0 +1,12 @@
+<state name="ResumeChase" active="true" interruptable="false">
+
+  <expression>
+    <condition name="IsChasing" mask="always"/>
+  </expression>
+  
+  <behaviour name="ResumeChase"/>
+
+  <transition target="ActiveChase">
+  </transition>
+  
+</state>

@@ -1,0 +1,14 @@
+<state name="InteractWithNewspaperBox" interruptable="false">
+
+  <behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="false"/>
+  
+  <state name="InInteraction">
+    <expression>
+      <condition name="HasMonitoredIntent" intentName="UseNewspaperBox" mask="sustain"/>
+    </expression>
+
+    <behaviour name="CreateSimpleMonitoredIntent" intentName="UseNewspaperBox" numberOfStages="1" />
+    <behaviour name="SetExplicitTurnDirectionToWaypointOrientation"/>
+  </state>
+
+</state>

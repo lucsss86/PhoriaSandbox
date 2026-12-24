@@ -1,0 +1,4 @@
+PASS: autonomous decision tree no longer schedules Dive or Flip attempt.
+PASS: explicit gesture handlers, combat actions, and player jump controls retained.
+PASS: other project entries preserved byte for byte.
+NOT TESTED: Godot runtime or Android gameplay.
