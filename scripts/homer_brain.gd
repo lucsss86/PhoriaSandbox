@@ -2356,10 +2356,5 @@ func rope_suspension_pose(id:int,t:float)->void:
 	var neck:Vector3=_p(f,11)
 	_arm_pose(out,f,14,neck-side*0.075+forward*0.08,-up-side*0.15)
 	_arm_pose(out,f,18,neck+side*0.075+forward*0.08,-up+side*0.15)
-	for upper in [1,4]:
-		var phase:float=t*8.0+(PI if upper==4 else 0.0)
-		var hip:Vector3=_p(f,upper)
-		var length:float=_p(f,upper).distance_to(_p(f,upper+1))+_p(f,upper+1).distance_to(_p(f,upper+2))
-		var foot:Vector3=hip-up*length*(0.65+0.18*cos(phase))+forward*length*(0.15+0.25*sin(phase))
-		_arm_pose(out,f,upper,foot,forward)
-	gesture_drive(id,out,0.92*smoothstep(0.0,0.2,t),0.75,0.0,true,true,0.0)
+	gesture_drive(id,out,0.92*smoothstep(0.0,0.2,t),0.0,0.0,true,true,0.0)
+	if t<=0.05:host.runtime.message(id,"pedalLegs start=true pedalLeftLeg=true pedalRightLeg=true radius=0.30 angularSpeed=8.0 legStiffness=10.0 adaptivePedal4Dragging=true")
