@@ -1,0 +1,48 @@
+name: Import Phoria 4.0.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - branch: v4-ARM32
+            source: main
+          - branch: v4-ARM64
+            source: main
+          - branch: v4-Linux
+            source: main
+          - branch: v4-iOS
+            source: main
+          - branch: v4-NoAVX
+            source: noavx
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.branch }}
+          SOURCE: ${{ matrix.source }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/phoria"
+          gh release download Testsv4 --pattern "Phoria-4.0.0-${SOURCE}-source.zip" --dir "$RUNNER_TEMP/phoria"
+          unzip -q "$RUNNER_TEMP/phoria/"*.zip -d "$RUNNER_TEMP/phoria/source"
+          PROJECT=$(find "$RUNNER_TEMP/phoria/source" -name project.godot -print -quit)
+          test -n "$PROJECT"
+          ROOT=$(dirname "$PROJECT")
+          if git ls-remote --exit-code --heads origin "$TARGET" >/dev/null 2>&1; then
+            echo "Target already exists; refusing to overwrite"
+            exit 1
+          fi
+          git switch --orphan "$TARGET"
+          rsync -a --exclude=.git --exclude=.godot "$ROOT/" ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import Phoria 4.0.0 source for $TARGET"
+          git push origin "HEAD:refs/heads/$TARGET"
