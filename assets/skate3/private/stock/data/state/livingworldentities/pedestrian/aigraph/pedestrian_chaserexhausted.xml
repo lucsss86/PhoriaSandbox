@@ -1,0 +1,18 @@
+<state name="ChaserExhausted" active="true" interruptable="ActiveChase">
+
+  <expression op="and">
+    <condition name="NeedToRest" mask="always"/>
+    <expression op="not">
+      <condition name="IsZombieMode"/>
+    </expression>
+  </expression>
+
+  <behaviour name="SuggestVelocity" linear="0.0" angular="-15.0" override="true" overrideRamp="true"/>
+  <behaviour name="SuggestMusicState" state="ChaseCooldown"/>
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianChaseResting" speechvalue="12" />
+  <behaviour name="GiveUpBeingPrimaryChaser" timeout="5.0"/>
+  <behaviour name="SendChaseStateMessage" stateName="tired"/>
+
+  <behaviour name="RestFromChase"/>
+
+</state>

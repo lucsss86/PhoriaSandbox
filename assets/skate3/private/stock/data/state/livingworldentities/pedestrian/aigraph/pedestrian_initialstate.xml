@@ -1,0 +1,15 @@
+<state name="InitialState" interruptable="false">
+
+  <transition target="Plugin">
+    <expression>
+      <condition name="HasPlugin"/>
+    </expression>
+  </transition>
+  
+  <transition target="PedestrianAddressWants">
+    <!-- entrance conditions for address wants are handled by expressions within its substates -->
+  </transition>
+
+  <transition target="Wander"/>
+
+</state>

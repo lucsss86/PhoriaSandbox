@@ -1,0 +1,44 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 364 ms
+Delirium startup: native initialization 9 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 399 ms
+Homer spawned
+Scene: Room
+Civilian spawned
+Homer 0: Original animated get_up_fast
+WALK (1.687493, 0.02373, 0.019101) min yaw error 0.00494377165053 initial -3.04579627527979
+CHECK native body never replaced with authored locomotion true
+CHECK Skate locomotion clip contributes muscle targets true
+CHECK physical NPC locomotion true
+CHECK physical turning toward destination true
+Cop spawned
+Homer spawned
+AID DEBUG Calling for assistance {  } fear 0.5158948068476 dead true task false p (0.039151, 0.93186, 0.02515) corpse (-0.587552, 0.189177, -0.981423) hostile false vis true
+AID DEBUG Approaching injured Homer { "victim": 1, "identity": 5, "until": 20.6666666666667, "phase": "Approach", "started": 8.66666666666668, "voice_at": 0.0 } fear 0.50488680445161 dead true task false p (0.034885, 0.910701, 0.050604) corpse (-0.622649, 0.178774, -1.038241) hostile false vis true
+AID DEBUG Approaching injured Homer { "victim": 1, "identity": 5, "until": 20.6666666666667, "phase": "Approach", "started": 8.66666666666668, "voice_at": 0.0 } fear 0.49839507115014 dead true task false p (-0.571369, 0.925113, -0.128013) corpse (-0.655385, 0.175125, -1.081197) hostile false vis true
+AID DEBUG Checking pulse { "victim": 1, "identity": 5, "until": 20.6666666666667, "phase": "Pulse check", "started": 10.3166666666668, "voice_at": 0.0 } fear 0.49304910046802 dead true task false p (-1.215889, 0.92421, -0.429949) corpse (-0.68049, 0.173605, -1.1043) hostile false vis true
+AID DEBUG Checking pulse { "victim": 1, "identity": 5, "until": 20.6666666666667, "phase": "Pulse check", "started": 10.3166666666668, "voice_at": 0.0 } fear 0.4867095739909 dead true task false p (-1.331878, 0.903191, -0.306956) corpse (-0.704021, 0.171672, -1.123112) hostile false vis true
+AID DEBUG Approaching injured Homer { "victim": 1, "identity": 5, "until": 20.6666666666667, "phase": "Approach", "started": 10.3166666666668, "voice_at": 0.0, "reported": true } fear 0.48148894629236 dead true task false p (-1.306672, 0.919118, 0.043654) corpse (-0.7247, 0.170298, -1.139299) hostile false vis true
+AID DEBUG Approaching injured Homer { "victim": 1, "identity": 5, "until": 20.6666666666667, "phase": "Approach", "started": 10.3166666666668, "voice_at": 0.0, "reported": true } fear 0.47529805795982 dead true task false p (-0.345697, 0.940363, -0.187411) corpse (-0.74484, 0.168206, -1.152614) hostile false vis true
+AID {  } state Calling for assistance report count 1
+CHECK officer enters casualty pulse-check state true
+CHECK physical crouch muscle overlay active true
+CHECK assistance sent to dispatch ledger true
+CHECK casualty state unchanged true
+CHECK officer completes casualty check true
+RESULT 0 failures
+WARNING: 49 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 22 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

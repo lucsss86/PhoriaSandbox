@@ -1,0 +1,42 @@
+﻿<state name="Stand" interruptable="true">
+    <behaviour name="CreateAttribute"  attName="MagScale" always="0.0"/>
+    <state name="WithBoard" interruptable="true">
+        <expression>
+            <condition name="IsHoldingSkateboard" mask="always"/>
+        </expression>
+        <behaviour name="PlayAnimation" transType="blend" anim="$BR_ANIM$" time="$BLENDSEC$" />
+
+        <state name="WantOutOfStand" interruptable="true">
+            <expression>
+                <condition name="HasIntent" intent="OB_SteerMagnitude" greater="0.01"/>
+            </expression>
+            <transition target="OutOfStand">
+                <expression>
+                    <condition name="InStateForTime" state="WantOutOfStand" greater="0.06"/>
+                </expression>
+            </transition>
+        </state>
+        <state name="Cycle" interruptable="true">
+        </state>
+    </state>
+
+    <state name="NoBoard" interruptable="true">
+        <expression op="not">
+            <condition name="IsHoldingSkateboard" mask="always"/>
+        </expression>
+        <behaviour name="PlayAnimation" transType="blend" anim="$NB_ANIM$" time="$BLENDSEC$" />
+
+        <state name="WantOutOfStand" interruptable="true">
+            <expression>
+                <condition name="HasIntent" intent="OB_SteerMagnitude" greater="0.01"/>
+            </expression>
+            <transition target="OutOfStand">
+                <expression>
+                    <condition name="InStateForTime" state="WantOutOfStand" greater="0.06"/>
+                </expression>
+            </transition>
+        </state>
+        <state name="Cycle" interruptable="true">
+        </state>
+    </state>
+</state>

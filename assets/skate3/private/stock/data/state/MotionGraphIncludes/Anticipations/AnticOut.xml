@@ -1,0 +1,47 @@
+                    <state name="AnticOut" active="false">                        
+
+                        <transition target="Turning.Idle">
+                            <expression>
+                                <condition name="WillExpire" InTime="0.0000001" waitForTransitions="false"/>
+                            </expression>
+                        </transition>
+                        <transition target="Trick.TailTrick" priority="high"/>
+                        <transition target="Trick.NoseTrick" priority="high"/>
+                        <transition target="Riding.Turning.Push"/>
+                        <transition target="Riding.Turning.Grabbing"/>
+                        <transition target="Bumped"/>
+                        
+                        <behaviour name="IsAnticipating"/>
+                            
+                        <state name="AnticTail" interruptable="false">
+                            <expression op="not">
+                                <expression op="or">
+                                    <condition name="HasIntent" intent="OllieAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="PopShuvitAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="FSPopShuvitAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="360PopShuvitAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="FS360PopShuvitAnticipation" mask="precond"/>
+                                </expression>
+                            </expression>
+                        
+                            <behaviour name="PlayAnimation" anim="B_ANTIC_OUT" time="0.15" transitionUnder="true">
+                                <param from="lastAnim" attribute="compression"/>
+                            </behaviour>
+                        </state>
+                        
+                        <state name="AnticNose" interruptable="false">
+                            <expression op="not">
+                                <expression op="or">
+                                    <condition name="HasIntent" intent="NollieAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="N_PopShuvitAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="N_FSPopShuvitAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="N_360PopShuvitAnticipation" mask="precond"/>
+                                    <condition name="HasIntent" intent="N_FS360PopShuvitAnticipation" mask="precond"/>
+                                </expression>
+                            </expression>
+                        
+                            <behaviour name="PlayAnimation" anim="B_N_ANTIC_OUT" time="0.15" transitionUnder="true">
+                                <param from="lastAnim" attribute="compression"/>
+                            </behaviour>
+                        </state>
+                    </state>

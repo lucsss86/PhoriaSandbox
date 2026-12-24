@@ -1,0 +1,17 @@
+extends SceneTree
+const FX=preload("res://scripts/impact_fx.gd")
+func _initialize()->void:
+	var drip:Vector3=FX._impact_shape(Vector3.DOWN*2.0,Vector3.UP,0.02)
+	var drop:Vector3=FX._impact_shape(Vector3.DOWN*2.0,Vector3.UP,0.2)
+	var jet:Vector3=FX._impact_shape(Vector3(4,-2,0),Vector3.UP,0.2,true)
+	assert(drip.x<drop.x and drip.z<drop.z)
+	assert(drop.x<0.04 and drop.z<0.04)
+	assert(jet.z>jet.x*2.0)
+	assert(is_equal_approx(jet.x*jet.z,drop.x*drop.z))
+	var basis:Basis=FX._impact_basis(Vector3(4,-2,0),Vector3.UP)
+	assert((-basis.z).dot(Vector3.RIGHT)>0.999)
+	assert(absf(basis.determinant()-1.0)<0.001)
+	var wall:Basis=FX._impact_basis(Vector3.FORWARD,Vector3.FORWARD)
+	assert(absf(wall.determinant()-1.0)<0.001)
+	print("POLY_SPLAT_SHAPE_PASS ",drip," ",drop," ",jet)
+	quit()

@@ -1,0 +1,26 @@
+﻿<state name="SkitchKickTurn" interruptable="false">
+    <expression op="or">
+        <condition name="HasIntent" intent="NewKickTurn" mask="precond"/>
+        <condition name="HasIntent" intent="KickTurn" mask="always"/>
+    </expression>
+
+    <behaviour name="CreateAttribute" attName="KickTurn"/>
+    <behaviour name="ResetTimeSinceKickturn"/>
+    <behaviour name="KickTurnSteering" spinScale="0.3" maxHeight="0.3"/>
+    <transition target="SkitchCarve">
+        <expression op="not">
+            <expression op="or">
+                <condition name="HasIntent" intent="NewKickTurn" mask="precond"/>
+                <condition name="HasIntent" intent="KickTurn" mask="always"/>
+            </expression>
+        </expression>
+    </transition>
+</state>
+
+
+<state name="SkitchCarve" interruptable="false">
+
+    <behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+    <behaviour name="AttachIntent" intent="Turn" attr="spin"/>
+    <transition target="SkitchKickTurn"/>
+</state>

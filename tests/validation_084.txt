@@ -1,0 +1,4 @@
+PASS: directional control, combo queue, reciprocal game grip, native contact and motor target routing, ownership and monochrome HUD source checks
+PASS: direction/speed and stamina arithmetic; all referenced assets/clips present
+PASS: bridge method registry, delimiters, unchanged 3 engine binaries, 0.83 rail artwork source, weapon, fire and sandbox logic
+NOT TESTED: Godot parser/startup, Android multi-touch, physical target tracking or live combat/grip reactions

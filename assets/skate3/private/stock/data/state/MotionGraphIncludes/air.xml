@@ -1,0 +1,376 @@
+<state name="InAir">
+    <expression>
+        <condition name="PhysFilteredState" state="air" mask="always"/>
+    </expression>
+
+    <transition target="WipeOut" priority="high">
+        <expression>
+            <condition name="IsBodyFlipping"/>
+            <condition name="PhysicsWantsRunout"/>
+        </expression>
+    </transition>
+
+    <transition target="Dismount.Air.Jumpout" priority="urgent"/>
+    <transition target="Dismount.Ground.Runout" priority="urgent"/>
+
+    <transition target="Land" priority="med"/>
+    <transition target="Grinding" priority="med"/>
+
+    <!-- let the animation control the board -->
+    <behaviour name="ForcePhysics" force="FORCE_ANIM_SKATEBOARD"/>
+    <!--<behaviour name="PrintFacingDirection"/>-->
+
+    <!-- Pass physics spin values to rotate the player -->
+    <behaviour name="AttachIntent" intent="BodySpin"	attr="bodyspin"/>
+	<behaviour name="AttachIntent" intent="BodyAdjustX" attr="BodyAdjustX"/>
+	<behaviour name="AttachIntent" intent="BodyAdjustZ" attr="BodyAdjustZ"/>
+	<behaviour name="AttachIntent" intent="Pushing"		attr="OneFootIntent"/>
+	
+
+	<state name="GrabsTweaks">
+
+        <expression op="not">
+            <condition name="IsDark" mask="always"/>
+        </expression>
+
+        <behaviour name="CreateAttribute" attName="Grabbing" update="1.0"/>
+
+        <include filename="MotionGraphIncludes\GrabsTweaks\DBLGrab.xml"/>
+
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_FSBSGrab.xml"
+            GRAB_NAME="FSGrab"
+            HAND="fs"
+            GRAB_TYPE="FS"
+            OTHER_GRAB_NAME="BSGrab"
+            ANIM_INTO="GR_GRAB_N_FS_0_INTO"
+            ANIM_CYC="BLEND_FS_TWEAK2"
+            ANIM_OUT="GR_GRAB_N_FS_0_OUT"
+            ANIM_TRANS_TO_DBL="GR_FS2DBL_0_TR"
+            ANIM_TRANS_FROM_DBL="GR_DBL2FS_0_TR"
+            DISMOUNT="FSChrist"
+            DISMOUNT_SHORT_NAME="NOFOOT"
+            DISMOUNT_SWITCH=""
+            SCORING_NAME="nofoot_air"
+            FINGER_FLIP_SHUV_TARGET="Stale"
+            OFFBOARD_LANDING_FOOT="JRF"
+            DISMOUNTMIRROR="MIR"/>
+
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_FSBSGrab.xml"
+            GRAB_NAME="BSGrab"
+            HAND="bs"
+            GRAB_TYPE="BS"
+            OTHER_GRAB_NAME="FSGrab"
+            ANIM_INTO="GR_GRAB_N_BS_0_INTO"
+            ANIM_CYC="BLEND_BS_TWEAK"
+            ANIM_OUT="GR_GRAB_N_BS_0_OUT"
+            ANIM_TRANS_TO_DBL="GR_BS2DBL_0_TR"
+            ANIM_TRANS_FROM_DBL="GR_DBL2BS_0_TR"
+            DISMOUNT="BSChrist"
+            DISMOUNT_SHORT_NAME="CHRIST"
+            DISMOUNT_SWITCH="S_"
+            SCORING_NAME="christ_air"
+            FINGER_FLIP_SHUV_TARGET="Mute"
+            OFFBOARD_LANDING_FOOT="JLF"
+            DISMOUNTMIRROR=""/>
+
+
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_MuteStaleGrab.xml"
+            GRAB_NAME="MuteGrab"
+            HAND="bs"
+            ANIM_INTO="GR_MUTEGRAB_N_0_INTO"
+            ANIM_CYC="BLEND_MUTE_TWEAK"
+            ANIM_OUT="B_MUTE_OUT"
+            GRAB_SHORT_NAME="mute"
+            OFFBOARD_LANDING_FOOT="JRF"
+            DISMOUNTMIRROR=""/>
+
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_MuteStaleGrab.xml"
+            GRAB_NAME="StaleGrab"
+            HAND="fs"
+            ANIM_INTO="GR_STALEGRAB_N_0_INTO"
+            ANIM_CYC="BLEND_STALE_TWEAK"
+            ANIM_OUT="B_STALE_OUT"
+            GRAB_SHORT_NAME="stale"
+            OFFBOARD_LANDING_FOOT="JLF"
+            DISMOUNTMIRROR="MIR"/>
+
+    </state>
+
+    <state name="BoardAdjusts">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="air" mask="always"/>
+            <expression op="not">
+                <condition name="IsDark" mask="always"/>
+            </expression>
+        </expression>
+
+        <transition target="Dismount.Air.UserDismount.KickoutToAir" priority="med"/>
+        <transition target="OnBoard.OnGround.RidingIdle.Riding.Turning.Manual.TailManual" priority="med"/>
+        <transition target="OnBoard.OnGround.RidingIdle.Riding.Turning.Manual.NoseManual.Holding.Cycle" priority="med"/>
+        <transition target="Land"/>
+
+        <include filename="MotionGraphIncludes\BoardAdjusts\T_BoardAdjust.xml" NAME="Left" ANIM_NAME="BLEND_ADJUST_LEFT"/>
+        <include filename="MotionGraphIncludes\BoardAdjusts\T_BoardAdjust.xml" NAME="Right" ANIM_NAME="BLEND_ADJUST_RIGHT"/>
+        <include filename="MotionGraphIncludes\BoardAdjusts\T_BoardAdjust_TipGrab.xml"
+            NAME="Up"
+            ANIM_NAME="BLEND_ADJUST_NOSE"
+            GRAB="TailGrab"
+            GRAB_ANIM_INTO="B_TAILGRAB_INTO"
+            GRAB_ANIM_CYC="B_TAILGRAB_CYC"
+            GRAB_ANIM_OUT="B_TAILGRAB_OUT"/>
+
+
+        <include filename="MotionGraphIncludes\BoardAdjusts\T_BoardAdjust_NoseGrab.xml"
+            NAME="Down"
+            ANIM_NAME="BLEND_ADJUST_TAIL"
+            GRAB="NoseGrab"
+            GRAB_ANIM_INTO="B_NOSEGRAB_INTO"
+            GRAB_ANIM_CYC="B_NOSEGRAB_CYC"
+            GRAB_ANIM_OUT="B_NOSEGRAB_OUT"/>
+
+    </state>
+
+
+    <state name="InAirDark">
+        <expression>
+            <condition name="PhysFilteredState" state="air" mask="always"/>
+            <condition name="IsDark" mask="always"/>
+        </expression>
+
+        <transition target="DarkToLightflip" priority="med"/>
+        <transition target="OnGroundDark" priority="med" />
+
+        <behaviour name="SetDark" />
+
+        <behaviour name="PlayAnimation" anim="B_DS_IDLE_N_N_CYC" time="0.2" transitionUnder="true">
+            <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+        </behaviour>
+
+    </state>
+
+
+
+    <state name="InAirStatic">
+        <expression>
+            <condition name="PhysFilteredState" state="air" mask="always"/>
+        </expression>
+
+        <transition target="Dismount.Air.UserDismount.KickoutToAir" priority="med"/>
+        <transition target="DarkLateflip" priority="med"/>
+        <transition target="Lateflip" priority="med"/>
+        <transition target="OneFootOllie" priority="med"/>
+        <transition target="GrabsTweaks"/>
+        <transition target="BoardAdjusts"/>
+        <transition target="OnBoard.OnGround.RidingIdle.Riding.Turning.Manual.TailManual"/>
+        <transition target="OnBoard.OnGround.RidingIdle.Riding.Turning.Manual.NoseManual.Holding.Cycle"/>
+
+        <state name="Air">
+            <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog"/>
+            <behaviour name="ClearTrickAttr"/>
+            <behaviour name="ApplyingBodyTilt"/>
+
+            <state name="Sequence" interruptable="false">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="sequencetoair"/>
+                </expression>
+
+                <behaviour name="PlayAnimation" transType="sequence" anim="B_AIR_CYC" transitionUnder="true">
+                    <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                </behaviour>
+            </state>
+
+            <state name="Default" interruptable="false">
+                <behaviour name="PlayAnimation" anim="B_AIR_CYC" time="0.2" transitionUnder="true">
+                    <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                </behaviour>
+            </state>
+        </state>
+    </state>
+
+
+    <state name="DarkToLightflip">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="air" mask="always"/>
+            <condition name="IsDark" mask="precond"/>
+        </expression>
+
+        <transition target="Dismount.Air.UserDismount" priority="med"/>
+
+        <behaviour name="CreateAttribute" attName="LateTrick" begin="1.0"/>
+
+        <state name="DarkAirQuickout" interruptable="false">
+            <expression op="or">
+                <condition name="HasIntent" intent="NewDarkCatch" mask="precond"/>
+            </expression>
+
+            <transition target="InAir">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05"/>
+                </expression>
+            </transition>
+            <transition target="OnBoard">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05"/>
+                </expression>
+            </transition>
+
+            <behaviour name="PlayAnimation" anim="B_DARKTOLIGHT_KICKFLIP" time="0.05"/>
+
+            <behaviour name="CreateAttribute" attName="FlipTrick" always="1.0"/>
+
+            <behaviour name="SetDistComToBoard" attribute="DistToCog"/>
+            <behaviour name="SetDeckPitchAndYaw"/>
+        </state>
+                
+        <include filename="MotionGraphIncludes\Tricks\T_DarkToLightLateflip.xml"
+            TRICK_NAME="DarkToLightKickflip"
+            MIRROR_TRICK_NAME="DarkToLightHeelflip"
+            GESTURE_NAME="L_F_Kickflip"
+            GESTURE_NAME2="L_B_Kickflip"
+            ANIM_NAME="B_DARKTOLIGHT_KICKFLIP"
+            MIRROR_ANIM_NAME="B_DARKTOLIGHT_HEELFLIP"/>
+        
+        <include filename="MotionGraphIncludes\Tricks\T_DarkToLightLateflip.xml"
+            TRICK_NAME="DarkToLightHeelflip"
+            MIRROR_TRICK_NAME="DarkToLightKickflip"
+            GESTURE_NAME="L_F_Heelflip"
+            GESTURE_NAME2="L_B_Heelflip"
+            ANIM_NAME="B_DARKTOLIGHT_HEELFLIP"
+            MIRROR_ANIM_NAME="B_DARKTOLIGHT_KICKFLIP"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_DarkToLightLateflip.xml"
+            TRICK_NAME="DarkToLightBSShuv"
+            MIRROR_TRICK_NAME="DarkToLightFSShuv"
+            GESTURE_NAME="L_BS_Shuvit"
+            GESTURE_NAME2="L_BS_Shuvit"
+            ANIM_NAME="B_DARKTOLIGHT_BSSHUVIT"
+            MIRROR_ANIM_NAME="B_DARKTOLIGHT_FSSHUVIT"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_DarkToLightLateflip.xml"
+            TRICK_NAME="DarkToLightFSShuv"
+            MIRROR_TRICK_NAME="DarkToLightBSShuv"
+            GESTURE_NAME="L_FS_Shuvit"
+            GESTURE_NAME2="L_FS_Shuvit"
+            ANIM_NAME="B_DARKTOLIGHT_FSSHUVIT"
+            MIRROR_ANIM_NAME="B_DARKTOLIGHT_BSSHUVIT"/>
+
+    </state>
+
+    <state name="DarkLateflip">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="air" mask="always"/>
+            <condition name="HasIntent" intent="Trick" mask="precond"/>
+            <condition name="HasIntent" intent="DarkCatch" mask="precond"/>
+
+        </expression>
+
+        <transition target="Dismount.Air.UserDismount" priority="med"/>
+
+        <behaviour name="CreateAttribute" attName="LateTrick" begin="1.0"/>
+            <behaviour name="SetDark" />
+
+            <include filename="MotionGraphIncludes\Tricks\T_DarkLateflip.xml"
+                 TRICK_NAME="LATEFLIP_DARKCATCH"
+                 ANIM_NAME="B_DS_LATE_HEELFLIP"/>
+
+    </state>
+
+
+
+    <state name="Lateflip">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="air" mask="always"/>
+            <condition name="HasIntent" intent="Trick" mask="precond"/>
+            <expression op="not">
+                <condition name="HasIntent" intent="DarkCatch" mask="precond"/>
+            </expression>
+        </expression>
+
+        <transition target="Dismount.Air.UserDismount" priority="med"/>
+        <behaviour name="CreateAttribute" attName="LateTrick" begin="1.0"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_Lateflip.xml"
+            TRICK_NAME="LateKickflip"
+            GESTURE_NAME="L_F_Kickflip"
+            ANIM_NAME="B_LATE_KICKFLIP"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_Lateflip.xml"
+            TRICK_NAME="LateHeelflip"
+            GESTURE_NAME="L_F_Heelflip"
+            ANIM_NAME="B_LATE_HEELFLIP"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_Lateflip.xml"
+            TRICK_NAME="LateBackfootKickflip"
+            GESTURE_NAME="L_B_Kickflip"
+            ANIM_NAME="B_LATE_BACKKICKFLIP"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_Lateflip.xml"
+            TRICK_NAME="LateBackfootHeelflip"
+            GESTURE_NAME="L_B_Heelflip"
+            ANIM_NAME="B_LATE_BACKHEELFLIP"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_Lateflip.xml"
+            TRICK_NAME="LateBSShuv"
+            GESTURE_NAME="L_BS_Shuvit"
+            ANIM_NAME="B_LATE_BS_SHUV"/>
+
+        <include filename="MotionGraphIncludes\Tricks\T_Lateflip.xml"
+            TRICK_NAME="LateFSShuv"
+            GESTURE_NAME="L_FS_Shuvit"
+            ANIM_NAME="B_LATE_FS_SHUV"/>
+    </state>
+
+    <state name="OneFootOllie">
+
+        <expression>
+            <condition name="PhysFilteredState" state="air" mask="always"/>
+        </expression>
+        <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog"/>
+
+        <state name="RightFootForward">
+
+            <expression>
+                <condition name="IsRidingGoofy" mask="always"/>
+            </expression>
+            <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAirOllie.xml"
+                     ONE_FOOT_STATE="RightFoot"
+                     WHICH_FOOT_AIR="RightOneFootAir"
+                     SCORING_NAME="ollie_onefoot_front"
+                     INTO_ANIM="1FT_AIR_OLLIE_N_FRONT_0_INTO"
+                     CYC_ANIM="1FT_AIR_OLLIE_N_FRONT_0_CYC"
+                     FULL_OUT_ANIM="1FT_AIR_OLLIE_N_FRONT_0_OUT"/>
+
+            <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAirOllie.xml"
+                     ONE_FOOT_STATE="LeftFoot"
+                     WHICH_FOOT_AIR="LeftOneFootAir"
+                     SCORING_NAME="ollie_onefoot_back"
+                     INTO_ANIM="1FT_AIR_OLLIE_N_BACK_0_INTO"
+                     CYC_ANIM="1FT_AIR_OLLIE_N_BACK_0_CYC"
+                     FULL_OUT_ANIM="1FT_AIR_OLLIE_N_BACK_0_OUT"/>
+        </state>
+
+        <state name="LeftFootForward">
+            <expression op="not">
+                <condition name="IsRidingGoofy" mask="always"/>
+            </expression>
+            <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAirOllie.xml"
+                     ONE_FOOT_STATE="RightFoot"
+                     WHICH_FOOT_AIR="RightOneFootAir"
+                     SCORING_NAME="ollie_onefoot_back"
+                     INTO_ANIM="1FT_AIR_OLLIE_N_BACK_0_INTO"
+                     CYC_ANIM="1FT_AIR_OLLIE_N_BACK_0_CYC"
+                     FULL_OUT_ANIM="1FT_AIR_OLLIE_N_BACK_0_OUT"/>
+
+            <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAirOllie.xml"
+                     ONE_FOOT_STATE="LeftFoot"
+                     WHICH_FOOT_AIR="LeftOneFootAir"
+                     SCORING_NAME="ollie_onefoot_front"
+                     INTO_ANIM="1FT_AIR_OLLIE_N_FRONT_0_INTO"
+                     CYC_ANIM="1FT_AIR_OLLIE_N_FRONT_0_CYC"
+                     FULL_OUT_ANIM="1FT_AIR_OLLIE_N_FRONT_0_OUT"/>
+        </state>
+
+    </state>
+</state>
+
+

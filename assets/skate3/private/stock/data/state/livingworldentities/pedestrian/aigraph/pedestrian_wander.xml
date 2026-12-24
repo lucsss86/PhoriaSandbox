@@ -1,0 +1,95 @@
+<state name="Wander" interruptable="false">
+
+  <behaviour name="SuggestVelocity" linear="3.0" />
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianWandering" speechvalue="1" />
+
+  <transition target="Plugin">
+    <expression>
+      <condition name="HasPlugin"/>
+      <expression op="not">
+        <condition name="ShouldScatter"/>
+      </expression>
+      <expression op="not">
+       <condition name="IsZombieMode"/>
+      </expression>
+    </expression>
+  </transition>
+
+  <transition target="Scatter">
+    <expression>
+      <condition name="ShouldScatter"/>
+      <expression op="not">
+        <condition name="IsZombieMode"/>
+      </expression>
+    </expression>
+  </transition>
+
+  <transition target="PedestrianAddressWants">
+    <!-- additional entrance conditions for address wants are handled by expressions within its substates -->
+    <expression op="not">
+      <condition name="IsPedestrianColliding" />
+    </expression>
+  </transition>
+
+  <transition target="ZombieFollow">
+    <expression>
+      <condition name="IsZombieMode"/>
+    </expression>
+  </transition>
+
+  <transition target="WanderOnRoad">
+    <expression>
+      <condition name="IsOnRoad"/>
+      <expression op="not">
+        <condition name="IsOnIntersection"/>
+      </expression>
+    </expression>
+  </transition>
+
+  <transition target="RunFromHonker">
+    <expression>
+      <condition name="IsBeingHonkedAt"/>
+    </expression>
+  </transition>
+
+  <transition target="Colliding">
+    <expression>
+      <condition name="NeedsToBeginColliding"/>
+    </expression>
+  </transition>
+
+  <!--
+	<state name="FollowRoad" interruptable="false">
+		<behaviour name="Wander" velocityTag="FwdWalkSpeed"/>
+	</state>
+	-->
+
+  <state name="WanderMode">
+
+    <!--<behaviour name="CheckForTargetTimeout"/>-->
+
+    <state name="WorldScripting" interruptable="WanderMode">
+      <expression>
+        <condition name="IsWorldScripting" mask="always"/>
+      </expression>
+      <behaviour name="WorldScripting"/>
+    </state>
+
+    <state name="Road" interruptable="WanderMode">
+      <expression>
+        <condition name="HasRoadWanderTarget" mask="always"/>
+      </expression>
+
+      <include filename="aigraph/pedestrian_usecrosswalk.xml"/>
+
+      <state name="FollowRoad" interruptable="WanderMode">
+        <behaviour name="Wander"/>
+      </state>
+    </state>
+
+    <state name="NoRoad" interruptable="WanderMode">
+      <behaviour name="CheckForRoadTarget"/>
+      <behaviour name="NoRoadWander"/>
+    </state>
+  </state>
+</state>

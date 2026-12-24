@@ -1,0 +1,18 @@
+<state name="ForceBrake" active="false" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="ForceBrake" mask="always"/>
+    </expression>
+
+    <behaviour name="AttachIntent" intent="Brake" attr="Brake"/>
+
+    <behaviour name="PlayAnimation" anim="R_STAND_IDLE2_N_0_CYC" switchAnim="R_STAND_IDLE_MONGO_0_CYC" time="0.2"/>
+
+    <transition target="WipeOut" priority="high">
+        <expression op="or">
+            <condition name="HasIntent" intent="WipeOutRequest"/>
+            <condition name="IsPhysicsWiping"/>
+            <condition name="PhysicsWantsWipeOut"/>
+        </expression>
+    </transition>
+    <transition target="OnBoard.OnGround.RidingIdle.Riding.Brake.Stationary.Out"/>
+</state>

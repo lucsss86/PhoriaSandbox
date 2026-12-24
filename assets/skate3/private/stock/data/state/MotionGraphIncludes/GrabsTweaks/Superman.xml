@@ -1,0 +1,117 @@
+<behaviour name="ForcePhysics" force="FORCE_PHYSICS_SKATEBOARD"/>
+
+<behaviour name="CreateAttribute" attName="DangerZone" update="1.0"/>
+<behaviour name="CreateAttribute" attName="Grabbing" update="1.0"/>
+<behaviour name="ScoringGrabs" grabName="superman"/>
+
+<state name="SupermanInto" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="Superman" mask="precond"/>
+    </expression>
+    
+    <behaviour name="HandBusy" hand="fs"/>
+    <behaviour name="HandBusy" hand="bs"/>
+    <behaviour name="EndGesture" hand="fs"/>
+    <behaviour name="EndGesture" hand="bs"/>
+    <behaviour name="DisallowPumping"/>
+    <behaviour name="PlayAnimation" anim="GR_DSMNT_SUPER_DBL_0_INTO" time="0.1" applyPosture="false"/>
+
+    <behaviour name="CreateAttribute" attName="EnteringSuperman" always="1.0"/>
+
+    <transition target="ToFSChrist">
+        <expression>
+            <condition name="WillExpire" InTime="0.3"/>
+        </expression>
+        <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3" blendWithCurrentFrame="false"/>
+    </transition>
+    <transition target="ToBSChrist">
+        <expression>
+            <condition name="WillExpire" InTime="0.3"/>
+        </expression>
+        <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3" blendWithCurrentFrame="false"/>
+    </transition>
+
+    <transition target="FSGrab.DismountTrans.Into">
+        <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3" blendWithCurrentFrame="false"/>
+    </transition>
+    <transition target="BSGrab.DismountTrans.Into">
+        <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3" blendWithCurrentFrame="false"/>
+    </transition>
+    <transition target="SupermanCyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+</state>
+
+<state name="SupermanCyc" interruptable="false" active="false">
+    <behaviour name="HandBusy" hand="fs"/>
+    <behaviour name="HandBusy" hand="bs"/>
+    <behaviour name="DisallowPumping"/>
+
+    <behaviour name="CreateAttribute" attName="InSuperman" always="1.0"/>
+
+    <behaviour name="PlayAnimation" anim="GR_DSMNT_SUPER_DBL_0_CYC" time="0.2" applyPosture="false"/>
+
+    <transition target="ToFSChrist"/>
+    <transition target="ToBSChrist"/>
+    <transition target="SupermanOut"/>
+</state>
+
+<state name="SupermanOut" interruptable="false" active="false">
+    <expression op="not">
+        <condition name="HasIntent" intent="Superman" mask="precond"/>
+    </expression>
+    
+    <behaviour name="CreateAttribute" attName="LeavingSuperman" always="1.0"/>
+
+    <behaviour name="PlayAnimation" anim="GR_DSMNT_SUPER_DBL_0_OUT" time="0.2" applyPosture="false"/>
+    
+    <transition target="DBLGrab.Cyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+
+    
+    <!-- In case we're not actually holding a grab anymore -->
+    <transition target="OnBoard">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+</state>
+
+<state name="ToFSChrist" interruptable="false" active="false">
+    <expression>
+        <condition name="HasIntent" intent="FSChrist" mask="precond"/>
+    </expression>
+
+    <behaviour name="CreateAttribute" attName="LeavingSuperman" always="1.0"/>
+
+    <behaviour name="PlayAnimation" anim="GR_DSMNT_N_SUPER_TO_NOFOOT" time="0.1" applyPosture="false"/>
+
+    <transition target="FSGrab.DismountTrans.Cyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+</state>
+
+
+<state name="ToBSChrist" interruptable="false" active="false">
+    <expression>
+        <condition name="HasIntent" intent="BSChrist" mask="precond"/>
+    </expression>
+
+    <behaviour name="CreateAttribute" attName="LeavingSuperman" always="1.0"/>
+
+    <behaviour name="PlayAnimation" anim="GR_DSMNT_N_SUPER_TO_CHRIST" time="0.1" applyPosture="false"/>
+
+    <transition target="BSGrab.DismountTrans.Cyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+</state>
+

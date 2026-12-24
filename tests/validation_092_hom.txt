@@ -1,0 +1,1 @@
+PASS: source-level parser constant fix, native ABI unchanged, source scoring tables exact, graph/propagation checks, scoring and view wiring. Godot parser and Android gameplay not executed.

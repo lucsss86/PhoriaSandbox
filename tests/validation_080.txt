@@ -1,0 +1,6 @@
+PASS: ten exact transparent icon crops
+PASS: all original tabs preserved; 22 total tabs; native binaries unchanged
+PASS: dedicated side rail, collapsible tabs, long-press routing, opaque original hue
+PASS: physical aim, native weapon path, learning and combo routing (static)
+PASS: six original PCM audio assets
+PASS: balanced delimiters; no live Godot parser available

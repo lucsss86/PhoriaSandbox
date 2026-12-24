@@ -1,0 +1,1 @@
+Native ARM64 bridge build successful. 95 native imports resolved. Maximum box allocation: 62/64. All registered runtime calls present; no duplicate function names. Original native solver, Morpheme library, animation bank and drawn UI unchanged. Static/source checks only; Godot shader, GDScript execution, performance and physics not tested.

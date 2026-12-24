@@ -1,0 +1,137 @@
+<state name="$TRICK_NAME$">
+    <expression>
+        <condition name="HasIntent" intent="$TRICK_NAME$" mask="precond"/>
+    </expression>
+    
+    <behaviour name="ScoringTrick" trick="$TRICK_NAME$"/>
+    <behaviour name="SetTrickAttr" trick="$TRICK_NAME$"/>
+    <behaviour name="CreateAttribute" attName="MinJump" always="$MIN_JUMP$"/>
+    <behaviour name="CreateAttribute" attName="FlipTrick" always="1.0"/>
+
+    <behaviour name="IsDoingTrick"/>
+    
+    <state name="GrindOutAssist">
+        <expression op="or">
+                <condition name="IsGrinding" grindName="BS_LIP" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_LIP" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_BOARD" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_BOARD" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_FEEBLE" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_FEEBLE" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_SMITH" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_SMITH" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_WILLY" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_WILLY" mask="precond"/>
+                <condition name="IsGrinding" grindName="BS_OVERWILLY" mask="precond"/>
+                <condition name="IsGrinding" grindName="FS_OVERWILLY" mask="precond"/>
+        </expression>
+        
+        <state name="Takeoff" interruptable="false">
+            <behaviour name="PlayAnimation" anim="$GRIND_OUT_NAME$" transType="channelblend" time="0.75" useChannelFromWeights="true"/>
+
+            <transition target="LeftGround">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+        </state>
+        
+        <state name="LeftGround" interruptable="false" active="false">
+            <behaviour name="PlayAnimation" time="0.1" anim="$ANIM_NAME$_A" transitionUnder="true"/>
+            <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" rename="TrickHeight" setToValue="1.0"/>
+            
+            <transition target="InAir">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+            <transition target="Land">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="Takeoff">
+
+        <transition target="LeftGround">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+
+        <state name="FromManual" interruptable="false">
+            <expression op="or">
+                <condition name="LastState" state="OnBoard.OnGround.RidingIdle.Riding.Turning.Manual" mask="precond"/>
+                <condition name="ManualOutTimerIsActive" mask="precond"/>
+            </expression>
+
+            <behaviour name="CreateAttribute" attName="TrickFromManual"/>
+            <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" time="0.05"/>
+            <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" trickFromManual="1.0" from="AnticStrength" rename="TrickHeight"/>
+            <behaviour name="JumpInto" attribute="manualInto"/>
+        </state>
+
+        <state name="FromDropIn">
+            <expression op="or">
+                <condition name="LastState" state="Mount.Ground.OutOfDropIn" mask="precond"/>
+                <condition name="LastState" state="Grinding.DroppingIn.Nose" mask="precond"/>
+                <condition name="LastState" state="Grinding.DroppingIn.Tail" mask="precond"/>
+            </expression>
+
+            <behaviour name="CreateAttribute" attName="OB_DropIn"/>
+            <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" transType="blend" time="0.05" waitForTransitions="false"/>
+            <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" rename="TrickHeight" trickFromGrind="1.0" setToValue="0.6"/>
+            <behaviour name="JumpInto" attribute="manualInto"/>
+
+            <transition target="LeftGround.FromDropIn"/>
+        </state>
+        
+        <state name="FromGrind">
+            <expression>
+                <condition name="LastState" state="OnBoard.Grinding" mask="precond"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" transType="channelblend" time="0.85" useChannelFromWeights="true"/>
+            <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" rename="TrickHeight" trickFromGrind="1.0" setToValue="0.5"/>
+            <behaviour name="JumpInto" attribute="manualInto"/>
+        </state>
+            
+        <state name="FromAntic" interruptable="false">
+            <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" time="0.05"/>     
+            <behaviour name="SetTrickHeight" intent="$TRICK_NAME$" from="AnticStrength" rename="TrickHeight"/>
+        </state>
+    </state>
+
+    <state name="LeftGround" interruptable="false" active="false">
+
+
+        <state name="FromDropIn" interruptable="false" active="false">
+            <behaviour name="CreateAttribute" attName="OB_DropIn"/>
+        </state>
+
+        <state name="Default" interruptable="false">
+        </state>
+        <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_NAME$_A" transitionUnder="true">
+            <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+        </behaviour>
+        
+        <transition target="InAir">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="Land">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="OnBoard">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+    </state>
+
+</state>

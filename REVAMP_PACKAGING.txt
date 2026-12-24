@@ -1,0 +1,60 @@
+Stage 7 cumulative patch integrated.
+Removed showcase media and redundant frozen NoAVX SDK copies.
+Windows-only NoAVX native binaries and export preset retained.
+Runtime assets retained conservatively; no frame-rate improvement claimed.
+Removed paths:
+docs/showcase/
+docs/showcase/map.gif
+docs/showcase/player.mp4
+docs/showcase/animator.gif
+docs/showcase/fred.mp4
+docs/showcase/animator.mp4
+docs/showcase/player.gif
+docs/showcase/map.mp4
+docs/showcase/ai.mp4
+docs/showcase/capture.gd.uid
+docs/showcase/capture.gd
+docs/showcase/encode.py
+docs/showcase/fred.gif
+docs/showcase/fred-sdk/
+docs/showcase/fred-sdk/object-brace.webp
+docs/showcase/fred-sdk/balance.webp
+docs/showcase/fred-sdk/pistol.txt
+docs/showcase/fred-sdk/catch-fall.txt
+docs/showcase/fred-sdk/flip-landing.webp.import
+docs/showcase/fred-sdk/heavy-push.txt
+docs/showcase/fred-sdk/validation.txt
+docs/showcase/fred-sdk/heavy-push.webp
+docs/showcase/fred-sdk/object-brace.txt
+docs/showcase/fred-sdk/pistol.webp
+docs/showcase/fred-sdk/stair-roll.webp
+docs/showcase/fred-sdk/flip-landing.webp
+docs/showcase/fred-sdk/floating-ball.webp
+docs/showcase/fred-sdk/balance.webp.import
+docs/showcase/fred-sdk/balance.txt
+docs/showcase/fred-sdk/stair-roll.webp.import
+docs/showcase/fred-sdk/catch-fall.webp.import
+docs/showcase/fred-sdk/floating-ball.txt
+docs/showcase/fred-sdk/stair-roll.txt
+docs/showcase/fred-sdk/pistol.webp.import
+docs/showcase/fred-sdk/flip-landing.txt
+docs/showcase/fred-sdk/floating-ball.webp.import
+docs/showcase/fred-sdk/object-brace.webp.import
+docs/showcase/fred-sdk/heavy-push.webp.import
+docs/showcase/fred-sdk/catch-fall.webp
+docs/showcase/capture.tscn
+docs/showcase/ai.gif
+bin/arm32/
+bin/arm32/libdelirium_room.so
+bin/arm32/libdelirium_studio.so
+bin/arm32/libdelirium_skate.so
+bin/libdelirium_room.so
+bin/libph_euphoria_runtime.so
+bin/libdelirium_studio.so
+bin/linux/
+bin/linux/libdelirium_room.so
+bin/linux/libdelirium_studio.so
+bin/linux/libdelirium_skate.so
+bin/libdelirium_skate.so
+tools/frozen-platform-sdks/iOS/Phoria-v34-iOS-native-sdk.zip
+tools/frozen-platform-sdks/iOS/README.txt

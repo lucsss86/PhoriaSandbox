@@ -1,0 +1,1 @@
+PASS: converted 587 files; 6849 unique native collections, original OnBoard/OffBoard ABIN and physics skeleton hash; 96 SDK imports resolved; C ARM64 loader compiled; original solver binaries identical. Source wiring checked. BLOCKED: native Rust Skate library not compiled; Godot runtime untested; Hall of Meat and Animator Skate tracks not implemented.

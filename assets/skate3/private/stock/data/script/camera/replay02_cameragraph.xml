@@ -1,0 +1,21 @@
+<state name="Camera" policy="Priority">
+	<state name="OnBoard">
+		<state name="WipeOut">
+			<expression>
+				<condition name="IsWipingOut" mask="always"/>
+			</expression>
+			<behaviour name="CameraChooseShot" shot1="WipeOut"/>
+		</state>
+		
+		<state name="Air">
+			<expression>
+				<condition name="PredictedAirTime" value="0.1" comparison="GreaterThan" mask="always"/>
+			</expression>
+			<behaviour name="CameraChooseShot" shot1="BL_AirReplayTop"/>
+		</state>		
+		
+		<state name="Ground">
+			<behaviour name="CameraChooseShot" shot1="ReplayTop"/>
+		</state>
+	</state>
+</state>

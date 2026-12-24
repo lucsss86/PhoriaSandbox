@@ -1,0 +1,57 @@
+<state name="UseWaterFountain" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="UseWaterFountain" mask="always"/>
+    </expression>
+
+    <transition target="Collision">
+        <expression>
+            <condition name="HasIntent" intent="Collision" />
+        </expression>
+    </transition>
+  
+    <state name="UsingWaterFountain" interruptable="false">
+
+        <state name="WaterFountainInto" interruptable="false">
+          <behaviour name="PlayRemappedAnimation" anim="WaterFountainInto" mirrorOverride="false" blendTime="0.1"/>
+
+          <transition target="WaterFountainCyc">
+            <expression>
+              <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+          </transition>
+        </state>
+
+        <state name="WaterFountainCyc" interruptable="false" active="false">
+          <behaviour name="PlayRemappedAnimation" anim="WaterFountainCyc" mirrorOverride="false" blendTime="0.1"/>
+    
+          <transition target="WaterFountainOut">
+            <expression>
+              <condition name="HasIntent" intent="FinishDrinking"/>
+            </expression>
+          </transition>
+        </state>
+    
+        <state name="WaterFountainOut" interruptable="false" active="false">
+          <behaviour name="PlayRemappedAnimation" anim="WaterFountainOut" mirrorOverride="false" blendTime="0.1"/>
+    
+          <transition target="WaterFountainComplete">
+            <expression>
+              <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+          </transition>
+        </state>
+        
+        <state name="WaterFountainComplete" interruptable="false" active="false">
+          <behaviour name="IntentStageComplete" decrement="true"/>
+          <behaviour name="MajorIntentComplete" />
+    
+          <transition target="Locomotion">
+            <expression op="not">
+              <condition name="HasIntent" intent="UseWaterFountain"/>
+            </expression>
+          </transition>
+        </state>    
+    
+    </state>
+
+</state>

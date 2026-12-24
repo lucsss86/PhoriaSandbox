@@ -1,0 +1,6 @@
+PASS: source wiring, 180-step continuous confirmation model, transparent icon assets, no animation/pin path, native/AI binaries unchanged
+PASS: source delimiters; Godot runtime untested
+PASS: all 14 button textures are byte-identical RGBA pixel crops of the original drawing
+PASS: all 22 tabs, weapon material, combat/AI and native binaries retained
+PASS: reference positions, compact four-row columns, native tool routing and overlay bounds
+PASS: source delimiters (not a Godot parser or runtime test)

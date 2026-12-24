@@ -1,0 +1,2 @@
+PASS: airborne pose-only control, native stepping enabled, no unsupported get-up/walk/action acquisition, ground-contact dwell and eligibility examples, original binaries unchanged.
+NOT TESTED: Godot parser, Android launch, native simulation dynamics and landing success.

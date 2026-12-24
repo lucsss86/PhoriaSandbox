@@ -1,0 +1,124 @@
+<state name="AI">
+
+	<state name="Vehicle">
+
+		<state name="FollowingLane" interruptable="false">
+      <transition target="PassingIntersection">
+        <expression>
+          <condition name="IsRequiredToPassIntersection" />
+        </expression>
+        <hook name="ToPassingIntersection" />
+      </transition>
+      
+      <transition target="FollowingLane">
+        <expression>
+					<condition name="IsRequiredToRegisterToIntersection" /> 
+        </expression>
+				<hook name="RegisterToIntersection" />
+			</transition>
+
+			<transition target="FollowingLane">
+        <expression>
+					<condition name="IsRequiredToUnregisterFromIntersection" /> 
+        </expression>
+				<hook name="UnregisterFromIntersection" />	
+			</transition>
+
+			<transition target="Impatience">
+				<expression>
+					<condition name="IsRequiredToBeImpatient" /> 
+				</expression>
+				<hook name="ToImpatience" />				
+			</transition>
+
+			<transition target="ChangingLane">
+				<expression>
+					<condition name="IsRequiredToChangeLane" /> 
+				</expression>
+				<hook name="ToChangingLane" />				
+			</transition>
+		
+			<transition target="PullingOver">
+				<expression>
+					<condition name="IsRequiredToPullOver" /> 
+				</expression>
+				<hook name="ToPullingOver" />				
+			</transition>
+
+			<behaviour name="ContinueFollowingLane" />
+		</state>
+
+		<state name="Impatience" interruptable="false">
+			<transition target="ChangingLane">
+				<expression>
+					<condition name="IsImpatienceComplete"/> 
+				</expression>
+				<hook name="ToChangingLane" />
+			</transition>
+
+			<behaviour name="ContinueImpatience"/>
+		</state>
+		
+		<state name="ChangingLane" interruptable="false">
+			<transition target="FollowingLane">
+				<expression>
+					<condition name="IsLaneChangePassageComplete"/> 
+				</expression>
+				<hook name="FromChangingLaneToFollowingLane" />				
+			</transition>
+
+			<behaviour name="ContinueChangingLane"/>
+		</state>
+
+		<state name="PullingOver" interruptable="false">
+			<transition target="StayingParked">
+				<expression>
+					<condition name="IsLaneChangePassageComplete" /> 
+				</expression>
+				<hook name="ToStayingParked" />				
+			</transition>
+
+			<behaviour name="ContinuePullingOver"/>
+		</state>
+
+		<state name="StayingParked" interruptable="false">
+			<transition target="StayingParked">
+                <expression>
+					<condition name="IsRequiredToStopAlarming" /> 
+                </expression>
+				<hook name="StopAlarming" />	
+			</transition>			
+			
+			<transition target="PullingOut">
+				<expression>
+					<condition name="IsRequiredToPullOut" /> 
+				</expression>
+				<hook name="ToPullingOut" />				
+			</transition>
+			
+			<behaviour name="ContinueStayingParked"/>
+		</state>
+
+		<state name="PullingOut" interruptable="false">
+			<transition target="FollowingLane">
+				<expression>
+					<condition name="IsLaneChangePassageComplete" /> 
+				</expression>
+				<hook name="FromChangingLaneToFollowingLane" />				
+			</transition>
+
+			<behaviour name="ContinuePullingOut"/>
+		</state>
+
+		<state name="PassingIntersection" interruptable="false">
+			<transition target="FollowingLane">
+				<expression>
+					<condition name="IsIntersectionPassageComplete" /> 
+				</expression>
+				<hook name="FromPassingIntersectionToFollowingLane" />				
+			</transition>
+
+			<behaviour name="ContinuePassingIntersection"/>
+		</state>	
+	</state>
+</state>

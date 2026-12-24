@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 360 ms
+Delirium startup: native initialization 15 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 401 ms
+Homer spawned
+Scene: Room
+Civilian spawned
+Homer 0: Original animated get_up_fast
+WALK (1.687493, 0.02373, 0.019101) min yaw error 0.00494377165053 initial -3.04579627527979
+CHECK native body never replaced with authored locomotion true
+CHECK Skate locomotion clip contributes muscle targets true
+CHECK physical NPC locomotion true
+CHECK physical turning toward destination true
+Cop spawned
+Homer spawned
+AID DEBUG Inspecting fallen Homer {  } fear 0.5158948068476 dead true task false p (0.029599, 0.932778, 0.015344) corpse (-0.587552, 0.189177, -0.981423) hostile true vis true
+AID DEBUG Inspecting fallen Homer {  } fear 0.50429316924143 dead true task false p (0.05001, 0.918026, 0.0111) corpse (-0.622649, 0.178774, -1.038241) hostile true vis true

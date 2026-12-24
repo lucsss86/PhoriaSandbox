@@ -1,0 +1,42 @@
+<state name="$TRICK_NAME$" interruptable="false">
+    <expression op="or">
+        <condition name="HasIntent" intent="$GESTURE_NAME$" mask="precond"/>
+        <condition name="HasIntent" intent="$GESTURE_NAME2$" mask="precond"/>
+    </expression>
+
+    <transition target="InAir">
+        <expression>
+            <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+    </transition>
+    <transition target="OnBoard">
+        <expression>
+            <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+    </transition>
+
+    <state name="Regular" interruptable="false">
+        <expression op="or">
+            <expression op="not">
+                <condition name="IsMirrored" mask="always"/>
+            </expression>
+            <condition name="HasIntent" intent="DontMirrorTrick" mask="always"/>
+        </expression>
+        <behaviour name="ScoringTrick" trick="$TRICK_NAME$"/>
+        <behaviour name="PlayAnimation" anim="$ANIM_NAME$" time="0.05"/>
+    </state>
+
+
+    <state name="Switch" interruptable="false">
+        <expression>
+            <condition name="IsMirrored" mask="always"/>
+        </expression>
+        <behaviour name="ScoringTrick" trick="$MIRROR_TRICK_NAME$"/>
+        <behaviour name="PlayAnimation" anim="$MIRROR_ANIM_NAME$" time="0.05"/>
+    </state>
+
+    <behaviour name="CreateAttribute" attName="FlipTrick" always="1.0"/>
+
+    <behaviour name="SetDistComToBoard" attribute="DistToCog"/>
+    <behaviour name="SetDeckPitchAndYaw"/>
+</state>

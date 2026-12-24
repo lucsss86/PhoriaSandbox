@@ -1,0 +1,4 @@
+PASS: 90 native method registrations; awareness settings, native live updates, GTA IV parameter checks, swept collision model cases, delimiters in all scripts.
+NOT TESTED: Godot parser, Android load, live physical behavior, exact NaturalMotion controller equivalence.
+PASS: native stance capture, ownership/landing gates, fall eligibility examples, blend weights; no position writes in airborne layer.
+NOT TESTED: Godot parser or Android runtime / physical recovery success.

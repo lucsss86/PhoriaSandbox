@@ -1,0 +1,54 @@
+                <state name="OneFoot$SIDE$" active="false">
+                    <state name="Into" interruptable="false">
+                        <expression op="and">
+                            <expression op="or">
+                                <expression op="and">
+                                    <condition name="IsRidingGoofy" mask="always"/>
+                                    <condition name="HasIntent" intent="HandPlantOneFoot$SIDE$" mask="precond"/>
+                                </expression>
+                                <expression op="and">
+                                    <expression op="not">
+                                        <condition name="IsRidingGoofy" mask="always"/>
+                                    </expression>
+                                    <condition name="HasIntent" intent="HandPlantOneFoot$OTHERSIDE$" mask="precond"/>
+                                </expression>
+                            </expression>
+                        </expression>
+
+                        <behaviour name="PlayAnimation" anim="INVERT_HANDPLANT_$DIRECTION$_$ONEFOOTNAME$_INTO_FC" time="0.15" applyPosture="false"/>
+
+                        <transition target="Cyc">
+                            <expression>
+                                <condition name="WillExpire" InTime="0.02"/>
+                            </expression>
+                        </transition>
+                    </state>
+
+                    <state name="Cyc" active="false" interruptable="false">
+                        <behaviour name="PlayAnimation" anim="INVERT_HANDPLANT_$DIRECTION$_$ONEFOOTNAME$_CYC" time="0.1" applyPosture="false"/>
+
+                        <behaviour name="ScoringTrick" trick="$DIRECTION$_handplant_onefoot_$SCORESIDE$"/>
+                        
+                        <transition target="Out"/>
+                    </state>
+
+                    <state name="Out" active="false" interruptable="false">
+                        <expression op="or">
+                            <condition name="ShouldPlayHandPlantAnim" anim="out" mask="precond"/>
+                            <expression op="not">
+                                <expression op="or">
+                                    <condition name="HasIntent" intent="HandPlantOneFoot$SIDE$" mask="precond"/>
+                                    <condition name="HasIntent" intent="HandPlantOneFoot$OTHERSIDE$" mask="precond"/>
+                                </expression>
+                            </expression>
+                        </expression>
+
+                        <behaviour name="PlayAnimation" anim="INVERT_HANDPLANT_$DIRECTION$_$ONEFOOTNAME$_OUT" time="0.1" applyPosture="false"/>
+
+                        <transition target="AirOut">
+                            <expression>
+                                <condition name="WillExpire" InTime="0.05"/>
+                            </expression>
+                        </transition>
+                    </state>
+                </state>

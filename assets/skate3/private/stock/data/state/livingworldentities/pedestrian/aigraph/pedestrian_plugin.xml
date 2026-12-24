@@ -1,0 +1,43 @@
+<state name="Plugin" interruptable="false">
+  
+  <behaviour name="Plugin"/>
+  <behaviour name="InvalidateNavTargetsOnEnd"/> <!-- assume we have targetted something inside the plugin, we want to reset coming out -->
+
+  <transition target="Wander">
+    <expression op="not">
+      <condition name="HasPlugin"/>
+    </expression>
+  </transition>
+
+  <transition target="Scatter">
+    <expression>
+      <condition name="ShouldScatter"/>
+      <expression op="not">
+        <condition name="IsZombieMode"/>
+      </expression>
+    </expression>
+  </transition>
+  
+  <transition target="Colliding">
+    <expression>
+      <condition name="NeedsToBeginColliding"/>
+      <expression op="not">
+        <condition name="IsPluginCollisionOverride" />
+      </expression>
+    </expression>
+  </transition>
+
+  <transition target="PedestrianAddressWants">
+    <expression>
+	    <expression op="or">
+	      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="warn"/>
+	      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="angrychase"/>
+	      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="joinchase"/>
+	    </expression>
+	    <expression op="not">
+	      <condition name="IsPedestrianColliding"/>
+	    </expression>
+    </expression>
+  </transition> 
+
+</state>

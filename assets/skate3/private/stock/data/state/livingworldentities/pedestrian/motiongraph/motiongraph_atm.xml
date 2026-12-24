@@ -1,0 +1,69 @@
+<state name="UseATM" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="UseATM" mask="always"/>
+	</expression>
+
+  <!--If we have a collision we need to override everything and knock the character down
+      We may need to revisit this if holdable props (ie. money, ATM card) need to be dropped-->
+  <transition target="Collision">
+    <expression>
+      <condition name="HasIntent" intent="Collision" />
+    </expression>
+  </transition>
+  
+	<state name="UsingATM" interruptable="false">
+     
+    <state name="InsertCard" interruptable="false">
+      <behaviour name="PlayRemappedAnimation" anim="ATMInsertCard" mirrorOverride="false" blendTime="0.1"/>
+
+      <transition target="MakeSelection">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+
+    <state name="MakeSelection" interruptable="false" active="false">
+      <behaviour name="PlayRemappedAnimation" anim="ATMMakeSelection" mirrorOverride="false" blendTime="0.1"/>
+
+      <transition target="CollectMoney">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+
+    <state name="CollectMoney" interruptable="false" active="false">
+      <behaviour name="PlayRemappedAnimation" anim="ATMCollectMoney" mirrorOverride="false" blendTime="0.1"/>
+
+      <transition target="CollectCard">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+
+    <state name="CollectCard" interruptable="false" active="false">
+      <behaviour name="PlayRemappedAnimation" anim="ATMCollectCard" mirrorOverride="false" blendTime="0.1"/>
+
+      <transition target="UseATMComplete">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+    
+    <state name="UseATMComplete" interruptable="false" active="false">
+      <behaviour name="IntentStageComplete" decrement="true"/>
+      <behaviour name="MajorIntentComplete" />
+
+      <transition target="Locomotion">
+        <expression op="not">
+          <condition name="HasIntent" intent="UseATM"/>
+        </expression>
+      </transition>
+    </state>    
+    
+	</state>
+
+</state>

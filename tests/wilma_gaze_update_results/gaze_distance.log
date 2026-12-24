@@ -1,0 +1,13 @@
+chest [ 0.06227166 -0.03889361  1.2806296 ] forward [ 0.0903397  -0.99591101  0.        ] right [-0.9928692  -0.09006377 -0.07809796]
+step 0 distance 0.68 speed 0.0 relative head rotation 0.001
+step 30 distance 0.68 speed 0.28 relative head rotation 0.824
+step 60 distance 0.68 speed 0.02 relative head rotation 0.741
+step 90 distance 0.68 speed 0.25 relative head rotation 1.043
+step 120 distance 0.68 speed 0.39 relative head rotation 0.953
+step 150 distance 1.73 speed 2.25 relative head rotation 0.779
+step 180 distance 2.78 speed 2.13 relative head rotation 0.429
+step 210 distance 3.0 speed 0.86 relative head rotation 0.051
+step 240 distance 3.0 speed 1.64 relative head rotation 0.009
+step 270 distance 3.0 speed 1.57 relative head rotation 0.01
+near 1.004126576709512 far 0.012481369283301326
+RESULT distance-based gaze fade passed

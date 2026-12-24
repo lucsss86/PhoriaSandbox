@@ -1,0 +1,32 @@
+<!-- Comment template -->
+				<!-- Conditions to enter and stay in the state -->
+				<!-- ########## Behaviour ########## -->
+				<!-- Transitions to the next state -->
+				<!-- Parameters of the state -->
+<!-- End comment template -->
+
+
+<!-- ###################################################################################################################################### -->
+<!--                                                                 Motion                                                                 -->
+<!-- ###################################################################################################################################### -->
+<state name="Motion" policy="Priority">
+
+
+	<!-- ###################################################################################################################################### -->
+	<!--                                                            Motion.Locomotion                                                            -->
+	<!-- ###################################################################################################################################### -->
+	<state name="Locomotion" policy="Priority">
+		<include filename="motiongraph/motiongraph_collision.xml"/>
+		<include filename="motiongraph/motiongraph_takedown.xml"/>
+		<include filename="motiongraph/motiongraph_avoid.xml"/>
+    <!--<include filename="motiongraph/motiongraph_jump.xml"/>-->
+		<include filename="motiongraph/motiongraph_taunt.xml"/>
+		<include filename="motiongraph/motiongraph_converse.xml"/>
+		<include filename="motiongraph/motiongraph_sit.xml"/>
+    <include filename="motiongraph/motiongraph_atm.xml"/>
+    <include filename="motiongraph/motiongraph_vend.xml"/>
+    <include filename="motiongraph/motiongraph_waterfountain.xml"/>
+    <include filename="motiongraph/motiongraph_newspaperbox.xml"/>
+		<include filename="motiongraph/motiongraph_locomotion.xml"/>
+	</state>
+</state>

@@ -1,0 +1,6 @@
+<state name="StartChase" active="true" interruptable="false">
+  
+  <include filename="aigraph/pedestrian_resumechase.xml"/>  
+  <include filename="aigraph/pedestrian_newchasee.xml"/>  
+
+</state>

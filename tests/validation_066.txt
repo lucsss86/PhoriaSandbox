@@ -1,0 +1,1 @@
+PASS: actor removal does not call missing forget(); cache erased before native teardown; tree-exit cleanup and repair guards; mode switching retains actor teardown.

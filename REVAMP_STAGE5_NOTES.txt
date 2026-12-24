@@ -1,0 +1,1 @@
+Cumulative experimental patch for 3.8.2. Adds explosion visuals, mine and banana prototypes, sliding spike latch, arrow cleanup fix. Not complete: full combat tactics, weapon remodels, wound effects, flight, dummy resize, explosion audio/shake and device testing remain pending. SDKs unchanged.

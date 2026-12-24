@@ -1,0 +1,15 @@
+PASS: stock profile provenance, graph-to-pose-to-packet-to-solver call ordering, rail/air consumers, explicit unresolved-service guard, preload paths.
+Actual GDScript parser and runtime: NOT RUN; use tools/check_godot_parse.sh.
+SOURCE + reconstructed adapter registration audit: 189/191 distinct operations, 8272/8305 enabled records. Not execution coverage.
+PASS: eight authored clip metrics, four curves, four scalar settings; push curve endpoints verified.
+Remaining operations: condition:IsDropInWithoutTransition, condition:AngleAdjustByAnimationEndLessThan
+GDScript and Android runtime not executed. Original Skate Session retained.
+Static parser regression: 68 scripts, 104 literal preloads; both conflicting virtual method names removed and all internal call sites updated.
+Handplant source provenance: five scalar settings, four 8-point curves and three animation phase thresholds matched to original extracted bytes.
+Handplant mathematical mirror: 240 apex/outgoing/Bezier cases passed; maximum park ramp slope 64.20 degrees vs stock minimum 45.0.
+Actual Godot parser/Android playback NOT run; run tools/check_godot_parse.sh with a Godot 4.4+ executable.
+Manual PID, no-contact bleed, brake correction, reset, entry and airborne correction passed
+Grind slide/release/launch/orientation/control, manual/grind intentions and landing quality passed
+ATTACHED: 120 ticks; grounded=120; travel=4.741m; peak=3.008m/s; max hip tracking error=0.088m; reports=2019
+PASS: moving deck-relative attached pose target owner with real stock solver and feedback (host mirror; no Skate Session).
+Godot executable unavailable; actual parser and runtime not verified.

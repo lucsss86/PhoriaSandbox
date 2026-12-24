@@ -1,0 +1,23 @@
+<state name="$TRICK_NAME$" interruptable="false">
+
+
+    <transition target="InAir">
+        <expression>
+            <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+    </transition>
+
+    <transition target="OnBoard">
+        <expression>
+            <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+    </transition>
+
+    <behaviour name="PlayAnimation" anim="$ANIM_NAME$" time="0.05" > 
+        <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+        <param SetBlend="true" from="lastAnim" attribute="twist"/>
+    </behaviour>
+    
+    <behaviour name="ScoringTrick" trick="$TRICK_NAME$"/>
+
+</state>

@@ -1,0 +1,4 @@
+PASS: isolated arm mask, unchanged native balance/task ownership, sustained hazard window, contact compliance and finite attention; numeric blend model
+PASS: source delimiters, bridge method registry, original solver binaries, GUI and player controls preserved
+PASS: 94 native SDK imports resolved
+NOT TESTED: Godot parser/startup or live Android gaze, collision response and physical balance

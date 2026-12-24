@@ -1,0 +1,57 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 445 ms
+Delirium startup: native initialization 41 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 539 ms
+Homer spawned
+Scene: Empty
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Hero spawned
+CHECK Wave starts true
+CHECK Hands head starts true
+CHECK Cross arms starts true
+CHECK Hands up starts true
+CHECK Kneel surrender starts true
+CHECK Box guard starts true
+KNEEL LEG PEAK 0.56999933719635 KNEEL BODY hip (11.07264, 0.7299, -0.146207) knees (11.32135, 0.247424, -0.030454) (10.94235, 0.306653, 0.100423) feet (11.36931, 0.037229, -0.053981) (10.99119, 0.06332, 0.096571) balancing true
+GESTURE Wave peak 0.93911892175674 hand rise 0.891237616539
+CHECK Wave native arm weights true
+GESTURE Hands head peak 0.91914474964142 hand rise 0.82717204093933
+CHECK Hands head native arm weights true
+GESTURE Cross arms peak 0.91962069272995 hand rise 0.32003009319305
+CHECK Cross arms native arm weights true
+GESTURE Hands up peak 0.97962284088135 hand rise 0.96219795942307
+CHECK Hands up native arm weights true
+GESTURE Kneel surrender peak 0.977922976017 hand rise 0.85924822092056
+CHECK Kneel surrender native arm weights true
+GESTURE Box guard peak 0.92916691303253 hand rise 0.50430560112
+CHECK Box guard native arm weights true
+CHECK wave physically lifts hand true
+CHECK hands-up physically lifts hand true
+CHECK kneel uses native leg animation true
+CHECK actual missed shot resolves true
+CHECK warning shot does not injure civilian true
+CHECK miss immediately causes surrender true
+CHECK surrender starts physical action true
+SHIELD [1.0, 2.0, 1.0, 8.0, 0.6388151049614, 0.86393797397614, 0.0166666675359, 0.0] Shielding companion
+CHECK companion shielding drives native arms true
+RESULT 0 failures
+WARNING: 50 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 25 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

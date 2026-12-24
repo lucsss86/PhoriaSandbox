@@ -1,0 +1,21 @@
+# Frozen v3.4 SDK for PC-NoAVX
+Approved source: 779ff237e0563803e58feb0efdedeabc41ef4609
+Git bin tree: 6630274dcdf970b8d36f4854b5a18a77ae5e0fb7
+
+100644 blob f0152a08229a22c3719277727d582d619356cfbc	bin/arm32/libdelirium_room.so
+100644 blob 74744693d95c5a77346e71276e67f1adc105c784	bin/arm32/libdelirium_skate.so
+100755 blob 9cf829420956429b0c38eaa94545fc0f4fb9464c	bin/arm32/libdelirium_studio.so
+100644 blob f6e000ca01e62f1f560359ceed5ff9fe6129b137	bin/delirium_studio.gdextension
+100644 blob 6db40cbfcbd9f71e2b8f5593fe9b8637cd38585a	bin/delirium_studio.gdextension.uid
+100644 blob 65e9534c97db72ec6916b3f04aed92321b7607ff	bin/libdelirium_room.so
+100644 blob 5ff0549f1af0d6349f5c1f9d1eac9efaee9069f5	bin/libdelirium_skate.so
+100755 blob 338665ec0a6fcc1c9b33df3d4034dbd63f4682ec	bin/libdelirium_studio.so
+100644 blob db27c561fe12c9fdb93b4b4b39e3667be90cc795	bin/libph_euphoria_runtime.so
+100644 blob 7d72de4c0895d1d33fb54a9cb107c8b343054b18	bin/linux/libdelirium_room.so
+100644 blob 886aa4b88c16c810759ec759ab7cbf8d3ce75dee	bin/linux/libdelirium_skate.so
+100755 blob 6c97aeafadc7bb68dfbd0e3f1f647c8ee333b0b8	bin/linux/libdelirium_studio.so
+100644 blob 2d7cb62d16064d932fdbcae9b6928c882587d36d	bin/windows/delirium_physics.dll
+100644 blob b5a378ef2a04b3cf9a52636d05cc439a48174887	bin/windows/delirium_skate.dll
+100755 blob 2cd925a5ff79277aac998d2e5c415574c9ad8234	bin/windows/delirium_studio.dll
+100644 blob 9d9e9c6cea392bb27389875124c97ab3a84ab499	bin/windows/vcruntime140.dll
+100644 blob 85f85e63b117b60171212f2ad143781fef6806b3	bin/windows/vcruntime140_1.dll

@@ -1,0 +1,443 @@
+<state name="WipeOut">
+    <expression>
+        <condition name="IsWipingOut" mask="always"/>
+    </expression>
+
+    <state name="SlowMo">
+        <expression>
+            <condition name="IsBrokenBoneSlowMo" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="wipeout_slowmo" transitionIn="0.0" transitionOut="1.0"/>
+    </state>
+
+    <state name="CannonBall">
+        <expression>
+            <condition name="IsWipeoutBodyTweak" tweak="CannonBall" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="wipeout_cannonball"/>
+    </state>
+
+    <state name="JudoKick">
+        <expression>
+            <condition name="IsWipeoutBodyTweak" tweak="JudoKick" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="wipeout_judokick"/>
+    </state>
+
+    <state name="SwanDive">
+        <expression>
+            <condition name="IsWipeoutBodyTweak" tweak="SwanDive" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="wipeout_swandive"/>
+    </state>
+
+    <state name="Torpedo">
+        <expression>
+            <condition name="IsWipeoutBodyTweak" tweak="Torpedo" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="wipeout_torpedo"/>
+    </state>
+
+    <!-- state name="BadCollision">
+        <expression>
+            <condition name="IsCameraInBadCollision" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="wipeout_coll" transitionIn="0.0" transitionOut="1.0"/>
+    </state -->
+
+    <state name="Freefall">
+        <behaviour name="CameraChooseShot" shot1="wipeout" transitionIn="0.1"/>
+    </state>
+</state>
+
+<state name="OffBoard">
+    <expression>
+        <condition name="IsOffboard" mask="always"/>
+    </expression>
+
+    <state name="DroppingIn">
+        <expression op="and">
+            <condition name="SkaterIsDroppingIn" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="drop_in" transitionOut="0.3"/>
+    </state>
+
+    <state name="OffboardAir">
+        <expression op="or">
+            <condition name="IsAirOffboard" mask="always"/>
+            <condition name="IsInOnBoardAir" mask="always"/>
+        </expression>
+        
+	    <state name="offboard_low_air_From_Low_ollie">
+		    <expression>
+		        <condition name="IsPreviousShot" shot1="low_ollie" shot2="offboard_low_air" mask="always"/>
+		    </expression>
+		    <behaviour name="CameraChooseShot" shot1="offboard_low_air" transitionIn="0.2" transitionOut="0.5"/>
+	    </state>
+	    
+	    <state name="offboard_low_air">
+            <expression op="and">
+                <expression op="not">
+                    <condition name="IsReentry" mask="always" />
+                </expression>
+                <condition name="PredictedHeightDistanceRatio" value=".67" comparison="LessThan" mask="always"/>
+                <condition name="PredictedMaxHeight" value="2.0" comparison="LessThan" mask="always"/>
+                <condition name="PredictedLandingHeight" value="-0.5" comparison="GreaterThan" mask="always"/>
+                <condition name="LaunchInclineAngle" value="45" comparison="LessThan" mask="always"/>
+                <condition name="LandingInclineAngle" value="10" comparison="LessThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="offboard_low_air" transitionIn="0.2" transitionOut="0.5"/>
+	    </state>
+	    
+	    <state name="offboard_air_follow">
+		    <behaviour name="CameraChooseShot" shot1="offboard_air" transitionOut="0.5"/>
+	    </state>			
+    </state>
+
+    <state name="HippyHurdle">
+        <expression op="or">
+            <condition name="SkaterIsPerformingHippyHurdle" mask="always"/>
+            <expression op="and">
+                <condition name="SkaterIsPerformingHippyJump" mask="always"/>
+                <condition name="IsPreviousShot" shot1="hippyhurdle" mask="always"/>
+            </expression>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="hippyhurdle" transitionIn="0.0" transitionOut="0.5"/>
+    </state>
+
+    <state name="HippyJump">
+        <expression op="and">
+            <condition name="SkaterIsPerformingHippyJump" mask="always"/>
+        </expression>
+        <state name="Low">
+            <expression op="and">
+                <condition name="PredictedHeightDistanceRatio" value=".47" comparison="LessThan" mask="always"/>
+                <condition name="PredictedMaxHeight" value="1.0" comparison="LessThan" mask="always"/>
+                <condition name="PredictedLandingHeight" value="-0.5" comparison="GreaterThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="hippyjump" transitionIn="0.0" transitionOut="0.5"/>
+        </state>
+        <state name="High">
+            <behaviour name="CameraChooseShot" shot1="hippyjump_high" transitionIn="0.5" transitionOut="0.5"/>
+        </state>
+    </state>
+
+    <state name="MovingObject">
+        <expression>
+            <condition name="SkaterIsMovingObject" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="moving_object"/>
+    </state>
+
+    <state name="Default">
+        <behaviour name="CameraChooseShot" shot1="offboard_ground" transitionIn="1.0"/>
+    </state>
+</state>
+
+<state name="Skitching">
+    <expression>
+        <condition name="SkaterIsSkitching" mask="always"/>
+    </expression>
+    <behaviour name="CameraChooseShot" shot1="bl_skitching"/>
+</state>
+
+<state name="NPC_Security">
+    <expression op="and">
+        <condition name="SkaterIsUnderThreat" mask="always"/>
+        <condition name="PredictedAirTime" value="0.15" comparison="LessThan" mask="always"/>
+    </expression>
+    <behaviour name="CameraChooseShot" shot1="bl_security" transitionOut="2.0"/>
+</state>
+
+<state name="OnBoard">
+    <state name="FixedInAir">
+        <expression>
+            <condition name="IsFixedInAir" mask="always" />
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="fixed_in_air" transitionIn="1.0" transitionOut="1.0"/>
+    </state>
+
+    <state name="GrindExitLowOllie">
+        <expression op="and">
+            <condition name="SkaterWasGrinding" mask="always"/>
+		    <condition name="PredictedHeightDistanceRatio" value=".47" comparison="LessThan" mask="always"/>
+		    <condition name="PredictedMaxHeight" value="1.0" comparison="LessThan" mask="always"/>
+		    <condition name="PredictedAirTime" value="0.15" comparison="GreaterThan" mask="always"/>
+            <condition name="PredictedLandingHeight" value="-0.5" comparison="GreaterThan" mask="always"/>
+            <expression op="not">
+                <condition name="IsPlayerSkateboardOnGround" mask="always"/>
+            </expression>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="low_ollie" transitionIn="1.0" transitionOut="0.3"/>
+    </state>    
+    
+    <state name="GrindExitGround">
+        <expression op="and">
+            <condition name="SkaterWasGrinding" mask="always"/>
+            <condition name="PredictedAirTime" value="0.2" comparison="GreaterThan" mask="always"/>
+            <expression op="not">
+                <condition name="IsPlayerSkateboardOnGround" mask="always"/>
+            </expression>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="grind_exit" transitionIn="0.5"/>
+    </state>
+    
+    <state name="Air">
+        <expression op="and">
+            <condition name="PredictedAirTime" value="0.1" comparison="GreaterThan" mask="always"/>
+            <expression op="not">	
+            	<condition name="IsPlayerSkateboardOnGround" mask="always"/>
+            </expression>
+            <expression op="not">
+                <condition name="SkaterIsGrinding" mask="always"/>
+            </expression>
+        </expression>
+
+        <state name="Reentry">
+            <expression>
+                <condition name="IsReentry" mask="always"/>
+            </expression>
+            <state name="ShortAir">
+                <expression>
+                    <condition name="PredictedAirTime" value="1.35" comparison="LessThan" mask="always"/>
+                </expression>
+                <behaviour name="CameraChooseShot" shot1="bl_air" transitionOut="0.5"/>
+            </state>
+            <state name="LowAir">
+                <expression>
+                    <condition name="PredictedMaxHeight" value="1.0" comparison="LessThan" mask="always"/>
+                </expression>
+                <behaviour name="CameraChooseShot" shot1="bl_air" transitionOut="0.5"/>
+            </state>
+            <state name="SpineTransfer">
+                <expression>
+                    <condition name="TransferAngle" value="120.0" comparison="GreaterThan" mask="always"/>
+                </expression>
+                <behaviour name="CameraChooseShot" shot1="bl_air" transitionOut="0.5"/>
+            </state>           
+            <state name="Frontside">
+                <expression op="or">
+                    <condition name="IsPreviousShot" shot1="bl_reentry_fs" mask="always"/>
+                    <expression op="and">
+                        <condition name="FrontsideAngle" value="0.0" comparison="LessThan" mask="always"/>
+                        <expression op="not">
+                            <condition name="IsPreviousShot" shot1="bl_reentry_bs" mask="always"/>
+                        </expression>
+                    </expression>
+                </expression>
+                <behaviour name="CameraChooseShot" shot1="bl_reentry_fs" transitionOut="0.5"/>
+            </state>
+            <state name="Backside">
+                <expression op="or">
+                    <condition name="IsPreviousShot" shot1="bl_reentry_bs" mask="always"/>
+                    <expression op="and">
+                        <condition name="FrontsideAngle" value="0.0" comparison="GreaterEqual" mask="always"/>
+                        <expression op="not">
+                            <condition name="IsPreviousShot" shot1="bl_reentry_fs" mask="always"/>
+                        </expression>
+                    </expression>
+                </expression>
+                <behaviour name="CameraChooseShot" shot1="bl_reentry_bs" transitionOut="0.5"/>
+            </state>
+            <state name="Default">
+                <behaviour name="CameraChooseShot" shot1="bl_air"/>
+            </state>
+        </state>
+
+        <state name="AirPredictorBugFix">
+            <expression>
+                <condition name="PredictedLandingHeight" value="-400000" comparison="LessThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="low_ollie" transitionOut="0.3"/>
+        </state>
+
+        <state name="MegaParkAirBugFix">
+            <expression op="and">
+                <expression op="not">
+                    <condition name="SkaterWasGrinding" mask="always"/>
+                </expression>
+                <condition name="PredictedAirTime" value="2.0" comparison="GreaterThan" mask="always"/>
+            </expression>
+            <behaviour name="SlowMotionController"/>
+            <behaviour name="CameraChooseShot" shot1="bl_air" transitionOut="0.5"/>
+        </state>
+
+        <state name="Air_Up">
+            <expression op="and">
+                <expression op="not">
+                    <condition name="IsReentry" mask="always" />
+                </expression>
+                <condition name="LaunchInclineAngle" value="60" comparison="GreaterThan" mask="always"/>
+                <condition name="PredictedAirTime" value="1.35" comparison="LessThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_air" transitionOut="0.5"/>
+        </state>
+
+        <state name="Air_Up_High">
+            <expression>
+                <condition name="LaunchInclineAngle" value="60" comparison="GreaterThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_air" transitionOut="0.5"/>
+        </state>
+
+        <state name="LowOllie">
+            <expression op="and">
+                <expression op="not">
+                    <condition name="IsReentry" mask="always" />
+                </expression>
+                <condition name="PredictedHeightDistanceRatio" value=".47" comparison="LessThan" mask="always"/>
+                <condition name="PredictedMaxHeight" value="1.0" comparison="LessThan" mask="always"/>
+                <condition name="PredictedLandingHeight" value="-0.5" comparison="GreaterThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="low_ollie" transitionIn="1.0" transitionOut="0.3"/>
+        </state>
+
+        <state name="DefaultAir">
+            <behaviour name="CameraChooseShot" shot1="bl_air" transitionOut="0.5"/>
+        </state>
+    </state>
+
+    <state name="HandPlant">
+        <expression>
+            <condition name="SkaterIsPerformingHandPlant" mask="always"/>
+        </expression>
+        <state name="Frontside">
+            <expression>
+                <condition name="FrontsideAngle" value="0.0" comparison="LessThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="handplant_fs" transitionOut="0.5"/>
+        </state>
+        <state name="Backside">
+            <behaviour name="CameraChooseShot" shot1="handplant_bs" transitionOut="0.5"/>
+        </state>
+    </state>
+
+	<state name="HighBoneless">
+	    <expression op="and">
+	    	<condition name="SkaterIsPerformingBoneless" mask="always"/>
+		    <condition name="LaunchInclineAngle" value="40" comparison="GreaterThan" mask="always"/>
+	    </expression>
+	    <behaviour name="CameraChooseShot" shot1="highboneless" transitionIn="0.0"/>
+	</state>
+	
+	<state name="FootPlant_From_Low_ollie">
+		<expression op="and">
+			<condition name="SkaterIsPerformingFootPlant" mask="always"/>
+			<condition name="IsPreviousShot" shot1="low_ollie" shot2="footplant" mask="always"/>
+		</expression>
+		<behaviour name="CameraChooseShot" shot1="footplant" transitionIn="1.0"/>
+	</state>
+	
+	<state name="FootPlant">
+		<expression>
+			<condition name="SkaterIsPerformingFootPlant" mask="always"/>
+		</expression>
+		<behaviour name="CameraChooseShot" shot1="highfootplant" transitionIn="1.0"/>
+	</state>
+
+    <state name="Boneless">
+        <expression>
+            <condition name="SkaterIsPerformingBoneless" mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="boneless"  transitionIn="1.0"/>
+    </state>
+
+    <state name="DeathRace">
+        <expression>
+            <condition name="IsInWorldPainterRegion" layer="Cameras_Race" type="svm_race"  mask="always"/>
+        </expression>
+        <behaviour name="CameraChooseShot" shot1="bl_race"/>
+    </state>
+
+    <state name="Grinding">
+        <expression>
+            <condition name="SkaterIsGrinding" mask="always"/>
+        </expression>
+        <state name="GrindingStop">
+            <expression op="and">
+		        <condition name="CameraSubjectSpeed" value="2.0" comparison="LessThan" mask="always"/>
+		        <condition name="CameraSubjectSpeed" value="-2.0" comparison="GreaterThan" mask="always"/>
+                <condition name="GrindInclineAngle" value="5.0" comparison="LessThan" mask="always"/>
+                <condition name="GrindInclineAngle" value="-5.0" comparison="GreaterThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="stop_grind"  transitionIn="0.0" transitionOut="0.3"/>
+        </state>
+        <state name="GrindingLedgeLeft">
+            <expression>
+                <condition name="IsGrindLedgeLeft" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_grind_ledge_left"  transitionIn="1.0" transitionOut="0.3"/>
+        </state>
+        <state name="GrindingLedgeRight">
+            <expression>
+                <condition name="IsGrindLedgeRight" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_grind_ledge_right"  transitionIn="1.0" transitionOut="0.3"/>
+        </state>
+        <state name="GrindingDefault">
+            <behaviour name="CameraChooseShot" shot1="bl_grind" transitionIn="0.5" transitionOut="0.3"/>
+        </state>
+    </state>
+
+    <state name="Road">
+        <expression>
+            <condition name="SkaterIsOnRoad" mask="always"/>
+        </expression>
+        <state name="RoadTurning">
+            <expression op="and">
+                <condition name="TurningCentredTime" value="0.3" comparison="LessThan" mask="always"/>
+                <condition name="CameraSubjectSpeed" value="1.0" comparison="GreaterThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_road_turning"/>
+        </state>
+
+        <state name="RoadStraight">
+            <behaviour name="CameraChooseShot" shot1="bl_road"/>
+        </state>
+    </state>
+
+    <state name="Ground">
+        <state name="Volume">
+            <expression>
+                <condition name="IsInVolume" volume="MyVolumeName" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_security"/>
+        </state>
+
+        <state name="Manual">
+            <expression op="and">
+                <condition name="IsInManual" mask="always"/>
+                <condition name="LaunchInclineAngle" value="45" comparison="LessThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_manual" transitionIn="2.0"/>
+        </state>
+
+        <state name="OllieAnticipation">
+            <expression op="and">
+                <condition name="IsPreparingToJump" mask="always"/>
+                <condition name="LaunchInclineAngle" value="30" comparison="LessThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_chase"/>
+        </state>
+
+        <state name="Turning">
+            <expression op="and">
+                <condition name="TurningCentredTime" value="0.3" comparison="LessThan" mask="always"/>
+                <condition name="CameraSubjectSpeed" value="1.0" comparison="GreaterThan" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="bl_turning"/>
+        </state>
+
+        <state name="PotentialLand">
+            <expression op="and">
+                <condition name="IsPreviousShot" shot1="bl_air" shot2="air_small" mask="always"/>
+                <condition name="IsInOnBoardAir" mask="always"/>
+            </expression>
+            <behaviour name="CameraChooseShot" shot1="air_small"/>
+        </state>
+
+        <state name="Forwards">
+            <behaviour name="CameraChooseShot" shot1="bl_chase"/>
+        </state>
+    </state>
+</state>

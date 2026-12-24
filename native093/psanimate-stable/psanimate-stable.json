@@ -1,0 +1,16 @@
+{
+  "behaviour": "PSAnimateStable",
+  "physics_frames": 786,
+  "balanced_animation_frames": 240,
+  "maximum_hand_motion_m": 0.3777903195379757,
+  "maximum_animation_weight": 0.7983269691467285,
+  "follow_mode_drive_difference": 21.378676414489746,
+  "three_balance_modes": true,
+  "no_pose_teleport": true,
+  "native_target_input_isolation": true,
+  "stale_input_fade": true,
+  "hazard_arm_priority": true,
+  "native_shot_priority": true,
+  "lock_preemption": true,
+  "invalid_input_rejected": true
+}

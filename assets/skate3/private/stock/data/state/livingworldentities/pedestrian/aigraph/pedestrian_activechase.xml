@@ -1,0 +1,10 @@
+ <state name="ActiveChase" active="false" interruptable="false">
+
+  <behaviour name="KnowAboutChasee"/>
+  <behaviour name="SetAltTargetToChaseePosition"/>
+  <behaviour name="AllowPedestrianJumping"/>
+
+  <include filename="aigraph/pedestrian_noninterruptiblechase.xml"/>
+  <include filename="aigraph/pedestrian_interruptiblechase.xml"/>
+
+</state>

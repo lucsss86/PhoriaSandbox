@@ -1,0 +1,105 @@
+<behaviour name="ForcePhysics" force="FORCE_PHYSICS_SKATEBOARD"/>
+<behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+<behaviour name="SetTurning" angleName="angle" dirName="dir" quicknessName="quickness" holdingName="holding"/>
+
+<behaviour name="CreateAttribute" attName="Grabbing" update="1.0"/>
+<behaviour name="ScoringGrabs" grabName="Coffin"/>
+
+<state name="CoffinInto" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="Coffin" mask="precond"/>
+    </expression>
+    
+    <behaviour name="HandBusy" hand="fs"/>
+    <behaviour name="HandBusy" hand="bs"/>
+    <behaviour name="EndGesture" hand="fs"/>
+    <behaviour name="EndGesture" hand="bs"/>
+    <behaviour name="DisallowPumping"/>
+    <behaviour name="PlayAnimation" anim="GR_GROUND_N_COFFIN_0_INTO" time="0.1" applyPosture="false"/>
+
+    <behaviour name="CreateAttribute" attName="EnteringCoffin" always="1.0"/>
+
+    
+    <transition target="CoffinCyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+</state>
+
+<state name="CoffinCyc" interruptable="false" active="false">
+    <behaviour name="HandBusy" hand="fs"/>
+    <behaviour name="HandBusy" hand="bs"/>
+    <behaviour name="DisallowPumping"/>
+
+    <behaviour name="CreateAttribute" attName="InCoffin" always="1.0"/>
+
+    <behaviour name="PlayAnimation" anim="B_COFFIN" time="0.2" applyPosture="false"/>
+
+    <transition target="CoffinOut"/>
+</state>
+
+<state name="CoffinOut" interruptable="false" active="false">
+    <expression op="not">
+        <condition name="HasIntent" intent="Coffin" mask="precond"/>
+    </expression>
+
+    <behaviour name="CreateAttribute" attName="LeavingCoffin" always="1.0"/>
+    
+    <state name="CoffinToDBL" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="GroundDBLGrab" mask="precond"/>
+        </expression>
+        
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="DisallowPumping"/>
+    
+        <behaviour name="PlayAnimation" anim="GR_GROUND_N_COFFIN_2HGRAB_OUT" time="0.1" applyPosture="false"/>
+        
+        <transition target="OnGround.RidingIdle.Riding.Turning.Grabbing.DBLGrab.DBLGrabCyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+    
+    <state name="CoffinToBS" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="GroundBSGrab" mask="precond"/>
+        </expression>
+        
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="DisallowPumping"/>
+    
+        <behaviour name="PlayAnimation" anim="GR_GROUND_N_COFFIN_BSGRAB_OUT" time="0.1" applyPosture="false"/>
+        
+        <transition target="OnGround.RidingIdle.Riding.Turning.Grabbing.BSGrab.BSGrabCyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+    
+    <!-- Use the front side as the default to exit the coffin -->
+    <state name="CoffinToFS" interruptable="false">
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="DisallowPumping"/>
+    
+        <behaviour name="PlayAnimation" anim="GR_GROUND_N_COFFIN_FSGRAB_OUT" time="0.1" applyPosture="false"/>
+        
+        <transition target="OnGround.RidingIdle.Riding.Turning.Grabbing.FSGrab.FSGrabCyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+    
+    <!-- In case we're not actually holding a grab anymore -->
+    <transition target="OnBoard">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+</state>
+

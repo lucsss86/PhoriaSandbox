@@ -1,0 +1,38 @@
+<!--Knockdown template that is instantiated once for each direction the character can be hit-->
+
+<state name="$TURN_INTENT$" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="$TURN_INTENT$"/>
+	</expression>
+
+	<behaviour name="RegisterTransitionInfo" InfoName="$TRANSITION_INFO$"/>
+	
+	<state name="WaitForBranchPoint" interruptable="false">
+		<expression>
+			<condition name="LastState" state="$BASE_SPEED_CYCLE$"/>
+		</expression>
+			
+		<transition target="PlayTurn">
+			<expression>
+				<condition name="InTransitionInfoWindow" TransitionInfo="$TRANSITION_INFO$" />
+			</expression>
+		</transition>
+	</state>
+	<state name="PlayTurn" interruptable="false">
+		<behaviour name="PlayRemappedAnimation" anim="RegisteredTransitionInfo_Clip" blendTime="0.1"/>
+		
+		<transition target="TurnComplete">
+			<expression>
+				<condition name="WillExpire" InTimeTag="RegisteredTransitionInfo_TransitionBlendTime"/>
+			</expression>
+		</transition>
+	</state>
+	
+	<state name="TurnComplete" interruptable="false">
+		<transition target="$BASE_SPEED_CYCLE$">
+			<hook name="ToTransitionInfoBaseLocomotionState" TransitionInfo="$TRANSITION_INFO$"/>
+		</transition>
+
+		<behaviour name="LocomotionTurnComplete"/>
+	</state>
+</state>

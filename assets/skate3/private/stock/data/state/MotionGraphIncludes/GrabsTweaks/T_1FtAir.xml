@@ -1,0 +1,68 @@
+﻿<state name="$ONE_FOOT_STATE$">
+
+    <behaviour name="ScoringGrabs" grabName="$SCORING_NAME$"/>
+
+    <state name="Into" interruptable="false">
+        <expression op="and">
+            <condition name="HasIntent" intent="$INTENT_NAME$" mask="precond"/>
+            <condition name="HasIntent" intent="$WHICH_FOOT_AIR$" mask="precond"/>
+        </expression>
+
+        <behaviour name="PlayAnimation" anim="1FT_AIR_GRAB_N_$ANIM_SPECIFIER$_0_INTO" time ="0.1" applyPosture="false"/>
+        <behaviour name="CreateAttribute" attName="OneFootAir"/>
+
+        <transition target="Out.EarlyOut">
+            <expression>
+                <condition name="HasAnimAttribute" attribute="OneFootEarlyOut"/>
+            </expression>
+        </transition>
+        <transition target="Footplant"/>
+        <transition target="Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Cyc" active="false" interruptable="false">
+        <behaviour name="PlayAnimation" anim="1FT_AIR_GRAB_N_$ANIM_SPECIFIER$_0_CYC" time ="0.1" applyPosture="false"/>
+        <behaviour name="CreateAttribute" attName="OneFootAir"/>
+
+        <transition target="Out.FullOut"/>
+        <transition target="Footplant">
+            <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.25"/>
+        </transition>
+    </state>
+
+    <state name="Out" active="false">
+        <expression op="not">
+            <condition name="HasIntent" intent="$WHICH_FOOT_AIR$" mask="precond"/>
+        </expression>
+
+        <state name="EarlyOut" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" anim="1FT_AIR_GRAB_N_$ANIM_SPECIFIER$_MED_OUT" time ="0.2" playBackSpeed="0.8" applyPosture="false"/>
+        </state>
+
+        <state name="FullOut" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" anim="1FT_AIR_GRAB_N_$ANIM_SPECIFIER$_0_OUT" time ="0.1" playBackSpeed="1.2" applyPosture="false"/>
+        </state>
+
+        <transition target="$TRANSITION_BASE$.Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="$TRANSITION_BASE$.Out">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+
+    <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAirFootPlant.xml"
+                     TRANSITION_BASE="$TRANSITION_BASE$"
+                     INTENT_NAME="$INTENT_NAME$"
+                     WHICH_FOOT_AIR="$WHICH_FOOT_AIR$"
+                     SCORING_NAME_FP="$SCORING_NAME_FP$"
+                     ANIM_SPECIFIER="$ANIM_SPECIFIER$"/>
+</state>

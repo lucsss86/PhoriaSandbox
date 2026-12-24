@@ -1,0 +1,42 @@
+
+<!-- --------------------- ------------------ --------------------- -->
+<!-- --------------------- Primary Locomotion --------------------- -->
+<!-- --------------------- ------------------ --------------------- -->
+
+<state name="MVOBJ_$PUSHPULL$_$LR$1" active="false" interruptable="false">
+    <expression>
+        <condition name="IsMovingObject" anglestart="$ANGLESTART$" angleend="$ANGLEEND$"  mask="always"/>
+    </expression>
+    <behaviour name="MovingObject" direction="$PUSHPULL$$LR$" />
+    <behaviour name="PlayAnimation" trans="blend" anim="MVOBJ_$PUSHPULL$_CYCA" time="0.2" applyPosture="false"/>
+
+    <transition target="MVOBJ_$PUSHPULL$_$LR$2">
+        <expression>
+            <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+        </expression>
+    </transition>
+    <transition target ="MVOBJ_$PUSHPULL$$LR$To$RL$1"/>
+    <transition target ="MVOBJ_$PUSHPULL$To$PULLPUSH$$LR$1"/>
+    <transition target ="MVOBJ_Still" />
+    <transition target ="MVOBJ_$PULLPUSH$_$RL$1" />
+</state>
+
+
+<state name="MVOBJ_$PUSHPULL$_$LR$2" active="false" interruptable="false">
+    <expression>
+        <condition name="IsMovingObject" anglestart="$ANGLESTART$" angleend="$ANGLEEND$"  mask="always"/>
+    </expression>
+    <behaviour name="MovingObject" direction="$PUSHPULL$$LR$" />
+    <behaviour name="PlayAnimation" trans="blend" anim="MVOBJ_$PUSHPULL$_CYCB" time="0.2" applyPosture="false"/>
+
+    <transition target="MVOBJ_$PUSHPULL$_$LR$1">
+        <expression>
+            <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+        </expression>
+    </transition>
+    <transition target ="MVOBJ_$PUSHPULL$$LR$To$RL$2"/>
+    <transition target ="MVOBJ_$PUSHPULL$To$PULLPUSH$$LR$2"/>
+    <transition target ="MVOBJ_Still" />
+    <transition target ="MVOBJ_$PULLPUSH$_$RL$2" />
+</state>
+

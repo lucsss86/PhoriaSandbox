@@ -1,0 +1,22 @@
+<state name="$MOTION_INTENT$" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="$MOTION_INTENT$" mask="always"/>
+	</expression>
+
+	<state name="WaitForBranchFlag" interruptable="false">
+		<expression>
+			<condition name="BranchWindowEnabled"/>
+		</expression>
+
+		<transition target="Cycle">
+			<expression>
+				<condition name="InTurnBranchWindow" />
+			</expression>
+		</transition>
+
+	</state>
+
+	<state name="Cycle" interruptable="false">
+		<behaviour name="PlayRemappedAnimation" anim="$MOTION_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.15"/>
+	</state>
+</state>

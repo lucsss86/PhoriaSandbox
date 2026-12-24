@@ -1,0 +1,18 @@
+{
+  "original_files": 1526,
+  "native_libraries_unchanged": 8,
+  "changed_original_files": [
+    "project.godot",
+    "scripts/homer_brain.gd",
+    "scripts/main_menu.gd",
+    "scripts/player_sandbox.gd",
+    "scripts/studio.gd"
+  ],
+  "new_files": [
+    "README-MUSIC-STUDIO.md",
+    "scripts/music_manager.gd",
+    "scripts/music_panel.gd",
+    "tests/music_studio_smoke.gd"
+  ],
+  "runtime_tested": false
+}

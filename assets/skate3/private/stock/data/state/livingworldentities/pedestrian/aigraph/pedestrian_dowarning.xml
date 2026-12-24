@@ -1,0 +1,10 @@
+<state name="PedestrianDoWarning" active="true" interruptable="false">
+
+  <behaviour name="SendChaseStateMessage" stateName="warn"/>
+  <behaviour name="WatchWantTargetWithoutInterruptingLocomotion" want="warn"/>
+  <behaviour name="ChannelWarnWantTarget" want="warn"/>
+  <behaviour name="EmotionalResponseToGivingWarning"/>
+  <behaviour name="UnsetWantOnEnd" want="warn"/> <!-- we may get interrupted mid-warn, so make sure we unset this on the way out -->
+  <!--behaviour name="SendSpeechEvent" speechevent="PedestrianDoWarning" speechvalue="11"/-->
+
+</state>

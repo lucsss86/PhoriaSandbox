@@ -1,0 +1,10 @@
+Clip count: 75 stop: 18 aim: 4
+Worst quaternion norm error: 9.36962856190604e-08 worst anchor error (m): 2.476750295770471e-07
+Native method registrations: 80 unregistered script calls: 0
+Native library hashes:
+libdelirium_room.so 96a2ed0d7b82bac1994b6fbf1a1287fe2e93027601056bbcccc74444900b2041
+libph_euphoria_runtime.so a48f3e62dd694d9cb2d772c3a7259a226c4ad4775d71a7bcf052f651d955cfcd
+Morpheme startup asset manifest: 17 of 17 present; former typo eliminated
+Camera vector: positive pitch travels downward; negative pitch travels upward; magnitude remains one
+Stop pose alignment verified numerically for 18 clips at five headings
+Grab and taxi routing: source checks passed

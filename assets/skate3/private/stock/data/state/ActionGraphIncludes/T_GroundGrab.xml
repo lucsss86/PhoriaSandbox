@@ -1,0 +1,33 @@
+<state name="$GRAB_NAME$Grab">
+    <expression op="and">
+        <condition name="HasAGIntent" intent="$GRAB_NAME$GroundGrab" mask="always"/>
+        <expression op="not">
+            <condition name="HasAGIntent" intent="$NOT_GRAB_NAME$GroundGrab" mask="always"/>
+        </expression>
+    </expression>
+
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="NewFootPlant" AGIntent="NewPush"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="LeftFootPlant" AGIntent="LeftPush"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="RightFootPlant" AGIntent="RightPush"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="Trick" AGIntent="NewPush"/>
+
+    <state name="Goofy">
+        <expression op="not">
+            <condition name="IsMirrored" mask="always"/>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="Ground$REGULAR_SIDE$Grab"/>
+        
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="$REGULAR_SIDE$Boneless" AGIntent="RightPush"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="$REGULAR_SIDE$FastPlant" AGIntent="LeftPush"/>
+    </state>
+                    
+    <state name="Regular">
+        <expression>
+            <condition name="IsMirrored" mask="always"/>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="Ground$SWITCH_SIDE$Grab"/>
+        
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="$SWITCH_SIDE$Boneless" AGIntent="LeftPush"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="$SWITCH_SIDE$FastPlant" AGIntent="RightPush"/>
+    </state>
+</state>

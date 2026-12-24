@@ -1,0 +1,13 @@
+<state name="InteractWithATM" interruptable="false">
+
+  <expression>
+    <condition name="HasMonitoredIntent" intentName="UseATM" mask="sustain"/>
+  </expression>
+
+  <behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="false"/>
+  <behaviour name="CreateSimpleMonitoredIntent" intentName="UseATM" numberOfStages="1" />
+  <behaviour name="SetExplicitTurnDirectionToWaypointOrientation"/>
+  
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianUseATM" speechvalue="63" />
+
+</state>

@@ -1,0 +1,13 @@
+<state name="PluginAI">
+
+  <include filename="template/moveontowaypoint.xml"
+         WAYPOINT_TO_LOCK="First"
+         INTERACTION_SUBGRAPH="usewaterfountain_body.xml"
+         PRECISION_DIST="2.25"
+         STOP_DIST="0.75"
+         SLIDE_DIST="1.0"
+         SLIDE_SPEED="0.25"
+         INTERACTION_DIST="0.025"
+         TARGET_OFFSET="-1.0"/>
+
+</state>

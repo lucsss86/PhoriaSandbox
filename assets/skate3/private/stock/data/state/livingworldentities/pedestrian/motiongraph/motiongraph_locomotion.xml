@@ -1,0 +1,6 @@
+<include filename="motiongraph/motiongraph_strafe.xml"/>
+<include filename="motiongraph/motiongraph_chaserun.xml"/>
+<include filename="motiongraph/motiongraph_shuffle.xml"/>
+<include filename="motiongraph/motiongraph_idle.xml"/>
+<include filename="motiongraph/motiongraph_tired.xml"/>
+<include filename="motiongraph/motiongraph_walk.xml"/>

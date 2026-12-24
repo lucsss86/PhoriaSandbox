@@ -1,0 +1,16 @@
+<state name="PedestrianTakeDownChasee" active="false" interruptable="ActiveChase">
+  <expression op="and">
+    <condition name="IsChasing" mask="precond"/>
+    <condition name="HasTakeDownTargetable" mask="precond"/>
+    <condition name="CanAttemptTakeDownTargetable" mask="precond"/>
+    <expression op="not">
+      <condition name="IsChaserEndingChase" mask="precond"/>
+    </expression>
+    <expression op="not">
+      <condition name="ChaseeIsWipedOut" mask="precond"/>
+    </expression>
+  </expression>
+  
+  <include filename="aigraph/pedestrian_attempttakedowntargetable.xml"/>
+
+</state>

@@ -1,0 +1,19 @@
+<state name="Teleport" interruptable="false">
+    <expression>
+        <condition name="PhysFilteredState" state="teleport" mask="always"/>
+    </expression>
+
+    <behaviour name="ResetSkaterAnimation"/>
+    <behaviour name="ResetToGivenStance"/>
+    <behaviour name="PlayAnimation" transType="play" anim="TELEPORT"/>
+
+    <!-- This will reset our behaviours -->
+    <transition target="Motion">
+        <expression op="and">
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport"/>
+            </expression>
+            <condition name="InParentStateForTime" greater="0.1"/>
+        </expression>
+    </transition>
+</state>

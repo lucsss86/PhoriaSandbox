@@ -1,0 +1,5 @@
+Native SDK commit a8c27342d0516fc2c3a1e06643f5d265a9d1f591
+Workflow https://github.com/lucsss86/Open-Delirium-PlusPlus/actions/runs/48320128170
+Android ARM64, Linux x86_64, Windows x86_64 SDK binaries from same commit.
+All 131 required exports present per platform. Linux runtime tested.
+Independent wall surface contacts, original brace wrist alignment, persistent hazard gaze, reach-driven torso response. Downward curl still needs tuning (strict orbit test fails); see test log.

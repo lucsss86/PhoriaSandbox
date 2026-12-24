@@ -1,0 +1,168 @@
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="Crouch" AGIntent="Crouch"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GrindBalanceX" AGIntent="GrindBalanceX" mirrorFilter="negate"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WantsLeftGrindGrab" AGIntent="LeftGroundGrab"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WantsRightGrindGrab" AGIntent="RightGroundGrab"/>
+ 
+
+                <state name="Tail">
+                    <state name="Straight">
+                        <expression op="or">
+                            <condition name="IsGrinding" grindName="FS_5_O" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_5_O" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_SALAD" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_SALAD" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_SMITH" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_SMITH" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_FEEBLE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_FEEBLE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_5_O" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_5_O" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_SALAD" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_SALAD" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_SMITH" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_SMITH" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_FEEBLE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_FEEBLE" mask="always"/>
+                        </expression>
+
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Left" NOT_GRAB_NAME="Right" REGULAR_GRAB="GrindFSGrab" SWITCH_GRAB="GrindBSGrab"/>
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Right" NOT_GRAB_NAME="Left" REGULAR_GRAB="GrindBSGrab" SWITCH_GRAB="GrindFSGrab"/>
+                        <state name="DoubleGrab">
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="LeftGroundGrab" mask="always"/>
+                                <condition name="HasAGIntent" intent="RightGroundGrab" mask="always"/>
+                            </expression>
+
+                            <behaviour name="CreateConstMGIntent" MGIntent="GrindDoubleGrab"/>
+                        </state>
+
+                        <state name="Idle">
+                            <transition target="Trick.TrickFromTail"/>
+                        </state>
+                    </state>
+                    <state name="Sideways">
+                        <expression op="or">
+                            <condition name="IsGrinding" grindName="BS_TAILSLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_BLUNT" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_TAILSLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_BLUNT" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_TAILSLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_BLUNT" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_TAILSLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_BLUNT" mask="always"/>
+                        </expression>
+
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Left" NOT_GRAB_NAME="Right" REGULAR_GRAB="GrindFSGrab" SWITCH_GRAB="GrindBSGrab"/>
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Right" NOT_GRAB_NAME="Left" REGULAR_GRAB="GrindBSGrab" SWITCH_GRAB="GrindFSGrab"/>
+                        <state name="DoubleGrab">
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="LeftGroundGrab" mask="always"/>
+                                <condition name="HasAGIntent" intent="RightGroundGrab" mask="always"/>
+                            </expression>
+
+                            <behaviour name="CreateConstMGIntent" MGIntent="GrindDoubleGrab"/>
+                        </state>
+
+                        <state name="Idle">
+                            <transition target="Trick.TrickFromTail">
+                                <expression>
+                                    <condition name="IsDroppingIn"/>
+                                </expression>
+                            </transition>
+                            <transition target="TrickOutOfTipSlashGrind.At90.TrickFrom90Tail"/>
+                            <transition target="TrickOutOfTipSlashGrind.AtN90.TrickFromN90Tail"/>
+                        </state>
+                    </state>
+                </state>
+
+                <state name="Nose">
+                    <state name="Straight">
+                        <expression op="or">
+                            <condition name="IsGrinding" grindName="FS_NOSEGRIND" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_NOSEGRIND" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_OVERCROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_OVERCROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_CROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_CROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_OVERWILLY" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_OVERWILLY" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_WILLY" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_WILLY" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_NOSEGRIND" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_NOSEGRIND" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_OVERCROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_OVERCROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_CROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_CROOK" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_OVERWILLY" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_OVERWILLY" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_WILLY" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_WILLY" mask="always"/>
+                        </expression>
+
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Left" NOT_GRAB_NAME="Right" REGULAR_GRAB="GrindFSGrab" SWITCH_GRAB="GrindBSGrab"/>
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Right" NOT_GRAB_NAME="Left" REGULAR_GRAB="GrindBSGrab" SWITCH_GRAB="GrindFSGrab"/>
+                        <state name="DoubleGrab">
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="LeftGroundGrab" mask="always"/>
+                                <condition name="HasAGIntent" intent="RightGroundGrab" mask="always"/>
+                            </expression>
+
+                            <behaviour name="CreateConstMGIntent" MGIntent="GrindDoubleGrab"/>
+                        </state>
+                        <state name="Idle">
+                            <transition target="Trick.TrickFromNose"/>
+                        </state>
+                    </state>
+                    <state name="Sideways">
+                        <expression op="or">
+                            <condition name="IsGrinding" grindName="BS_NOSESLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BS_NOSEBLUNT" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_NOSESLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="FS_NOSEBLUNT" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_NOSESLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_BS_NOSEBLUNT" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_NOSESLIDE" mask="always"/>
+                            <condition name="IsGrinding" grindName="BF_FS_NOSEBLUNT" mask="always"/>
+                        </expression>
+
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Left" NOT_GRAB_NAME="Right" REGULAR_GRAB="GrindFSGrab" SWITCH_GRAB="GrindBSGrab"/>
+                        <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Right" NOT_GRAB_NAME="Left" REGULAR_GRAB="GrindBSGrab" SWITCH_GRAB="GrindFSGrab"/>
+                        <state name="DoubleGrab">
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="LeftGroundGrab" mask="always"/>
+                                <condition name="HasAGIntent" intent="RightGroundGrab" mask="always"/>
+                            </expression>
+
+                            <behaviour name="CreateConstMGIntent" MGIntent="GrindDoubleGrab"/>
+                        </state>
+                        <state name="Idle">
+                            <transition target="Trick.TrickFromNose">
+                                <expression>
+                                    <condition name="IsDroppingIn"/>
+                                </expression>
+                            </transition>
+                            <transition target="TrickOutOfTipSlashGrind.At90.TrickFrom90Nose"/>
+                            <transition target="TrickOutOfTipSlashGrind.AtN90.TrickFromN90Nose"/>
+                        </state>
+                    </state>
+                </state>
+
+                <state name="Square">
+
+                    <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Left" NOT_GRAB_NAME="Right" REGULAR_GRAB="GrindFSGrab" SWITCH_GRAB="GrindBSGrab"/>
+                    <include filename="ActionGraphIncludes\T_GrindGrab.xml" GRAB_NAME="Right" NOT_GRAB_NAME="Left" REGULAR_GRAB="GrindBSGrab" SWITCH_GRAB="GrindFSGrab"/>
+                    <state name="DoubleGrab">
+                        <expression op="and">
+                            <condition name="HasAGIntent" intent="LeftGroundGrab" mask="always"/>
+                            <condition name="HasAGIntent" intent="RightGroundGrab" mask="always"/>
+                        </expression>
+
+                        <behaviour name="CreateConstMGIntent" MGIntent="GrindDoubleGrab"/>
+                    </state>
+                    
+                    <state name="Idle">
+                        <transition target="Trick"/>
+                    </state>
+                </state>
+           

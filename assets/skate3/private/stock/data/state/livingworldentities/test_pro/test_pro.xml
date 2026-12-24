@@ -1,0 +1,9 @@
+
+<state name="AI">
+	<state name="Test_Pro">
+		<state name="HoldAtSpawn" interruptable="false">
+			<behaviour name="Stop"/>
+			<behaviour name="SetStandardMotionIntent" intent="Idle" />
+		</state>
+	</state>
+</state>

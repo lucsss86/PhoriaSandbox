@@ -1,0 +1,45 @@
+<state name="AI">
+	<state name="Photographer">
+		<behaviour name="DisableNavigation" />
+		<behaviour name="LockToCurrentPosition"/>
+
+		<state name="Colliding" interruptable="false">
+			<expression>
+				<condition name="NeedsToBeginColliding"/>
+			</expression>
+			<behaviour name="PedestrianColliding" />
+			<transition target="Photographer">
+				<expression op="not">
+					<condition name="IsPedestrianColliding" />
+				</expression>
+			</transition>
+		</state>
+
+		<state name="PictureTaking">
+			<expression>
+				<condition name="IsPhotographerTakingPictures" mask="always"/>
+			</expression>
+			<behaviour name="PhotographSkater"/>
+			<behaviour name="IgnoreCollision"/>
+			<behaviour name="SendSpeechEvent" speechevent="PictureTaking" speechvalue="29"  />
+		</state>
+
+		<state name="CheckOutPictures">
+			<expression>
+				<condition name="IsPhotographerReviewingPictures" mask="always"/>
+			</expression>
+			<behaviour name="ReviewingPictures"/>
+		</state>
+
+		<state name="TrackingSkater">
+			<expression>
+				<condition name="IsFacingSkater" FOVAngle="1.4" Distance="6.0" mask="always"/>
+			</expression>
+			<behaviour name="ProTrackSkater" RecTimer="16" />
+		</state>
+
+		<state name="HoldAtSpawn">
+			<behaviour name="ProWaitingForSkater" />
+		</state>
+	</state>
+</state>

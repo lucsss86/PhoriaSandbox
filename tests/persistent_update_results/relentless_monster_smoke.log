@@ -1,0 +1,26 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 533 ms
+Delirium startup: native initialization 37 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 642 ms
+Homer spawned
+Scene: Empty
+Mutated Homer spawned
+Mutated Homer / Heavy
+Homer spawned
+CHECK real tool shots hit during active monster punches true
+CHECK monster health decreases but remains alive true
+CHECK monster keeps attack action through each successful shot true
+CHECK monster lands damage true
+CHECK monster keeps attack intent during native shot task true
+TRACE shots 5 attack frames 274 contacts 62 reaction frames 90 hp 395.0 victim 131.419514187574
+RESULT 0 failures
+WARNING: 49 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 24 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

@@ -1,0 +1,30 @@
+name: Publish 3.7.1 Beta
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-371.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect verified builds and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          gh run download 50655357704 -n Phoria-3.7.1-Fix-ARM64-APK -D arm64
+          gh run download 50655357704 -n Phoria-3.7.1-Fix-ARM32-APK -D arm32
+          gh run download 50655357704 -n Phoria-3.7.1-Fix-Windows-Normal -D windows
+          gh run download 50655364450 -n Phoria-3.7.1-Fix-PC-NoAVX -D noavx
+          gh run download 50655357704 -n Phoria-3.7.1-Fix-Linux-x64 -D linux
+          cp arm64/*.apk arm32/*.apk release/
+          (cd windows && zip -qr ../release/Phoria-3.7.1-Windows-AVX.zip .)
+          (cd noavx && zip -qr ../release/Phoria-3.7.1-Windows-NoAVX.zip .)
+          cp linux/*.tar.gz release/
+          test "$(find release -type f | wc -l)" -eq 5
+          gh release create v3.7.1-beta release/* --target 0012842e1091d53151e70a5726d52b8532d8cf0a --prerelease --title '3.7.1 Beta - Small messy patch 😬' --notes '-Patched the little mess i made and restored the network + optimized the new shader.'

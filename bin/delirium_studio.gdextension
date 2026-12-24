@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "delirium_studio_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+windows.x86_64 = "res://bin/windows/delirium_studio.dll"
+
+[dependencies]
+
+windows.x86_64 = {"res://bin/windows/delirium_physics.dll": "", "res://bin/windows/delirium_skate.dll": ""}

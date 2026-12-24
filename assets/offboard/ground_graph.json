@@ -1,0 +1,69 @@
+{
+  "cycles": {
+    "Walk_Flat": "NB_WALK_FWD_CYC",
+    "Walk_StairUpShallow": "NB_WALK_FWD_STAIRUP30_CYC",
+    "Walk_StairUpSteep": "NB_WALK_FWD_STAIRUP30_CYC",
+    "Walk_StairDnShallow": "NB_WALK_FWD_STAIRDN30_CYC",
+    "Walk_StairDnSteep": "NB_WALK_FWD_STAIRDN30_CYC",
+    "Walk_RampUpShallow": "NB_WALK_FWD_RAMPUP15_CYC",
+    "Walk_RampUpSteep": "NB_WALK_FWD_RAMPUP45_CYC",
+    "Walk_RampDnShallow": "NB_WALK_FWD_RAMPDN15_CYC",
+    "Walk_RampDnSteep": "NB_WALK_FWD_RAMPDN45_CYC",
+    "Run_Flat": "NB_RUN_FWD_CYC",
+    "Run_StairUpShallow": "NB_RUN_FWD_STAIRUP15_CYC",
+    "Run_StairUpSteep": "NB_RUN_FWD_STAIRUP30_CYC",
+    "Run_StairDnShallow": "NB_RUN_FWD_STAIRDN30_CYC",
+    "Run_StairDnSteep": "NB_RUN_FWD_STAIRDN30_CYC",
+    "Run_RampUpShallow": "NB_RUN_FWD_RAMPUP15_CYC",
+    "Run_RampUpSteep": "NB_RUN_FWD_RAMPUP45_CYC",
+    "Run_RampDnShallow": "NB_RUN_FWD_RAMPDN15_CYC",
+    "Run_RampDnSteep": "NB_RUN_FWD_RAMPDN45_CYC",
+    "Sprint_Flat": "NB_SPRINT_FWD_CYC",
+    "Sprint_StairUpShallow": "NB_SPRINT_FWD_STAIRUP30_CYC",
+    "Sprint_StairUpSteep": "NB_SPRINT_FWD_STAIRUP30_CYC",
+    "Sprint_StairDnShallow": "NB_SPRINT_FWD_STAIRDN30_CYC",
+    "Sprint_StairDnSteep": "NB_SPRINT_FWD_STAIRDN30_CYC",
+    "Sprint_RampUpShallow": "NB_SPRINT_FWD_RAMPUP15_CYC",
+    "Sprint_RampUpSteep": "NB_SPRINT_FWD_RAMPUP15_CYC",
+    "Sprint_RampDnShallow": "NB_SPRINT_FWD_RAMPDN15_CYC",
+    "Sprint_RampDnSteep": "NB_SPRINT_FWD_RAMPDN15_CYC"
+  },
+  "thin": {
+    "Walk": "NB_WALK_FWD_THIN_CYC",
+    "Run": "NB_RUN_FWD_THIN_CYC",
+    "Sprint": "NB_SPRINT_FWD_CYC"
+  },
+  "starts": {
+    "Walk": {
+      "Thin": "NB_STAND_0_THIN_INTO_WALK_FWD_THIN",
+      "Normal": "NB_STAND_0_INTO_WALK_FWD"
+    },
+    "Run": {
+      "Thin": "NB_STAND_0_THIN_INTO_RUN_FWD",
+      "Normal": "NB_STAND_0_INTO_RUN_FWD"
+    },
+    "Sprint": {
+      "Thin": "NB_STAND_0_THIN_INTO_RUN_FWD",
+      "Normal": "NB_STAND_0_INTO_SPRINT_FWD"
+    }
+  },
+  "stops": {
+    "Walk": {
+      "THIN_ANIM": "NB_WALK_FWD_THIN_INTO_STAND_0_THIN",
+      "NORM_ANIM": "NB_WALK_FWD_INTO_STAND_0",
+      "ABRUPT_ANIM": "NB_WALK_FWD_INTO_ABRUPT_STAND_0"
+    },
+    "Run": {
+      "THIN_ANIM": "NB_RUN_FWD_INTO_STAND_0_THIN",
+      "NORM_ANIM": "NB_RUN_FWD_INTO_STAND_0",
+      "ABRUPT_ANIM": "NB_RUN_FWD_INTO_ABRUPT_STAND_0"
+    },
+    "Sprint": {
+      "THIN_ANIM": "NB_RUN_FWD_INTO_STAND_0_THIN",
+      "NORM_ANIM": "NB_SPRINT_FWD_INTO_STAND_0",
+      "ABRUPT_ANIM": "NB_RUN_FWD_INTO_ABRUPT_STAND_0"
+    }
+  },
+  "source_sha256": "4e1c238a574bbebac1dd50088067232c1e045cd47a8f93166874f2f23f4042d8",
+  "coverage": "No-board ground locomotion includes; not full graph interpreter"
+}

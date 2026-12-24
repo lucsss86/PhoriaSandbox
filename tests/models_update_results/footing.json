@@ -1,0 +1,12 @@
+{
+  "physics_frames": 1080,
+  "peak_foot_lift_m": [
+    0.1086510419845581,
+    0.09201580286026001
+  ],
+  "single_foot_support_frames": 98,
+  "double_foot_support_frames": 802,
+  "no_foot_contact_frames": 0,
+  "heading_error_rad": 0.019270896911621094,
+  "balanced": true
+}

@@ -1,0 +1,62 @@
+<state name="$GRIND_NAME$_$APPROACH$">
+    <expression op="and">
+        <condition name="IsGrinding" grindName="$GRIND_NAME$" mask="always"/>
+        <condition name="IsGrindApproach" Facing="$APPROACH$" />
+    </expression>
+
+    <behaviour name="SetDark" />
+
+
+    <include filename="MotionGraphIncludes\Grinds\T_BoardGrabs.xml"
+         GRAB="$GRAB_GRIND_NAME$_$FSGRAB$"
+         INTENT="GrindFSGrab"
+         INTO_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_$FSGRAB$_INTO"
+         CYCLE_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_$FSGRAB$_CYC"
+         OUT_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_$FSGRAB$_OUT"
+         BUSY_HAND="fs"
+         GRAB_TYPE="Tail"
+         TRANS_TARGET="$GRAB_GRIND_NAME$_DOUBLE"
+         GRIND_SCORE="$GRIND_NAME$"/>
+
+    <include filename="MotionGraphIncludes\Grinds\T_BoardGrabs.xml"
+             GRAB="$GRAB_GRIND_NAME$_$BSGRAB$"
+             INTENT="GrindBSGrab"
+             INTO_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_$BSGRAB$_INTO"
+             CYCLE_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_$BSGRAB$_CYC"
+             OUT_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_$BSGRAB$_OUT"
+             BUSY_HAND="bs"
+             GRAB_TYPE="Nose"
+             TRANS_TARGET="$GRAB_GRIND_NAME$_DOUBLE"
+             GRIND_SCORE="$GRIND_NAME$"/>
+
+    <include filename="MotionGraphIncludes\Grinds\T_BoardDoubleGrabs.xml"
+             GRAB="$GRAB_GRIND_NAME$_DOUBLE"
+             INTENT="GrindDoubleGrab"
+             INTO_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_DOUBLE_INTO"
+             CYCLE_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_DOUBLE_CYC"
+             OUT_ANIM="G_DSLIDE_$GRAB_ANIM$_GRAB_DOUBLE_OUT"
+             TRANS_TARGET1="$GRAB_GRIND_NAME$_$FSGRAB$"
+             TRANS_TARGET2="$GRAB_GRIND_NAME$_$BSGRAB$"
+             GRIND_SCORE="$GRIND_NAME$"/>
+
+
+    <state name="Cycle">
+        
+        <behaviour name="ScoringTrick" trick="$GRIND_NAME$"/>
+        <behaviour name="PlayAnimation" anim="$ANIM$" time="0.3" blendWithCurrentFrame="true" applyPosture="true"/>
+        <behaviour name="GrindControlFade" distBoardToCogAnimAttribute="DistToCog" twistAnimAttribute="twist" twistMGIntent="GrindBalanceX" mTime="2.5"/>
+
+        <transition target="$GRAB_GRIND_NAME$_$FSGRAB$"/>
+        <transition target="$GRAB_GRIND_NAME$_$BSGRAB$"/>
+        <transition target="$GRAB_GRIND_NAME$_DOUBLE"/>
+    </state>
+
+    <transition target="InAir">
+        <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.5" blendWithCurrentFrame="true" useChannelFromWeights="true"/>
+    </transition>
+
+    <transition target="DarkSlideTrick.$DIRECTION$"/>
+
+    <transition target="OnGroundDark" priority="med" />
+    
+</state>

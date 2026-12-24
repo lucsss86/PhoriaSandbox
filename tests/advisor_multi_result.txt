@@ -1,0 +1,23 @@
+Hips
+RightHip
+RightKnee
+RightAnkle
+LeftHip
+LeftKnee
+LeftAnkle
+Spine1
+Spine2
+Spine3
+RightClavicle
+RightShoulder
+RightElbow
+RightWrist
+LeftClavicle
+LeftShoulder
+LeftElbow
+LeftWrist
+Neck
+Head
+actor 1 audit support 2 margin -0.0138
+actor 0 audit support 2 margin 0.0849 flags 28
+actor 1 release support 2 upright 0.968

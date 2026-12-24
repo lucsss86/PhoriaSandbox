@@ -1,0 +1,14 @@
+ <state name="NonInterruptibleChase" active="false" interruptable="ActiveChase">
+
+  <!--
+      This substate is meant to house all states that should not be interruptible from
+      outside the chase module by generic conditions like Collision which must generally be
+      transferred to.  
+      
+      This does not necessarily stop interruptibility by another part of the chase
+      module.  Use the 'interruptable' state flag for that.
+  -->
+  
+  <include filename="aigraph/pedestrian_takedownchasee.xml"/>
+  
+</state>

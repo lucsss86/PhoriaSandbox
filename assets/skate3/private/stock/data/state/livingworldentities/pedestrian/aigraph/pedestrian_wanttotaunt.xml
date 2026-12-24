@@ -1,0 +1,19 @@
+<state name="PedestrianWantToTaunt" active="true" interruptable="false">
+
+  <expression>
+    <condition name="HasSpecificWantThatNeedsToBeAddressed" want="taunt" mask="always"/>
+  </expression>
+
+  <behaviour name="KnowAboutWantTarget" want="taunt"/>
+
+  <state name="DoTaunt" active="true" interruptable="false">
+    <expression>
+      <condition name="HasMonitoredIntent" intentName="SGIntent" mask="sustain"/>
+    </expression>
+    
+    <behaviour name="TakedownTauntVictim"/>
+    <!-- this has been moved to the code since we need to determine if the target of the takedown was the player or not-->
+    <!--behaviour name="SendSpeechEvent" speechevent="PedestrianTakeDownSuccess" speechvalue="19"  /-->
+  </state>
+  
+</state>

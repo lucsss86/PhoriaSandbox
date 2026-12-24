@@ -1,0 +1,155 @@
+<state name="SkitchBrake">
+
+	<behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+
+	<state name="Into" interruptable="false">
+
+		<expression>
+			<condition name="HasIntent" mask="precond" intent="Brake"/>
+		</expression>
+
+		<transition target="Cyc">
+			<expression>
+				<condition name="WillExpire" InTime="0.01"/>
+			</expression>
+		</transition>
+
+
+		<state name="Both" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="both"/>
+			</expression>
+
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_INTO" time="0.2" />
+		</state>
+
+		<state name="LH" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="back"/>
+			</expression>
+
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_LH_INTO" time="0.2" />
+		</state>
+
+		<state name="RH" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="front"/>
+			</expression>
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_RH_INTO" time="0.2" />
+		</state>
+
+
+
+	</state>
+
+	<state name="Cyc" active="false" interruptable="false">
+		<behaviour name="AttachIntent" intent="Brake" attr="Brake"/>
+
+		<transition target="Out"/>
+
+		<state name="Both" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="both"/>
+			</expression>
+
+			<transition target="LH">
+				<expression>
+					<condition name="WillExpire" InTime="0.1"/>
+				</expression>
+			</transition>
+			
+			<transition target="RH">
+				<expression>
+					<condition name="WillExpire" InTime="0.1"/>
+				</expression>
+			</transition>
+			
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_CYC" time="0.2" />
+		</state>
+
+		<state name="LH" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="back"/>
+			</expression>
+
+			<transition target="RH">
+				<expression>
+					<condition name="WillExpire" InTime="0.1"/>
+				</expression>
+			</transition>
+			
+			<transition target="Both">
+				<expression>
+					<condition name="WillExpire" InTime="0.1"/>
+				</expression>
+			</transition>
+			
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_LH_CYC" time="0.2" />
+		</state>
+
+		<state name="RH" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="front"/>
+			</expression>
+
+			<transition target="LH">
+				<expression>
+					<condition name="WillExpire" InTime="0.1"/>
+				</expression>
+			</transition>
+			
+			<transition target="Both">
+				<expression>
+					<condition name="WillExpire" InTime="0.1"/>
+				</expression>
+			</transition>
+
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_RH_CYC" time="0.2" />
+		</state>
+		
+
+	</state>
+
+	<state name="Out" active="false" interruptable="false">
+		<expression op="not">
+			<condition name="HasIntent" mask="precond" intent="Brake"/>
+		</expression>
+
+		<transition target="Skitching">
+			<expression>
+				<condition name="WillExpire" InTime="0.1"/>
+			</expression>
+		</transition>
+
+
+		<state name="Both" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="both"/>
+			</expression>
+
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_OUT" time="0.2" />
+		</state>
+
+		<state name="LH" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="back"/>
+			</expression>
+
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_LH_OUT" time="0.2" />
+		</state>
+
+		<state name="RH" interruptable="false">
+			<expression>
+				<condition name="SkitchingPosition" side="front"/>
+			</expression>
+			<behaviour name="PlayAnimation" anim="B_R_SkitchBrake_RH_OUT" time="0.2" />
+		</state>
+
+
+
+	</state>
+
+
+</state>
+
+

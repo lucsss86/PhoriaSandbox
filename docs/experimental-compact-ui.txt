@@ -1,0 +1,4 @@
+Experimental compact UI revision
+Install delta over Expanded-Playroom-Gradient-UI-Patch.zip. Combined package installs over Animator V6.
+20% smaller experimental header, tool rail, touch joystick, rotation/freeze, Animator rail, Map Editor controls and default Skate controls. Classic HUD remains unchanged. Original cropped artwork retained with reduced dark-fill opacity; bright outlines and faint shadows preserved. Menu alpha 0.80, original horizontal gradient, smaller labels and title, original main menu wordmark artwork in white plus SANDBOX subtitle and vertical divider.
+Godot 4.7.2: 52/52 checks headless and rendered with --studio-direct. Existing shutdown resource leak warnings persist. Physical Android and full Skate gameplay not tested. GitHub not modified.

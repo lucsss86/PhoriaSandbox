@@ -1,0 +1,21 @@
+Part 23 verified results (host; no Godot or Android execution)
+Static parser regression: 65 scripts, 99 literal preloads; both conflicting virtual method names removed and all internal call sites updated.
+Handplant source provenance: five scalar settings, four 8-point curves and three animation phase thresholds matched to original extracted bytes.
+Handplant mathematical mirror: 240 apex/outgoing/Bezier cases passed; maximum park ramp slope 64.20 degrees vs stock minimum 45.0.
+Actual Godot parser/Android playback NOT run; run tools/check_godot_parse.sh with a Godot 4.4+ executable.
+GrindAir: 7 crossing/geometry cases passed (3 parallel, 1 crosswise, 3 misses).
+Powerslide: mirrored yaw and 50 finite speed-dependent force fixtures passed.
+Body flip scalar: 720 signed normal/perfect integration ticks passed; not coupled rider execution.
+Dynamic board point grip: initial=0.200 m, final=0.0000 m; release passed (60+15 ticks).
+Static world point grip: initial=0.200 m, final=0.0000 m; release passed (60+15 ticks).
+Stock handplant profile provenance and seven window curves verified.
+Footplant: 240 curve/release cases + 1 degenerate case passed; duration 0.080–0.250s; maximum reference difference 0.000002.
+Stock settings SHA-256 and all four selected animation names verified.
+Manual PID, no-contact bleed, brake correction, reset, entry and airborne correction passed
+Grind slide/release/launch/orientation/control, manual/grind intentions and landing quality passed
+RIG_TPOSE composed with stock animation; upper and lower arm joint lengths valid
+ATTACHED: 120 ticks; grounded=120; travel=4.741m; peak=3.008m/s; max hip tracking error=0.000m; reports=455
+PASS: moving deck-relative attached pose target owner with real stock solver and feedback (host mirror; no Skate Session).
+Shell syntax check:
+PASS
+Actual Godot parser: NOT RUN (Godot 4.4+ unavailable; acquisition failed).

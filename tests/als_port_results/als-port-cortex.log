@@ -1,0 +1,101 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 225 ms
+Delirium startup: native initialization 6 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 250 ms
+Homer spawned
+Scene: Empty
+Controlled Homer spawned
+Civilian spawned
+CHECK eligible NPC, player excluded true
+CHECK interaction panel opens true
+CHECK premade phrase chooser true
+CHECK unique contextual phrase variants: 10858 true
+CHECK remembers a personal fact true
+CHECK remembers player name true
+CHECK contextual name recall true
+CHECK insults change trust true
+CHECK apology changes trust true
+CHECK followup reply true
+CHECK command accepted true
+CHECK chat closes true
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+Civilian spawned
+CHECK same punch yields diverse behavior: ["flee", "cower", "tank", "fight", "insult"] true
+CHECK chat never damages NPC true
+CHECK tank response does not disable physical damage true
+CHECK threat escalation true
+CHECK motor skill feedback true
+CHECK failed attempts update memory true
+Civilian spawned
+Cop spawned
+Bandit spawned
+CHECK role-specific cognition true
+CHECK visible witnesses remember shot true
+CHECK officer-specific witness speech true
+CHECK player excluded from witness AI true
+Civilian spawned
+Civilian spawned
+CHECK autonomous conversation starts true
+CHECK four turn conversation stored by both true
+CHECK NPC remembers conversation partner true
+CHECK Cortex survives live physics true
+CHECK motor skill generalizes to role true
+CHECK removed actor memory cleaned true
+Controlled Homer spawned
+Civilian spawned
+Civilian spawned
+CHECK black Cortex text true
+CHECK real held firearm created true
+CHECK visible carried gun noticed true
+CHECK physical barrel ray resolves target true
+CHECK direct weapon notice escalates true
+CHECK bystander notices aiming at someone true
+CHECK wall blocks weapon perception true
+Spawned Crate
+CHECK near object is noticed true
+CHECK observed handler attribution true
+CHECK approaching object raises alarm true
+CHECK native contact registers actual object impact true
+CHECK native contact retains observed source true
+CHECK unwitnessed cause remains unknown true
+RESULT 0 failures
+WARNING: 67 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 38 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

@@ -1,0 +1,18 @@
+<state name="$DIRECTION$" interruptable="HandPlantGround">
+    <expression op="and">
+        <condition name="IsHandPlanting" state="ground" dir="$DIRECTION$" mask="always"/>
+        <condition name="ShouldPlayHandPlantAnim" anim="antic" mask="precond"/>
+    </expression>
+    
+    <behaviour name="CreateAttribute" attName="NewHandPlant" begin="1.0"/>
+    <behaviour name="CreateAttribute" attName="AnimCommittedHandPlant"/>
+    <behaviour name="SetHandPlantAnticLength"/>
+    <behaviour name="PlayAnimation" anim="B_HANDPLANT_$DIRECTION$_ANTIC" time="0.1" applyPosture="false"/>
+	    
+    <transition target="HandPlantAir.$DIRECTION$.FromGroundAntic"/>
+    <transition target="Riding">
+        <expression>
+            <condition name="HasNewHandPlantPos"/>
+        </expression>
+    </transition>
+</state>

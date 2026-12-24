@@ -1,0 +1,34 @@
+<state name="$UNDERFLIP_NAME$" interruptable="false" active="false">
+    <behaviour name="PlayAnimation" transType="blend" time="0.1" anim="$UNDERFLIP_ANIM_NAME$" transitionUnder="true">
+        <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+    </behaviour>
+    <behaviour name="ScoringTrick" trick="$SCORING_NAME$"/>
+    <transition target="$UNDERFLIP_NAME$Out">
+        <expression>
+            <condition name="WillExpire" InTime="0.0" waitForTransitions="false"/>
+        </expression>
+    </transition>
+</state>
+<state name="$UNDERFLIP_NAME$Out" interruptable="false" active="false">
+    <behaviour name="ScoringTrick" trick="$SCORING_NAME$"/>
+    
+    <behaviour name="PlayAnimation" transType="sequence" anim="B_$UNDERFLIPOUT$_OUT1" transitionUnder="true">
+        <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+    </behaviour>
+
+    <transition target="Land">
+        <expression>
+            <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+        </expression>
+    </transition>
+    <transition target="InAir">
+        <expression>
+            <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+        </expression>
+    </transition>
+    <transition target="OnBoard">
+        <expression>
+            <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+        </expression>
+    </transition>
+</state>

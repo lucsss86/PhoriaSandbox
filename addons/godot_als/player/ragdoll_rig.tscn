@@ -1,0 +1,524 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_als/player/ragdoll_joint.gd" id="joint"]
+
+[sub_resource type="CapsuleShape3D" id="pelvis0"]
+radius = 0.14
+height = 0.35
+
+[sub_resource type="CapsuleShape3D" id="spine_010"]
+radius = 0.125
+height = 0.325
+
+[sub_resource type="CapsuleShape3D" id="spine_020"]
+radius = 0.14
+height = 0.35
+
+[sub_resource type="CapsuleShape3D" id="spine_030"]
+radius = 0.155
+height = 0.385
+
+[sub_resource type="CapsuleShape3D" id="spine_031"]
+radius = 0.07
+height = 0.3
+
+[sub_resource type="CapsuleShape3D" id="neck_010"]
+radius = 0.07
+height = 0.19
+
+[sub_resource type="CapsuleShape3D" id="head0"]
+radius = 0.09
+height = 0.27
+
+[sub_resource type="CapsuleShape3D" id="clavicle_l0"]
+radius = 0.07
+height = 0.275
+
+[sub_resource type="CapsuleShape3D" id="upperarm_l0"]
+radius = 0.06
+height = 0.35
+
+[sub_resource type="CapsuleShape3D" id="lowerarm_l0"]
+radius = 0.045
+height = 0.3
+
+[sub_resource type="BoxShape3D" id="hand_l0"]
+size = Vector3(0.16, 0.11, 0.07)
+
+[sub_resource type="CapsuleShape3D" id="thigh_l0"]
+radius = 0.09
+height = 0.505
+
+[sub_resource type="CapsuleShape3D" id="calf_l0"]
+radius = 0.07
+height = 0.455
+
+[sub_resource type="BoxShape3D" id="foot_l0"]
+size = Vector3(0.12, 0.12, 0.28)
+
+[sub_resource type="CapsuleShape3D" id="clavicle_r0"]
+radius = 0.07
+height = 0.275
+
+[sub_resource type="CapsuleShape3D" id="upperarm_r0"]
+radius = 0.06
+height = 0.35
+
+[sub_resource type="CapsuleShape3D" id="lowerarm_r0"]
+radius = 0.045
+height = 0.3
+
+[sub_resource type="BoxShape3D" id="hand_r0"]
+size = Vector3(0.16, 0.11, 0.07)
+
+[sub_resource type="CapsuleShape3D" id="thigh_r0"]
+radius = 0.09
+height = 0.505
+
+[sub_resource type="CapsuleShape3D" id="calf_r0"]
+radius = 0.07
+height = 0.455
+
+[sub_resource type="BoxShape3D" id="foot_r0"]
+size = Vector3(0.12, 0.12, 0.28)
+
+[node name="ALSPhysics" type="PhysicalBoneSimulator3D"]
+active = false
+
+[node name="pelvis" type="PhysicalBone3D" parent="."]
+bone_name = "pelvis"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.005, 0, -0.005)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.005, -0, 0.005)
+mass = 7.9265027
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+metadata/collision_exceptions = PackedStringArray("spine_01", "thigh_l", "thigh_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="pelvis"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 0)
+shape = SubResource("pelvis0")
+
+[node name="spine_01" type="PhysicalBone3D" parent="."]
+bone_name = "spine_01"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.045, 0, -0.01)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.045, -0, 0.01)
+mass = 6.3920474
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.992215, 0, -0.124534, 0, 0.99999932, 0, 0.124534, 0, 0.992215, 0.10808878, 0, 0.00851415)
+limit_degrees = Vector3(15, 15, 10)
+metadata/collision_exceptions = PackedStringArray("spine_02", "spine_03")
+
+[node name="Shape1" type="CollisionShape3D" parent="spine_01"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 0)
+shape = SubResource("spine_010")
+
+[node name="spine_02" type="PhysicalBone3D" parent="."]
+bone_name = "spine_02"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0, -0, -0)
+mass = 7.9265027
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.970027, 0, 0.242998, 0, 1.0000004, 0, -0.242998, 0, 0.970027, 0.18875349, 0, -0.03801159)
+limit_degrees = Vector3(15, 15, 10)
+metadata/collision_exceptions = PackedStringArray("spine_03", "clavicle_l", "clavicle_r", "upperarm_r", "upperarm_l")
+
+[node name="Shape1" type="CollisionShape3D" parent="spine_02"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 0)
+shape = SubResource("spine_020")
+
+[node name="spine_03" type="PhysicalBone3D" parent="."]
+bone_name = "spine_03"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.01, 0, -0.015)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.01, -0, 0.015)
+mass = 11.233645
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.998824, 0, 0.048491, 0, 1.0000008, 0, -0.048491, 0, 0.998824, 0.13407329, 0, -0.00420477)
+limit_degrees = Vector3(15, 15, 10)
+metadata/collision_exceptions = PackedStringArray("neck_01", "clavicle_l", "clavicle_r", "upperarm_r", "upperarm_l")
+
+[node name="Shape1" type="CollisionShape3D" parent="spine_03"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 0)
+shape = SubResource("spine_030")
+
+[node name="Shape2" type="CollisionShape3D" parent="spine_03"]
+position = Vector3(0.115, 0, -0.035)
+rotation_order = 2
+rotation = Vector3(0, -0, 0)
+shape = SubResource("spine_031")
+
+[node name="neck_01" type="PhysicalBone3D" parent="."]
+bone_name = "neck_01"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.03, -0, -0)
+mass = 1.8103806
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.917004, 0, -0.398878, 0, 0.99999999, 0, 0.398878, 0, 0.917004, 0.16558783, 0, 0.00355318)
+limit_degrees = Vector3(40, 25, 0)
+metadata/collision_exceptions = PackedStringArray("head", "clavicle_l", "clavicle_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="neck_01"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 1.570796)
+shape = SubResource("neck_010")
+
+[node name="head" type="PhysicalBone3D" parent="."]
+bone_name = "head"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0, 0.03)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, -0, -0.03)
+mass = 3.5147195
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.964333, 0, 0.264692, 0, 0.99999999, 0, -0.264692, 0, 0.964333, 0.09283613, 0, -0.00364157)
+limit_degrees = Vector3(40, 15, 25)
+
+[node name="Shape1" type="CollisionShape3D" parent="head"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, 0.6108652, 1.570796)
+shape = SubResource("head0")
+
+[node name="clavicle_l" type="PhysicalBone3D" parent="."]
+bone_name = "clavicle_l"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, -0.015, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0.015, -0)
+mass = 2.5670636
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(-0.045504, 0.99047897, -0.129922, -0.973792, -0.072992761, -0.215409, -0.222842, 0.11671503, 0.967842, 0.11883689, -0.03781983, 0.02732087)
+limit_degrees = Vector3(0, 20, 20)
+metadata/collision_exceptions = PackedStringArray("clavicle_r", "upperarm_l")
+
+[node name="Shape1" type="CollisionShape3D" parent="clavicle_l"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, -1.570796)
+shape = SubResource("clavicle_l0")
+
+[node name="upperarm_l" type="PhysicalBone3D" parent="."]
+bone_name = "upperarm_l"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, -0, -0)
+mass = 2.562186
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.815625, 0.56762412, -0.112067, -0.577865, 0.80882311, -0.108982, 0.028781, 0.15364804, 0.987706, 0.15784874, 5e-08, -2e-08)
+limit_degrees = Vector3(25, 50, 40)
+metadata/collision_exceptions = PackedStringArray("lowerarm_l")
+
+[node name="Shape1" type="CollisionShape3D" parent="upperarm_l"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, -1.570796)
+shape = SubResource("upperarm_l0")
+
+[node name="lowerarm_l" type="PhysicalBone3D" parent="."]
+bone_name = "lowerarm_l"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.115, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.115, -0, -0)
+mass = 1.5003899
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.559073, -0.050527457, -0.827578, 0.180474, 0.98162446, 0.061987, 0.809238, -0.18401157, 0.557918, 0.3033993, 0, 0)
+limit_degrees = Vector3(0, 50, 0)
+metadata/collision_exceptions = PackedStringArray("hand_l")
+
+[node name="Shape1" type="CollisionShape3D" parent="lowerarm_l"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, -1.570796)
+shape = SubResource("lowerarm_l0")
+
+[node name="hand_l" type="PhysicalBone3D" parent="."]
+bone_name = "hand_l"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0, -0.01)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, -0, 0.01)
+mass = 1.1693865
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.999022, 0.017285739, 0.040686, -0.043616, 0.23566032, 0.970856, 0.007194, -0.97168106, 0.236184, 0.26975143, 0, 0)
+limit_degrees = Vector3(0, 35, 25)
+
+[node name="Shape1" type="CollisionShape3D" parent="hand_l"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, 0.1745329, 0.08726646)
+shape = SubResource("hand_l0")
+
+[node name="thigh_l" type="PhysicalBone3D" parent="."]
+bone_name = "thigh_l"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.21, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.21, -0, -0)
+mass = 6.1729984
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.693737, -0.10768504, 0.712133, 0.292911, 0.94548078, -0.142374, -0.657976, 0.3073617, 0.687457, -0.01448828, -0.0900581, 0.00531424)
+limit_degrees = Vector3(15, 65, 20)
+metadata/collision_exceptions = PackedStringArray("calf_l", "thigh_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="thigh_l"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, -1.570796)
+shape = SubResource("thigh_l0")
+
+[node name="calf_l" type="PhysicalBone3D" parent="."]
+bone_name = "calf_l"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.195, -0.005, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.195, 0.005, -0)
+mass = 3.9698169
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.459766, 0.10301803, -0.882044, -0.031189, 0.99450855, 0.099896, 0.887492, -0.018418714, 0.460455, -0.42572044, 9e-08, -1e-08)
+limit_degrees = Vector3(0, 60, 0)
+metadata/collision_exceptions = PackedStringArray("foot_l", "calf_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="calf_l"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 1.570796)
+shape = SubResource("calf_l0")
+
+[node name="foot_l" type="PhysicalBone3D" parent="."]
+bone_name = "foot_l"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, -0.005, 0.075)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0.005, -0.075)
+mass = 2.8453805
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.954609, 0.063925039, -0.290921, -0.064618, 0.99788404, 0.007235, 0.290768, 0.011892137, 0.95672, -0.40196693, 1e-08, -3e-08)
+limit_degrees = Vector3(0, 35, 15)
+
+[node name="Shape1" type="CollisionShape3D" parent="foot_l"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 0)
+shape = SubResource("foot_l0")
+
+[node name="clavicle_r" type="PhysicalBone3D" parent="."]
+bone_name = "clavicle_r"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0.015, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, -0.015, -0)
+mass = 2.5670636
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.045503, -0.99047897, 0.129923, -0.973792, -0.072992016, -0.215409, 0.222842, -0.11671622, -0.967842, 0.11883789, 0.03782003, 0.02732109)
+limit_degrees = Vector3(0, 20, 20)
+metadata/collision_exceptions = PackedStringArray("upperarm_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="clavicle_r"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 1.570796)
+shape = SubResource("clavicle_r0")
+
+[node name="upperarm_r" type="PhysicalBone3D" parent="."]
+bone_name = "upperarm_r"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.15, -0, -0)
+mass = 2.5621858
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.815624, 0.56762502, -0.112067, -0.577866, 0.80882223, -0.108981, 0.028782, 0.15364723, 0.987706, -0.157848, -7e-08, 1.1e-07)
+limit_degrees = Vector3(25, 50, 40)
+metadata/collision_exceptions = PackedStringArray("lowerarm_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="upperarm_r"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 1.570796)
+shape = SubResource("upperarm_r0")
+
+[node name="lowerarm_r" type="PhysicalBone3D" parent="."]
+bone_name = "lowerarm_r"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.115, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.115, -0, -0)
+mass = 1.5003896
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.559073, -0.050527457, -0.827578, 0.180474, 0.98162446, 0.061987, 0.809238, -0.18401157, 0.557918, -0.3034005, 2e-08, 4e-08)
+limit_degrees = Vector3(0, 50, 0)
+metadata/collision_exceptions = PackedStringArray("hand_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="lowerarm_r"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 1.570796)
+shape = SubResource("lowerarm_r0")
+
+[node name="hand_r" type="PhysicalBone3D" parent="."]
+bone_name = "hand_r"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0, 0.01)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, -0, -0.01)
+mass = 1.1693865
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.999022, 0.017285739, 0.040686, -0.043616, 0.23566032, 0.970856, 0.007194, -0.97168106, 0.236184, -0.26975245, -1e-08, -2.6e-07)
+limit_degrees = Vector3(0, 35, 25)
+
+[node name="Shape1" type="CollisionShape3D" parent="hand_r"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, 0.1745329, 0.08726646)
+shape = SubResource("hand_r0")
+
+[node name="thigh_r" type="PhysicalBone3D" parent="."]
+bone_name = "thigh_r"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.21, 0, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.21, -0, -0)
+mass = 6.1729994
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(-0.693737, 0.10768504, -0.712133, 0.292911, 0.94548078, -0.142374, 0.657976, -0.3073617, -0.687457, -0.01448645, 0.09005803, 0.00531428)
+limit_degrees = Vector3(15, 65, 20)
+metadata/collision_exceptions = PackedStringArray("calf_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="thigh_r"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 1.570796)
+shape = SubResource("thigh_r0")
+
+[node name="calf_r" type="PhysicalBone3D" parent="."]
+bone_name = "calf_r"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.195, 0.005, 0)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.195, -0.005, -0)
+mass = 3.9698181
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.459766, 0.10301803, -0.882044, -0.031189, 0.99450855, 0.099896, 0.887492, -0.018418714, 0.460455, 0.4257225, -1e-08, 2e-08)
+limit_degrees = Vector3(0, 60, 0)
+metadata/collision_exceptions = PackedStringArray("foot_r")
+
+[node name="Shape1" type="CollisionShape3D" parent="calf_r"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, -1.570796)
+shape = SubResource("calf_r0")
+
+[node name="foot_r" type="PhysicalBone3D" parent="."]
+bone_name = "foot_r"
+body_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0.005, -0.075)
+joint_offset = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, -0.005, 0.075)
+mass = 2.8453808
+angular_damp_mode = 1
+linear_damp_mode = 1
+linear_damp = 0.01
+friction = 0.7
+collision_layer = 4
+collision_mask = 5
+script = ExtResource("joint")
+parent_frame = Transform3D(0.954609, 0.063925039, -0.290921, -0.064618, 0.99788404, 0.007235, 0.290768, 0.011892137, 0.95672, 0.40196819, -1.1e-07, -2e-08)
+limit_degrees = Vector3(0, 35, 15)
+
+[node name="Shape1" type="CollisionShape3D" parent="foot_r"]
+position = Vector3(0, 0, 0)
+rotation_order = 2
+rotation = Vector3(0, -0, 0)
+shape = SubResource("foot_r0")

@@ -1,0 +1,4 @@
+PASS: independent arm/spine mask ownership, neutral spine anchor, preserved native leg and gaze authority, sustained response and numerical release model.
+PASS: five map definitions fit native collision capacity, shader and texture resources, render mapping, collision cache, source delimiters and bridge registry.
+PASS: 94 native imports resolve; native solver and prior recovery, combat, GUI files unchanged.
+NOT TESTED: Godot parser/shaders, live Android physics and FPS. No exact NaturalMotion network port.
