@@ -1,0 +1,37 @@
+{
+  "artifact_sha256": "88652c0a58c5f5e627d15c6ddb3ddf394e079f81167bff4f07b3598ab5698e7b",
+  "artifact_matches_installed": true,
+  "native_export_check": [
+    "skate_abi",
+    "skate_close",
+    "skate_info",
+    "skate_mount",
+    "skate_net_tick",
+    "skate_open",
+    "skate_poll",
+    "skate_step"
+  ],
+  "android_architecture": "AArch64",
+  "bridge_builds": [
+    "Android ARM64",
+    "Linux x64",
+    "Windows x64"
+  ],
+  "original_files_removed": [],
+  "original_files_changed": [
+    "bin/libdelirium_skate.so",
+    "bin/libdelirium_studio.so",
+    "bin/linux/libdelirium_studio.so",
+    "bin/windows/delirium_studio.dll",
+    "bridge/bridge.c",
+    "bridge/skate.h",
+    "scripts/lan_server.gd",
+    "scripts/main_menu.gd",
+    "scripts/player_vitals.gd",
+    "scripts/skate_mode.gd",
+    "scripts/studio.gd",
+    "skate_native/src/lib.rs"
+  ],
+  "godot_runtime_test": "not run: Godot unavailable",
+  "network_gameplay_test": "not run: two devices unavailable"
+}

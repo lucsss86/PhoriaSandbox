@@ -1,0 +1,15 @@
+{
+  "source": "Fred.art-derived native joint/part data + supplied player.wft PC fragment + move_player.wad idle frame 0",
+  "parts": 21,
+  "joints": 20,
+  "clips": 75,
+  "idle_frames": 31,
+  "height_pelvis_m": 0.92342,
+  "height_head_m": 1.6449,
+  "foot_separation_m": 0.39585,
+  "limitation": "Reference retarget and native asset-layout convention, not an exact upstream collision-link derivation. No runtime test.",
+  "exe_version": "1.0.4.0 (PE VS_FIXEDFILEINFO verified)",
+  "source_sha256": "9b97e454eb445e6467a70c1867c532e4de328d1dc35b2261ff35f669eb409873",
+  "matched_exe_slots": 98,
+  "unmapped_external_slots": 608
+}

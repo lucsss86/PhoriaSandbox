@@ -1,0 +1,29 @@
+<state name="InteractWithWaterFountain" interruptable="false">
+
+  <expression>
+    <condition name="HasMonitoredIntent" intentName="UseWaterFountain" mask="sustain"/>
+  </expression>
+
+  <behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="false"/>
+  <behaviour name="CreateSimpleMonitoredIntent" intentName="UseWaterFountain" numberOfStages="2" stage2Name="FinishDrinking"/>
+  <behaviour name="SetExplicitTurnDirectionToWaypointOrientation"/>
+  
+  <state name="EnterInteraction" interruptable="false">
+    <behaviour name="SetSimpleTimer" timerName="TimedRangeRandom" length="3.0"/> <!-- fudging value for now -->
+
+    <transition target="WaitOutTimer"/>
+  </state>
+  
+  <state name="WaitOutTimer" interruptable="false">
+    <transition target="IncrementPacketStage">
+      <expression>
+        <condition name="SimpleTimerExpired" timerName="TimedRangeRandom"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="IncrementPacketStage" interruptable="false">
+    <behaviour name="IncrementMonitoredPacketStage" intentName="UseWaterFountain"/>
+  </state>
+
+</state>

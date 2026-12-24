@@ -1,0 +1,63 @@
+name: README showcase
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/readme-showcase.yml'
+      - 'docs/showcase/capture.gd'
+      - 'docs/showcase/capture.tscn'
+      - 'docs/showcase/encode.py'
+permissions:
+  contents: write
+concurrency:
+  group: readme-showcase
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install render tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth ffmpeg python3-pil fonts-dejavu-core libgl1-mesa-dri libegl1 libasound2t64
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+      - name: Capture actual Godot gameplay
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GODOT_SILENCE_ROOT_WARNING: '1'
+          DELIRIUM_SHOWCASE_OUT: /tmp/showcase-frames
+          XDG_DATA_HOME: /tmp/showcase-user
+        run: |
+          /tmp/godot/Godot* --headless --editor --import --path . --quit
+          timeout 180 xvfb-run -a -s '-screen 0 1280x720x24' /tmp/godot/Godot* --path . --resolution 960x540 --audio-driver Dummy res://docs/showcase/capture.tscn -- --studio-direct > /tmp/showcase.log 2>&1 || { cat /tmp/showcase.log; exit 1; }
+          cat /tmp/showcase.log
+          if grep -q 'SCRIPT ERROR' /tmp/showcase.log; then exit 1; fi
+          python3 docs/showcase/encode.py /tmp/showcase-frames docs/showcase
+      - name: Add showcase loops to README
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('README.md')
+          s=p.read_text()
+          for name in ['fred','player','ai','animator','map']:
+              marker=f'<!-- showcase:{name} -->'
+              image=f'![{name} gameplay](docs/showcase/{name}.gif)\n\n[MP4 clip](docs/showcase/{name}.mp4)\n\n'
+              if marker not in s:
+                  raise SystemExit(f'Missing marker: {name}')
+              s=re.sub(re.escape(marker)+r'(?:\n\n!\[[^\n]*\]\(docs/showcase/[^\n]*\)\n\n\[MP4 clip\]\(docs/showcase/[^\n]*\)\n\n)?', marker+'\n\n'+image, s)
+          p.write_text(s)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md docs/showcase/*.gif docs/showcase/*.mp4
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'docs: publish real Godot gameplay showcases'
+          git push origin HEAD:main

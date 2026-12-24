@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 395 ms
+Delirium startup: native initialization 10 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 432 ms
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Hero spawned
+Tool: Hero shoot
+ALS_PORT_PLAYER_RESULT {"anchor_error_m":0.00000287850934910239,"distance":12.4344530105591,"failures":0,"lowest_sole_y":0.0,"max_us":10361,"mean_us":2423,"modes":["Idle","Walk","Run","Sprint","Crouch walk","Crouch"],"native_shot_frames":59,"profile":"ALS","samples":477}
+WARNING: 49 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

@@ -1,0 +1,31 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 542 ms
+Delirium startup: native initialization 12 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 584 ms
+Homer spawned
+Scene: Living City XXL
+Civilian spawned
+Civilian spawned
+CHECK persistent wound data true
+SEAT CHECK GEOMETRY (-18.0, 0.53, -8.0) (-17.90866, 0.344914, -7.651912) (-17.89046, 0.104171, -7.647847) (-18.0, 0.4, -8.0)
+CHECK autonomous bench sitting animation true
+CHECK seated pelvis aligned with seat, knees forward and shins down true
+CHECK contextual wound motion after native recovery true
+CHECK bench stand-up returns ownership true
+CHECK native body valid after seat true
+RESULT 0 failures
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 18 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

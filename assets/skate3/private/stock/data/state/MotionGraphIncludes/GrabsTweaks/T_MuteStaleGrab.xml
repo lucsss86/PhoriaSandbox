@@ -1,0 +1,145 @@
+<state name="$GRAB_NAME$">
+
+    <state name="Into" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="$GRAB_NAME$" mask="precond"/>
+        </expression>
+
+        <behaviour name="HandBusy" hand="$HAND$"/>
+        <behaviour name="EndGesture" hand="$HAND$"/>
+        <behaviour name="PlayAnimation" anim="$ANIM_INTO$" time ="0.1" playBackSpeed="1.25" applyPosture="false"/>
+        
+        <transition target="Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="FingerFlip">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="MuteFingerFlipShuv">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="StaleFingerFlipShuv">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="ToOffBoard" priority="high">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Out">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Cyc" interruptable="false" active="false">
+        <expression>
+            <condition name="HasIntent" intent="$GRAB_NAME$" mask="precond"/>
+        </expression>
+
+        <behaviour name="HandBusy" hand="$HAND$"/>
+        <behaviour name="FilterMotionGraphIntent" intent="TweakX" filteredIntent="TweakX" blend="0.116" blendOut="0.133" clampVel="0.1"/>
+        <behaviour name="FilterMotionGraphIntent" intent="TweakY" filteredIntent="TweakY" blend="0.116" blendOut="0.133" clampVel="0.1"/>
+
+        <behaviour name="ScoringGrabs" intentX="TweakX" intentY="TweakY" grabName="$GRAB_NAME$" up="$GRAB_NAME$_UP" left="$GRAB_NAME$_LEFT" down="$GRAB_NAME$_DOWN" right="$GRAB_NAME$"/>
+
+        <behaviour name="PlayAnimation" anim="$ANIM_CYC$" time ="0.1" applyPosture="false">
+            <param SetBlend="true" from="filteredIntent" filteredIntent="TweakX" rename="tweak_x" normalize="false"/>
+            <param SetBlend="true" from="filteredIntent" filteredIntent="TweakY" rename="tweak_y" normalize="false"/>
+        </behaviour>
+
+        <transition target="WipeOut" priority="high">
+            <expression op="or">
+              <expression op="and">
+                  <expression op="or">
+                      <expression op="not">
+                          <condition name="PhysFilteredState" state="air"/>
+                      </expression>
+                      <condition name="TrucksOrDeckInContact"/>
+                  </expression>
+                  <condition name="HasTweak" greaterEqual="0.2"/>
+              </expression>
+              <condition name="PhysicsWantsWipeOut"/>
+              <condition name="PhysicsWantsRunout"/>
+          </expression>
+        </transition>
+        <transition target="FingerFlip"/>
+        <transition target="MuteFingerFlipShuv"/>
+        <transition target="StaleFingerFlipShuv"/>
+        <transition target="ToOffBoard" priority="high"/>
+        <transition target="Out">
+            <expression>
+                <condition name="HasFilteredMotionGraphIntent" intent="TweakY" abs="true" less="0.2"/>
+            </expression>
+        </transition>
+    </state>
+
+    <include filename="MotionGraphIncludes\GrabsTweaks\T_GrabFingerFlip.xml" GRAB_SHORT_NAME="$GRAB_SHORT_NAME$" GRAB_FULL_NAME="$GRAB_NAME$" CYCLE_TARGET="$GRAB_NAME$.Cyc"/>
+
+    <include filename="MotionGraphIncludes\GrabsTweaks\T_FingerFlipShuv.xml"
+        FINGERFLIP_NAME="MuteFingerFlipShuv"
+        GRAB_FULLNAME="MuteGrab"
+        GRAB_SHORTNAME="MUTE"
+        TARGET_GRAB_FULLNAME="BSGrab"
+        TARGET_GRAB_SHORTNAME="BS_GRAB"/>
+
+    <include filename="MotionGraphIncludes\GrabsTweaks\T_FingerFlipShuv.xml"
+        FINGERFLIP_NAME="StaleFingerFlipShuv"
+        GRAB_FULLNAME="StaleGrab"
+        GRAB_SHORTNAME="STALE"
+        TARGET_GRAB_FULLNAME="FSGrab"
+        TARGET_GRAB_SHORTNAME="FS_GRAB"/>
+    
+    <state name="Out" interruptable="false" active="false">
+        <expression op="not">
+            <condition name="HasIntent" intent="$GRAB_NAME$" mask="precond"/>
+        </expression>
+        
+        <behaviour name="FilterMotionGraphIntent" intent="RightBoardAdjustMag" filteredIntent="BoardAdjustMag" blend="0.25" blendOut="0.08" clampAcc="0.03" clampVel="0.2"/>
+        
+        <behaviour name="PlayAnimation" anim="$ANIM_OUT$" time ="0.1" applyPosture="false">
+            <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustMag" rename="Magnitude" normalize="false"/>
+        </behaviour>
+        
+        <transition target="InAir"> 
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="WipeOut" priority="high">
+            <expression>
+                <condition name="PhysicsWantsWipeOut"/>
+            </expression>
+        </transition>
+        <transition target="Dismount.Air.Jumpout" priority="high">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+    </state>
+    
+    <state name="ToOffBoard" active="false" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="OB_Dismount" mask="precond"/>
+        </expression>
+
+        <behaviour name="CreateAttribute" attName="TransitioningOnOffBoard"/>
+        <behaviour name="PlayAnimation" anim="BR_DISMOUNT_$GRAB_SHORT_NAME$_INTO_BR_AIR" time ="0.1" applyPosture="false"/>
+        <behaviour name="AirDismounting" />
+
+        <transition target="Dismount.Air.AirIntoLand">
+            <expression>
+                <condition name="WillExpire" InTime="0.0"/>
+            </expression>
+        </transition>
+    </state>
+</state>

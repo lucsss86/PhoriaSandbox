@@ -1,0 +1,3 @@
+PASS: ARM64 bridge compiled, 94 SDK imports resolve, method registry covers all direct runtime calls; prior engine and Morpheme libraries byte-identical.
+PASS: wall justbrace path replaces scripted protection, grounded bypass and healthy stepping gate, original clip strike and bounded physical drive, stabilization release, unlit floor shader source.
+NOT TESTED: Godot parsing, shader compilation, physical behavior or Android FPS.

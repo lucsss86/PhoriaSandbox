@@ -1,0 +1,125 @@
+<state name="WipeOut" active="false">
+    <expression op="not">
+        <condition name="PhysFilteredState" state="teleport" mask="always"/>
+    </expression>
+
+    <transition target="Teleport"/>
+    
+    <behaviour name="AttachIntent" intent="WipeOutRecover"  attr="WipeOutRecover"/>
+    <behaviour name="AttachIntent" intent="WipeoutPushOff"  attr="WipeoutPushOff"/>
+    <behaviour name="AttachIntent" intent="WipeoutControlX" attr="WipeoutControlX"/>
+    <behaviour name="AttachIntent" intent="WipeoutControlY" attr="WipeoutControlY"/>
+
+    <behaviour name="SetScoreAugmentation" augment="Wipeout"/>
+    <behaviour name="CreateAttribute" attName="wipeout" update="1.0"/>
+
+    <behaviour name="Wipeout"/>
+
+    <state name="Water" >
+
+		<transition target="Air">
+			<expression op="not">
+				<condition name="IsInWater" orientation="either" mask="always"/>
+			</expression>
+		</transition>
+
+		<state name="OnBack" interruptable="false">
+            <expression>
+                <condition name="IsInWater" orientation="onback" mask="always"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" transType="blend" anim="Splash_Back" time="0.2" applyPosture="false"/>
+
+            <transition target="OnFront"/>
+        </state>
+
+        <state name="OnFront" interruptable="false">
+            <expression>
+                <condition name="IsInWater" orientation="onfront" mask="always"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" transType="blend" anim="Splash_Front" time="0.2" applyPosture="false"/>
+
+            <transition target="OnBack"/>
+        </state>
+
+
+
+    </state>
+
+    <state name="Air">
+
+        <behaviour name="EnableWipeoutGestures"/>
+
+        <state name="BraceForImpact" interruptable="Air">
+            <expression>
+                <condition name="WipeoutTimeToLand" less="0.75" mask="always"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" transType="blend" anim="B_WIPEOUT_BRACE_GESTURES" time="0.2" applyPosture="false"/>
+        </state>
+
+        <state name="Flailing" interruptable="Air">
+            <behaviour name="PlayAnimation" transType="blend" anim="B_WIPEOUT_FLAIL_GESTURES" time="0.2" applyPosture="false"/>
+        </state>
+
+        <behaviour name="AttachIntent" intent="WipeoutGestureX" attr="WipeoutGestureStickX"/>
+        <behaviour name="AttachIntent" intent="WipeoutGestureY" attr="WipeoutGestureStickY"/>
+        
+		<transition target="Water"/>
+        <transition target="PushOff"/>
+        <transition target="RestAndRecover"/>
+		
+    </state>
+
+    <state name="PushOff" active="false" interruptable="false">
+        <expression op="and">
+            <condition name="IsPushOffEnabled" mask="precond"/>
+            <condition name="HasIntent" intent="WipeoutPushOff" mask="precond"/>
+            <expression op="or">
+                <condition name="WipeoutTimeToLand"         less="0.10" mask="precond"/>
+                <condition name="WipeoutTimeSinceContact"   less="0.10" mask="precond"/>
+            </expression>
+        </expression>
+
+        <behaviour name="MatchTwistAndLean"/>
+        
+        <behaviour name="AttachIntent" intent="WipeoutGestureX" attr="WipeoutGestureStickX"/>
+        <behaviour name="AttachIntent" intent="WipeoutGestureY" attr="WipeoutGestureStickY"/>
+
+        <state name="Tucked" interruptable="false">
+            <expression op="or">
+                <condition name="GestureType" gesture="CannonBall" mask="precond"/>
+                <condition name="GestureType" gesture="JudoKick" mask="precond"/>
+            </expression>
+            <behaviour name="PlayAnimation" transType="blend" anim="SS_WIPEOUT_PUSHOFF_TUCK" time="0.1" applyPosture="false"/>
+        </state>
+        <state name="Extended" interruptable="false">
+            <behaviour name="PlayAnimation" transType="blend" anim="SS_WIPEOUT_PUSHOFF" time="0.1" applyPosture="false"/>
+        </state>
+
+        <transition target="RestAndRecover">
+            <expression>
+                <condition name="WillExpire" InTime="0.1"/>
+            </expression>
+        </transition>
+        <transition target="Air">
+            <expression>
+                <condition name="WillExpire" InTime="0.1"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="RestAndRecover" active="false" interruptable="false">
+        <expression>
+            <condition name="IsDoneWipingOut" mask="precond"/>
+        </expression>
+
+        <behaviour name="CreateAttribute" attName="IsWipeoutPushOff"/>
+        <behaviour name="MatchTwistAndLean"/>
+        <behaviour name="PlayAnimation" transType="blend" anim="SS_WIPEOUT_RECOVER" time="0.4" applyPosture="false"/>
+
+		<transition target="Water" />
+
+    </state>
+</state>

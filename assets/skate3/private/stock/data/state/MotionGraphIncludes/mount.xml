@@ -1,0 +1,276 @@
+<state name="Mount" interruptable="false">
+    <expression op="not">
+        <expression op="or">
+            <condition name="IsRetrievingSkateboard"/>
+            <condition name="IsDroppingSkateboard"/>
+            <condition name="HasAnimAttribute" attribute="IsStumbling"/>
+			<condition name="CurrentState" state="Dismount.Air.Jumpout"/>
+        </expression>
+    </expression>
+
+    <behaviour name="CreateAttribute" attName="SkaterOffBoard"/>
+    <behaviour name="AttachIntent" intent="BSGRAB"    attr="BSGRAB"/>
+    <behaviour name="AttachIntent" intent="OB_Sprint" attr="OB_Sprint"/>
+    <behaviour name="AttachIntent" intent="OB_Mount"  attr="OB_Mounting"/>
+
+    <transition target="DebugAnimations"/>
+    <transition target="WipeOut" priority="high">
+        <expression op="or">
+            <condition name="HasIntent" intent="WipeOutRequest"/>
+            <condition name="IsPhysicsWiping"/>
+            <condition name="PhysicsWantsWipeOut"/>
+            <condition name="PhysFilteredState" state="wipeout"/>
+        </expression>
+    </transition>
+
+    <state name="Air" interruptable="false">
+        <state name="IntoLandingOnBoard" active="false" interruptable="false">
+            <expression>
+                <condition name="CanLandOnBoard" mask="precond"/>
+            </expression>
+            <behaviour name="CreateAttribute" attName="DoLandOnBoard"/>
+
+            <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog" bone="RightToeBase"/>
+            <behaviour name="ApplyingBodyTilt"/>
+            <behaviour name="MatchCadence"/>
+            <behaviour name="PlayAnimation" anim="NB_AIR_INTO_LAND_ON_BOARD" time="0.2" transitionUnder="true">
+                <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+            </behaviour>
+
+            <transition target="Dismount.Air.HippyRunout" priority="high">
+				<expression op="not">
+					<condition name="CanLandOnBoard"/>
+				</expression>
+			</transition>
+            <transition target="OnBoard.LandingOnBoard">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+        </state>
+
+        <state name="IntoBSGrabMount" interruptable="false">
+            <expression op="and">
+                <condition name="IsInBipedAir" mask="precond"/>
+                <condition name="HasIntent"  intent="OB_Mount" mask="precond"/>
+            </expression>
+
+            <behaviour name="CreateAttribute" attName="TransitioningOnOffBoard"/>
+            <behaviour name="CreateAttribute" attName="OB_Traj"/>
+
+            <behaviour name="MatchCadence"/>
+            <behaviour name="PlayAnimation" transType="blend" anim="BR_AIR_INTO_MOUNT_BSGRAB" time="0.2" />
+
+            <transition target="MountBSGrabOut">
+                <expression>
+                    <condition name="WillExpire" InTime="0.0"/>
+                </expression>
+            </transition>
+            <transition target="WipeOut">
+                <expression>
+                    <condition name="PhysFilteredState" state="offboard"/>
+                </expression>
+            </transition>
+        </state>
+
+        <state name="MountBSGrabOut" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" transType="blend" anim="GR_GRAB_N_BS_0_OUT" time="0.1" playBackSpeed="2.0"/>
+
+            <transition target="OnBoard.InAir.GrabsTweaks.BSGrab.Cyc">
+                <expression>
+                    <condition name="HasIntent" intent="BSGRAB"/>
+                </expression>
+            </transition>
+            <transition target="OnBoard"/>
+        </state>
+    </state>
+
+    <state name="Ground" interruptable="false">
+        <expression>
+            <condition name="HasIntent"  intent="OB_Mount" mask="precond"/>
+        </expression>
+
+        <state name="IntoDropIn" interruptable="false">
+            <expression op="and">
+                <expression op="or">
+                    <condition name="LocoState" locostate="Stand" mask="precond"/>
+                    <condition name="CurrentState" state="OffBoard.OBGround.IntoStand" mask="precond"/>
+                </expression>
+                <condition name="DistToEdge" lessEqual="1.5" mask="precond"/>
+                <condition name="IsHoldingSkateboard"/>
+            </expression>
+
+			<behaviour name="CreateAttribute" attName="OB_DropIn"/>
+            <behaviour name="CreateAttribute" attName="OB_Traj"/>
+            <behaviour name="CreateAttribute" attName="MagScale" always="0.0"/>
+            <behaviour name="CreateAttribute" attName="TurnScale" always="0.0"/>
+
+            <transition target="OffBoard.OBGround.Locomotion">
+                <expression>
+                    <condition name="IsDeckFree"/>
+                </expression>
+                <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.7"/>
+            </transition>
+
+            <state name="Into" interruptable="false">
+                <transition target="Cycle">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+
+                <behaviour name="CreateAttribute" attName="IsAnimInterpToEdge"/>
+
+                <state name="BigStep" interruptable="false">
+                    <expression>
+                        <condition name="DistToEdge" greater="1.0" mask="precond"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="DROPIN_BIGSTEP_INTO" time="0.1" applyPosture="false"/>
+                </state>
+                <state name="SmallStep" interruptable="false">
+                    <expression>
+                        <condition name="DistToEdge" greater="0.4" mask="precond"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="DROPIN_STEP_INTO" time="0.1" applyPosture="false"/>
+                </state>
+                <state name="NoStep" interruptable="false">
+                    <behaviour name="PlayAnimation" transType="blend" anim="DROPIN_STAND_INTO" time="0.1" applyPosture="false"/>
+                </state>
+            </state>
+
+            <state name="Cycle" interruptable="false" active="false">
+                <behaviour name="PlayAnimation" transType="blend" anim="DROPIN_STAND_CYC" time="0.05" applyPosture="false"/>
+                <behaviour name="CreateAttribute" attName="BipedBoardOnGround"/>
+
+                <state name="TryToLeave" interruptable="false">
+                    <expression op="or">
+                        <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="-0.5"/>
+                        <expression op="not">
+                            <condition name="HasIntent" intent="OB_MountRaw"/>
+                        </expression>
+                    </expression>
+                    <behaviour name="EndGesture" hand="bs"/>
+                    <behaviour name="EndGesture" hand="fs"/>
+
+                    <transition target="OutOfDropIn">
+                        <expression op="and">
+                            <expression op="not">
+                                <condition name="IsArmChannelPlaying"/>
+                            </expression>
+                            <expression op="not">
+                                <condition name="HasIntent" intent="OB_MountRaw"/>
+                            </expression>
+                        </expression>
+                    </transition>
+                    <transition target="BackToLoco">
+                        <expression op="and">
+                            <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="-0.5"/>
+                            <expression op="not">
+                                <condition name="IsArmChannelPlaying"/>
+                            </expression>
+                        </expression>
+                    </transition>
+                </state>
+                <state name="Default" interruptable="false">
+                    <transition target="TryToLeave"/>
+                </state>
+            </state>
+
+            <state name="BackToLoco" interruptable="false" active="false">
+                <behaviour name="PlayAnimation" transType="blend" anim="DROPIN_STAND_INTO_STAND_0" time="0.1" applyPosture="false"/>
+                <transition target="OffBoard.OBGround.Locomotion">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+            </state>
+        </state>
+
+		<state name="OutOfDropIn" interruptable="false" active="false">
+			<behaviour name="CreateAttribute" attName="TransitioningOnOffBoard"/>
+			<behaviour name="CreateAttribute" attName="OB_Mounting"/>
+			<behaviour name="CreateAttribute" attName="OB_DropIn"/>
+			<behaviour name="PlayAnimation" transType="blend" anim="DROPIN_STAND_OUT" time="0.1" applyPosture="false"/>
+
+			<transition target="OnBoard.Grinding.DroppingIn.Nose" >
+				<expression>
+					<condition name="WillExpire" InTime="0.2"/>
+                </expression>
+			</transition>
+
+            <transition target="OnBoard" >
+                <expression op="or">
+                    <condition name="IsDropInWithoutTransition"/>
+                    <condition name="WillExpire" InTime="0.0"/>
+                </expression>
+            </transition>
+
+            <transition target="OnBoard.Trick"/>
+
+		</state>
+
+
+		<state name="IntoMount" interruptable="false">
+            <behaviour name="CreateAttribute" attName="TransitioningOnOffBoard"/>
+            <behaviour name="CreateAttribute" attName="OB_Mounting"/>
+			<behaviour name="AttachIntent"  intent="OB_BipedWorldZ"    attr="OB_BipedWorldZ" />
+			<behaviour name="AttachIntent"  intent="OB_BipedWorldX"    attr="OB_BipedWorldX" />
+			<behaviour name="AttachIntent"  intent="OB_Steer"          attr="ob_Turn" />
+			<behaviour name="AttachIntent"  intent="OB_SteerMagnitude" attr="ob_Mag" />
+
+			
+            <transition target="OnBoard">
+                <expression>
+                    <condition name="WillExpire" InTime="0.3"/>
+                </expression>
+            </transition>
+            
+            <transition target="OnBoard.Grinding">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+
+			<state name="FromStand" interruptable="false">
+                <expression>
+                    <condition name="LocoState" locostate="Stand" mask="precond"/>
+                </expression>
+                <behaviour name="PlayAnimation" transType="blend" anim="BR_STAND_0_INTO_MOUNT" time="0.1" />
+            </state>
+
+            <state name="StepIntoMount" interruptable="false">
+                <expression>
+                    <condition name="LastState" state="OffBoard.OBGround.OutOfStand" mask="precond"/>
+                </expression>
+                <behaviour name="CreateAttribute" attName="TurnScale" always="0.5"/>
+                <behaviour name="CreateAttribute" attName="IsStumbling" always="1.0"/>
+                <behaviour name="CreateAttribute" attName="IsGroundMount" always="1.0"/>
+                <behaviour name="PlayAnimation" blendMatchFrame="true" transType="blend" anim="BR_STEP_INTO_MOUNT" time="0.1" />
+            </state>
+
+            <state name="FromWalk" interruptable="false">
+                <expression>
+                    <condition name="LocoState" locostate="Walk" mask="precond"/>
+                </expression>
+                <behaviour name="MatchCadence"/>
+                <behaviour name="PlayAnimation" transType="blend" anim="BR_WALK_FWD_INTO_MOUNT" time="0.1" />
+            </state>
+
+            <state name="FromRun" interruptable="false">
+                <expression>
+                    <condition name="LocoState" locostate="Run" mask="precond"/>
+                </expression>
+				<behaviour name="CreateAttribute" attName="AnimPhysBlendSec" always="2.0"/>
+                <behaviour name="MatchCadence"/>
+                <behaviour name="PlayAnimation" transType="blend" anim="BR_RUN_FWD_INTO_MOUNT" time="0.1" />
+            </state>
+
+            <state name="FromSprint" interruptable="false">
+				<behaviour name="CreateAttribute" attName="AnimPhysBlendSec" always="2.0"/>
+                <behaviour name="MatchCadence"/>
+                <behaviour name="PlayAnimation" transType="blend" anim="BR_SPRINT_FWD_INTO_MOUNT" time="0.1" />
+            </state>
+        </state>
+    </state>
+</state>
+

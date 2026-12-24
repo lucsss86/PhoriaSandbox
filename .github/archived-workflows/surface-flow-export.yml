@@ -1,0 +1,23 @@
+name: Export tested persistent surface-flow update
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/surface-flow-export.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: persistent-surface-flow
+          path: |
+            scripts/impact_fx.gd
+            scripts/wound_surface_flow.gd
+            scripts/voxel_damage.gd
+            scripts/poly_voxel_surface.gd
+            scripts/studio.gd
+            tests/persistent_surface_flow_smoke.gd
+          if-no-files-found: error

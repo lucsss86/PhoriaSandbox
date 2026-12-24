@@ -1,0 +1,27 @@
+extends SceneTree
+const Game=preload("res://scripts/skate_part14/gameplay.gd")
+const Camera=preload("res://scripts/skate_part14/camera.gd")
+func _initialize()->void:
+	var g=Game.new();var p:=PackedFloat32Array();p.resize(206);p[2]=4.0
+	g.on_pose(0.016,p,"Ground","")
+	g.on_pose(0.016,p,"Air","Kickflip")
+	g.on_pose(0.016,p,"Air","Kickflip")
+	g.on_pose(0.016,p,"Ground","Kickflip")
+	assert(g.pending==250 and g.chain.size()==1 and g.score==0)
+	for i in range(121):g.tick(1.0/60.0)
+	assert(g.score==250 and g.pending==0)
+	g.on_pose(0.016,p,"Air","Ollie");g.on_pose(0.016,p,"Ground","Ollie")
+	g.bail();assert(g.pending==0 and g.score==250)
+	g.set_marker(Vector3(4,0,2),1.0);g.request_marker();assert(g.marker_pending);g.marker_applied();assert(not g.marker_pending)
+	g.start_challenge(1.0,1000)
+	for i in range(61):g.tick(1.0/60.0)
+	assert(g.challenge_result=="TIME UP")
+	var c=Camera.new();assert(c.profiles.is_empty());c._ensure_profiles();assert(c.profiles.size()>=243)
+	assert(c._choose("grind","Grinding",6.0,false)=="grind_flat_fast")
+	c.set_mode(2);assert(c._choose("grind","Grinding",6.0,false)=="high_grind")
+	p[192]=1.0;p[193]=2.0;p[194]=2.0;p[195]=3.0;p[200]=1.0;p[204]=-1.0;p[205]=60.0
+	c.on_pose(p);assert(c.native_packet_valid)
+	p[200]=0.0;p[201]=-1.0;c.on_pose(p);assert(not c.native_packet_valid)
+	p[192]=0.0;c.on_pose(p);assert(not c.native_packet_valid)
+	print("PASS: gameplay, bail, marker, timer, stock camera selection and packet validation")
+	quit()

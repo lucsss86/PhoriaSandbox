@@ -1,0 +1,10 @@
+<state name="HardTurn">
+	<expression op="and">
+		<condition name="HasAGIntent" intent="HardTurn" abs="true" greater="0.0" mask="always"/>
+		<expression op="not">
+			<condition name="HasAGIntent" intent="Sliding" mask="always"/>
+		</expression>
+	</expression>
+                            
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="FakieHardTurn" AGIntent="HardTurn" fakieFilter="negate"/>
+</state>

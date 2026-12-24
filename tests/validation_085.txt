@@ -1,0 +1,4 @@
+PASS: recovery grounding and held-actor guard, hazard duration and target continuity, default reaction mask, arm-only aim, combat timing, bridge registry and source delimiters
+PASS: original solver libraries and UI preserved
+PASS: all 94 native SDK imports resolve
+NOT TESTED: Godot parser/startup, Android live recovery, hazard reactions, aim or punch speed

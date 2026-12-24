@@ -1,0 +1,16 @@
+<state name="UseCrossWalk" interruptable="false">
+	<expression>
+		<condition name="IsEnteringCrossWalk" mask="always"/>
+	</expression>
+
+	<state name="Wait" interruptable="UseCrossWalk">
+		<expression op="not">
+			<condition name="WalkSignSaysGo" mask="always"/>
+		</expression>
+		<behaviour name="SuggestVelocity" linear="0.0" />
+	</state>
+
+	<state name="Walk" interruptable="false">
+		<behaviour name="UseCrossWalk"/>
+	</state>
+</state>

@@ -1,0 +1,127 @@
+
+
+<!-- --------------------- -------------------- --------------------- -->
+<!-- --------------------- Transitionary States --------------------- -->
+<!-- --------------------- -------------------- --------------------- -->
+
+<state name="MVOBJ_$PUSHPULL$To$PULLPUSH$$LR$1" active="false" interruptable="false">
+    <expression>
+        <condition name="IsMovingObject" anglestart="$ANGLESTART$" angleend="$ANGLEEND$"  mask="precond"/>
+    </expression>
+    
+    
+    <state name="Immediate" active="true" interruptable="false">
+        <expression>
+            <condition name="AngleAdjustByAnimationEndLessThan" mask="precond"/>
+        </expression>
+        <behaviour name="MovingObject" direction="$PUSHPULL$To$PULLPUSH$$LR$" />
+
+        <transition target="MVOBJ_$PULLPUSH$_$LR$2">
+            <expression>
+                <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+            </expression>
+        </transition>
+        <transition target="MVOBJ_$PUSHPULL$_$LR$2">
+            <expression>
+                <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+            </expression>
+        </transition>
+        <transition target ="MVOBJ_$PUSHPULL$_$RL$1" />
+        <transition target ="MVOBJ_$PULLPUSH$_$RL$1" />
+    </state>
+    <state name="DelayedCycle" active="true" interruptable="false">
+        <state name="WaitForEnd" active="true" interruptable="false">
+            <expression op="not">
+                <condition name="AngleAdjustByAnimationEndLessThan" mask="precond"/>
+            </expression>
+
+            <behaviour name="MovingObject" direction="$PUSHPULL$To$PULLPUSH$$LR$" BlendOutOverNextCycle="true"/>
+            
+            <transition target="NewCycle">
+                <expression>
+                    <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+                </expression>
+            </transition>
+        </state>
+        <state name="NewCycle" active="false" interruptable="false">
+            <behaviour name="MovingObject" direction="$PUSHPULL$To$PULLPUSH$$LR$" BlendOutOverNextCycle="true"/>
+            <behaviour name="PlayAnimation" trans="blend" anim="MVOBJ_$PUSHPULL$_CYCB" time="0.2" applyPosture="false"/>
+
+            <transition target="MVOBJ_$PULLPUSH$_$LR$1">
+                <expression>
+                    <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+                </expression>
+            </transition>
+            <transition target="MVOBJ_$PUSHPULL$_$LR$1">
+                <expression>
+                    <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+                </expression>
+            </transition>
+            <transition target ="MVOBJ_$PUSHPULL$_$RL$2" />
+            <transition target ="MVOBJ_$PULLPUSH$_$RL$2" />
+        </state>
+    </state>
+
+    <transition target ="MVOBJ_Still" />
+</state>
+
+<state name="MVOBJ_$PUSHPULL$To$PULLPUSH$$LR$2" active="false" interruptable="false">
+    <expression>
+        <condition name="IsMovingObject" anglestart="$ANGLESTART$" angleend="$ANGLEEND$"  mask="precond"/>
+    </expression>
+    
+    
+    <state name="Immediate" active="true" interruptable="false">
+        <expression>
+            <condition name="AngleAdjustByAnimationEndLessThan" mask="precond"/>
+        </expression>
+        <behaviour name="MovingObject" direction="$PUSHPULL$To$PULLPUSH$$LR$" />
+
+        <transition target="MVOBJ_$PULLPUSH$_$LR$1">
+            <expression>
+                <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+            </expression>
+        </transition>
+        <transition target="MVOBJ_$PUSHPULL$_$LR$1">
+            <expression>
+                <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+            </expression>
+        </transition>
+        <transition target ="MVOBJ_$PUSHPULL$_$RL$2" />
+        <transition target ="MVOBJ_$PULLPUSH$_$RL$2" />
+    </state>
+    <state name="DelayedCycle" active="true" interruptable="false">
+        <state name="WaitForEnd" active="true" interruptable="false">
+            <expression op="not">
+                <condition name="AngleAdjustByAnimationEndLessThan" mask="precond"/>
+            </expression>
+
+            <behaviour name="MovingObject" direction="$PUSHPULL$To$PULLPUSH$$LR$" BlendOutOverNextCycle="true"/>
+            
+            <transition target="NewCycle">
+                <expression>
+                    <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+                </expression>
+            </transition>
+        </state>
+        <state name="NewCycle" active="false" interruptable="false">
+            <behaviour name="MovingObject" direction="$PUSHPULL$To$PULLPUSH$$LR$" BlendOutOverNextCycle="true"/>
+            <behaviour name="PlayAnimation" trans="blend" anim="MVOBJ_$PUSHPULL$_CYCA" time="0.2" applyPosture="false"/>
+
+            <transition target="MVOBJ_$PULLPUSH$_$LR$2">
+                <expression>
+                    <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+                </expression>
+            </transition>
+            <transition target="MVOBJ_$PUSHPULL$_$LR$2">
+                <expression>
+                    <condition name="WillExpire" InTime="$CYCBLENDOUTTIME$"/>
+                </expression>
+            </transition>
+            <transition target ="MVOBJ_$PUSHPULL$_$RL$1" />
+            <transition target ="MVOBJ_$PULLPUSH$_$RL$1" />
+        </state>
+    </state>
+
+    <transition target ="MVOBJ_Still" />
+</state>

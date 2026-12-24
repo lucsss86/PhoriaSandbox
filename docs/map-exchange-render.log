@@ -1,0 +1,55 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Playroom
+Delirium startup: world and UI 633 ms
+Delirium startup: native initialization 40 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 749 ms
+Homer spawned
+Scene: Empty
+CHECK dark editor skin true
+CHECK existing drag catalog true
+Selected: Map block • object_1 • 0 waypoints
+Selected: Map block • object_1 • 0 waypoints
+Selected: Wall • object_2 • 0 waypoints
+Selected: Wall • object_2 • 0 waypoints
+CHECK native map objects true
+CHECK weld created true
+CHECK valid original map true
+CHECK actual viewport thumbnail true
+CHECK portable export true
+CHECK portable import true
+CHECK non-overwriting import true
+CHECK installed thumbnail true
+CHECK import does not mutate current map true
+CHECK camera and objects roundtrip true
+Homer spawned
+Scene: Empty
+Selected: Map block • object_1 • 0 waypoints
+Loaded 2/2 objects
+CHECK restored native map true
+CHECK restored weld and object count true
+CHECK last camera restored true
+Invalid object record
+CHECK reject invalid object true
+CHECK reject invalid preview true
+CHECK classic editor restored true
+Homer spawned
+Scene: Empty
+CHECK Mods import route true
+RESULT 19/19 checks passed
+WARNING: 57 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 22 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N5GLES34MeshE' were leaked at exit.
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)

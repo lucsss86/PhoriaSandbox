@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://mqbiym64d8nj"
+
+[deps]
+
+files=["res://assets/gtaiv/number_profiles/relocation_audit.old.translation", "res://assets/gtaiv/number_profiles/relocation_audit.kind.translation", "res://assets/gtaiv/number_profiles/relocation_audit.baseline.translation", "res://assets/gtaiv/number_profiles/relocation_audit.same.translation", "res://assets/gtaiv/number_profiles/relocation_audit.same.translation", "res://assets/gtaiv/number_profiles/relocation_audit.relocation.translation", "res://assets/gtaiv/number_profiles/relocation_audit.candidate.translation", "res://assets/gtaiv/number_profiles/relocation_audit.anchor.translation", "res://assets/gtaiv/number_profiles/relocation_audit.candidate.translation"]
+
+source_file="res://assets/gtaiv/number_profiles/relocation_audit.csv"
+dest_files=["res://assets/gtaiv/number_profiles/relocation_audit.old.translation", "res://assets/gtaiv/number_profiles/relocation_audit.kind.translation", "res://assets/gtaiv/number_profiles/relocation_audit.baseline.translation", "res://assets/gtaiv/number_profiles/relocation_audit.same.translation", "res://assets/gtaiv/number_profiles/relocation_audit.same.translation", "res://assets/gtaiv/number_profiles/relocation_audit.relocation.translation", "res://assets/gtaiv/number_profiles/relocation_audit.candidate.translation", "res://assets/gtaiv/number_profiles/relocation_audit.anchor.translation", "res://assets/gtaiv/number_profiles/relocation_audit.candidate.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

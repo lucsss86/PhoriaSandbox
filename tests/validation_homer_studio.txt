@@ -1,0 +1,22 @@
+600 opacity policy cases; independent controls wired
+2058 reduced-mass traction arithmetic cases
+Metro district XL: modeled 34 boxes + 8 outer-ground triangles, 416/768 bridge triangle capacity
+Freight terminal XL: modeled 40 boxes + 8 outer-ground triangles, 488/768 bridge triangle capacity
+Adventure campus XL: modeled 50 boxes + 8 outer-ground triangles, 608/768 bridge triangle capacity
+Immediate sever, death, arm-only physgun, corpse memory and aid ownership source checks passed
+assets/showcase/floor.gdshader ['floor_tint', 'horizon_tint', 'map_center', 'map_scale', 'gradient_start', 'gradient_end', 'gradient_shape', 'horizon_gradient']
+assets/fire/flame.gdshader ['voxel', 'brightness', 'tint', 'opacity']
+assets/fire/smoke.gdshader ['tint', 'opacity', 'noise_scale']
+Shader uniform coverage and lazy startup source checks passed
+PASS 2352 local health / parent-descendant cases; capacities and parent map match the project rig.
+PASS 512 movement impairment cases.
+PASS 4096 modeled exclusive-ownership combinations (policy mirror only).
+PASS 2187 eye-aperture arithmetic combinations.
+PASS source wiring: three gun paths, native shot-lock settling, conditional severing, no animation pin/handoff in injury controller.
+PASS 37 scripts checked for duplicate top-level functions; 45 literal load/preload paths resolve.
+LIMITATION: No Godot runtime in this environment. Native get-up success, limb sever timing, poses, and parser compatibility require device validation.
+PASS: clips: 75 clips, 3870 frames, 568890 exact float32 values. Startup JSON 5,932,536 -> 30,947 bytes.
+PASS: clips-gta1040: 75 clips, 3870 frames, 568890 exact float32 values. Startup JSON 6,467,792 -> 30,947 bytes.
+PASS: 40 scripts audited; 49 literal resource paths exist.
+Godot editor/Android launch: NOT tested by this script.
+Godot 4.4 or newer is required; set GODOT_BIN to its executable.

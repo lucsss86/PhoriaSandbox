@@ -1,0 +1,4 @@
+PASS: six original face elements, no mouth mesh or voice-driven facial animation.
+PASS: mood, gaze, blinking, pain and concern retained; hand-over-mouth gestures retained.
+PASS: 45 voice assets and all AI/solver code preserved byte-for-byte except the studio facial call.
+NOT TESTED: Godot startup or live Android behavior.

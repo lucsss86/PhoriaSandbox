@@ -1,0 +1,434 @@
+<state name="OffBoard" interruptable="false">
+    <behaviour name="ToggleBoard"/>
+    <behaviour name="CreateAttribute" attName="SkaterOffBoard"/>
+    <behaviour name="AttachIntent" intent="GrabWorld" attr="GrabWorld"/>
+    <behaviour name="AttachIntent" intent="OB_LookAtX" attr="OB_LookAtX"/>
+    <behaviour name="AttachIntent" intent="OB_LookAtY" attr="OB_LookAtY"/>
+    <behaviour name="AttachIntent" intent="OB_Sprint" attr="OB_Sprint"/>
+    <behaviour name="AttachIntent" intent="OBL_SteerMagnitude" attr="OBL_SteerMagnitude"/>
+    <behaviour name="AttachIntent" intent="PhysBodySpin" attr="PhysBodySpin"/>
+    <behaviour name="AttachIntent"  intent="OB_Dismount"  attr="OB_Dismount"/>
+    <behaviour name="AttachIntent" intent="OB_HoldBoard" attr="OB_HoldBoard"/>
+    <behaviour name="AttachIntent"  intent="OB_Jump"  attr="OB_Jump"/>
+
+    <transition target="DebugAnimations"/>
+    <transition target="WipeOut" priority="high">
+        <expression op="or">
+            <condition name="HasAnimAttribute" attribute="ForceWipeout" />
+            <condition name="HasIntent" intent="WipeOutRequest"/>
+            <condition name="IsPhysicsWiping"/>
+            <condition name="PhysicsWantsWipeOut"/>
+            <condition name="PhysFilteredState" state="wipeout"/>
+        </expression>
+    </transition>
+
+    <state name="OBGround">
+        <expression>
+            <condition name="PhysFilteredState" state="offboard" mask="precond"/>
+        </expression>
+
+		
+		<behaviour name="AttachIntent"  intent="OB_BipedWorldZ"    attr="OB_BipedWorldZ" />
+		<behaviour name="AttachIntent"  intent="OB_BipedWorldX"    attr="OB_BipedWorldX" />
+		<behaviour name="AttachIntent"  intent="OB_Steer"          attr="ob_Turn" />
+		<behaviour name="AttachIntent"  intent="OB_SteerMagnitude" attr="ob_Mag" />
+        <behaviour name="CreateAttribute"  attName="OB_TRAJ"/>
+        
+        <transition target="Mount"/>
+        <transition target="MovingObjectNew"/>
+        <transition target="OBAir"/>
+
+        <behaviour name="MaintainShove"/>
+        
+        <state name="Locomotion" interruptable="false">
+            <state name="Stand" interruptable="true">
+                <expression>
+                    <condition name="LocoState" locostate="Stand" mask="always"/>
+                </expression>
+
+                <behaviour name="Shove" Selection="SHOVE_OFFB_SEL_SPACE" SelectionBrd="SHOVE_OFFB_BRD_SEL_SPACE" Antic="NB_STAND_READYPOSE" AnticBrd="BR_STAND_READYPOSE"/>
+
+                <state name="OnCar" interruptable="true">
+                    <expression>
+                        <condition name="IsStandingOnMovingObject" mask="always"/>
+                    </expression>
+                    <behaviour name="UpdateStandingOnCar" />
+                    <include filename="MotionGraphIncludes\Offboard\stand.xml" NB_ANIM="PB_STAND_ON_CAR" BR_ANIM="PB_STAND_ON_CAR" BLENDSEC="0.5"/>
+                </state>
+                <state name="Thin" interruptable="true">
+                    <expression>
+                        <condition name="IsBipedGroundThin" mask="always"/>
+                    </expression>
+                    <include filename="MotionGraphIncludes\Offboard\stand.xml" NB_ANIM="NB_STAND_0_THIN_CYC" BR_ANIM="BR_STAND_0_THIN_CYC" BLENDSEC="0.2"/>
+                </state>
+                <state name="Default" interruptable="true">
+                    <expression op="not">
+                        <condition name="IsBipedGroundThin" mask="always"/>
+                    </expression>
+                    <include filename="MotionGraphIncludes\Offboard\stand.xml" NB_ANIM="NB_STAND_0_CYC" BR_ANIM="BR_STAND_0_CYC" BLENDSEC="0.2"/>
+                </state>
+            </state>
+
+            <state name="NotStand" interruptable="true">
+                <expression op="not">
+                    <condition name="LocoState" locostate="Stand" mask="always"/>
+                </expression>
+
+                <transition target="IntoStand">
+                    <expression op="and">
+                        <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="0.01"/>
+                        <expression op="not">
+                            <condition name="IsBipedCommittedToMotion"/>
+                        </expression>
+                    </expression>
+                </transition>
+
+                <behaviour name="BipedCadence"/>
+                <behaviour name="Shove" Selection="SHOVE_OFFB_SEL_SPACE" SelectionBrd="SHOVE_OFFB_BRD_SEL_SPACE" Antic="NB_STAND_HI_READYPOSE" AnticBrd="BR_STAND_HI_READYPOSE"/>
+
+                <state name="Thin" interruptable="true">
+                    <expression>
+                        <condition name="IsBipedGroundThin" mask="always"/>
+                    </expression>
+
+                    <include filename="MotionGraphIncludes\Offboard\locothin.xml" LOCO_STATE="Walk"                             LOCO_ANIM="WALK_FWD_THIN_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\locothin.xml" LOCO_STATE="Run"                              LOCO_ANIM="RUN_FWD_THIN_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\locothin.xml" LOCO_STATE="Sprint"                           LOCO_ANIM="SPRINT_FWD_CYC" />
+                </state>
+                <state name="NotThin" interruptable="true">
+                    <expression op="not">
+                        <condition name="IsBipedGroundThin" mask="always"/>
+                    </expression>
+
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="Flat"             LOCO_ANIM="WALK_FWD_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="StairUpShallow"   LOCO_ANIM="WALK_FWD_STAIRUP30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="StairUpSteep"     LOCO_ANIM="WALK_FWD_STAIRUP30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="StairDnShallow"   LOCO_ANIM="WALK_FWD_STAIRDN30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="StairDnSteep"     LOCO_ANIM="WALK_FWD_STAIRDN30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="RampUpShallow"    LOCO_ANIM="WALK_FWD_RAMPUP15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="RampUpSteep"      LOCO_ANIM="WALK_FWD_RAMPUP45_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="RampDnShallow"    LOCO_ANIM="WALK_FWD_RAMPDN15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Walk" GROUND_SLOPE="RampDnSteep"      LOCO_ANIM="WALK_FWD_RAMPDN45_CYC" />
+
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="Flat"              LOCO_ANIM="RUN_FWD_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="StairUpShallow"    LOCO_ANIM="RUN_FWD_STAIRUP15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="StairUpSteep"      LOCO_ANIM="RUN_FWD_STAIRUP30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="StairDnShallow"    LOCO_ANIM="RUN_FWD_STAIRDN30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="StairDnSteep"      LOCO_ANIM="RUN_FWD_STAIRDN30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="RampUpShallow"     LOCO_ANIM="RUN_FWD_RAMPUP15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="RampUpSteep"       LOCO_ANIM="RUN_FWD_RAMPUP45_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="RampDnShallow"     LOCO_ANIM="RUN_FWD_RAMPDN15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Run" GROUND_SLOPE="RampDnSteep"       LOCO_ANIM="RUN_FWD_RAMPDN45_CYC" />
+
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="Flat"           LOCO_ANIM="SPRINT_FWD_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="StairUpShallow" LOCO_ANIM="SPRINT_FWD_STAIRUP30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="StairUpSteep"   LOCO_ANIM="SPRINT_FWD_STAIRUP30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="StairDnShallow" LOCO_ANIM="SPRINT_FWD_STAIRDN30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="StairDnSteep"   LOCO_ANIM="SPRINT_FWD_STAIRDN30_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="RampUpShallow"  LOCO_ANIM="SPRINT_FWD_RAMPUP15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="RampUpSteep"    LOCO_ANIM="SPRINT_FWD_RAMPUP15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="RampDnShallow"  LOCO_ANIM="SPRINT_FWD_RAMPDN15_CYC" />
+                    <include filename="MotionGraphIncludes\Offboard\loco.xml" LOCO_STATE="Sprint" GROUND_SLOPE="RampDnSteep"    LOCO_ANIM="SPRINT_FWD_RAMPDN15_CYC" />
+                </state>
+            </state>
+        </state>
+
+        <state name="IntoStand" interruptable="false" active="false">
+            <transition target="OutOfStand">
+                <expression op="and">
+                    <condition name="WillExpire" InTime="0.5"/>
+                    <condition name="HasIntent" intent="OB_SteerMagnitude" greater="0.2"/>
+                </expression>
+            </transition>
+            <transition target="Locomotion">
+                <expression op="or">
+                    <condition name="WillExpire" InTime="0.0"/>
+                    <condition name="HasIntent" intent="OB_SteerMagnitude" greater="0.2"/>
+                    <condition name="IsBipedCommittedToMotion"/>
+                </expression>
+            </transition>
+
+            <behaviour name="MatchCadence"/>
+            <behaviour name="Shove" Selection="SHOVE_OFFB_SEL_SPACE" SelectionBrd="SHOVE_OFFB_BRD_SEL_SPACE" Antic="NB_STAND_HI_READYPOSE" AnticBrd="BR_STAND_HI_READYPOSE"/>
+
+            <include filename="MotionGraphIncludes\Offboard\intostand.xml" LOCO_STATE="Walk"   THIN_ANIM="WALK_FWD_THIN_INTO_STAND_0_THIN" NORM_ANIM="WALK_FWD_INTO_STAND_0"   ABRUPT_PREFIX="WALK" ABRUPT_ANIM="WALK_FWD_INTO_ABRUPT_STAND_0" />
+            <include filename="MotionGraphIncludes\Offboard\intostand.xml" LOCO_STATE="Run"    THIN_ANIM="RUN_FWD_INTO_STAND_0_THIN"       NORM_ANIM="RUN_FWD_INTO_STAND_0"    ABRUPT_PREFIX="RUN"  ABRUPT_ANIM="RUN_FWD_INTO_ABRUPT_STAND_0" />
+            <include filename="MotionGraphIncludes\Offboard\intostand.xml" LOCO_STATE="Sprint" THIN_ANIM="RUN_FWD_INTO_STAND_0_THIN"       NORM_ANIM="SPRINT_FWD_INTO_STAND_0" ABRUPT_PREFIX="RUN"  ABRUPT_ANIM="RUN_FWD_INTO_ABRUPT_STAND_0" />
+        </state>
+
+        <state name="OutOfStand" interruptable="false" active="false">
+            <transition target="Locomotion">
+                <expression op="or">
+                    <condition name="WillExpire" InTime="0.1"/>
+                    <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="0.01"/>
+                </expression>
+                <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.1"/>
+            </transition>
+
+            <behaviour name="Shove" Selection="SHOVE_OFFB_SEL_SPACE" SelectionBrd="SHOVE_OFFB_BRD_SEL_SPACE" Antic="NB_STAND_HI_READYPOSE" AnticBrd="BR_STAND_HI_READYPOSE"/>
+            
+            <state name="StandToWalk" interruptable="false">
+                <expression op="and">
+                    <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="0.5"/>
+                    <expression op="not">
+                        <condition name="HasIntent" intent="OB_Sprint"/>
+                    </expression>
+                </expression>
+                <transition target="StandToRun">
+                    <expression>
+                        <condition name="InTimeWindow" StartTime="0.0" WindowFrameLength="0.2"/>
+                    </expression>
+                </transition>
+                <transition target="StandToSprint">
+                    <expression>
+                        <condition name="InTimeWindow" StartTime="0.0" WindowFrameLength="0.2"/>
+                    </expression>
+                </transition>
+                <state name="Thin" interruptable="false">
+                    <expression>
+                        <condition name="IsBipedGroundThin" mask="precond"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="BR_STAND_0_THIN_INTO_WALK_FWD_THIN" noBoardAnim="NB_STAND_0_THIN_INTO_WALK_FWD_THIN" time="0.1" />
+                </state>
+                <state name="Normal" interruptable="false">
+                    <behaviour name="PlayAnimation" transType="blend" anim="BR_STAND_0_INTO_WALK_FWD" noBoardAnim="NB_STAND_0_INTO_WALK_FWD" time="0.1" />
+                </state>
+            </state>
+
+            <state name="StandToRun" interruptable="false">
+                <expression op="and">
+                    <condition name="HasIntent" intent="OB_SteerMagnitude" greater="0.5"/>
+                    <expression op="not">
+                        <condition name="HasIntent" intent="OB_Sprint"/>
+                    </expression>
+                </expression>
+                <transition target="StandToSprint">
+                    <expression>
+                        <condition name="InTimeWindow" StartTime="0.0" WindowFrameLength="0.2"/>
+                    </expression>
+                </transition>
+                <state name="Thin" interruptable="false">
+                    <expression>
+                        <condition name="IsBipedGroundThin" mask="precond"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="BR_STAND_0_THIN_INTO_RUN_FWD" noBoardAnim="NB_STAND_0_THIN_INTO_RUN_FWD" time="0.1" />
+                </state>
+                <state name="Normal" interruptable="false">
+                    <behaviour name="PlayAnimation" transType="blend" anim="BR_STAND_0_INTO_RUN_FWD" noBoardAnim="NB_STAND_0_INTO_RUN_FWD" time="0.1" />
+                </state>
+            </state>
+
+            <state name="StandToSprint" interruptable="false">
+                <expression op="and">
+                    <condition name="HasIntent" intent="OB_SteerMagnitude" greater="0.5"/>
+                    <condition name="HasIntent" intent="OB_Sprint"/>
+                </expression>
+                <state name="Thin" interruptable="false">
+                    <expression>
+                        <condition name="IsBipedGroundThin" mask="precond"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="BR_STAND_0_THIN_INTO_RUN_FWD" noBoardAnim="NB_STAND_0_THIN_INTO_RUN_FWD" time="0.1" />
+                </state>
+                <state name="Normal" interruptable="false">
+                    <behaviour name="PlayAnimation" transType="blend" anim="BR_STAND_0_INTO_SPRINT_FWD" noBoardAnim="NB_STAND_0_INTO_SPRINT_FWD" time="0.1" />
+                </state>
+            </state>
+        </state>
+
+        <state name="Landing" interruptable="false" active="false">
+            <transition target="Locomotion">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+                <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.1"/>
+            </transition>
+
+            <behaviour name="Shove" Selection="SHOVE_OFFB_SEL_SPACE" SelectionBrd="SHOVE_OFFB_BRD_SEL_SPACE" Antic="NB_STAND_HI_READYPOSE" AnticBrd="BR_STAND_HI_READYPOSE"/>
+            
+            <state name="IntoRun" interruptable="false">
+                <transition target="Locomotion">
+                    <expression op="and">
+                        <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                        <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="0.01"/>
+                    </expression>
+                </transition>
+
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_0_TO_BIG_DN_0"         LAND_FLAT="NB_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_0_TO_BIG_FWD_25"       LAND_FLAT="NB_LAND_BIG_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_0_TO_BIG_UP_25"        LAND_FLAT="NB_LAND_BIG_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_0_TO_SML_DN_25"        LAND_FLAT="NB_LAND_SML_DN_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_0_TO_SML_FWD_25"       LAND_FLAT="NB_LAND_SML_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_0_TO_SML_UP_25"        LAND_FLAT="NB_LAND_SML_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_25_TO_BIG_DN_0"        LAND_FLAT="NB_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_25_TO_BIG_FWD_25"      LAND_FLAT="NB_LAND_BIG_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_25_TO_BIG_UP_25"       LAND_FLAT="NB_LAND_BIG_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_25_TO_SML_DN_25"       LAND_FLAT="NB_LAND_SML_DN_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_25_TO_SML_FWD_25"      LAND_FLAT="NB_LAND_SML_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_25_TO_SML_UP_25"       LAND_FLAT="NB_LAND_SML_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_50_TO_BIG_DN_0"        LAND_FLAT="NB_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_50_TO_BIG_FWD_75"      LAND_FLAT="NB_LAND_BIG_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_50_TO_BIG_UP_75"       LAND_FLAT="NB_LAND_BIG_UP_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_50_TO_SML_DN_75"       LAND_FLAT="NB_LAND_SML_DN_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_50_TO_SML_FWD_75"      LAND_FLAT="NB_LAND_SML_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_50_TO_SML_UP_75"       LAND_FLAT="NB_LAND_SML_UP_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_75_TO_BIG_DN_0"        LAND_FLAT="NB_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_75_TO_BIG_FWD_75"      LAND_FLAT="NB_LAND_BIG_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_75_TO_BIG_UP_75"       LAND_FLAT="NB_LAND_BIG_UP_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_75_TO_SML_DN_75"       LAND_FLAT="NB_LAND_SML_DN_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_75_TO_SML_FWD_75"      LAND_FLAT="NB_LAND_SML_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_RUN_FWD_75_TO_SML_UP_75"       LAND_FLAT="NB_LAND_SML_UP_75_INTO_RUN_FWD"  />
+
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_0_TO_BIG_DN_0"         LAND_FLAT="BR_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_0_TO_BIG_FWD_25"       LAND_FLAT="BR_LAND_BIG_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_0_TO_BIG_UP_25"        LAND_FLAT="BR_LAND_BIG_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_0_TO_SML_DN_25"        LAND_FLAT="BR_LAND_SML_DN_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_0_TO_SML_FWD_25"       LAND_FLAT="BR_LAND_SML_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_0_TO_SML_UP_25"        LAND_FLAT="BR_LAND_SML_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_25_TO_BIG_DN_0"        LAND_FLAT="BR_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_25_TO_BIG_FWD_25"      LAND_FLAT="BR_LAND_BIG_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_25_TO_BIG_UP_25"       LAND_FLAT="BR_LAND_BIG_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_25_TO_SML_DN_25"       LAND_FLAT="BR_LAND_SML_DN_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_25_TO_SML_FWD_25"      LAND_FLAT="BR_LAND_SML_FWD_25_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_25_TO_SML_UP_25"       LAND_FLAT="BR_LAND_SML_UP_25_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_50_TO_BIG_DN_0"        LAND_FLAT="BR_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_50_TO_BIG_FWD_75"      LAND_FLAT="BR_LAND_BIG_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_50_TO_BIG_UP_75"       LAND_FLAT="BR_LAND_BIG_UP_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_50_TO_SML_DN_75"       LAND_FLAT="BR_LAND_SML_DN_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_50_TO_SML_FWD_75"      LAND_FLAT="BR_LAND_SML_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_50_TO_SML_UP_75"       LAND_FLAT="BR_LAND_SML_UP_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_75_TO_BIG_DN_0"        LAND_FLAT="BR_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_75_TO_BIG_FWD_75"      LAND_FLAT="BR_LAND_BIG_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_75_TO_BIG_UP_75"       LAND_FLAT="BR_LAND_BIG_UP_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_75_TO_SML_DN_75"       LAND_FLAT="BR_LAND_SML_DN_75_INTO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_75_TO_SML_FWD_75"      LAND_FLAT="BR_LAND_SML_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_RUN_FWD_75_TO_SML_UP_75"       LAND_FLAT="BR_LAND_SML_UP_75_INTO_RUN_FWD"  />
+
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BF_TO_JUMPOUT_BF"          LAND_FLAT="NB_LAND_JUMPOUT_BF_TO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BF_TO_JUMPOUT_BF4"         LAND_FLAT="NB_LAND_JUMPOUT_BF_TO_RUN_FWD4"  />
+
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BWD_TO_JUMPOUT_BWD"        LAND_FLAT="NB_LAND_JUMPOUT_BWD_TO_RUN_FWD"  />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BWD_TO_JUMPOUT_BWD1"       LAND_FLAT="NB_LAND_JUMPOUT_BWD_TO_RUN_FWD1" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BWD_TO_JUMPOUT_BWD4"       LAND_FLAT="NB_LAND_JUMPOUT_BWD_TO_RUN_FWD4" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BWD_TO_JUMPOUT_BWD6"       LAND_FLAT="NB_LAND_JUMPOUT_BWD_TO_RUN_FWD6" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BWD_TO_JUMPOUT_BWD7"       LAND_FLAT="NB_LAND_JUMPOUT_BWD_TO_RUN_FWD7" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BWD_TO_JUMPOUT_BWD8"       LAND_FLAT="NB_LAND_JUMPOUT_BWD_TO_RUN_FWD8" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_BWD_TO_WIPEOUT_BWD"        LAND_FLAT="NB_LAND_JUMPOUT_BWD_TO_WIPEOUT"  />
+
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FF_TO_JUMPOUT_FF2"         LAND_FLAT="NB_LAND_JUMPOUT_FF_TO_RUN_FWD2"  />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FF_TO_JUMPOUT_FF3"         LAND_FLAT="NB_LAND_JUMPOUT_FF_TO_RUN_FWD3"  />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FF_TO_JUMPOUT_FF4"         LAND_FLAT="NB_LAND_JUMPOUT_FF_TO_RUN_FWD4"  />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FF_TO_JUMPOUT_FF5"         LAND_FLAT="NB_LAND_JUMPOUT_FF_TO_RUN_FWD5"  />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FF_TO_JUMPOUT_FF6"         LAND_FLAT="NB_LAND_JUMPOUT_FF_TO_RUN_FWD6"  />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FF_TO_JUMPOUT_FF7"         LAND_FLAT="NB_LAND_JUMPOUT_FF_TO_RUN_FWD7"  />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FF_TO_JUMPOUT_FF8"         LAND_FLAT="NB_LAND_JUMPOUT_FF_TO_RUN_FWD8"  />
+
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FWD_TO_JUMPOUT_FWD1"       LAND_FLAT="NB_LAND_JUMPOUT_FWD_TO_RUN_FWD1" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FWD_TO_JUMPOUT_FWD2"       LAND_FLAT="NB_LAND_JUMPOUT_FWD_TO_RUN_FWD2" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FWD_TO_JUMPOUT_FWD4"       LAND_FLAT="NB_LAND_JUMPOUT_FWD_TO_RUN_FWD4" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FWD_TO_JUMPOUT_FWD6"       LAND_FLAT="NB_LAND_JUMPOUT_FWD_TO_RUN_FWD6" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JUMPOUT_FWD_TO_JUMPOUT_FWD7"       LAND_FLAT="NB_LAND_JUMPOUT_FWD_TO_RUN_FWD7" />
+
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JBR_AIRDISMOUNT_TO_BIG_DN_0"       LAND_FLAT="NB_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="JNB_KICKOUT_TO_SML_FWD_75"         LAND_FLAT="NB_LAND_SML_FWD_75_INTO_RUN_FWD" />
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="BR_KICKOUT_INTO_NB_AIR"            LAND_FLAT="NB_LAND_BIG_DN_0_INTO_RUN_FWD"   />
+
+                <include filename="MotionGraphIncludes\Offboard\jumpoutland.xml" JUMP_ANIM="HIPPYOUT_FWD_TO_BIG_FWD_25"        LAND_FLAT="NB_LAND_BIG_FWD_25_INTO_RUN_FWD" />
+            </state>
+
+            <state name="IntoStand" interruptable="false">
+                <transition target="Locomotion">
+                    <expression op="and">
+                        <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                        <condition name="HasIntent" intent="OB_BipedStickMag" greater="0.2"/>
+                    </expression>
+                </transition>
+                <transition target="IntoThinStand">
+                    <expression op="and">
+                        <condition name="InTimeWindow" StartTime="0.0" WindowFrameLength="0.2"/>
+                        <condition name="IsBipedGroundThin"/>
+                    </expression>
+                </transition>
+
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_BIG_DN_0"       LAND_FLAT="BR_LAND_BIG_DN_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_BIG_FWD_0"      LAND_FLAT="BR_LAND_BIG_FWD_0_INTO_STAND"    />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_BIG_UP_0"       LAND_FLAT="BR_LAND_BIG_UP_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_BIG_GRND_0"     LAND_FLAT="BR_LAND_BIG_GRND_0_INTO_STAND"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_SML_DN_0"       LAND_FLAT="BR_LAND_SML_DN_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_SML_FWD_0"      LAND_FLAT="BR_LAND_SML_FWD_0_INTO_STAND"    />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_SML_UP_0"       LAND_FLAT="BR_LAND_SML_UP_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JBR_STAND_0_TO_SML_GRND_0"     LAND_FLAT="BR_LAND_SML_GRND_0_INTO_STAND"   />
+
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_BIG_DN_0"       LAND_FLAT="NB_LAND_BIG_DN_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_BIG_FWD_0"      LAND_FLAT="NB_LAND_BIG_FWD_0_INTO_STAND"    />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_BIG_UP_0"       LAND_FLAT="NB_LAND_BIG_UP_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_BIG_GRND_0"     LAND_FLAT="NB_LAND_BIG_GRND_0_INTO_STAND"   />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_SML_DN_0"       LAND_FLAT="NB_LAND_SML_DN_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_SML_FWD_0"      LAND_FLAT="NB_LAND_SML_FWD_0_INTO_STAND"    />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_SML_UP_0"       LAND_FLAT="NB_LAND_SML_UP_0_INTO_STAND"     />
+                <include filename="MotionGraphIncludes\Offboard\land.xml" JUMP_ANIM="JNB_STAND_0_TO_SML_GRND_0"     LAND_FLAT="NB_LAND_SML_GRND_0_INTO_STAND"   />
+            </state>
+
+            <state name="IntoThinStand" interruptable="false" active="false">
+                <transition target="Locomotion">
+                    <expression op="and">
+                        <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                        <condition name="HasIntent" intent="OB_BipedStickMag" greater="0.2"/>
+                    </expression>
+                </transition>
+
+                <behaviour name="PlayAnimation" transType="blend" blendMatchPhase="true" anim="BR_LAND_THIN_INTO_STAND_0_THIN" noBoardAnim="NB_LAND_THIN_INTO_STAND_0_THIN" time="0.05" />
+            </state>
+        </state>
+    </state>
+
+    <state name="OBAir">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="offboardair" mask="precond"/>
+            <condition name="IsInBipedAir" mask="precond"/>
+        </expression>
+
+        <state name="InAir" interruptable="false">
+            <behaviour name="CreateAttribute"  attName="OB_Air"/>
+            <behaviour name="CreateAttribute"  attName="OB_TRAJ"/>
+            <behaviour name="OffboardBodyTweakBlend"/>
+
+			<state name="JumpIntoWall" interruptable="false">
+				<expression op="not">
+					<condition name="CanBipedLand"/>
+				</expression>
+				<behaviour name="MatchAirTime" />
+				<behaviour name="PlayAnimation" transType="blend" anim="JBR_STAND_0_TO_BIG_GRND_0" noBoardAnim="JNB_STAND_0_TO_BIG_GRND_0" time="0.1" />
+			</state>
+
+			<state name="FromStand" interruptable="false">
+                <expression>
+                    <condition name="ComVelCompare" axis="z" less="3.0" mask="precond"/>
+                </expression>
+                <behaviour name="MatchAirTime" />
+                <behaviour name="PlayAnimation" transType="blend" anim="SS_BR_JUMP_STAND_0_INTO" noBoardAnim="SS_NB_JUMP_STAND_0_INTO" time="0.1" />
+            </state>
+
+            <state name="FromRun" interruptable="false">
+                <expression>
+                    <condition name="ComVelCompare" axis="z" greaterEqual="3.0" mask="precond"/>
+                </expression>
+                <behaviour name="MatchAirTime" />
+                <behaviour name="PlayAnimation" transType="blend" anim="SS_BR_JUMP_RUN_INTO" noBoardAnim="SS_NB_JUMP_RUN_INTO" time="0.1" />
+
+                <transition target="FromStand">
+                    <expression>
+                        <condition name="ComVelCompare" axis="z" less="0.0" mask="always"/>
+                    </expression>
+                </transition>
+            </state>
+
+            <transition target="OBGround.Landing"/>
+            <transition target="Mount"/>
+            <transition target="Mount.Air.IntoLandingOnBoard"/>
+        </state>
+    </state>
+
+    <include filename="MotionGraphIncludes\MovingObject.xml"/>
+
+</state>
+

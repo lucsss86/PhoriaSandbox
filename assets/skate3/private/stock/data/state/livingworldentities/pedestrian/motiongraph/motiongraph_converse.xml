@@ -1,0 +1,43 @@
+<state name="Converse" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="Converse"/>
+    </expression>
+
+    <!--If we have a collision we need to override everything and knock the character down-->
+    <transition target="Collision">
+        <expression>
+            <condition name="HasIntent" intent="Collision" />
+        </expression>
+    </transition>
+
+	  <transition target="Avoid">
+		  <expression>
+			  <condition name="HasIntent" intent="Avoid" />
+		  </expression>
+	  </transition>
+
+    <state name="ConverseFromIdle" interruptable="false">
+        <state name="ConverseBase" interruptable="false">
+            <state name="Cycle" interruptable="false">
+              <behaviour name="PlayRemappedAnimation" anim="ConverseIdleCyc" blendTime="0.1"/>
+              
+              <transition target="Converse.ConverseComplete">
+                <expression op="or">
+                  <condition name="HasIntent" intent="StopConverse"/>
+                  <condition name="HasIntent" intent="ChaseRun"/>
+                </expression>
+              </transition>
+            </state>
+        </state>
+    </state>
+
+    <state name="ConverseComplete" interruptable="false" active="false">
+      <behaviour name="MajorIntentComplete" />
+
+      <transition target="Locomotion">
+        <expression op="not">
+            <condition name="HasIntent" intent="Converse" />
+        </expression>
+      </transition>
+    </state>
+</state>

@@ -1,0 +1,31 @@
+<state name="PedestrianConversation">
+
+  <behaviour name="PedestrianInConversation"/>
+
+  <!-- this state is highest priority, so we should end up here if we drop out of any of the other states -->
+  <state name="ConversationIsOff" active="true" interruptable="false">
+    <expression>
+      <condition name="ConversationIsComplete"/>
+    </expression>
+
+    <behaviour name="UnlockWaypoint"/>
+    <behaviour name="ExitPlugin"/>
+  </state>
+  
+  <state name="ConversationIsOn" active="true" interruptable="true">
+
+    <behaviour name="DisallowHandPropActions"/>
+    
+    <include filename="template/moveontowaypoint.xml"
+           WAYPOINT_TO_LOCK="Closest"
+           INTERACTION_SUBGRAPH="conversation_body.xml"
+           PRECISION_DIST="2.25"
+           STOP_DIST="0.75"
+           SLIDE_DIST="1.0"
+           SLIDE_SPEED="0.25"
+           INTERACTION_DIST="0.1"
+           TARGET_OFFSET="-1.0"/>
+    
+  </state> <!-- End ConversationIsOn -->
+
+</state>

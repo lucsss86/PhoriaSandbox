@@ -1,0 +1,91 @@
+<state name="AnticCyc" active="false">
+				<state name="OllieAnticCycle" interruptable="false">
+                    <expression>
+                        <condition name="HasIntent" intent="OllieAnticipation" mask="always"/>
+                    </expression>
+                    
+                    <behaviour name="PlayAnimation" anim="B_ANTIC_CYC" time="0.3" transitionUnder="true">
+						<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                    </behaviour>
+                    
+                    <transition target="FS360PopShuvitAnticCycle"/>
+                    <transition target="360PopShuvitAnticCycle"/>
+                    <transition target="Riding.Turning.AnticOut.AnticTail"/>
+				</state>
+                
+                <state name="360PopShuvitAnticCycle" interruptable="false">
+                    <expression op="or">
+                        <condition name="HasIntent" intent="360PopShuvitAnticipation" mask="always"/>
+                        <condition name="HasIntent" intent="PopShuvitAnticipation" mask="always"/>
+                    </expression>
+                    
+                    <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+                    <behaviour name="PlayAnimation" anim="B_ANTIC_360SHUVIT_CYC" time="0.3" transitionUnder="true">
+						<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                    </behaviour>
+                    
+                    <transition target="OllieAnticCycle"/>
+                    <transition target="Riding.Turning.AnticOut.AnticTail"/>
+				</state>
+                
+                <state name="FS360PopShuvitAnticCycle" interruptable="false">
+                    <expression op="or">
+                        <condition name="HasIntent" intent="FS360PopShuvitAnticipation" mask="always"/>
+                        <condition name="HasIntent" intent="FSPopShuvitAnticipation" mask="always"/>
+                    </expression>
+                    
+                    <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+                    <behaviour name="PlayAnimation" anim="B_ANTIC_FS360SHUVIT_CYC" time="0.3" transitionUnder="true">
+						<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                    </behaviour>
+                    
+                    <transition target="OllieAnticCycle"/>
+                    <transition target="Riding.Turning.AnticOut.AnticTail"/>
+				</state>
+                
+                <state name="NollieAnticCycle" interruptable="false">
+                    <expression>
+                        <condition name="HasIntent" intent="NollieAnticipation" mask="always"/>
+                    </expression>
+                    
+                    <behaviour name="UpdateIsWeightOnNose"/>
+
+                    <behaviour name="PlayAnimation" anim="B_N_ANTIC_CYC" time="0.3" transitionUnder="true">
+						<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                    </behaviour>
+                    
+                    <transition target="Nollie360PopShuvitAnticCycle"/>
+                    <transition target="FSNollie360PopShuvitAnticCycle"/>
+                    <transition target="Riding.Turning.AnticOut.AnticNose"/>
+				</state>
+                
+                <state name="Nollie360PopShuvitAnticCycle" interruptable="false">
+                    <expression op="or">
+                        <condition name="HasIntent" intent="N_360PopShuvitAnticipation" mask="always"/>
+                        <condition name="HasIntent" intent="N_PopShuvitAnticipation" mask="always"/>
+                    </expression>
+                    
+                    <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+                    <behaviour name="PlayAnimation" anim="B_ANTIC_N360SHUVIT_CYC" time="0.3" transitionUnder="true">
+						<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                    </behaviour>
+                    
+                    <transition target="NollieAnticCycle"/>
+                    <transition target="Riding.Turning.AnticOut.AnticNose"/>
+				</state>
+                
+                <state name="FSNollie360PopShuvitAnticCycle" interruptable="false">
+                    <expression op="or">
+                        <condition name="HasIntent" intent="N_FS360PopShuvitAnticipation" mask="always"/>
+                        <condition name="HasIntent" intent="N_FSPopShuvitAnticipation" mask="always"/>
+                    </expression>
+                    
+                    <behaviour name="SetDistComToBoard" attribute="disttocog"/>
+                    <behaviour name="PlayAnimation" anim="B_ANTIC_NFS360SHUVIT_CYC" time="0.3" transitionUnder="true">
+						<param SetBlend="true" from="filteredIntent" filteredIntent="Compression" rename="compression" normalize="true"/>
+                    </behaviour>
+                    
+                    <transition target="NollieAnticCycle"/>
+                    <transition target="Riding.Turning.AnticOut.AnticNose"/>
+				</state>
+</state>

@@ -1,0 +1,212 @@
+name: Export v3.1 Animator update (existing native libraries)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/animator-exports.yml']
+permissions:
+  contents: read
+concurrency:
+  group: animator-exports
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: '4.7.2-stable'
+  GODOT_SILENCE_ROOT_WARNING: '1'
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: main-project
+          lfs: true
+      - uses: actions/checkout@v4
+        with:
+          ref: '5b952ec92dfbd39533837995be4577874ed174ff'
+          path: arm32-project
+          lfs: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/phoria-animator-export
+          key: godot-4.7.2-editor-android-windows-export-v1
+      - name: Install Godot and reusable export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/phoria-animator-export" "$HOME/.local/share/godot/export_templates/4.7.2.stable" "$RUNNER_TEMP/godot" "$GITHUB_WORKSPACE/out/logs"
+          cache="$HOME/.cache/phoria-animator-export"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          if [[ ! -s "$cache/editor.zip" ]]; then
+            curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o "$cache/editor.zip"
+          fi
+          unzip -qo "$cache/editor.zip" -d "$RUNNER_TEMP/godot"
+          godot=$(find "$RUNNER_TEMP/godot" -type f -name 'Godot*' | head -1)
+          chmod +x "$godot"
+          echo "GODOT_BIN=$godot" >> "$GITHUB_ENV"
+          if [[ ! -s "$cache/android_debug.apk" || ! -s "$cache/windows_release_x86_64.exe" ]]; then
+            curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+            unzip -jo "$RUNNER_TEMP/templates.tpz" 'templates/android_debug.apk' 'templates/windows_release_x86_64.exe' -d "$cache"
+          fi
+          cp "$cache/android_debug.apk" "$cache/windows_release_x86_64.exe" "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
+          "$godot" --version
+      - name: Configure Android SDK and debug signing
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -eu
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then sdkmanager=$(command -v sdkmanager); fi
+          yes | "$sdkmanager" --licenses >/dev/null
+          "$sdkmanager" 'platform-tools' 'build-tools;36.0.0' 'platforms;android-36'
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/phoria-export.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Phoria Animator CI'
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/phoria-export.keystore" >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey' >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android' >> "$GITHUB_ENV"
+      - name: Stage export settings and Linux import helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p arm32-project/bin/linux
+          cp main-project/bin/linux/*.so arm32-project/bin/linux/
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for folder in ('main-project','arm32-project'):
+              p=Path(folder)/'export_presets.cfg'
+              s=re.sub(r'^version/code=\d+', 'version/code=50', p.read_text(), flags=re.M)
+              s=re.sub(r'^gradle_build/(?:min_sdk|target_sdk)\s*=.*\n?', '', s, flags=re.M)
+              p.write_text(s)
+              p=Path(folder)/'project.godot'
+              s=p.read_text()
+              if re.search(r'^textures/vram_compression/import_etc2_astc=',s,re.M):
+                  s=re.sub(r'^textures/vram_compression/import_etc2_astc=.*','textures/vram_compression/import_etc2_astc=true',s,flags=re.M)
+              elif '[rendering]' in s:
+                  s=s.replace('[rendering]','[rendering]\ntextures/vram_compression/import_etc2_astc=true',1)
+              p.write_text(s)
+          PY
+      - name: Import main project and check GDScript
+        id: main_import
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --editor --path main-project --import --quit 2>&1 | tee out/logs/main-import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' out/logs/main-import.log; then exit 1; fi
+      - name: Import ARM32 project and check GDScript
+        id: arm_import
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --editor --path arm32-project --import --quit 2>&1 | tee out/logs/arm32-import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' out/logs/arm32-import.log; then exit 1; fi
+      - name: Export ARM64 and verify native architecture
+        if: steps.main_import.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          tmp="$RUNNER_TEMP/DeliriumSandbox-v3.1-Animator-arm64.apk"
+          "$GODOT_BIN" --headless --path main-project --export-debug Android "$tmp" 2>&1 | tee out/logs/arm64-export.log
+          python3 main-project/tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" "$tmp"
+          python3 - "$tmp" <<'PY'
+          import zipfile,struct,sys
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              libs=[n for n in z.namelist() if n.endswith('.so')]
+              assert libs and all(n.startswith('lib/arm64-v8a/') and z.read(n)[:6]==b'\x7fELF\x02\x01' and struct.unpack_from('<H',z.read(n),18)[0]==183 for n in libs)
+              assert {'libdelirium_room.so','libdelirium_studio.so','libdelirium_skate.so','libph_euphoria_runtime.so','libgodot_android.so'} <= {n.split('/')[-1] for n in libs}
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$tmp" | tee out/logs/arm64-manifest.log
+          grep -q "sdkVersion:'26'" out/logs/arm64-manifest.log
+          mv "$tmp" out/
+      - name: Export ARM32 and verify native architecture
+        if: steps.arm_import.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          tmp="$RUNNER_TEMP/DeliriumSandbox-v3.1-Animator-arm32.apk"
+          "$GODOT_BIN" --headless --path arm32-project --export-debug 'Android ARM32' "$tmp" 2>&1 | tee out/logs/arm32-export.log
+          python3 main-project/tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" "$tmp"
+          python3 - "$tmp" <<'PY'
+          import zipfile,struct,sys
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              libs=[n for n in z.namelist() if n.endswith('.so')]
+              assert libs and all(n.startswith('lib/armeabi-v7a/') and z.read(n)[:6]==b'\x7fELF\x01\x01' and struct.unpack_from('<H',z.read(n),18)[0]==40 for n in libs)
+              assert {'libdelirium_room.so','libdelirium_studio.so','libdelirium_skate.so','libgodot_android.so'} <= {n.split('/')[-1] for n in libs}
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$tmp" | tee out/logs/arm32-manifest.log
+          grep -q "sdkVersion:'26'" out/logs/arm32-manifest.log
+          mv "$tmp" out/
+      - name: Export Windows x64 and package DLL dependencies
+        if: steps.main_import.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          folder="$RUNNER_TEMP/DeliriumSandbox-v3.1-Animator-Windows-x64"
+          mkdir -p "$folder"
+          "$GODOT_BIN" --headless --path main-project --export-release 'Windows Desktop x64' "$folder/DeliriumSandbox.exe" 2>&1 | tee out/logs/windows-export.log
+          cp main-project/bin/windows/*.dll "$folder/"
+          curl -fL --retry 3 https://aka.ms/vs/17/release/vc_redist.x64.exe -o "$RUNNER_TEMP/vc_redist.x64.exe"
+          sudo apt-get update -qq
+          sudo apt-get install -y p7zip-full
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,struct,subprocess,shutil
+          root=Path(os.environ['RUNNER_TEMP']); data=(root/'vc_redist.x64.exe').read_bytes()
+          off=0
+          while True:
+              off=data.find(b'MSCF',off)
+              if off<0: raise SystemExit('Microsoft cabinet missing')
+              size=struct.unpack_from('<I',data,off+8)[0]
+              if size>1024*1024 and off+size<=len(data):break
+              off+=4
+          cab=root/'attached.cab';cab.write_bytes(data[off:off+size]); payload=root/'payload';payload.mkdir(exist_ok=True)
+          subprocess.run(['7z','x','-y',str(cab),'-o'+str(payload)],check=True)
+          for p in payload.iterdir():
+              if not p.is_file() or p.read_bytes()[:4]!=b'MSCF':continue
+              listing=subprocess.check_output(['7z','l',str(p)],text=True,errors='replace')
+              if 'vcruntime140.dll_amd64' not in listing:continue
+              runtime=root/'runtime';runtime.mkdir(exist_ok=True)
+              subprocess.run(['7z','x','-y',str(p),'-o'+str(runtime)],check=True)
+              for dll in runtime.glob('*.dll_amd64'):
+                  shutil.copy2(dll,root/'DeliriumSandbox-v3.1-Animator-Windows-x64'/dll.name.removesuffix('_amd64'))
+              break
+          PY
+          test -s "$folder/DeliriumSandbox.exe"
+          test -s "$folder/DeliriumSandbox.pck"
+          test -s "$folder/vcruntime140.dll"
+          python3 - "$folder" <<'PY'
+          import sys,struct
+          from pathlib import Path
+          for p in Path(sys.argv[1]).iterdir():
+              if p.suffix.lower() not in ('.dll','.exe'):continue
+              d=p.read_bytes();off=struct.unpack_from('<I',d,60)[0]
+              assert d[off:off+4]==b'PE\0\0' and struct.unpack_from('<H',d,off+4)[0]==0x8664,p
+          PY
+          printf 'Extract all files together. Run DeliriumSandbox.exe.\n' > "$folder/README.txt"
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/out/DeliriumSandbox-v3.1-Animator-Windows-x64.zip" "$(basename "$folder")")
+          unzip -tq out/DeliriumSandbox-v3.1-Animator-Windows-x64.zip
+      - name: Publish verified outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Delirium-v3.1-Animator-builds
+          path: |
+            out/*.apk
+            out/*.zip
+            out/logs/
+          if-no-files-found: error
+      - name: Require all three targets
+        if: always()
+        run: |
+          test -s out/DeliriumSandbox-v3.1-Animator-arm32.apk
+          test -s out/DeliriumSandbox-v3.1-Animator-arm64.apk
+          test -s out/DeliriumSandbox-v3.1-Animator-Windows-x64.zip
+

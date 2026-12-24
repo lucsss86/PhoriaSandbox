@@ -1,0 +1,5 @@
+Animator Workspace V5 — local review, based on V4.
++ Cinematic key creates or records the selected active camera track; Capture view copies the editor camera transform. Move/Rotate edit the marker; Shot preview shows the actual shot. MP4 automatically uses the active camera and hides editor markers. Animation exports selected actor BVH plus a separate animated camera glTF (or glTF alone if camera selected).
++ Lamp tool places editable spot or directional lamps. Move/Rotate and pose keys animate transforms; color, power, range, angle and shadows are saved scene settings. Sky edits zenith/horizon/lower sky colors and restores prior environment when leaving.
++ V5 project save version 3 reads versions 1–3.
+Linux Godot 4.7.2 compatibility rendering: 19/19 cinematic checks; existing behavior regression zero failures. MP4 1280x720, 30 FPS, 60 frames; camera glTF imports into Godot. Android and Blender import not tested. Shutdown resource warnings remain. Light/sky property changes are static project settings; they are not separate timeline channels. GitHub unchanged.

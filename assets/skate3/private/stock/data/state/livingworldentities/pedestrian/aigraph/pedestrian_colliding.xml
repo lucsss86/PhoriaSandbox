@@ -1,0 +1,13 @@
+<state name="Colliding" active="false" interruptable="false">
+  
+  <behaviour name="PedestrianColliding" />
+  <behaviour name="GiveUpBeingPrimaryChaser" timeout="1.0"/>
+
+  <transition target="Wander">
+    <expression op="not">
+      <condition name="IsPedestrianColliding" />
+    </expression>
+  </transition>
+  
+
+</state>

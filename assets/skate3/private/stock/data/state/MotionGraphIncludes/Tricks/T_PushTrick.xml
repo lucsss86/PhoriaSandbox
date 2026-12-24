@@ -1,0 +1,153 @@
+<state name="$TRICK_SIDE$$TRICK_NAME$">
+    <behaviour name="SetTrickAttr" trick="$TRICK_SIDE$$TRICK_NAME$"/>
+    
+    <behaviour name="CreateAttribute" attName="MinJump" always="$MIN_JUMP$"/>
+    <behaviour name="CreateAttribute" attName="FlipTrick" always="1.0"/>
+    <behaviour name="HandBusy" hand="$TRICK_SIDE$"/>
+
+    <behaviour name="IsDoingTrick"/>
+    <behaviour name="CreateAttribute" attName="PushTricking"/>
+    <behaviour name="CreateAttribute" attName="NoDangerZone" update="1.0"/>
+
+    <state name="PlantingFoot" interruptable="false">
+        <expression>
+            <condition name="PhysFilteredState" state="ground" mask="always"/>
+            <condition name="HasIntent" intent="$TRICK_SIDE$$TRICK_NAME$" mask="precond"/>
+            <condition name="HasIntent" intent="NewFootPlant" mask="precond"/>
+        </expression>
+
+        <behaviour name="PlayAnimation" anim="$ANIM_NAME$_G" time="0.05" applyPosture="false"/>
+        <behaviour name="SetTrickHeight" intent="$TRICK_SIDE$$TRICK_NAME$" setToValue="1.0" rename="TrickHeight"/>
+        <state name="Left" interruptable="false">
+            <expression>
+               <condition name="HasIntent" intent="LeftFootPlant" mask="precond"/>
+            </expression>
+
+            <behaviour name="InitPush"/>
+            <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="true"/>
+            <behaviour name="SetPushCoefs"/>
+        </state>
+        <state name="Right" interruptable="false">
+            <expression>
+               <condition name="HasIntent" intent="RightFootPlant" mask="precond"/>
+            </expression>
+
+            <behaviour name="InitPush"/>
+            <behaviour name="ComputeTargetCoefsFromSpeedAndStrength" regularAttributes="false"/>
+            <behaviour name="SetPushCoefs"/>
+        </state>
+
+        <transition target="FootPlant">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+
+        <transition target="WipeOut" priority="high">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+
+        <transition target="WipeOut">
+            <expression op="not">
+                <expression op="or">
+                    <condition name="PhysFilteredState" state="ground"/>
+                    <condition name="PhysFilteredState" state="air"/>
+                </expression>
+            </expression>
+        </transition>
+    </state>
+
+
+    <state name="FootPlant" interruptable="false" active="false">
+
+        <behaviour name="SetPushCoefs" onFirstUpdateOnly="true"/>
+    	<behaviour name="ScoringTrick" trick="$TRICK_SIDE$$TRICK_NAME$"/>
+
+        <behaviour name="PlayAnimation" transType="blend" time="0.1"  anim="$ANIM_NAME$_F" applyPosture="false">
+            <param SetBlend="true" from="lastAnim" attribute="HStr_Vel_B"/>
+        </behaviour>
+
+        <transition target="Lift">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="true"/>
+            </expression>
+        </transition>
+
+        <transition target="WipeOut" priority="high">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+
+        <transition target="WipeOut">
+            <expression op="or">
+                <expression op="not">
+                    <expression op="or">
+                        <condition name="PhysFilteredState" state="ground"/>
+                        <condition name="PhysFilteredState" state="air"/>
+                    </expression>
+                </expression>
+                <condition name="ComVelCompare" abs="true" greaterEqual="15"/>
+            </expression>
+        </transition>
+    </state>
+
+
+
+
+    <state name="Lift" interruptable="false" active="false">
+
+        <behaviour name="SetPushCoefs" onFirstUpdateOnly="true"/>
+    	<behaviour name="ScoringTrick" trick="$TRICK_SIDE$$TRICK_NAME$"/>
+
+        <behaviour name="PlayAnimation" transType="blend" time="0.1" anim="$ANIM_NAME$_L" applyPosture="false">
+            <param SetBlend="true" from="lastAnim" attribute="HStr_Vel_B"/>
+        </behaviour>
+
+        <transition target="LeftGround">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+
+        <transition target="WipeOut">
+            <expression op="not">
+                <expression op="or">
+                    <condition name="PhysFilteredState" state="ground"/>
+                    <condition name="PhysFilteredState" state="air"/>
+                </expression>
+            </expression>
+        </transition>
+    </state>
+    
+    
+    
+    <state name="LeftGround" interruptable="false" active="false">
+       <behaviour name="SetPushCoefs" onFirstUpdateOnly="true"/>
+    	<behaviour name="ScoringTrick" trick="$TRICK_SIDE$$TRICK_NAME$"/>
+
+        <behaviour name="PlayAnimation" transType="sequence" anim="$ANIM_NAME$_A" transitionUnder="true" applyPosture="false">
+            <param SetBlend="true" from="lastAnim" attribute="HStr_Vel_B"/>    
+        </behaviour>
+                
+        <transition target="$TRANS_TARGET$">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="InAir">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="Land">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="Grinding"/>
+    </state>
+
+</state>

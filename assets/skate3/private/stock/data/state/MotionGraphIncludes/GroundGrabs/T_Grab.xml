@@ -1,0 +1,135 @@
+<state name="$GRAB_NAME$">
+    <state name="Into" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="Ground$GRAB_NAME$" mask="precond"/>
+        </expression>
+        
+        <behaviour name="PlayAnimation" anim="$ANIM_INTO$" time="0.1" playBackSpeed="1.5" applyPosture="false"/>
+        
+        <transition target="Grabbing.DBLGrab.Into"/>
+        <transition target="Grabbing.$OTHER_GRAB$.Into"/>
+        <transition target="Out"/>
+        <transition target="Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Cyc" active="false">
+        <expression>
+            <condition name="HasIntent" intent="Ground$GRAB_NAME$" mask="always"/>
+        </expression>
+        
+        <behaviour name="PlayAnimation" anim="$ANIM_CYC$" time="0.1" applyPosture="false"/>
+        
+        <transition target="InAir.GrabsTweaks.$GRAB_NAME$.Cyc"/>
+        <transition target="ToDBLGrab"/>
+        <transition target="To$OTHER_GRAB$"/>
+        <transition target="Out"/>
+        
+        <state name="LeftTurn" interruptable="false">
+            <expression>
+                <condition name="HasIntent" intent="LeftTurnAngle" mask="always"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="BLEND_FSGRAB_LEFT_TURN" mirrorAnim="BLEND_FSGRAB_RIGHT_TURN" time="0.2" applyPosture="false">
+				<param SetBlend="true" from="intent" intent="LeftTurnAngle" rename="Angle" normalize="true"/>
+            </behaviour>
+            
+            <transition target="RightTurn"/>
+            <transition target="LeftSlide"/>
+        </state>
+                    
+        <state name="RightTurn" interruptable="false">
+            <expression op="not">
+                <condition name="HasIntent" mask="always" intent="LeftTurnAngle"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="BLEND_FSGRAB_RIGHT_TURN" mirrorAnim="BLEND_FSGRAB_LEFT_TURN" time="0.2" applyPosture="false">
+				<param SetBlend="true" from="intent" intent="RightTurnAngle" rename="Angle" normalize="true"/>
+            </behaviour>
+            
+            <transition target="LeftTurn"/>
+            <transition target="RightSlide"/>
+        </state>
+        
+        <state name="LeftSlide" interruptable="false" active="false">
+            <expression>
+                <condition name="HasIntent" intent="Slide" less="0.0" mask="always"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="GR_GROUND_FS_CARVE_L_CYC" mirrorAnim="GR_GROUND_FS_CARVE_R_CYC" time="0.2" applyPosture="false"/>
+            
+            <transition target="LeftTurn">
+                <expression op="not">
+                    <condition name="HasIntent" intent="Slide" less="0.0"/>
+                </expression>
+            </transition>
+        </state>
+                    
+        <state name="RightSlide" interruptable="false" active="false">
+            <expression>
+                <condition name="HasIntent" intent="Slide" greater="0.0" mask="always"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="GR_GROUND_FS_CARVE_R_CYC" mirrorAnim="GR_GROUND_FS_CARVE_L_CYC" time="0.2" applyPosture="false"/>
+            
+            <transition target="RightTurn">
+                <expression op="not">
+                    <condition name="HasIntent" intent="Slide" greater="0.0"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="FSGrabOut" interruptable="false" active="false">
+        <expression op="not">
+            <condition name="HasIntent" intent="GroundFSGrab" mask="always"/>
+        </expression>
+        
+        <behaviour name="PlayAnimation" anim="GR_GROUND_N_FS_0_OUT" time="0.1" playBackSpeed="1.5" applyPosture="false"/>
+        
+        <transition target="Turning">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        
+        <transition target="OnGround.RidingIdle.Riding.Turning.Push"/>
+    </state>
+
+    <state name="FSGrabToBSGrab" interruptable="false" active="false">
+        <expression>
+            <condition name="HasIntent" intent="GroundBSGrab" mask="always"/>
+        </expression>
+        
+        <behaviour name="PlayAnimation" anim="GR_GROUND_N_FS2BS_0_TR" time="0.1" playBackSpeed="1.0" applyPosture="false"/>
+        
+        <transition target="Grabbing.BSGrab.BSGrabCyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Grabbing.BSGrab.BSGrabToDBLGrab"/>
+        <transition target="Grabbing.BSGrab.BSGrabToFSGrab"/>
+        <transition target="Grabbing.BSGrab.BSGrabOut"/>
+    </state>
+
+    <state name="FSGrabToDBLGrab" interruptable="false" active="false">
+        <expression>
+            <condition name="HasIntent" intent="GroundDBLGrab" mask="always"/>
+        </expression>
+        
+        <behaviour name="PlayAnimation" anim="GR_GROUND_N_FS2DBL_0_TR" time="0.1" playBackSpeed="1.25" applyPosture="false"/>
+        
+        <transition target="Grabbing.DBLGrab.DBLGrabCyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Grabbing.DBLGrab.DBLGrabToFSGrab"/>
+        <transition target="Grabbing.DBLGrab.DBLGrabToBSGrab"/>
+        <transition target="Grabbing.DBLGrab.DBLGrabOut"/>
+    </state>
+</state>

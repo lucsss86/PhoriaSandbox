@@ -1,0 +1,39 @@
+extends SceneTree
+## Runs with Godot itself; native Android bridge is not needed for these checks.
+const Action=preload("res://scripts/skate_direct/action_host.gd")
+const Attached=preload("res://scripts/skate_direct/attached_session.gd")
+const Trajectory=preload("res://scripts/skate_direct/handplant_trajectory.gd")
+func require(condition:bool,message:String)->bool:
+	if not condition:
+		printerr("Part 23 script smoke FAILED: "+message)
+		quit(1)
+	return condition
+func _initialize()->void:
+	var host=Action.new()
+	host.action=host._normalize({"Turn":0.5})
+	if not require(host._has_action_intent("Turn") and float(host._action_value("Turn"))==0.5,"ActionGraph intent read"):return
+	host._write_motion_intent("Turn",0.25)
+	if not require(float(host.motion[Action._key("Turn")])==0.25,"ActionGraph intent write"):return
+	host._write_motion_intent("Turn",null)
+	if not require(host.motion.is_empty(),"ActionGraph intent removal"):return
+	var session=Attached.new()
+	session.state="DirectGrind"
+	var expected:Array[int]=[401,400,402,403,404,405]
+	for i in range(6):
+		session.tricks.rail={"family":i}
+		if not require(session.physical_state_id()==expected[i],"Grind state ID "+str(i)):return
+	session.state="DirectSlide"
+	if not require(session.physical_state_id()==101,"Slide ID"):return
+	session.state="DirectAir";session.footplant.active=true
+	if not require(session.physical_state_id()==601,"Footplant ID"):return
+	session.footplant.active=false;session.air_interactions.plant_path.active=true
+	if not require(session.physical_state_id()==600,"Handplant ID"):return
+	var start:Vector3=Vector3(0.0,1.0,0.0);var apex:Vector3=Vector3(1.0,2.0,0.0)
+	var duration:float=sqrt(2.0/9.8)
+	var arc:Dictionary=Trajectory.arc(start,apex,duration)
+	if not require(Trajectory.at(arc,duration).distance_to(apex)<0.0001,"Ballistic apex"):return
+	if not require(absf(Trajectory.rate(arc,duration).y)<0.0001,"Apex vertical velocity"):return
+	var frame:Basis=Trajectory.frame(Vector3.UP,Vector3.UP)
+	if not require(absf(frame.determinant()-1.0)<0.0001,"Parallel heading fallback"):return
+	print("Part 23 script smoke passed: ActionGraph, dependent attached session, state IDs and handplant trajectory math.")
+	quit(0)

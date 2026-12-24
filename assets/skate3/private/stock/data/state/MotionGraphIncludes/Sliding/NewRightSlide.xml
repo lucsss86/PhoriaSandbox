@@ -1,0 +1,83 @@
+<state name="RightSlide">
+    <expression>
+        <condition name="CanEnterSlide" mask="precond"/>
+    </expression>
+    
+    <state name="Into">
+        <behaviour name="SetScoreAugmentation" augment="FSPowerslide" mirrorAugment="BSPowerslide"/>
+        
+        <behaviour name="CreateSlide"/>
+        
+        <behaviour name="PowerSlideDecel"/>
+        
+        <state name="Into" interruptable="false">
+            <behaviour name="PlayAnimation" anim="SL_FS_INTO" mirrorAnim="SL_BS_INTO" time="0.2"/>
+        
+            <transition target="Cyc">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+                </expression>
+            </transition>
+        </state>
+        
+        <state name="Cyc" interruptable="false">
+            <behaviour name="PlayAnimation" anim="SL_FS_CYC" mirrorAnim="SL_BS_CYC" time="0.1"/>
+        </state>
+        
+        <transition target="Out">
+            <expression op="and">
+                <condition name="InParentStateForTime" greater="0.3"/>
+                <condition name="ShouldLeaveSlide"/>
+            </expression>
+        </transition>
+        <transition target="Turning.Grabbing">
+            <hook name="GrabSlide"/>
+        </transition>
+    </state>
+    
+    <state name="Out" active="false">
+        <behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+        
+        <state name="Early" interruptable="false">
+            <expression>
+                <condition name="HasAnimAttribute" attribute="earlyout" mask="precond"/>
+            </expression>
+            
+            <behaviour name="PlayAnimation" anim="SL_FS_EARLY_OUT" mirrorAnim="SL_BS_EARLY_OUT" time="0.2" transitionUnder="true" blendWithCurrentFrame="true">
+                <param from="lastAnim" attribute="decel"/>
+            </behaviour>
+        </state>
+        
+        <state name="Mid" interruptable="false">
+            <expression>
+                <condition name="HasAnimAttribute" attribute="midout" mask="precond"/>
+            </expression>
+            
+            <behaviour name="PlayAnimation" anim="SL_FS_MID_OUT" mirrorAnim="SL_BS_MID_OUT" time="0.2" transitionUnder="true" blendWithCurrentFrame="true">
+                <param from="lastAnim" attribute="decel"/>
+            </behaviour>
+        </state>
+        
+        <state name="Default" interruptable="false">
+            <behaviour name="PowerSlideSpin"/> 
+            <behaviour name="PlayAnimation" anim="SL_FS_OUT" mirrorAnim="SL_BS_OUT" time="0.2" transitionUnder="true" blendWithCurrentFrame="true">
+                <param from="lastAnim" attribute="decel"/>
+            </behaviour>
+            <transition target="Riding.Turning.Push">
+                <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.0" useChannelFromWeights="true"/>
+            </transition>
+        </state>
+
+        <transition target="Sliding"/>
+        <transition target="Riding.Turning.Manual.TailManual.Brake">
+            <expression>
+                <condition name="WillExpire" InTime="0.1" waitForTransitions="false"/>
+            </expression>
+        </transition>
+        <transition target="Riding.Turning.Idle">
+            <expression>
+                <condition name="WillExpire" InTime="0.05" waitForTransitions="false"/>
+            </expression>
+        </transition>
+    </state>
+</state>

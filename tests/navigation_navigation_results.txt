@@ -1,0 +1,46 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 389 ms
+Delirium startup: native initialization 41 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 497 ms
+Homer spawned
+Scene: Room
+Civilian spawned
+CHECK pedestrian takes detour around obstacle true
+CHECK pedestrian gets past obstacle true
+CHECK pedestrian reaches original destination true
+NAV POSITION (0.068219, 0.93288, 4.468359) GOAL (0.0, 0.0, 5.0)
+Taxi spawned: four-wheel suspension, steering and traction. K / Taxi to drive.
+CHECK approaching car recognized true
+CHECK vehicle reaction requests animated evasive movement true
+CHECK vehicle reaction persists through decision ticks true
+CHECK authored control before contact true
+CHECK contact releases authored pose to same native body true
+CHECK native interruption grace period true
+Homer 0: Original animated get_up_fast
+Homer 0: Original get_up_fast complete — fresh native bodyBalance
+Spawned Heavy block
+CHECK moving prop releases authored NPC to Euphoria true
+Homer spawned
+Scene: Living City XXL
+CHECK city building blocked on grid true
+CHECK cached city-scale route around building true
+CHECK route uses only unblocked grid nodes true
+Criminal spawned
+CHECK quiet criminal spawn variant registered true
+CHECK quiet variant uses authored low profile layer true
+RESULT 0 failures
+WARNING: 43 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 17 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

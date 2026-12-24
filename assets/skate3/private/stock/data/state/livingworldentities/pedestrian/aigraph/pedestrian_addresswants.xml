@@ -1,0 +1,49 @@
+<state name="PedestrianAddressWants" active="false" interruptable="false">
+
+  <transition target="Colliding">
+    <expression>
+      <condition name="NeedsToBeginColliding"/>
+    </expression>
+  </transition>
+
+  <state name="ResumingActiveChase">
+    <expression>
+      <condition name="IsChasing"/>
+    </expression>
+
+    <transition target="ChaseChasee"/>
+  </state>
+  
+  <!-- 
+    order matters for the below events.  If I have multiple wants I will address them
+    in the order that these includes appear, so they define an order of addressing or priority
+  -->
+
+  <state name="UninterrubtableWants" active="true" interruptable="false">
+    <behaviour name="ClearWaitingToReactFlagOnBegin"/>
+
+    <behaviour name="SetIsReactingToMoodEventFlagOnBegin"/>
+    <behaviour name="UnsetIsReactingToMoodEventFlagOnEnd"/>
+
+    <include filename="aigraph/pedestrian_wanttoobserve.xml"/>
+    <include filename="aigraph/pedestrian_wanttowarn.xml"/>
+    <include filename="aigraph/pedestrian_wanttothrowhandprop.xml"/>
+    <include filename="aigraph/pedestrian_wanttogreet.xml"/>
+    <include filename="aigraph/pedestrian_wanttostartconversation.xml"/>
+    <include filename="aigraph/pedestrian_wanttostartspectate.xml"/>
+    <include filename="aigraph/pedestrian_wanttotaunt.xml"/>
+    <include filename="aigraph/pedestrian_wanttotaze.xml"/>
+    <include filename="aigraph/pedestrian_wanttochase.xml"/>
+  </state>
+
+  <!--
+    wants under here can be interrupted by other wants.  they should be interruptable up to the PedestrianAddressWants state
+  -->
+  <state name="InterrubtableWants" active="true" interruptable="PedestrianAddressWants">
+    <behaviour name="ClearWaitingToReactFlagOnBegin"/>
+
+    <include filename="aigraph/pedestrian_wanttobecomealert.xml"/>
+    <include filename="aigraph/pedestrian_wanttoflee.xml"/>
+  </state>
+  
+</state>

@@ -1,0 +1,32 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Movie Maker mode enabled, recording movie in 1280×720 @ 30 FPS...
+Scene: Room
+Delirium startup: world and UI 223 ms
+Delirium startup: native initialization 21 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 264 ms
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+ALS_PORT_CAPTURE_RESULT samples=356 old_adapter_samples=0 modes=["Idle", "Walk", "Run", "High mantle"]
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+--------------------------------------------------------------------------------
+Done recording movie at path: /workspace/scratch/1d459d2afbd0/als-port-review-mantle.avi
+181 frames at 30 FPS (movie length: 00:00:06:01), recorded in 00:00:09 (66% of real-time speed).
+CPU render time: 2.06 seconds (average: 11.36 ms/frame)
+GPU render time: 0.62 seconds (average: 3.40 ms/frame)
+Encoding time: 1.31 seconds (average: 7.21 ms/frame)
+--------------------------------------------------------------------------------
+ERROR: 2 RID allocations of type 'N5GLES34MeshE' were leaked at exit.

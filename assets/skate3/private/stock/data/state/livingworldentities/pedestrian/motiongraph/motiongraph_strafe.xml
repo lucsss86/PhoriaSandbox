@@ -1,0 +1,241 @@
+<!--Walking is the only state where we are not waiting for an intent because it is our default-->
+<state name="Strafe" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="Strafe" mask="always" />
+	</expression>
+
+	<!--If we have a collision we need to override everything and knock the character down-->
+	<transition target="Collision">
+		<expression>
+			<condition name="HasIntent" intent="Collision" />
+		</expression>
+	</transition>
+
+	<transition target="Avoid">
+		<expression>
+			<condition name="HasIntent" intent="Avoid" />
+		</expression>
+	</transition>
+
+	<state name="StrafeInto" interruptable="false">
+		<expression op="or">
+			<condition name="LastState" state="Locomotion.Walk"/>
+			<condition name="LastState" state="Locomotion.Shuffle"/>
+			<condition name="LastState" state="Locomotion.Idle"/>
+		</expression>
+
+
+		<state name="WaitForBranchFlag" interruptable="false">
+			<expression>
+				<condition name="BranchWindowEnabled"/>
+			</expression>
+
+			<transition target="PlayTransition">
+				<expression>
+					<condition name="InTurnBranchWindow" />
+				</expression>
+			</transition>
+
+		</state>
+
+		<state name="PlayTransition" interruptable="false">
+			<behaviour name="LocomotionTransition"/>
+			<behaviour name="PlayRemappedAnimation" anim="Stand2Strafe" blendTime="0.25"/>
+
+			<transition target="Strafe.StrafeIdle">
+				<expression>
+					<condition name="WillExpire" InTime="0.03" always="true"/>
+				</expression>
+			</transition>
+		</state>
+	</state>
+
+	<state name="StrafeFromChase" interruptable="false">
+		<expression>
+			<condition name="LastState" state="Locomotion.ChaseRun"/>
+		</expression>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseRight" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR180" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseLeft" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR180" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight135" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR135" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft135" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR135" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight90" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR90" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft90" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR90" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight45" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR45" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft45" 
+			EXIT_STATE="Strafe.StrafeIdle"
+			TRANS_ANIM="Chase2StrafeR45" 
+			TRANS_MIRRORED="true"
+			/>
+
+
+		<state name="StrafeFromChaseDefault" interruptable="false">
+			<state name="WaitForBranchFlag" interruptable="false">
+				<expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="PlayTransition">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+
+			</state>
+
+			<state name="PlayTransition" interruptable="false">
+				<behaviour name="LocomotionTransition"/>
+				<behaviour name="PlayRemappedAnimation" anim="Chase2Strafe" blendTime="0.25"/>
+
+				<transition target="Strafe.StrafeIdle">
+					<expression>
+						<condition name="WillExpire" InTime="0.03" always="true"/>
+					</expression>
+				</transition>
+			</state>
+		</state>
+	</state>
+
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight90" 
+		BASE_SPEED_CYCLE="Strafe.StrafeIdle"
+		TURN_ANIM="StrafeTurnR90" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft90" 
+		BASE_SPEED_CYCLE="Strafe.StrafeIdle"
+		TURN_ANIM="StrafeTurnR90" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight45" 
+		BASE_SPEED_CYCLE="Strafe.StrafeIdle"
+		TURN_ANIM="StrafeTurnR45" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft45" 
+		BASE_SPEED_CYCLE="Strafe.StrafeIdle"
+		TURN_ANIM="StrafeTurnR45" 
+		TURN_MIRRORED="true"
+		/>
+
+	<state name="StrafeMotion" interruptable="false">
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveForwards" 
+			MOTION_ANIM="StrafeForwards" 
+			MIRROR="false"
+			/>
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveBackwards" 
+			MOTION_ANIM="StrafeBackwards" 
+			MIRROR="false"
+			/>
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveLeft45" 
+			MOTION_ANIM="StrafeR45" 
+			MIRROR="true"
+			/>
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveRight45" 
+			MOTION_ANIM="StrafeR45" 
+			MIRROR="false"
+			/>
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveLeft90" 
+			MOTION_ANIM="StrafeR90" 
+			MIRROR="true"
+			/>
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveRight90" 
+			MOTION_ANIM="StrafeR90" 
+			MIRROR="false"
+			/>
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveLeft135" 
+			MOTION_ANIM="StrafeR135" 
+			MIRROR="true"
+			/>
+
+		<include filename="motiongraph\template\strafemotion.xml" 
+			MOTION_INTENT="MoveRight135" 
+			MOTION_ANIM="StrafeR135" 
+			MIRROR="false"
+			/>
+
+	</state>
+
+	<state name="StrafeIdle">
+		<state name="FromMotion" interruptable="false">
+			<expression>
+				<condition name="LastState" state="Locomotion.Strafe.StrafeMotion"/>
+				<condition name="BranchWindowEnabled"/>
+			</expression>
+
+			<transition target="Strafe.StrafeIdle.Default">
+				<expression>
+					<condition name="InTurnBranchWindow" />
+				</expression>
+			</transition>
+		</state>
+
+		<state name="Default" >
+			<behaviour name="PlayRemappedAnimation" anim="StrafeIdle" blendTime="0.1"/>
+		</state>
+	</state>
+</state>

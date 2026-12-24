@@ -1,0 +1,25 @@
+<state name="WanderOnRoad" interruptable="false">
+
+  <behaviour name="WanderOnRoad"/>
+  <behaviour name="SuggestVelocity" linear="3.0" />
+
+  <transition target="Colliding">
+    <expression>
+      <condition name="NeedsToBeginColliding"/>
+    </expression>
+  </transition>
+
+  <transition target="PedestrianAddressWants">
+    <!-- additional entrance conditions for address wants are handled by expressions within its substates -->
+    <expression op="not">
+      <condition name="IsPedestrianColliding" />
+    </expression>
+  </transition>
+
+  <transition target="Wander">
+    <expression op="not">
+      <condition name="IsOnRoad"/>
+    </expression>
+  </transition>
+
+</state>

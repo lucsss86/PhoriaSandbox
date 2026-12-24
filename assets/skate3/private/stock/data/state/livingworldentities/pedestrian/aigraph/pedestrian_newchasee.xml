@@ -1,0 +1,90 @@
+<state name="NewChasee" active="true" interruptable="false">
+
+  <expression op="and">
+    <expression op="not">
+      <condition name="IsChasing"/>
+    </expression>
+    <condition name="HasSpecificWantThatNeedsToBeAddressed" want="angrychase" mask="always"/>
+  </expression>
+
+  <behaviour name="UnsetWant" want="alertto"/> <!-- stops security guards from alerting to you after a chase in some cases -->
+
+  <state name="CancelChase" active="true" interruptable="false">
+    <expression op="not">
+      <expression op="and">
+        <condition name="CanNewChaseStart"/>
+        <condition name="CanChaseeAddNewChaser"/>
+      </expression>
+    </expression>
+
+    <behaviour name="UnsetWantAndSuppressMoodForATime" want="angrychase" timeout="5.5"/>
+  </state>
+  
+  <state name="HoldBeforeChaseStart" active="true" interruptable="false">
+    <transition target="Colliding">
+      <expression>
+        <condition name="NeedsToBeginColliding"/>
+      </expression>
+    </transition>
+
+    <behaviour name="NewChasee"/>
+    <behaviour name="KnowAboutWantTarget" want="angrychase"/>
+    <behaviour name="SetSimpleTimer" timerName="StartChase" length="1.25"/> <!-- wait for a few seconds to let our audio clip play -->
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianJoinChase" speechvalue="14" />
+    <behaviour name="WatchWantTargetWithoutInterruptingLocomotion" want="angrychase"/>
+    <behaviour name="SetIsReactingToMoodEventFlagOnBegin"/>
+
+    <state name="HasHandProp" active="true" interruptable="HoldBeforeChaseStart"> <!-- if we have a hand prop then we need to get rid of it before we begin the chase -->
+      <expression>
+        <condition name="HasHandProp" mask="always"/>
+      </expression>
+
+      <state name="CanThrowHandProp" active="true" interruptable="HoldBeforeChaseStart">
+        <expression>
+          <condition name="CanAttackThrowHandProp"/>
+        </expression>
+
+        <state name="FacingTarget" active="true" interruptable="HoldBeforeChaseStart">
+          <expression>
+            <condition name="IsFacingWantTarget" want="angrychase" angle="120" distance="20" />
+          </expression>
+
+          <behaviour name="ThrowHandPropAtWantTarget" want="angrychase"/>
+        </state>
+
+        <state name="NotFacingTargetWantTarget" active="true" interruptable="HoldBeforeChaseStart"/>
+      </state>
+
+      <state name="CantThrowHandProp" active="true" interruptable="HoldBeforeChaseStart">
+        <behaviour name="DropHandProp"/>
+      </state>
+    </state>
+
+    <state name="NoHandProp" active="true" interruptable="HoldBeforeChaseStart"/> <!-- default into here with no hand prop and don't do anything special -->
+
+    <transition target="StartChaseForReal">
+      <expression op="or">
+        <condition name="SimpleTimerExpired" timerName="StartChase"/>
+        <condition name="IsZombieMode"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="StartChaseForReal" active="true" interruptable="false">
+    <behaviour name="TellChaseeToFlee"/>
+
+    <transition target="ActiveChase">
+    </transition>
+
+    <state name="FailedToThrowHandProp" active="true" interruptable="false">
+      <expression>
+        <condition name="HasHandProp"/>
+      </expression>
+
+      <behaviour name="DropHandProp"/>
+    </state>
+
+    <state name="NoHandProp" active="true" interruptable="false"/>
+  </state>
+
+</state>

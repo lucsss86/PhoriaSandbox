@@ -1,0 +1,78 @@
+name: Validated Fred SDK showcases
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fred-sdk-showcase.yml', 'tests/sdk_showcase.gd', 'tests/sdk_showcase.tscn']
+permissions:
+  contents: write
+concurrency:
+  group: fred-sdk-showcase
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [balance, heavy-push, object-brace, catch-fall, stair-roll, floating-ball, flip-landing, pistol]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install Godot and rendering tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth ffmpeg libgl1-mesa-dri libegl1 libasound2t64
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+      - name: Capture and verify native interaction
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GODOT_SILENCE_ROOT_WARNING: '1'
+          DELIRIUM_SHOWCASE_OUT: /tmp/fred-frames
+          XDG_DATA_HOME: /tmp/fred-user
+          SHOWCASE_RECORD: '1'
+          SHOWCASE_CASE: ${{ matrix.scenario }}
+        run: |
+          /tmp/godot/Godot* --headless --editor --import --path . --quit
+          timeout 360 xvfb-run -a -s '-screen 0 960x540x24' /tmp/godot/Godot* --path . --resolution 960x540 --fixed-fps 30 --audio-driver Dummy res://tests/sdk_showcase.tscn -- --studio-direct > /tmp/fred.log 2>&1 || { cat /tmp/fred.log; exit 1; }
+          cat /tmp/fred.log
+          if grep -q 'SCRIPT ERROR' /tmp/fred.log; then exit 1; fi
+          grep -q '^SUITE failures=0$' /tmp/fred.log
+          mkdir -p /tmp/media
+          ffmpeg -v error -y -framerate 30 -i "/tmp/fred-frames/$SHOWCASE_CASE/%04d.png" -vf 'fps=15,scale=480:-1' -c:v libwebp_anim -quality 76 -loop 0 "/tmp/media/$SHOWCASE_CASE.webp"
+          grep -E '^(RESULT|CHECK|SUITE) ' /tmp/fred.log > "/tmp/media/$SHOWCASE_CASE.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fred-${{ matrix.scenario }}
+          path: /tmp/media/
+          if-no-files-found: error
+  publish:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fred-*
+          merge-multiple: true
+          path: /tmp/media
+      - name: Publish only verified showcases
+        run: |
+          mkdir -p docs/showcase/fred-sdk
+          rm -f docs/showcase/fred-sdk/*.webp docs/showcase/fred-sdk/*.txt
+          cp /tmp/media/* docs/showcase/fred-sdk/
+          cat /tmp/media/*.txt > docs/showcase/fred-sdk/validation.txt
+          test "$(find docs/showcase/fred-sdk -name '*.webp' | wc -l)" = 8
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/showcase/fred-sdk
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'docs: publish eight verified native Fred interactions'
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -1,0 +1,20 @@
+<state name="InteractWithVendingMachine" interruptable="false">
+
+  <behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="false"/>
+  
+  <state name="InInteraction">
+    <expression>
+      <condition name="HasMonitoredIntent" intentName="UseVendingMachine" mask="sustain"/>
+    </expression>
+
+    <behaviour name="CreateSimpleMonitoredIntent" intentName="UseVendingMachine" numberOfStages="1" />
+    <behaviour name="SetExplicitTurnDirectionToWaypointOrientation"/>
+  </state>
+
+  <state name="Vend">
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianUseVendingMachine" speechvalue="64" />
+
+    <transition target="ExitInteraction"/>
+  </state>
+
+</state>

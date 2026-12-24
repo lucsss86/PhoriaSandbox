@@ -1,0 +1,603 @@
+            <behaviour name="ForcePhysics" force="FORCE_PHYSICS_SKATEBOARD"/>
+            <behaviour name="CreateGrindAttributes"/>
+            <behaviour name="ControlGrindCrouch"/>
+            
+
+            <state name="DroppingIn">
+
+                <expression>
+                    <condition name="IsDroppingIn" mask="precond"/>
+                </expression>
+
+
+                <transition target="Trick"/>
+                
+				<transition target="InAir">
+                    <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.5" blendWithCurrentFrame="true" useChannelFromWeights="true"/>
+                </transition>
+
+                <transition target="OnGround.RidingIdle.Riding.Turning">
+                    <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.5" blendWithCurrentFrame="true" useChannelFromWeights="true"/>
+                </transition>
+
+				<state name="Nose" active="false" interruptable="false">
+					<behaviour name="PlayAnimation" anim="DROPIN_RIDE_CYC" time="0.4" blendWithCurrentFrame="true"/>
+				</state>
+
+
+				<state name="Tail" active="false" interruptable="false">
+					<behaviour name="PlayAnimation" anim="DROPIN_RIDE_FAKIE_CYC" time="0.4" blendWithCurrentFrame="true"/>
+				</state>
+
+            </state>
+
+
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BS_FEEBLE" ANIM="B_BS_GRINDFEEBLE"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="FS_FEEBLE" ANIM="B_FS_GRINDFEEBLE"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BS_SMITH" ANIM="B_BS_GRINDSMITH"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="FS_SMITH" ANIM="B_FS_GRINDSMITH"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="FS_WILLY" ANIM="B_WILLY"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BS_WILLY" ANIM="B_WILLY"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="FS_OVERWILLY" ANIM="B_WILLY"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BS_OVERWILLY" ANIM="B_WILLY"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_BS_FEEBLE" ANIM="B_BF_BS_GRINDFEEBLE"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_FS_FEEBLE" ANIM="B_BF_FS_GRINDFEEBLE"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_BS_SMITH" ANIM="B_BF_BS_GRINDSMITH"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_FS_SMITH" ANIM="B_BF_FS_GRINDSMITH"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_FS_WILLY" ANIM="B_BF_WILLY"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_BS_WILLY" ANIM="B_BF_WILLY"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_FS_OVERWILLY" ANIM="B_BF_WILLY"/>
+            <include filename="MotionGraphIncludes\Grinds\T_Grind.xml" GRIND_NAME="BF_BS_OVERWILLY" ANIM="B_BF_WILLY"/>
+
+
+
+
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BS_5_O"
+                     ANIM="B_GRIND5_O"
+                     FSGRAB="BS_5_O_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_50_FS_HI_GRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_50_FS_HI_GRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_50_FS_HI_GRAB_OUT"
+                     BSGRAB="BS_5_O_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_50_BS_HI_GRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_50_BS_HI_GRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_50_BS_HI_GRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_BS_5_O"
+                     ANIM="B_BF_GRIND5_O"
+                     FSGRAB="BS_BF_5_O_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_50_BF_HI_FSGRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_50_BF_HI_FSGRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_50_BF_HI_FSGRAB_OUT"
+                     BSGRAB="BS_BF_5_O_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_50_BF_HI_BSGRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_50_BF_HI_BSGRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_50_BF_HI_BSGRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="FS_5_O"
+                     ANIM="B_GRIND5_O"
+                     FSGRAB="FS_5_O_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_50_FS_HI_GRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_50_FS_HI_GRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_50_FS_HI_GRAB_OUT"
+                     BSGRAB="FS_5_O_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_50_BS_HI_GRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_50_BS_HI_GRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_50_BS_HI_GRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_FS_5_O"
+                     ANIM="B_BF_GRIND5_O"
+                     FSGRAB="FS_BF_5_O_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_50_BF_HI_FSGRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_50_BF_HI_FSGRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_50_BF_HI_FSGRAB_OUT"
+                     BSGRAB="FS_BF_5_O_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_50_BF_HI_BSGRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_50_BF_HI_BSGRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_50_BF_HI_BSGRAB_NOSE_OUT"/>
+
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BS_50_50"
+                     ANIM="B_GRIND5050"
+                     FSGRAB="BS_50_50_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_5050_FS_GRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_5050_FS_GRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_5050_FS_GRAB_OUT"
+                     BSGRAB="BS_50_50_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_5050_BS_GRAB_INTO"
+                     BSGRAB_CYCLE_ANIM="G_5050_BS_GRAB_CYC"
+                     BSGRAB_OUT_ANIM="G_5050_BS_GRAB_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_BS_50_50"
+                     ANIM="B_BF_GRIND5050"
+                     FSGRAB="BS_BF_50_50_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_5050_BF_FSGRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_5050_BF_FSGRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_5050_BF_FSGRAB_OUT"
+                     BSGRAB="BS_BF_50_50_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_5050_BF_BSGRAB_INTO"
+                     BSGRAB_CYCLE_ANIM="G_5050_BF_BSGRAB_CYC"
+                     BSGRAB_OUT_ANIM="G_5050_BF_BSGRAB_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="FS_50_50"
+                     ANIM="B_GRIND5050"
+                     FSGRAB="FS_50_50_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_5050_FS_GRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_5050_FS_GRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_5050_FS_GRAB_OUT"
+                     BSGRAB="FS_50_50_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_5050_BS_GRAB_INTO"
+                     BSGRAB_CYCLE_ANIM="G_5050_BS_GRAB_CYC"
+                     BSGRAB_OUT_ANIM="G_5050_BS_GRAB_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_FS_50_50"
+                     ANIM="B_BF_GRIND5050"
+                     FSGRAB="FS_BF_50_50_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_5050_BF_FSGRAB_INTO"
+                     FSGRAB_CYCLE_ANIM="G_5050_BF_FSGRAB_CYC"
+                     FSGRAB_OUT_ANIM="G_5050_BF_FSGRAB_OUT"
+                     BSGRAB="FS_BF_50_50_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_5050_BF_BSGRAB_INTO"
+                     BSGRAB_CYCLE_ANIM="G_5050_BF_BSGRAB_CYC"
+                     BSGRAB_OUT_ANIM="G_5050_BF_BSGRAB_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BS_CROOK"
+                     ANIM="B_BS_GRINDCROOKS"
+                     FSGRAB="BS_CROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_BS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_BS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_BS_GRAB_TAIL_OUT"
+                     BSGRAB="BS_CROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_BS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_BS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_BS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="FS_CROOK"
+                     ANIM="B_FS_GRINDCROOKS"
+                     FSGRAB="FS_CROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_FS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_FS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_FS_GRAB_TAIL_OUT"
+                     BSGRAB="FS_CROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_FS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_FS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_FS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="FS_OVERCROOK"
+                     ANIM="B_BS_GRINDCROOKS"
+                     FSGRAB="FS_OVERCROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_FS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_FS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_FS_GRAB_TAIL_OUT"
+                     BSGRAB="FS_OVERCROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_FS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_FS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_FS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BS_OVERCROOK"
+                     ANIM="B_FS_GRINDCROOKS"
+                     FSGRAB="BS_OVERCROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_BS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_BS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_BS_GRAB_TAIL_OUT"
+                     BSGRAB="BS_OVERCROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_BS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_BS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_BS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_BS_CROOK"
+                     ANIM="B_BF_BS_GRINDCROOKS"
+                     FSGRAB="BF_BS_CROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_BF_BS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_BF_BS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_BF_BS_GRAB_TAIL_OUT"
+                     BSGRAB="BF_BS_CROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_BF_BS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_BF_BS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_BF_BS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_FS_CROOK"
+                     ANIM="B_BF_FS_GRINDCROOKS"
+                     FSGRAB="BF_FS_CROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_BF_FS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_BF_FS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_BF_FS_GRAB_TAIL_OUT"
+                     BSGRAB="BF_FS_CROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_BF_FS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_BF_FS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_BF_FS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_FS_OVERCROOK"
+                     ANIM="B_BF_BS_GRINDCROOKS"
+                     FSGRAB="BF_FS_OVERCROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_BF_FS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_BF_FS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_BF_FS_GRAB_TAIL_OUT"
+                     BSGRAB="BF_FS_OVERCROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_BF_FS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_BF_FS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_BF_FS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_BS_OVERCROOK"
+                     ANIM="B_BF_FS_GRINDCROOKS"
+                     FSGRAB="BF_BS_OVERCROOK_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_CROOKS_BF_BS_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_CROOKS_BF_BS_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_CROOKS_BF_BS_GRAB_TAIL_OUT"
+                     BSGRAB="BF_BS_OVERCROOK_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_CROOKS_BF_BS_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_CROOKS_BF_BS_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_CROOKS_BF_BS_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BS_NOSEGRIND"
+                     ANIM="B_GRINDNOSE"
+                     FSGRAB="BS_NOSEGRIND_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_NGRIND_HI_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_NGRIND_HI_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_NGRIND_HI_GRAB_TAIL_OUT"
+                     BSGRAB="BS_NOSEGRIND_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_NGRIND_HI_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_NGRIND_HI_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_NGRIND_HI_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_BS_NOSEGRIND"
+                     ANIM="B_BF_GRINDNOSE"
+                     FSGRAB="BS_BF_NOSEGRIND_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_NGRIND_BF_HI_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_NGRIND_BF_HI_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_NGRIND_BF_HI_GRAB_TAIL_OUT"
+                     BSGRAB="BS_BF_NOSEGRIND_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_NGRIND_BF_HI_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_NGRIND_BF_HI_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_NGRIND_BF_HI_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="FS_NOSEGRIND"
+                     ANIM="B_GRINDNOSE"
+                     FSGRAB="FS_NOSEGRIND_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_NGRIND_HI_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_NGRIND_HI_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_NGRIND_HI_GRAB_TAIL_OUT"
+                     BSGRAB="FS_NOSEGRIND_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_NGRIND_HI_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_NGRIND_HI_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_NGRIND_HI_GRAB_BS_OUT"/>
+                     
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_FS_NOSEGRIND"
+                     ANIM="B_BF_GRINDNOSE"
+                     FSGRAB="FS_BF_NOSEGRIND_TAILGRAB"
+                     FSGRAB_TYPE="Tail"
+                     OTHER_FSGRAB_TYPE="FS"
+                     FSGRAB_INTO_ANIM="G_NGRIND_BF_HI_GRAB_TAIL_INTO"
+                     FSGRAB_CYCLE_ANIM="G_NGRIND_BF_HI_GRAB_TAIL_CYC"
+                     FSGRAB_OUT_ANIM="G_NGRIND_BF_HI_GRAB_TAIL_OUT"
+                     BSGRAB="FS_BF_NOSEGRIND_BSGRAB"
+                     BSGRAB_TYPE="BS"
+                     OTHER_BSGRAB_TYPE="Nose"
+                     BSGRAB_INTO_ANIM="G_NGRIND_BF_HI_GRAB_BS_INTO"
+                     BSGRAB_CYCLE_ANIM="G_NGRIND_BF_HI_GRAB_BS_CYC"
+                     BSGRAB_OUT_ANIM="G_NGRIND_BF_HI_GRAB_BS_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BS_SALAD"
+                     ANIM="B_BS_GRINDSALAD"
+                     FSGRAB="BS_SALAD_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_SALAD_BS_GRAB_FS_INTO"
+                     FSGRAB_CYCLE_ANIM="G_SALAD_BS_GRAB_FS_CYC"
+                     FSGRAB_OUT_ANIM="G_SALAD_BS_GRAB_FS_OUT"
+                     BSGRAB="BS_SALAD_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_SALAD_BS_GRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_SALAD_BS_GRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_SALAD_BS_GRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="FS_SALAD"
+                     ANIM="B_FS_GRINDSALAD"
+                     FSGRAB="FS_SALAD_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_SALAD_FS_GRAB_FS_INTO"
+                     FSGRAB_CYCLE_ANIM="G_SALAD_FS_GRAB_FS_CYC"
+                     FSGRAB_OUT_ANIM="G_SALAD_FS_GRAB_FS_OUT"
+                     BSGRAB="FS_SALAD_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_SALAD_FS_GRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_SALAD_FS_GRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_SALAD_FS_GRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_BS_SALAD"
+                     ANIM="B_BF_BS_GRINDSALAD"
+                     FSGRAB="BF_BS_SALAD_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_SALAD_BF_BS_GRAB_FS_INTO"
+                     FSGRAB_CYCLE_ANIM="G_SALAD_BF_BS_GRAB_FS_CYC"
+                     FSGRAB_OUT_ANIM="G_SALAD_BF_BS_GRAB_FS_OUT"
+                     BSGRAB="BF_BS_SALAD_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_SALAD_BF_BS_GRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_SALAD_BF_BS_GRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_SALAD_BF_BS_GRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithGrabs.xml"
+                     GRIND_NAME="BF_FS_SALAD"
+                     ANIM="B_BF_FS_GRINDSALAD"
+                     FSGRAB="BF_FS_SALAD_FSGRAB"
+                     FSGRAB_TYPE="FS"
+                     OTHER_FSGRAB_TYPE="Tail"
+                     FSGRAB_INTO_ANIM="G_SALAD_BF_FS_GRAB_FS_INTO"
+                     FSGRAB_CYCLE_ANIM="G_SALAD_BF_FS_GRAB_FS_CYC"
+                     FSGRAB_OUT_ANIM="G_SALAD_BF_FS_GRAB_FS_OUT"
+                     BSGRAB="FS_BF_SALAD_NOSEGRAB"
+                     BSGRAB_TYPE="Nose"
+                     OTHER_BSGRAB_TYPE="BS"
+                     BSGRAB_INTO_ANIM="G_SALAD_BF_FS_GRAB_NOSE_INTO"
+                     BSGRAB_CYCLE_ANIM="G_SALAD_BF_FS_GRAB_NOSE_CYC"
+                     BSGRAB_OUT_ANIM="G_SALAD_BF_FS_GRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithAGrab.xml"
+                     GRIND_NAME="BS_NOSESLIDE"
+                     ANIM="B_BS_SLIDENOSE"
+                     GRAB="BS_NOSESLIDE_TAILGRAB"
+                     GRAB_INTENT="GrindFSGrab"
+                     GRAB_TYPE="Tail"
+                     OTHER_GRAB_TYPE="FS"
+                     BUSY_HAND="fs"
+                     GRAB_INTO_ANIM="G_NSLIDE_BS_GRAB_TAIL_INTO"
+                     GRAB_CYCLE_ANIM="G_NSLIDE_BS_GRAB_TAIL_CYC"
+                     GRAB_OUT_ANIM="G_NSLIDE_BS_GRAB_TAIL_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithAGrab.xml"
+                     GRIND_NAME="FS_NOSESLIDE"
+                     ANIM="B_FS_SLIDENOSE"
+                     GRAB="FS_NOSESLIDE_TAILGRAB"
+                     GRAB_INTENT="GrindFSGrab"
+                     GRAB_TYPE="Tail"
+                     OTHER_GRAB_TYPE="FS"
+                     BUSY_HAND="fs"
+                     GRAB_INTO_ANIM="G_NSLIDE_FS_GRAB_TAIL_INTO"
+                     GRAB_CYCLE_ANIM="G_NSLIDE_FS_GRAB_TAIL_CYC"
+                     GRAB_OUT_ANIM="G_NSLIDE_FS_GRAB_TAIL_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_BluntGrind.xml"
+                     GRIND_NAME="BS_NOSEBLUNT"
+                     ANIM="B_BS_SLIDENBLUNT"
+                     GRAB="BS_NOSEBLUNT_TAILGRAB"
+                     GRAB_INTENT="GrindFSGrab"
+                     GRAB_TYPE="Tail"
+                     BUSY_HAND="fs"
+                     GRAB_ANIM="G_NBLUNT_BS_GRAB_TAIL"
+                     ALT_ANIM="B_FS_SLIDENOSE"
+                     ALT_GRAB_ANIM="G_NSLIDE_FS_GRAB_TAIL"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_BluntGrind.xml"
+                     GRIND_NAME="FS_NOSEBLUNT"
+                     ANIM="B_FS_SLIDENBLUNT"
+                     GRAB="FS_NOSEBLUNT_TAILGRAB"
+                     GRAB_INTENT="GrindFSGrab"
+                     GRAB_TYPE="Tail"
+                     BUSY_HAND="fs"
+                     GRAB_ANIM="G_NBLUNT_FS_GRAB_TAIL"
+                     ALT_ANIM="B_BS_SLIDENOSE"
+                     ALT_GRAB_ANIM="G_NSLIDE_BS_GRAB_TAIL"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_BluntGrind.xml"
+                     GRIND_NAME="BS_BLUNT"
+                     ANIM="B_BS_SLIDEBLUNT"
+                     GRAB="BS_BLUNT_TAILGRAB"
+                     GRAB_INTENT="GrindBSGrab"
+                     GRAB_TYPE="Nose"
+                     BUSY_HAND="bs"
+                     GRAB_ANIM="G_BLUNT_BS_GRAB_NOSE"
+                     ALT_ANIM="B_FS_SLIDETAIL"
+                     ALT_GRAB_ANIM="G_TSLIDE_FS_GRAB_NOSE"/>
+
+
+            <include filename="MotionGraphIncludes\Grinds\T_BluntGrind.xml"
+                     GRIND_NAME="FS_BLUNT"
+                     ANIM="B_FS_SLIDEBLUNT"
+                     GRAB="FS_BLUNT_TAILGRAB"
+                     GRAB_INTENT="GrindBSGrab"
+                     GRAB_TYPE="Nose"
+                     BUSY_HAND="bs"
+                     GRAB_ANIM="G_BLUNT_FS_GRAB_NOSE"
+                     ALT_ANIM="B_BS_SLIDETAIL"
+                     ALT_GRAB_ANIM="G_TSLIDE_BS_GRAB_NOSE"/>
+            
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithAGrab.xml" 
+                     GRIND_NAME="FS_TAILSLIDE"
+                     ANIM="B_FS_SLIDETAIL"
+                     GRAB="FS_TAILSLIDE_NOSEGRAB"
+                     GRAB_INTENT="GrindBSGrab"
+                     GRAB_TYPE="Nose"
+                     OTHER_GRAB_TYPE="BS"
+                     BUSY_HAND="bs"
+                     GRAB_INTO_ANIM="G_TSLIDE_FS_GRAB_NOSE_INTO"
+                     GRAB_CYCLE_ANIM="G_TSLIDE_FS_GRAB_NOSE_CYC"
+                     GRAB_OUT_ANIM="G_TSLIDE_FS_GRAB_NOSE_OUT"/>
+            
+            <include filename="MotionGraphIncludes\Grinds\T_GrindWithAGrab.xml" 
+                     GRIND_NAME="BS_TAILSLIDE"
+                     ANIM="B_BS_SLIDETAIL"
+                     GRAB="BS_TAILSLIDE_NOSEGRAB"
+                     GRAB_INTENT="GrindBSGrab"
+                     GRAB_TYPE="Nose"
+                     OTHER_GRAB_TYPE="BS"
+                     BUSY_HAND="bs"
+                     GRAB_INTO_ANIM="G_TSLIDE_BS_GRAB_NOSE_INTO"
+                     GRAB_CYCLE_ANIM="G_TSLIDE_BS_GRAB_NOSE_CYC"
+                     GRAB_OUT_ANIM="G_TSLIDE_BS_GRAB_NOSE_OUT"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_BoardGrind.xml"
+                     GRIND_NAME="BS_BOARD"
+                     ANIM="B_BS_SLIDEBOARD"
+                     FSGRAB="TAIL" 
+                     BSGRAB="NOSE" 
+                     GRAB_ANIM="BS"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_BoardGrind.xml"
+                     GRIND_NAME="FS_BOARD"
+                     ANIM="B_FS_SLIDEBOARD"
+                     FSGRAB="TAIL"
+                     BSGRAB="NOSE"
+                     GRAB_ANIM="FS"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_BoardGrind.xml"
+                     GRIND_NAME="BS_LIP"
+                     ANIM="B_BS_SLIDELIP"
+                     FSGRAB="TAIL"
+                     BSGRAB="NOSE"
+                     GRAB_ANIM="FS"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_BoardGrind.xml"
+                     GRIND_NAME="FS_LIP"
+                     ANIM="B_FS_SLIDELIP"
+                     FSGRAB="TAIL"
+                     BSGRAB="NOSE"
+                     GRAB_ANIM="BS"/>
+
+
+            <include filename="MotionGraphIncludes\Grinds\T_DarkGrind.xml"
+                     GRIND_NAME="BS_DARKSLIDE"
+                     ANIM="B_BS_DARKSLIDE"
+                     FSGRAB="TAIL"
+                     BSGRAB="NOSE"
+                     GRAB_ANIM="B"
+                     APPROACH="B"
+                     DIRECTION="BS"
+                     GRAB_GRIND_NAME="BS_DARKSLIDE"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_DarkGrind.xml"
+                     GRIND_NAME="BS_DARKSLIDE"
+                     ANIM="B_BS_DARKSLIDE"
+                     FSGRAB="TAIL"
+                     BSGRAB="NOSE"
+                     GRAB_ANIM="B"
+                     APPROACH="F"
+                     DIRECTION="BS"
+                     GRAB_GRIND_NAME="FS_DARKSLIDE"/>
+
+
+            <include filename="MotionGraphIncludes\Grinds\T_DarkGrind.xml"
+                     GRIND_NAME="FS_DARKSLIDE"
+                     ANIM="B_FS_DARKSLIDE"
+                     FSGRAB="TAIL"
+                     BSGRAB="NOSE"
+                     GRAB_ANIM="F"
+                     APPROACH="F"
+                     DIRECTION="FS"
+                     GRAB_GRIND_NAME="FS_DARKSLIDE"/>
+
+            <include filename="MotionGraphIncludes\Grinds\T_DarkGrind.xml"
+                     GRIND_NAME="FS_DARKSLIDE"
+                     ANIM="B_FS_DARKSLIDE"
+                     FSGRAB="TAIL"
+                     BSGRAB="NOSE"
+                     GRAB_ANIM="F"
+                     APPROACH="B"
+                     DIRECTION="FS"
+                     GRAB_GRIND_NAME="BS_DARKSLIDE"/>
+

@@ -1,0 +1,7 @@
+﻿<state name="$AIR_ANIM$" interruptable="false">
+    <expression>
+        <condition name="AirState" airstate="$AIR_ANIM$" mask="always"/>
+    </expression>
+    <behaviour name="MatchAirTime" />
+    <behaviour name="PlayAnimation" transType="blend" anim="$AIR_ANIM$" time="0.1" />
+</state>

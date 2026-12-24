@@ -1,0 +1,3 @@
+# ALS pelvis/thigh bind correction v2
+
+Apply over the previous ALS updates. The native pelvis hip anchors are wider than the ALS source mesh; calibrate the pelvis bind affine transform to both hips and the lower spine, then fit each thigh and calf to the exact native joint endpoints. All seven tested presets pass visual bind endpoint checks (max 0.000962 mm), and 21 skin bones continue tracking the native fall. No SDK changes or original asset deletions. The authored ALS idle is unchanged. Godot 4.7.2 Linux headless and rendered preview tested; live visual floor support and Android not verified; preexisting exit leaks remain.

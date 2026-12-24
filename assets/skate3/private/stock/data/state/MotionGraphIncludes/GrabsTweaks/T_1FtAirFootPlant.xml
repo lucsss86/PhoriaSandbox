@@ -1,0 +1,52 @@
+﻿<state name="Footplant" active="false">
+    <expression>
+        <condition name="ShouldPrepareOneFootAirForFootplant" mask="precond"/>
+    </expression>
+
+    <behaviour name="ScoringGrabs" grabName="$SCORING_NAME_FP$"/>
+    <behaviour name="CreateAttribute" attName="OneFootAir"/>
+    
+    <state name="Into" interruptable="false">
+        <expression op="and">
+            <condition name="HasIntent" intent="$INTENT_NAME$" mask="precond"/>
+            <condition name="HasIntent" intent="$WHICH_FOOT_AIR$" mask="precond"/>
+        </expression>
+        <behaviour name="CreateAttribute" attName="DangerZone" update="1.0"/>
+        <behaviour name="PlayAnimation" anim="OFB_FOOTPLANT_$ANIM_SPECIFIER$_0_CYC" time="0.12" applyPosture="false"/>
+		<behaviour name="CreateAttribute" attName="FootPlanting"/>
+
+        <transition target="Absorb">
+            <expression>
+                <condition name="IsFootPlanting"/>
+            </expression>
+        </transition>
+        <transition target="Out.FullOut"/>
+    </state>
+    <state name="Absorb" active="false" interruptable="false">
+        <behaviour name="FootPlantAbsorb"/>
+        <behaviour name="PlayAnimation" anim="B_FOOTPLANT_$ANIM_SPECIFIER$_ABSORB" time="0.05" applyPosture="false"/>
+		<behaviour name="CreateAttribute" attName="FootPlanting"/>
+
+        <transition target="JumpOut">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+    <state name="JumpOut" interruptable="false">
+        <behaviour name="PlayAnimation" anim="OFB_FOOTPLANT_$ANIM_SPECIFIER$_OUT" time="0.01" applyPosture="false">
+            <param SetBlend="true" from="lastAnim" attribute="absorblength"/>
+        </behaviour>
+
+        <transition target="$TRANSITION_BASE$.Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="$TRANSITION_BASE$.Out">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+</state>

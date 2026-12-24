@@ -1,0 +1,47 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 414 ms
+Delirium startup: native initialization 8 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 450 ms
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Tool: Hero melee
+CHECK native dive from offboard sprint true
+Hold pose: Dive
+Native dive
+ANGLES -0.09015636891127 -0.31782504916191 0.1961370408535 -0.27123188972473 TARGET (-0.088907, 0.987549, 0.129782) (-0.088907, 0.987549, 0.129782)
+DOLPHIN 140 arms -0.31782504916191 legs 0.56972283124924 axis (-0.292297, -0.544864, -0.785929) stable [1.0, 2.0, 0.0, 20.0, 0.96432602405548, 1.0, 0.0166666675359, 0.0]
+ANGLES 0.6970282793045 0.52114355564117 0.6483251452446 0.31862398982048 TARGET (-0.088907, 0.987549, 0.129782) (-0.088907, 0.987549, 0.129782)
+DOLPHIN 150 arms 0.31862398982048 legs 0.98953366279602 axis (-0.043143, -0.988453, -0.145258) stable [1.0, 2.0, 0.0, 20.0, 0.99912130832672, 1.0, 0.0166666675359, 0.0]
+ANGLES 0.82037460803986 0.77373099327087 0.7954478263855 0.75255870819092 TARGET (-0.088907, 0.987549, 0.129782) (-0.088907, 0.987549, 0.129782)
+DOLPHIN 160 arms 0.75255870819092 legs 0.98796856403351 axis (0.245052, -0.695972, 0.674961) stable [1.0, 2.0, 0.0, 20.0, 0.99997836351395, 1.0, 0.0166666675359, 0.0]
+ANGLES 0.82320076227188 0.78060442209244 0.7926127910614 0.7478301525116 TARGET (-0.088907, 0.987549, 0.129782) (-0.088907, 0.987549, 0.129782)
+DOLPHIN 170 arms 0.7478301525116 legs 0.98737955093384 axis (0.268302, 0.18472, 0.945459) stable [1.0, 2.0, 0.0, 20.0, 0.9999994635582, 1.0, 0.0166666675359, 0.0]
+ANGLES 0.82316708564758 0.78119790554047 0.77917176485062 0.73373079299927 TARGET (-0.088907, 0.987549, 0.129782) (-0.088907, 0.987549, 0.129782)
+DOLPHIN 180 arms 0.73373079299927 legs 0.97802221775055 axis (0.021351, 0.881352, 0.471977) stable [1.0, 2.0, 0.0, 20.0, 0.99999994039536, 0.78826177120209, 0.0166666675359, 0.0]
+ANGLES 0.82321059703827 0.77998381853104 0.79379570484161 0.7493377327919 TARGET (-0.088907, 0.987549, 0.129782) (-0.088907, 0.987549, 0.129782)
+DOLPHIN 190 arms 0.7493377327919 legs 0.98804020881653 axis (-0.04893, 0.997393, -0.053033) stable [1.0, 2.0, 0.0, 20.0, 0.99999994039536, 0.38834452629089, 0.0166666675359, 0.0]
+Airborne recovery: preparing native stance
+ANGLES 0.41405475139618 0.16290794312954 0.15629321336746 -0.26301884651184 TARGET (-0.088907, 0.987549, 0.129782) (-0.088907, 0.987549, 0.129782)
+DOLPHIN 200 arms -0.26301884651184 legs 0.56190252304077 axis (-0.024493, 0.971011, -0.237775) stable [0.0, 2.0, 0.0, 20.0, 0.22313018143177, 0.34237492084503, 0.0166666675359, 32.0]
+DOLPHIN TRACE frames 74 arms 0.75255870819092 legs 0.9902195930481 simultaneous 0.75255870819092 pitch 0.95730239152908
+CHECK native dive accepted true
+CHECK pose applied during physical dive true
+CHECK physical arms reach above head true
+CHECK physical legs straighten true
+CHECK simultaneous straight dolphin shape true
+CHECK release returns control true
+RESULT 0 failures
+WARNING: 42 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 17 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

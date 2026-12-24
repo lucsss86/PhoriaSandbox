@@ -1,0 +1,56 @@
+diff --git a/scripts/als_mannequin.gd b/scripts/als_mannequin.gd
+--- a/scripts/als_mannequin.gd
++++ b/scripts/als_mannequin.gd
+@@ -91,6 +91,35 @@ func _sample_idle(t:float,tracks:Array)->void:
+ 			Animation.TYPE_POSITION_3D:source.set_bone_pose_position(i,idle.position_track_interpolate(track,t))
+ 			Animation.TYPE_SCALE_3D:source.set_bone_pose_scale(i,idle.scale_track_interpolate(track,t))
+ 	source.force_update_all_bone_transforms()
++# Fit the pelvis surface to the SAME hip anchors that move both physical thighs.
++# The source ALS hips are narrower than the native Homer hips; applying only
++# capsule-size ratios leaves the thigh meshes floating outside the pelvis.
++func _pelvis_bind(mapping,r:Array,reference:Transform3D,radial:float)->Transform3D:
++	var inv:=reference.affine_inverse()
++	var left:Vector3=inv*mapping.source_rest[1].origin
++	var right:Vector3=inv*mapping.source_rest[4].origin
++	var spine:Vector3=inv*mapping.source_rest[7].origin
++	var l:=Rig.vec(r[1].anchor_parent);var rr:=Rig.vec(r[4].anchor_parent);var s:=Rig.vec(r[7].anchor_parent)
++	var mid:Vector3=(left+right)*.5;var dst_mid:Vector3=(l+rr)*.5
++	var x:Vector3=left-right;var y:Vector3=spine-mid
++	var dx:Vector3=l-rr;var dy:Vector3=s-dst_mid
++	if x.cross(y).length_squared()<.00000001 or dx.cross(dy).length_squared()<.00000001:return Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*radial),Vector3.ZERO)*inv
++	var from:=Basis(x,y,x.cross(y).normalized())
++	var to:=Basis(dx,dy,dx.cross(dy).normalized()*radial)
++	var correction:=to*from.inverse()
++	return Transform3D(correction,dst_mid-correction*mid)*inv
++# Exact endpoint fit for hip->knee and knee->ankle. Native anchor axes need
++# not coincide with capsule Y, especially after custom body resizing.
++func _leg_bind(mapping,r:Array,i:int,reference:Transform3D,radial:float)->Transform3D:
++	var inv:=reference.affine_inverse()
++	var child:int=Rig.CHILD[i]
++	var src:Vector3=inv*mapping.source_rest[child].origin
++	var dst:Vector3=Rig.vec(r[child].anchor_parent)-Rig.vec(r[i].anchor)
++	if src.length_squared()<.00000001 or dst.length_squared()<.00000001:return Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*radial),Vector3.ZERO)*inv
++	var axis:=src.normalized();var stretch:=dst.length()/src.length()-radial
++	var scale:=Basis(Vector3.RIGHT*radial+axis*axis.x*stretch,Vector3.UP*radial+axis*axis.y*stretch,Vector3.BACK*radial+axis*axis.z*stretch)
++	var correction:=Basis(Quaternion(axis,dst.normalized()))*scale
++	return Transform3D(correction,Vector3.ZERO)*inv
+ func _calibrate(r:Array)->Dictionary:
+ 	var mapping=Rig.new()
+ 	if not mapping.bind(source,r):return {}
+@@ -108,8 +137,15 @@ func _calibrate(r:Array)->Dictionary:
+ 			axial=(mapping.anchors[child]-mapping.own[i]).length()/maxf(.001,src.origin.distance_to(mapping.source_rest[child].origin))
+ 		var size:=Vector3(radial,axial,radial)
+ 		if target.get("boxed")!=null:size=Rig.vec(target.boxed)/Rig.vec(base.boxed)
++		var bind_pose:=reference.affine_inverse()
++		if i==0:
++			bind_pose=_pelvis_bind(mapping,r,reference,radial)
++			size=Vector3.ONE
++		elif i in [1,2,4,5]:
++			bind_pose=_leg_bind(mapping,r,i,reference,radial)
++			size=Vector3.ONE
+ 		sizes.append(size);local_anchors.append(Rig.vec(target.anchor) if i>0 else Vector3.ZERO)
+-		skin.add_bind(i,reference.affine_inverse())
++		skin.add_bind(i,bind_pose)
+ 	# Sample the exact imported A_Als_Idle clip once per body geometry. No hidden
+ 	# AnimationTree, Skeleton3D or motor per NPC, and no per-frame mesh baking.
+ 	var tracks:Array=[]

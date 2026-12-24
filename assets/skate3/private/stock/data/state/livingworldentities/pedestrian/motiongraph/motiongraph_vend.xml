@@ -1,0 +1,71 @@
+<state name="UseVendingMachine" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="UseVendingMachine" mask="always"/>
+	</expression>
+
+  <!--If we have a collision we need to override everything and knock the character down
+      We may need to revisit this if holdable props (ie. money, ATM card) need to be dropped-->
+  <transition target="Collision">
+    <expression>
+      <condition name="HasIntent" intent="Collision" />
+    </expression>
+  </transition>
+  
+	<state name="UsingVendingMachine" interruptable="false">
+     
+    <state name="InsertMoney" interruptable="false">
+      <behaviour name="PlayRemappedAnimation" anim="VendInsert" mirrorOverride="false" blendTime="0.1"/>
+
+      <transition target="MakeSelection">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+
+    <state name="MakeSelection" interruptable="false" active="false">
+      <behaviour name="PlayRemappedAnimation" anim="VendSelect" mirrorOverride="false" blendTime="0.1"/>
+
+      <transition target="CollectGoods.WaitForVend">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+
+    <state name="CollectGoods" interruptable="false" active="false">
+      <behaviour name="PlayRemappedAnimation" anim="VendCollect" mirrorOverride="false" blendTime="0.1"/>
+
+      <state name="WaitForVend" interruptable="false" active="false">
+        <transition target="VendHandProp">
+          <expression>
+            <condition name="InTurnBranchWindow"/>
+          </expression>
+        </transition>
+      </state>
+
+      <state name="VendHandProp" interruptable="false" active="false">
+        <behaviour name="SpawnInteractionBasedHandProp"/>
+      </state>
+
+      <transition target="UseVendingMachineComplete">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+    
+    <state name="UseVendingMachineComplete" interruptable="false" active="false">
+      <behaviour name="IntentStageComplete" decrement="true"/>
+      <behaviour name="MajorIntentComplete" />
+
+      <transition target="Locomotion">
+        <expression op="not">
+          <condition name="HasIntent" intent="UseVendingMachine"/>
+        </expression>
+      </transition>
+    </state>    
+    
+	</state>
+
+</state>

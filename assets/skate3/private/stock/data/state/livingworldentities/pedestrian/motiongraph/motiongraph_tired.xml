@@ -1,0 +1,75 @@
+<state name="Tired">
+    <expression>
+        <condition name="HasIntent" intent="Tired"/>
+    </expression>
+
+    <transition target="Collision">
+        <expression>
+            <condition name="HasIntent" intent="Collision" />
+        </expression>
+    </transition>
+
+    <transition target="Locomotion">
+        <expression op="not">
+            <condition name="HasIntent" intent="Tired"/>
+        </expression>
+    </transition>
+
+    <state name="TiredWaitingForBranch" interruptable="false">
+        <state name="FromRun" interruptable="false">
+            <expression op="or">
+                <condition name="LastState" state="ChaseRun.ChaseRunCyc"/>
+            </expression>
+            <transition target="TiredInto">
+                <expression>
+                    <condition name="InBranchWindow" BranchAnimInfo="TiredBranchInfo"/>
+                </expression>
+            </transition>
+        </state>
+
+        <state name="NotFromRun" interruptable="false">
+            <transition target="TiredCyc"/>
+        </state>
+
+    </state>
+
+    <state name="TiredInto" interruptable="false" active="false">
+        <behaviour name="PlayRemappedAnimation" anim="ChaseTiredInto" blendTime="0.1"/> 
+
+        <transition target="TiredCyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="TiredCyc" interruptable="false" active="false">
+        <behaviour name="PlayRemappedAnimation" anim="ChaseTiredCyc" blendTime="0.1"/> 
+
+        <transition target="TiredOut">
+            <expression op="and">
+                <condition name="HasIntent" intent="StopTired"/>
+                <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="TiredOut" interruptable="false" active="false"> 
+        <behaviour name="PlayRemappedAnimation" anim="ChaseTiredOut" blendTime="0.1"/> 
+
+        <transition target="TiredComplete">
+            <expression>
+                <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+        </transition>
+    </state>
+    <state name="TiredComplete" interuuptable="false" active="false">
+        <behaviour name="MajorIntentComplete" />
+
+        <transition target="Locomotion">
+            <expression op="not">
+                <condition name="HasIntent" intent="StopTired"/>
+            </expression>
+        </transition>
+    </state>
+</state>

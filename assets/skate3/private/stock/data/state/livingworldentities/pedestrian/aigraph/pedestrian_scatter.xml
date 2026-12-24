@@ -1,0 +1,12 @@
+<state name="Scatter" interruptable="false">
+
+  <behaviour name="Scatter"/>
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianFlee" speechvalue="20" />
+
+  <transition target="Wander">
+    <expression op="not">
+      <condition name="ShouldScatter"/>
+    </expression>
+  </transition>
+
+</state>

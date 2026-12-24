@@ -1,0 +1,21 @@
+<!-- Comment template -->
+<!-- Conditions to enter and stay in the state -->
+<!-- ########## Behaviour ########## -->
+<!-- Transitions to the next state -->
+<!-- Parameters of the state -->
+<!-- End comment template -->
+
+
+<!-- ###################################################################################################################################### -->
+<!--                                                                 Motion                                                                 -->
+<!-- ###################################################################################################################################### -->
+<state name="Motion" policy="Priority">
+    <state name="Default" policy="Priority">
+
+        <include filename="motiongraph_marquee_collision.xml" RETURN_STATE="Default"/>
+
+        <state name="Idle">
+            <behaviour name="PlayRemappedAnimation" anim="IdleBasicCyc" blendTime="0.1"/>
+        </state>
+    </state>
+</state>

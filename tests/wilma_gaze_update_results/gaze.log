@@ -1,0 +1,28 @@
+chest [ 0.06227166 -0.03889361  1.2806296 ] forward [ 0.0903397  -0.99591101  0.        ] right [-0.9928692  -0.09006377 -0.07809796]
+t 0 head angle 0.0 gaze vs body 0.91 0.91 yaw 0.0 curl 1.53 spine pitch -0.0 arms 0.0 0.0 hazard -1.0 0.0
+t 20 head angle 0.43 gaze vs body 0.92 0.94 yaw -0.01 curl 1.54 spine pitch -0.011 arms 0.36 0.36 hazard 0.0 0.2
+t 40 head angle 0.74 gaze vs body 0.93 0.9 yaw -0.04 curl 1.54 spine pitch -0.015 arms 0.4 0.4 hazard 0.0 0.23
+t 60 head angle 0.86 gaze vs body 0.95 0.83 yaw -0.06 curl 1.54 spine pitch -0.039 arms 0.42 0.42 hazard 0.0 0.23
+t 80 head angle 1.0 gaze vs body 0.95 0.77 yaw -0.13 curl 1.53 spine pitch -0.041 arms 0.35 0.35 hazard 0.0 0.16
+t 100 head angle 1.12 gaze vs body 0.94 0.75 yaw -0.21 curl 1.53 spine pitch -0.024 arms 0.17 0.23 hazard 0.0 0.08
+t 120 head angle 1.19 gaze vs body 0.94 0.7 yaw -0.14 curl 1.53 spine pitch -0.013 arms 0.16 0.29 hazard 0.0 1.0
+t 140 head angle 0.97 gaze vs body 0.91 0.7 yaw -0.14 curl 1.53 spine pitch -0.013 arms 0.06 0.52 hazard 0.0 0.0
+t 160 head angle 1.12 gaze vs body 0.88 0.56 yaw -0.17 curl 1.54 spine pitch 0.003 arms 0.34 0.43 hazard 0.0 0.23
+t 180 head angle 1.4 gaze vs body 0.87 0.51 yaw -0.27 curl 1.54 spine pitch 0.004 arms 0.08 0.53 hazard 0.0 0.0
+t 200 head angle 1.16 gaze vs body 0.94 0.53 yaw -0.29 curl 1.51 spine pitch -0.061 arms 0.29 0.39 hazard 0.0 0.2
+t 220 head angle 1.13 gaze vs body 0.95 0.4 yaw -0.13 curl 1.5 spine pitch -0.113 arms 0.06 0.23 hazard -1.0 0.0
+t 240 head angle 1.3 gaze vs body 0.91 0.4 yaw -0.08 curl 1.52 spine pitch -0.047 arms 0.0 0.04 hazard -1.0 0.0
+t 260 head angle 1.29 gaze vs body 0.91 0.39 yaw -0.04 curl 1.52 spine pitch -0.018 arms 0.0 0.0 hazard -1.0 0.0
+t 280 head angle 1.18 gaze vs body 0.94 0.38 yaw -0.04 curl 1.53 spine pitch -0.018 arms 0.0 0.0 hazard -1.0 0.0
+t 300 head angle 0.93 gaze vs body 0.92 0.38 yaw -0.05 curl 1.53 spine pitch -0.019 arms 0.0 0.0 hazard -1.0 0.0
+t 320 head angle 0.63 gaze vs body 0.81 0.37 yaw -0.05 curl 1.53 spine pitch -0.021 arms 0.0 0.0 hazard -1.0 0.0
+t 340 head angle 0.31 gaze vs body 0.62 0.37 yaw -0.06 curl 1.53 spine pitch -0.02 arms 0.0 0.0 hazard -1.0 0.0
+t 360 head angle 0.1 gaze vs body 0.46 0.37 yaw -0.06 curl 1.53 spine pitch -0.017 arms 0.0 0.0 hazard -1.0 0.0
+seen arms 0.5292851328849792 head angle mid 1.1712548661459468 last 0.0820999458299972 yaw -0.33184292144864275 0.0017337687702603268 curl 1.4949198980508347 1.544042350119199
+balance 1
+Upper spine pitch front/low: -0.0339215678674276 -0.015139478488908837
+Traceback (most recent call last):
+  File "/tmp/delupdate/Delirium-Sandbox-main/tests/wilma_gaze_update_results/test_gaze.py", line 24, in <module>
+    a1=np.array(stats);print('seen arms',np.max(a1[:,6:8]),'head angle mid',a1[100:200,1].mean(),'last',a1[-30:,1].mean(),'yaw',a1[:,4].min(),a1[:,4].max(),'curl',a1[:,5].min(),a1[:,5].max());balance=fn('nm_agent_is_balancing',I,P)(a);print('balance',balance);assert np.max(a1[:,6:8])>.15;assert a1[100:200,1].mean()>.4;assert a1[230:265,1].mean()>.35;assert a1[-30:,1].mean()<a1[100:200,1].mean()*.45;assert np.min(a1[:,4])<-.08;assert balance==1;front=float(a1[40:100,10].mean());low=float(a1[165:205,10].mean());print('Upper spine pitch front/low:',front,low);assert low<front-.025,(front,low,'downward curl too small');print('RESULT orbiting prop brace, head retention, fade, torso turn, downward curl and balance passed');fn('nm_agent_destroy',None,P)(a);fn('nm_world_destroy',None,P)(w);fn('nm_build_destroy',None,P)(b)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          ^^^^^^^^^^^^^^
+AssertionError: (-0.0339215678674276, -0.015139478488908837, 'downward curl too small')

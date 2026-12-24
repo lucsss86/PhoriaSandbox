@@ -1,0 +1,162 @@
+            <state name="$DIRECTION$">
+                <expression>
+                    <condition name="IsHandPlanting" state="air" dir="$DIRECTION$" mask="always"/>
+                </expression>
+
+                <behaviour name="FilterMotionGraphIntent" intent="HandPlantTweakX" filteredIntent="HandPlantTweakX" blend="0.2" blendOut="0.1" clampVel="0.1" mirrorFilter="negate"/>
+                <behaviour name="FilterMotionGraphIntent" intent="HandPlantTweakY" filteredIntent="HandPlantTweakY" blend="0.2" blendOut="0.1" clampVel="0.1"/>
+
+                <behaviour name="ScoringHandPlants" intentX="HandPlantTweakX" intentY="HandPlantTweakY" handplantname="$DIRECTION$_handplant" up="$DIRECTION$_handplant_up" left="$DIRECTION$_handplant_left" down="$DIRECTION$_handplant_down" right="$DIRECTION$_handplant_right"/>
+
+
+                <state name="FromGroundAntic" active="false" interruptable="false">
+                    <expression op="not">
+                        <condition name="ShouldPlayHandPlantAnim" anim="into" mask="precond"/>
+                    </expression>
+
+                    <transition target="Into"/>
+                </state>
+
+                <state name="Into" interruptable="false">
+                    <expression>
+                        <condition name="ShouldPlayHandPlantAnim" anim="into" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="PlayAnimation" anim="B_HANDPLANT_$DIRECTION$_INTO" time="0.1" applyPosture="false">
+                        <param from="lastAnim" attribute="antic_length" defaultValue="0.0"/>
+                        <param from="filteredIntent" filteredIntent="HandPlantTweakX"/>
+                        <param from="filteredIntent" filteredIntent="HandPlantTweakY"/>
+                    </behaviour>
+
+                    <transition target="Cyc">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.02"/>
+                        </expression>
+                    </transition>
+                    <transition target="DismountTrans">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.15"/>
+                        </expression>
+                    </transition>
+                    <transition target="OneFootRight">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.15"/>
+                        </expression>
+                    </transition>
+                    <transition target="OneFootLeft">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.15"/>
+                        </expression>
+                    </transition>
+                </state>
+
+                <state name="Antic" interruptable="false">
+                    <expression>
+                        <condition name="ShouldPlayHandPlantAnim" anim="antic" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="CreateAttribute" attName="NewHandPlant" begin="1.0"/>
+                    <behaviour name="CreateAttribute" attName="AnimCommittedHandPlant"/>
+                    <behaviour name="SetHandPlantAnticLength"/>
+                    <behaviour name="PlayAnimation" anim="B_HANDPLANT_$DIRECTION$_ANTIC" time="0.1" applyPosture="false"/>
+
+                    <transition target="Into"/>
+                </state>
+
+                <state name="PreAir" interruptable="false">
+                    <behaviour name="PlayAnimation" anim="IA_IDLE_N_N_0_CYC" time="0.2" applyPosture="false"/>
+
+                    <transition target="Antic"/>
+                </state>
+
+                <state name="Cyc" active="false" interruptable="false">
+                    <behaviour name="PlayAnimation" anim="B_HANDPLANT_$DIRECTION$_CYC" time="0.1" applyPosture="false">
+                        <param from="filteredIntent" filteredIntent="HandPlantTweakX"/>
+                        <param from="filteredIntent" filteredIntent="HandPlantTweakY"/>
+                    </behaviour>
+
+                    <transition target="Out"/>
+                    <transition target="DismountTrans"/>
+                    <transition target="OneFootRight"/>
+                    <transition target="OneFootLeft"/>
+                </state>
+                
+                <state name="Out" active="false" interruptable="false">
+                    <expression>
+                        <condition name="ShouldPlayHandPlantAnim" anim="out" mask="precond"/>
+                    </expression>
+                    
+                    <behaviour name="PlayAnimation" anim="B_HANDPLANT_$DIRECTION$_OUT" time="0.1" applyPosture="false">
+                        <param from="filteredIntent" filteredIntent="HandPlantTweakX"/>
+                        <param from="filteredIntent" filteredIntent="HandPlantTweakY"/>
+                    </behaviour>
+                    
+                    <transition target="AirOut">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.05"/>
+                        </expression>
+                    </transition>
+                </state>
+                
+                <state name="AirOut" active="false" interruptable="false">
+                    <behaviour name="PlayAnimation" anim="IA_IDLE_N_N_0_CYC" time="0.1" applyPosture="false"/>
+                    <behaviour name="SetScoreAugmentation" augment="Landing"/>
+                </state>
+
+                <include filename="MotionGraphIncludes\Handplants\T_handplantonefoot.xml" 
+                         DIRECTION="$DIRECTION$"
+                         ONEFOOTNAME="$ONEFOOTFRONTNAME$"
+                         SCORESIDE="front"
+                         SIDE="Right"
+                         OTHERSIDE="Left"/>
+
+                <include filename="MotionGraphIncludes\Handplants\T_handplantonefoot.xml"
+                         DIRECTION="$DIRECTION$"
+                         ONEFOOTNAME="$ONEFOOTBACKNAME$"
+                         SCORESIDE="back"
+                         SIDE="Left"
+                         OTHERSIDE="Right"/>
+                
+                <state name="DismountTrans" active="false">
+                    <behaviour name="CreateAttribute" attName="DisableFeetTargetIK"/>
+                
+                    <state name="Into" interruptable="false">
+                        <expression>
+                            <condition name="HasIntent" intent="HandPlantDismount" mask="precond"/>
+                        </expression>
+                        
+                        <behaviour name="PlayAnimation" anim="INVERT_HANDPLANT_$DIRECTION$_NOFOOT_INTO" time="0.15" applyPosture="false"/>
+
+                        <transition target="Cyc">
+                            <expression>
+                                <condition name="WillExpire" InTime="0.02"/>
+                            </expression>
+                        </transition>
+                    </state>
+
+                    <state name="Cyc" active="false" interruptable="false">
+                        <behaviour name="PlayAnimation" anim="INVERT_HANDPLANT_$DIRECTION$_NOFOOT_CYC" time="0.1" applyPosture="false"/>
+
+                        <behaviour name="ScoringTrick" trick="$DIRECTION$_handplant_nofoot"/>
+                        
+                        <transition target="Out"/>
+                    </state>
+                    
+                    <state name="Out" active="false" interruptable="false">
+                        <expression op="or">
+                            <condition name="ShouldPlayHandPlantAnim" anim="out" mask="precond"/>
+                            <expression op="not">
+                                <condition name="HasIntent" intent="HandPlantDismount" mask="precond"/>
+                            </expression>
+                        </expression>
+                        
+                        <behaviour name="PlayAnimation" anim="INVERT_HANDPLANT_$DIRECTION$_NOFOOT_OUT" time="0.1" applyPosture="false"/>
+
+                        <transition target="AirOut">
+                            <expression>
+                                <condition name="WillExpire" InTime="0.05"/>
+                            </expression>
+                        </transition>
+                    </state>
+                </state>
+            </state>

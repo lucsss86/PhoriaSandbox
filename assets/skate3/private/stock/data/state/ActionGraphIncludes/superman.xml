@@ -1,0 +1,14 @@
+            <state name="Superman" interruptable="false" active="false">
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="Dismount" attribute="NewDismount" mask="precond"/>
+                    <condition name="HasAGIntent" intent="Dismount" mask="always"/>
+                    <expression op="and">
+                        <condition name="PhysFilteredState" state="air" mask="always"/>
+                        <condition name="HasAGIntent" intent="LeftAirGrab" mask="always"/>
+                        <condition name="HasAGIntent" intent="RightAirGrab" mask="always"/>
+                    </expression>
+                </expression>
+
+                <behaviour name="CreateConstMGIntent" MGIntent="Grab"/>
+                <behaviour name="CreateConstMGIntent" MGIntent="Superman"/>
+            </state>

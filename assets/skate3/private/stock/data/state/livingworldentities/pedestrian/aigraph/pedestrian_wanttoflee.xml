@@ -1,0 +1,21 @@
+<state name="Flee" interruptable="false">
+	<expression>
+		<condition name="HasSpecificWantThatNeedsToBeAddressed" want="flee" mask="always"/>
+	</expression>
+
+  <behaviour name="UnsetWantOnEnd" want="flee"/> <!-- since this is interruptable make sure we unset it on the way out -->
+  
+	<behaviour name="Flee"/>
+	<behaviour name="KnowAboutChasers"/>
+	<behaviour name="AllowPedestrianJumping"/>
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianFlee" speechvalue="20" />
+  
+  <state name="HasEscaped" interruptable="Flee">
+		<expression>
+      <condition name="DistanceToWantTarget" want="flee" greater="15.0"/>
+		</expression>
+		<behaviour name="UnsetWant" want="flee"/>
+	</state>
+
+	<state name="Fleeing" interruptable="Flee"/>
+</state>

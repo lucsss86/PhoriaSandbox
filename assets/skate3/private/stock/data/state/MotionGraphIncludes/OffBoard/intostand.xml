@@ -1,0 +1,34 @@
+﻿<state name="$LOCO_STATE$ToStand" interruptable="false">
+    <expression>
+        <condition name="LocoState" locostate="$LOCO_STATE$" mask="precond"/>
+    </expression>
+
+    <state name="Thin" interruptable="false">
+        <expression>
+            <condition name="IsBipedGroundThin" mask="precond"/>
+        </expression>
+        <behaviour name="PlayAnimation" transType="blend" anim="BR_$THIN_ANIM$" noBoardAnim="NB_$THIN_ANIM$" time="0.1" />
+    </state>
+    <state name="NotThin" interruptable="false">
+        <transition target="Locomotion">
+            <expression>
+                <condition name="IsBipedGroundThin" mask="always"/>
+            </expression>
+        </transition>
+        <state name="Normal" interruptable="false">
+            <expression op="or">
+                <condition name="LocoState" locostate="Sprint" mask="precond"/>
+                <expression op="and">
+                    <condition name="EnoughDistToObstacle" db="OffBoard" anim="BR_$ABRUPT_PREFIX$_FWD_0_INTO_STAND_0"  mask="precond"/>
+                    <condition name="EnoughDistToObstacle" db="OffBoard" anim="BR_$ABRUPT_PREFIX$_FWD_25_INTO_STAND_0" mask="precond"/>
+                    <condition name="EnoughDistToObstacle" db="OffBoard" anim="BR_$ABRUPT_PREFIX$_FWD_50_INTO_STAND_0" mask="precond"/>
+                    <condition name="EnoughDistToObstacle" db="OffBoard" anim="BR_$ABRUPT_PREFIX$_FWD_75_INTO_STAND_0" mask="precond"/>
+                </expression>
+            </expression>
+            <behaviour name="PlayAnimation" transType="blend" anim="BR_$NORM_ANIM$" noBoardAnim="NB_$NORM_ANIM$" time="0.1" />
+        </state>
+        <state name="Abrupt" interruptable="false">
+            <behaviour name="PlayAnimation" transType="blend" anim="BR_$ABRUPT_ANIM$" noBoardAnim="NB_$ABRUPT_ANIM$" time="0.1" />
+        </state>
+    </state>
+</state>

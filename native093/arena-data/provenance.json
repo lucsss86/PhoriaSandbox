@@ -1,0 +1,29 @@
+{
+  "source_archive": "Delirium-Arena.zip",
+  "source_archive_sha256": "9dbefb4b81ee41ce25e24c5b12672c773c00e01791388e75217bf557122f234a",
+  "upstream": "0.9.3",
+  "profile_schema": 1096,
+  "target_schema": 1107,
+  "profile_entries": 549,
+  "text_values_changed": 49,
+  "typed_binary_values_changed": 0,
+  "body_parts": 21,
+  "idle_host_path": "assets/animations/clips-gta1040.json",
+  "sources": {
+    "numbers-1096.txt": {
+      "arena_path": "assets/gtaiv/number_profiles/gta1040-expanded.txt",
+      "sha256": "39301170519278ca30aed16c0220454df67705b717371cefa9d142f8aaefd82f"
+    },
+    "character.json": {
+      "arena_path": "assets/homer-gta1040.json",
+      "sha256": "16b20c97db6f58a74c793be1b96c4f79249f236a80f4133a9ca630986600e0a8"
+    },
+    "idle.json": {
+      "arena_path": "assets/animations/clips-gta1040.json#idle",
+      "sha256": "201367671bab86929340423e7c1d810a45ff65ae37f061d74a65cefb1d527b03",
+      "frames": 31,
+      "duration": 1.0
+    }
+  },
+  "note": "Arena hybrid data supplied by the user; not claimed as original-game numerical parity. No game executable, raw QSA or full archive is imported."
+}

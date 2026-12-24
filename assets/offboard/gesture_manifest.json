@@ -1,0 +1,315 @@
+{
+  "clips": {
+    "GESTURE_AIRGUITAR": {
+      "bank": "cac_male_airguitar.abin",
+      "record": "CAC_MALE_AIRGUITAR",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "b131026d49c4a028cd868313a9b9e62b412ccf6452069e9ee562606322cfd97a"
+    },
+    "GESTURE_AIRPLANE": {
+      "bank": "cac_male_airplane.abin",
+      "record": "CAC_MALE_AIRPLANE",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "fab2336831c28a2fb1d5e5c3bf96213fd93a5cb30d8d5c373b44947243222067"
+    },
+    "GESTURE_BOXING": {
+      "bank": "cac_male_boxing.abin",
+      "record": "CAC_MALE_BOXING",
+      "frames": 85,
+      "fps": 30.0,
+      "sha256": "2a81f38cd9d015264333434f5f99332b94e1b17d69d1ca24402517499f6e160f"
+    },
+    "GESTURE_BRUCE": {
+      "bank": "cac_male_bruce.abin",
+      "record": "CAC_MALE_BRUCE",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "a0da658edeaecc813e01842be230c337c56d62f80073a714f51eddc6f4b8faae"
+    },
+    "GESTURE_CHECKTIME": {
+      "bank": "cac_male_checktime.abin",
+      "record": "CAC_MALE_CHECKTIME",
+      "frames": 83,
+      "fps": 30.0,
+      "sha256": "3b6f0a14d5a0b165fc3279224a500718a91618e5d1dc6092e3572e5440d674c3"
+    },
+    "GESTURE_CLOTHESLINE": {
+      "bank": "cac_male_clothesline.abin",
+      "record": "CAC_MALE_CLOTHESLINE",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "234e24d7ac69362c7932d8a9533d2a3b75fcadf931bd2534d156b3f2fecedc79"
+    },
+    "GESTURE_DEVIL": {
+      "bank": "cac_male_devil.abin",
+      "record": "CAC_MALE_DEVIL",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "0eb65418f8dd1cb38f5b7358aeb19cf8da6921cb5c3a28bce87d1f7bda8e792d"
+    },
+    "GESTURE_DOUBLEGUN": {
+      "bank": "cac_male_doublegun.abin",
+      "record": "CAC_MALE_DOUBLEGUN",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "560ff49e5ed82f96cca99a8d139aa8cadd4164374827445dcd998c488e4abd24"
+    },
+    "GESTURE_DUNNO": {
+      "bank": "cac_male_dunno.abin",
+      "record": "CAC_MALE_DUNNO",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "672ba1f11166d8540327a190a988d1e61652f0aa03ab7a2293d11630b255afdd"
+    },
+    "GESTURE_FINGERPOINT": {
+      "bank": "cac_male_fingerpoint.abin",
+      "record": "CAC_MALE_FINGERPOINT",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "2a85dda1a5a8ab105c5a4a8e098c732ab8a15315ca2a49484f9c309de97f4b87"
+    },
+    "GESTURE_FINGERWAG": {
+      "bank": "cac_male_fingerwag.abin",
+      "record": "CAC_MALE_FINGERWAG",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "1bb06ccf88eb4bf22aeb1f874953792a814ad04d0b0d9f577df178927e764912"
+    },
+    "GESTURE_FISTS": {
+      "bank": "cac_male_fists.abin",
+      "record": "CAC_MALE_FISTS",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "e06161cf9c78de9ccb69badd0038bbd7e17fe958d28180c56e9bb5608d08edc5"
+    },
+    "GESTURE_FLEX": {
+      "bank": "cac_male_flex.abin",
+      "record": "CAC_MALE_FLEX",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "49678fe9977255a7073cdc145295f1ac5fa6bb435d0aa99a640ad8d748e81e2e"
+    },
+    "GESTURE_FLIPTABLE": {
+      "bank": "cac_male_fliptable.abin",
+      "record": "CAC_MALE_FLIPTABLE",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "4addb0fd826507e0e221d3b1ac22f4578b5630a7838354c065186a8900b841e7"
+    },
+    "GESTURE_FONZ": {
+      "bank": "cac_male_fonz.abin",
+      "record": "CAC_MALE_FONZ",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "4b493dd645b69142c325ca759cc813bbc31bb551c7ea22a56def2876c61d339f"
+    },
+    "GESTURE_FREEDOM": {
+      "bank": "cac_male_freedom.abin",
+      "record": "CAC_MALE_FREEDOM",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "737729f7f2dbb879fd854a68dc39a20faf8665c7aa7e76fb5a33d8d39f2f17fc"
+    },
+    "GESTURE_FU": {
+      "bank": "cac_male_fu.abin",
+      "record": "CAC_MALE_FU",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "471a0694c5f8b363b5b736a4384c5b120f94f334f7a8eeb49b494515dfc7f871"
+    },
+    "GESTURE_GETOUTAHERE": {
+      "bank": "cac_male_getoutahere.abin",
+      "record": "CAC_MALE_GETOUTAHERE",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "dcc79cf016f535678284a5cc84b7456b335e5b07780e209cc7cd7d6e09b8aa74"
+    },
+    "GESTURE_GETOUTTHEWAY": {
+      "bank": "cac_male_getouttheway.abin",
+      "record": "CAC_MALE_GETOUTTHEWAY",
+      "frames": 54,
+      "fps": 30.0,
+      "sha256": "0d215e7d360205073f40786a890743c8fb4111c12e60d98348d9021e246d5fbf"
+    },
+    "GESTURE_HANDCUFFS": {
+      "bank": "cac_male_handcuffs.abin",
+      "record": "CAC_MALE_HANDCUFFS",
+      "frames": 71,
+      "fps": 30.0,
+      "sha256": "d70519e21d45f95c5da743d776c73176f4680cc13ea7d56fe19b2867e4dca200"
+    },
+    "GESTURE_PAPER": {
+      "bank": "cac_male_paper.abin",
+      "record": "CAC_MALE_PAPER",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "6b6aba457318f5895b39b06e4e4bb2f47e594e662a16af150edee2ee5caa1138"
+    },
+    "GESTURE_PEACE": {
+      "bank": "cac_male_peace.abin",
+      "record": "CAC_MALE_PEACE",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "8eff7614d29c2f48cc88624e05f1241edc53784dc6fd209e61dea3e88f9bc42d"
+    },
+    "GESTURE_PREWIND": {
+      "bank": "cac_male_prewind.abin",
+      "record": "CAC_MALE_PREWIND",
+      "frames": 91,
+      "fps": 30.0,
+      "sha256": "59cc346b23cb6997e724c49dab3f7911f6699a1f958a4fca9d72b9aa92c5f3f0"
+    },
+    "GESTURE_PUMPHIGH": {
+      "bank": "cac_male_pumphigh.abin",
+      "record": "CAC_MALE_PUMPHIGH",
+      "frames": 71,
+      "fps": 30.0,
+      "sha256": "4a3a4195895534d5ec89ad214b7c699515c91a46c94f7ad8db269734fde05adb"
+    },
+    "GESTURE_PUMPLOW": {
+      "bank": "cac_male_pumplow.abin",
+      "record": "CAC_MALE_PUMPLOW",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "54c2739301318c8d0fb6c0245b485bfce93b1a68447aeeace03d1b219559ddb1"
+    },
+    "GESTURE_PUSH": {
+      "bank": "cac_male_push.abin",
+      "record": "CAC_MALE_PUSH",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "5edfaa4e95a53555da2f93cc3b2637cb0a2c96c4e9da56f3dd5e7b7ab0b53b1b"
+    },
+    "GESTURE_RAISETHEROOF": {
+      "bank": "cac_male_raisetheroof.abin",
+      "record": "CAC_MALE_RAISETHEROOF",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "155a6d3eba0fd89850a227548714efbf9df11415d74d941e710b75501cf7fcf5"
+    },
+    "GESTURE_ROCK": {
+      "bank": "cac_male_rock.abin",
+      "record": "CAC_MALE_ROCK",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "e27e637085fc036ed9c4ce9fd6f218e257a832e8ceb5218626ece9aeaadce90d"
+    },
+    "GESTURE_SCISSORS": {
+      "bank": "cac_male_scissors.abin",
+      "record": "CAC_MALE_SCISSORS",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "209f2cae3521c44486d8ccf75bc630208b54946fea10d497339d80bc40164bd1"
+    },
+    "GESTURE_SHAKA": {
+      "bank": "cac_male_shaka.abin",
+      "record": "CAC_MALE_SHAKA",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "80a330db9aad0fa156b0690165216a5245d1a42e0940f1827474f05c1622d73f"
+    },
+    "GESTURE_SHRUG": {
+      "bank": "cac_male_shrug.abin",
+      "record": "CAC_MALE_SHRUG",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "4057a9369c085c4f3611e2ae5a4723e284029d26958f2493b71aae496b3dd6e7"
+    },
+    "GESTURE_SKY": {
+      "bank": "cac_male_sky.abin",
+      "record": "CAC_MALE_SKY",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "18249dd5476ce2b4c67c4a9f1d10594b32a1471e671dd6b37db87eb457392ea9"
+    },
+    "GESTURE_SNAP": {
+      "bank": "cac_male_snap.abin",
+      "record": "CAC_MALE_SNAP",
+      "frames": 53,
+      "fps": 30.0,
+      "sha256": "842f83c2fef6abbb4c0e0ee1a7b4576e5b6bf693471aa859fb2009bb7eb2cdd1"
+    },
+    "GESTURE_SOULARCH": {
+      "bank": "cac_male_soularch.abin",
+      "record": "CAC_MALE_SOULARCH",
+      "frames": 76,
+      "fps": 30.0,
+      "sha256": "97a7095c5d1255345a62685e67127298714b207bdba26f57efc0abc19807299c"
+    },
+    "GESTURE_SPOCK": {
+      "bank": "cac_male_spock.abin",
+      "record": "CAC_MALE_SPOCK",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "3207caecc9c6c1fc5199d93a7d5d0bf721504b9e9bcc7cdf830cfc7627b6328c"
+    },
+    "GESTURE_SURFSUP": {
+      "bank": "cac_male_surfsup.abin",
+      "record": "CAC_MALE_SURFSUP",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "e90f2233e2ae05905f9873f05c7815238601f18569387861b639d24c1bfbeefb"
+    },
+    "GESTURE_SWINGHIGH": {
+      "bank": "cac_male_swinghigh.abin",
+      "record": "CAC_MALE_SWINGHIGH",
+      "frames": 70,
+      "fps": 30.0,
+      "sha256": "6d103d5607063903be09682810e6ecc82fce4bd0f853c694bfeb5c01ff0bd293"
+    },
+    "GESTURE_SWINGLOW": {
+      "bank": "cac_male_swinglow.abin",
+      "record": "CAC_MALE_SWINGLOW",
+      "frames": 70,
+      "fps": 30.0,
+      "sha256": "40d955161ee541729f25fc5d91a467a97e118580d9048bc1e41ab91c8e78fd5e"
+    },
+    "GESTURE_THROWARMS": {
+      "bank": "cac_male_throwarms.abin",
+      "record": "CAC_MALE_THROWARMS",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "893baaeffb38ab06938eb40eece5628816e2446cde48f107fd696e677757d519"
+    },
+    "GESTURE_THUMBSDOWN": {
+      "bank": "cac_male_thumbsdown.abin",
+      "record": "CAC_MALE_THUMBSDOWN",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "93186ac4ff9e21f2099cf8d62ca3a5afbfd2e6f936b5d3b3e094e631c4770478"
+    },
+    "GESTURE_WAVE": {
+      "bank": "cac_male_wave.abin",
+      "record": "CAC_MALE_WAVE",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "13112d652306d38bce085a4170ef3471087633b270a0bd9ebf2fd91d88c9bde7"
+    },
+    "GESTURE_WHAT": {
+      "bank": "cac_male_what.abin",
+      "record": "CAC_MALE_WHAT",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "123f753fc2a003f6f4d18e3eecee2e75c6ee7356b5bd46106de9b5672b0316cd"
+    },
+    "GESTURE_WINGS": {
+      "bank": "cac_male_wings.abin",
+      "record": "CAC_MALE_WINGS",
+      "frames": 61,
+      "fps": 30.0,
+      "sha256": "74989684e7f26947941d16e7e3db1c695efe75f7d5b750926e02173d5a7db711"
+    },
+    "GESTURE_YARDSALE": {
+      "bank": "cac_male_yardsale.abin",
+      "record": "CAC_MALE_YARDSALE",
+      "frames": 51,
+      "fps": 30.0,
+      "sha256": "54f309705367e20ce5766dc4f93ff26d749a628a215cc8ff13bddd6943879007"
+    }
+  },
+  "failed": {
+    "cac_male_axe.abin": "No animation record; only reference/posture poses"
+  }
+}

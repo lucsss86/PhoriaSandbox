@@ -1,0 +1,4 @@
+Animator V4 cumulative (V1–V3 plus leg Puppeteer correction).
+Use relative body-bind orientations as the local constraint rest when available. Both feet and both calves tested on Homer, opposite foot planted, joint gaps below 1 mm. 33 checks passed in animator_behavior_smoke (including previous native behavior checks).
+No Android runtime test or full catalog behavior validation performed.
+No native libraries or Android build settings changed.

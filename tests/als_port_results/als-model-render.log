@@ -1,0 +1,35 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Movie Maker mode enabled, recording movie in 1280×720 @ 30 FPS...
+Scene: Room
+Delirium startup: world and UI 227 ms
+Delirium startup: native initialization 12 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 257 ms
+Homer spawned
+Scene: Empty
+ALS_MODEL_SIZE Average [P: (-0.478261, -0.935063, -0.194191), S: (0.983372, 1.79382, 0.448803)]
+ALS_MODEL_SIZE Small [P: (-0.433264, -0.843098, -0.172712), S: (0.890908, 1.620728, 0.393841)]
+ALS_MODEL_SIZE Large [P: (-0.526932, -1.031419, -0.220667), S: (1.083639, 1.97554, 0.515731)]
+ALS_MODEL_SIZE Fat [P: (-0.496561, -0.934454, -0.246206), S: (1.021584, 1.833928, 0.554764)]
+ALS_MODEL_SIZE Lanky [P: (-0.503074, -1.018456, -0.172399), S: (1.034307, 1.901083, 0.414285)]
+ALS_MODEL_SIZE Stocky [P: (-0.447936, -0.839468, -0.22146), S: (0.91894, 1.684264, 0.477179)]
+ALS_MODEL_SIZE Custom [P: (-0.685073, -1.034988, -0.265316), S: (1.412851, 2.085557, 0.611596)]
+ALS_MODEL_RESULT 7 resized models; all 21 skin bones follow native ragdoll
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+--------------------------------------------------------------------------------
+Done recording movie at path: /workspace/scratch/1d459d2afbd0/als-model.avi
+91 frames at 30 FPS (movie length: 00:00:03:01), recorded in 00:00:07 (42% of real-time speed).
+CPU render time: 1.09 seconds (average: 12.03 ms/frame)
+GPU render time: 0.51 seconds (average: 5.66 ms/frame)
+Encoding time: 0.63 seconds (average: 6.92 ms/frame)
+--------------------------------------------------------------------------------
+ERROR: 2 RID allocations of type 'N5GLES34MeshE' were leaked at exit.

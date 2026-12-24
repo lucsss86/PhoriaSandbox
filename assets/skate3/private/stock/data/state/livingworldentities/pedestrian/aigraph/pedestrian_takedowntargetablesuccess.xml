@@ -1,0 +1,17 @@
+<state name="TakeDownTargetableSuccess" interruptable="false">
+
+  <behaviour name="TakeDownTargetableSuccess"/>
+  <behaviour name="SuggestVelocity" linear="0.0"/>
+  <behaviour name="StartTakeDownSuccessTimer" timeout="0.5"/>
+  <behaviour name="TakedownTargetableClearOnEnd"/>
+  <behaviour name="ChaserGroupEndChase" reason="aggressivecapture"/>
+  <behaviour name="EmotionalResponseToAggressiveChaseEnd" />
+
+  <transition target="$TAKEDOWNSUCCESSEND$">
+    <expression>
+      <condition name="TakedownAnimComplete"/>
+      <condition name="TakeDownSuccessTimeout"/>
+    </expression>
+  </transition>
+
+</state>

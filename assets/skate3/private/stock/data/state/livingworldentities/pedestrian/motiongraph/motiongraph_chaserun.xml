@@ -1,0 +1,315 @@
+<state name="ChaseRun" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="ChaseRun" mask="always"/>
+	</expression>
+
+	<state name="ChaseRunFromStrafe" interruptable="false">
+		<expression>
+			<condition name="LastState" state="Locomotion.Strafe"/>
+		</expression>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="ReverseRight"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR180"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="ReverseLeft"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR180"
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnRight135"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR135"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnLeft135"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR135"
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnRight90"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR90"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnLeft90"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR90"
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnRight45"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR45"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnLeft45"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Strafe2ChaseRunR45"
+			TRANS_MIRRORED="true"
+			/>
+
+		<state name="ChaseIntoDefault" interruptable="false">
+
+
+			<state name="WaitForBranchFlag" interruptable="false">
+				<expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="PlayTransition">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+			</state>
+
+			<state name="PlayTransition" interruptable="false">
+				<behaviour name="LocomotionTransition"/>
+				<behaviour name="PlayRemappedAnimation" anim="Strafe2ChaseRun"  blendTime="0.25"/>
+
+				<transition target="ChaseRun.ChaseRunCyc">
+					<expression>
+						<condition name="WillExpire" InTime="0.1" always="true"/>
+					</expression>
+				</transition>
+			</state>
+		</state>
+	</state>
+
+	<state name="ChaseRunInto" interruptable="false">
+		<expression op="or">
+			<condition name="LastState" state="Locomotion.Walk"/>
+			<condition name="LastState" state="Locomotion.Idle"/>
+			<condition name="LastState" state="Locomotion.Avoid"/>
+			<condition name="LastState" state="Locomotion.Shuffle"/>
+			<condition name="LastState" state="Locomotion.Tired"/>
+		</expression>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="ReverseRight"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR180"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="ReverseLeft"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR180"
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnRight135"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR135"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnLeft135"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR135"
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnRight90"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR90"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnLeft90"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR90"
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnRight45"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR45"
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml"
+			TRANS_INTENT="TurnLeft45"
+			EXIT_STATE="ChaseRun.ChaseRunCyc"
+			TRANS_ANIM="Stand2ChaseRunR45"
+			TRANS_MIRRORED="true"
+			/>
+
+		<state name="ChaseIntoDefault" interruptable="false">
+			<state name="WaitForBranchFlag" interruptable="false">
+				<expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="PlayTransition">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+			</state>
+
+			<state name="PlayTransition" interruptable="false">
+				<behaviour name="LocomotionTransition"/>
+				<behaviour name="PlayRemappedAnimation" anim="Stand2ChaseRun"  blendTime="0.25"/>
+
+				<transition target="ChaseRun.ChaseRunCyc">
+					<expression>
+						<condition name="WillExpire" InTime="0.1" always="true"/>
+					</expression>
+				</transition>
+			</state>
+		</state>
+	</state>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="ReverseRight"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR180"
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="ReverseLeft"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR180"
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="TurnRight135"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR135"
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="TurnLeft135"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR135"
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="TurnRight90"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR90"
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="TurnLeft90"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR90"
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="TurnRight45"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR45"
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml"
+		TURN_INTENT="TurnLeft45"
+		BASE_SPEED_CYCLE="ChaseRun.ChaseRunCyc"
+		TURN_ANIM="ChaseRunTurnR45"
+		TURN_MIRRORED="true"
+		/>
+
+	<transition target="Tired"/>
+
+	<state name="ChaseRunCyc">
+		<state name="Slow">
+			<expression>
+				<condition name="HasIntent" intent="Slow" mask="always"/>
+			</expression>
+			<state name="WaitForBranch" interruptable="false">
+				<expression>
+					<expression op="or">
+						<condition name="LastState" state="ChaseRunCyc.Fast"/>
+						<condition name="LastState" state="ChaseRunCyc.Default"/>
+					</expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="SlowCyc">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+			</state>
+
+			<state name="SlowCyc">
+				<behaviour name="PlayRemappedAnimation" anim="FwdChaseRunSlowCyc" blendTime="0.1"/>
+			</state>
+		</state>
+		<state name="Fast">
+			<expression>
+				<condition name="HasIntent" intent="Fast" mask="always"/>
+			</expression>
+			<state name="WaitForBranch" interruptable="false">
+				<expression>
+					<expression op="or">
+						<condition name="LastState" state="ChaseRunCyc.Slow"/>
+						<condition name="LastState" state="ChaseRunCyc.Default"/>
+					</expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="FastCyc">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+			</state>
+
+			<state name="FastCyc">
+				<behaviour name="PlayRemappedAnimation" anim="FwdChaseRunFastCyc" blendTime="0.1"/>
+			</state>
+		</state>
+		<state name="Default">
+			<state name="WaitForBranch" interruptable="false">
+				<expression>
+					<expression op="or">
+						<condition name="LastState" state="ChaseRunCyc.Slow"/>
+						<condition name="LastState" state="ChaseRunCyc.Fast"/>
+					</expression>
+					<condition name="BranchWindowEnabled"/>
+				</expression>
+
+				<transition target="DefaultCyc">
+					<expression>
+						<condition name="InTurnBranchWindow" />
+					</expression>
+				</transition>
+			</state>
+
+			<state name="DefaultCyc">
+				<behaviour name="PlayRemappedAnimation" anim="FwdChaseRunCyc" blendTime="0.1"/>
+			</state>
+		</state>
+	</state>
+</state>

@@ -1,0 +1,20 @@
+<state name="PluginAI">
+
+  <state name="LookAt" interruptable="false">
+
+    <behaviour name="LookAt" />
+    <behaviour name="Wander"/>
+
+    <transition target="ExitPlugin">
+      <expression>
+        <condition name="LookAtTimeOut"/>
+      </expression>
+    </transition>
+
+  </state>
+
+  <state name="ExitPlugin">
+    <behaviour name="ExitPlugin"/>
+  </state>
+
+</state>

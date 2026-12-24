@@ -1,0 +1,103 @@
+<state name="Brake">
+
+	<expression op="not">
+		<condition name="HasIntent" intent="OB_SpawnDismount" mask="always"/>"
+	</expression>
+	
+    <behaviour name="AttachIntent" intent="Brake" attr="Brake"/>
+    
+    <transition target="Sliding"/>
+
+    <state name="Moving">
+        <expression op="not">
+            <condition name="PhysicsSpeedCompare" abs="true" less="0.15" mask="precond"/>
+        </expression>
+
+        <state name="Into" interruptable="false">
+            <expression>
+                <condition name="HasIntent" mask="precond" intent="Brake"/>
+            </expression>
+            
+            <behaviour name="PlayAnimation" anim="B_BRAKE_INTO" switchAnim="B_BRAKE_MONGO_INTO" time="0.2"/>
+            
+            <transition target="Cyc">
+                <expression>
+                    <condition name="WillExpire" InTime="0.01"/>
+                </expression>
+            </transition>
+        </state>
+        
+        <state name="Cyc" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" anim="B_BRAKE_CYC" switchAnim="B_BRAKE_MONGO_CYC" time="0.2"/>
+            <behaviour name="SetSpeed" attribute="Speed"/>
+        
+            <transition target="Stationary.FromMoving"/>
+            <transition target="Out"/>
+        </state>
+        
+        <state name="Out" active="false" interruptable="false">
+            <expression op="not">
+                <condition name="HasIntent" mask="precond" intent="Brake"/>
+            </expression>
+            <behaviour name="PlayAnimation" anim="B_BRAKE_OUT" switchAnim="B_BRAKE_MONGO_OUT" time="0.2"/>
+            
+            <transition target="Turning">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="Stationary">
+        <expression>
+            <condition name="PhysicsSpeedCompare" abs="true" less="0.15" mask="precond"/>
+        </expression>
+        
+        <state name="Into" interruptable="false">
+            <expression>
+                <condition name="HasIntent" intent="Brake" mask="precond"/>
+            </expression>
+            
+            <behaviour name="PlayAnimation" anim="B_STAND_INTO" switchAnim="B_STAND_MONGO_INTO" time="0.2"/>
+            
+            <transition target="Cyc">
+                <expression>
+                    <condition name="WillExpire" InTime="0.01"/>
+                </expression>
+            </transition>
+        </state>
+        
+        <state name="FromMoving" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" anim="B_STAND_TRANS" switchAnim="B_STAND_MONGO_TRANS" time="0.2"/>
+            
+            <transition target="Out"/>
+            <transition target="Cyc">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+        </state>
+        
+        <state name="Cyc" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" anim="B_STAND_CYC" switchAnim="B_STAND_MONGO_CYC" time="0.2"/>
+        
+            <transition target="Out"/>
+            <transition target="ForceBrake"/>
+        </state>
+        
+        <state name="Out" active="false" interruptable="false">
+            <expression op="not">
+                <condition name="HasIntent" intent="Brake" mask="precond"/>
+            </expression>
+            <behaviour name="PlayAnimation" anim="B_STAND_OUT" switchAnim="B_STAND_MONGO_OUT" time="0.2"/>
+            
+            <transition target="Turning">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+</state>

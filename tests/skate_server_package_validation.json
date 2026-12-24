@@ -1,0 +1,22 @@
+{
+  "removed_optional_dedicated_launchers": [
+    "server/dedicated.gd",
+    "server/start.bat",
+    "server/start.sh"
+  ],
+  "changed_files": [
+    "scripts/lan_server.gd",
+    "scripts/main_menu.gd",
+    "README-SKATE-SERVER.md"
+  ],
+  "native_libraries_unchanged": true,
+  "godot_runtime_test": "not run; executable unavailable",
+  "lan_gameplay": "not run",
+  "source_checks": [
+    "local host uses create_server with three guests",
+    "host registered in skate_rules",
+    "local and guest frame submission use skate_rules",
+    "contact events route to host and guests",
+    "RPC declarations unchanged"
+  ]
+}

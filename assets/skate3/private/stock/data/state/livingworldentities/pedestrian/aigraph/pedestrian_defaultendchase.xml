@@ -1,0 +1,7 @@
+<state name="DefaultEndChase" active="true" interruptable="false">
+
+  <behaviour name="SendChaseStateMessage" stateName="giveup"/>
+  <behaviour name="EndChase"/>
+  <behaviour name="UnsetWant" want="angrychase"/>
+
+</state>
