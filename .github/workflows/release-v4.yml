@@ -99,8 +99,87 @@ jobs:
           name: Phoria-${{ matrix.target }}
           path: /tmp/release/
           if-no-files-found: error
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v4-iOS
+          lfs: true
+      - name: Install Godot
+        run: |
+          set -euxo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp/godot
+          echo "GODOT_BIN=/tmp/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          unzip -jo /tmp/templates.tpz 'templates/ios.zip' -d "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+      - name: Configure iOS native SDK
+        run: |
+          set -euxo pipefail
+          unzip -q tools/frozen-platform-sdks/iOS/*.zip -d /tmp/ios-sdk
+          find /tmp/ios-sdk -name '*.xcframework' -print
+          python3 - <<'PY'
+          import pathlib, shutil
+          root=pathlib.Path('/tmp/ios-sdk')
+          frameworks=list(root.rglob('*.xcframework'))
+          assert frameworks, 'No iOS XCFramework found'
+          dest=pathlib.Path('bin/ios')
+          dest.mkdir(exist_ok=True)
+          for p in frameworks:
+              shutil.copytree(p,dest/p.name,dirs_exist_ok=True)
+          primary=[p for p in frameworks if 'studio' in p.name.lower()]
+          assert len(primary)==1, 'Cannot identify studio XCFramework'
+          gd=pathlib.Path('bin/delirium_studio.gdextension')
+          s=gd.read_text().split('[dependencies]',1)
+          s[0]+='\nios.arm64 = "res://bin/ios/'+primary[0].name+'"\n'
+          deps=[p for p in frameworks if p!=primary[0]]
+          if deps:
+              s[1]+='\nios.arm64 = {'+', '.join('"res://bin/ios/'+p.name+'": ""' for p in deps)+'}\n'
+          gd.write_text('[dependencies]'.join(s))
+          PY
+          cat >> export_presets.cfg <<'EOF'
+
+          [preset.4]
+          name="iOS"
+          platform="iOS"
+          runnable=true
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter="tools/*,tests/*"
+          export_path=""
+          [preset.4.options]
+          application/bundle_identifier="org.delirium.studio"
+          application/short_version="4.0.0"
+          application/version="80"
+          application/name="Phoria:Sandbox"
+          application/app_store_team_id="0000000000"
+          application/export_project_only=true
+          architectures/arm64=true
+          EOF
+      - name: Build unsigned IPA
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/ios-export /tmp/release
+          "$GODOT_BIN" --headless --editor --path . --import --quit
+          "$GODOT_BIN" --headless --path . --export-release iOS /tmp/ios-export/Phoria.ipa
+          project=$(find /tmp/ios-export -name '*.xcodeproj' -print -quit)
+          test -n "$project"
+          xcodebuild -project "$project" -configuration Release -sdk iphoneos -derivedDataPath /tmp/derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          app=$(find /tmp/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$app"
+          mkdir -p /tmp/ipa/Payload
+          ditto "$app" "/tmp/ipa/Payload/$(basename "$app")"
+          (cd /tmp/ipa && zip -qry /tmp/release/Phoria-4.0.0-iOS-unsigned.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-iOS
+          path: /tmp/release/
+          if-no-files-found: error
   release:
-    needs: build
+    needs: [build, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -115,4 +194,4 @@ jobs:
           set -euo pipefail
           cd release
           sha256sum * > SHA256SUMS.txt
-          gh release create v4.0.0 --repo "$GITHUB_REPOSITORY" --target v4-ARM64 --title "Phoria:Sandbox 4.0.0" --notes "Hey guys!! The biggest Playroom update yet is here! New tools, physical player controls, ambient AI, improved weapons and explosions, procedural ropes and more. Modern Fred is back! Some physics features are still experimental, so please report bugs. iOS export is pending." *
+          gh release create v4.0.0 --repo "$GITHUB_REPOSITORY" --target v4-ARM64 --title "Phoria:Sandbox 4.0.0" --notes "Hey guys!! The biggest Playroom update yet is here! New tools, physical player controls, ambient AI, improved weapons and explosions, procedural ropes and more. Modern Fred is back! Some physics features are still experimental, so please report bugs. iOS is supplied unsigned for sideloading." *
