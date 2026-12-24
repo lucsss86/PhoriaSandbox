@@ -495,9 +495,9 @@ func _spike_contact(b:RigidBody3D)->void:
 			var point:Vector3=closest
 			var hit:PackedFloat32Array=host.runtime.ray_pick(id,closest-axis*.35,center)
 			if hit.size()==4 and int(hit[0])==part:point=Vector3(hit[1],hit[2],hit[3])
-			if host.runtime.grab(id,part,point,point)<0:continue
+			if host.runtime.grab(id,part,point,tip)<0:continue
 			var power:float=float(b.get_meta("map_power",10.0))
-			pins[id]={"body":b,"part":part,"anchor":b.to_local(point),"until":action_clock+120.0}
+			pins[id]={"body":b,"part":part,"anchor":Vector3(0,half.y,0),"until":action_clock+120.0}
 			host.injuries.hit(id,part,point,power)
 			preload("res://scripts/revamp_penetration.gd").update(host,pins[id],id,part,point,axis,.025,power)
 			break
@@ -677,7 +677,14 @@ func _tick_pins()->void:
 		if f.size()!=147:continue
 		var p:=Vector3(f[part*7],f[part*7+2],-f[part*7+1]);var local:Vector3=b.to_local(p);var half:Vector3=b.get_meta("half",Vector3.ONE*.5)
 		var anchor:Vector3=pin.anchor
-		anchor.y=move_toward(anchor.y,local.y,.008)
+		var motion:PackedFloat32Array=host.runtime.part_motion(id)
+		var axial_speed:float=0.0
+		if motion.size()>=part*6+3:
+			axial_speed=Vector3(motion[part*6],motion[part*6+2],-motion[part*6+1]).dot(b.global_basis.y.normalized())
+		var resistance:float=maxf(.1,float(b.get_meta("map_power",10.0))*.035)
+		var slide:float=signf(axial_speed)*maxf(0.0,absf(axial_speed)-resistance)/60.0
+		anchor.y=clampf(anchor.y+clampf(slide,-.045,.045),-half.y*.8,half.y+.09)
+		anchor.x=0.0;anchor.z=0.0
 		if anchor.y>half.y+.08 or anchor.y< -half.y-.08 or absf(local.y-anchor.y)>.7:
 			host.runtime.release(id,part);pins.erase(id);continue
 		pin.anchor=anchor;host.runtime.move_grab(id,part,b.to_global(anchor))
