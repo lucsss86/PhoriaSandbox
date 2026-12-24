@@ -164,7 +164,8 @@ func _inverse_mass(h,e:Dictionary)->float:
 	if e.has("body") and is_instance_valid(e.body) and not e.body.freeze:return 1.0/maxf(0.1,e.body.mass)
 	if e.has("id") and h.agents.has(e.id):
 		var rig:Array=h.agents[e.id]["rig"]
-		if int(e.part)<rig.size():var total:float=0.0
+		if int(e.part)<rig.size():
+			var total:float=0.0
 			for spec in rig:total+=float(spec.get("mass",1.0))
 			return 1.0/maxf(0.1,total)
 	return 0.0
