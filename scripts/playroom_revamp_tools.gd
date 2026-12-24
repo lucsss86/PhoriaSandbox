@@ -36,8 +36,22 @@ func position(h,e:Dictionary)->Vector3:
 func impulse(h,e:Dictionary,at:Vector3,j:Vector3)->void:
 	if e.has("id"):h.runtime.impulse(e.id,e.part,at,j)
 	elif e.has("body") and is_instance_valid(e.body) and not e.body.freeze:e.body.apply_impulse(j,at-e.body.global_position)
+func delete_balloon(h,origin:Vector3,dir:Vector3,limit:float)->bool:
+	for i in range(links.size()-1,-1,-1):
+		var l:Dictionary=links[i]
+		if not l.balloon:continue
+		var a:Vector3=position(h,l.a)
+		if not a.is_finite():continue
+		var b:Vector3=a+Vector3.UP*.65
+		var depth:float=(b-origin).dot(dir)
+		if depth>0.0 and depth<limit and b.distance_to(origin+dir*depth)<.25:
+			l.node.queue_free()
+			if is_instance_valid(l.get("string")):l.string.queue_free()
+			links.remove_at(i)
+			return true
+	return false
 func pick(h,_from:Vector3,_dir:Vector3,hit:Dictionary,id:int,part:int,point:Vector3,closest:float)->void:
-	if h.tool in ["Balloon","Rope"]:
+	if h.tool=="Rope":
 		for i in range(links.size()-1,-1,-1):
 			var l:Dictionary=links[i]
 			if bool(l.balloon)!=(h.tool=="Balloon"):continue
@@ -183,6 +197,9 @@ var jump_speed:=0.0
 var jump_time:=0.0
 var flight_goal:=Vector3.ZERO
 func anchor(h,dt:float,move:Vector2,vertical:float)->void:
+	if not flying:
+		anchor_id=-1
+		return
 	var id:int=h.sandbox.hero if h.sandbox!=null else -1
 	if not h.agents.has(id) or h.free_move or h.taxi_drive or h.runtime.is_dead(id) or h.sandbox.brain.blocked(id) or h.sandbox.brain.actions.has(id) or h.sandbox.brain.manual_active.has(id):
 		anchor_id=-1;flying=false;jump_time=0.0;return
