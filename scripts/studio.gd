@@ -96,6 +96,7 @@ var revamp_move_basis:=Basis.IDENTITY
 var revamp_move_offset:=Vector3.ZERO
 var revamp_move_frozen:=false
 var revamp_shake:=0.0
+var revamp_blast_ground:Dictionary={}
 var revamp_blast_radius:=3.0
 var revamp_blast_strength:=40.0
 var follow := true
@@ -1374,7 +1375,17 @@ func _sync_boxes() -> void:
 func _prop_collision_parts(p:RigidBody3D)->Array:
 	if p.get_meta("kind", "")=="Spike":
 		var half:Vector3=p.get_meta("half")
-		return [[p.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,-half.y*.85,0)),Vector3(half.x,half.y*.15,half.z)]]
+		var sections:Array=[]
+		var pinned:bool=false
+		if map_maker!=null:
+			for pin in map_maker.pins.values():
+				if pin.body==p:pinned=true;break
+		var count:int=2 if pinned else 6
+		for i in range(count):
+			var fraction:float=(float(i)+.5)/6.0
+			var width:float=1.0-fraction
+			sections.append([p.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,-half.y+2.0*half.y*fraction,0)),Vector3(half.x*width,half.y/6.0,half.z*width)])
+		return sections
 	if p is TaxiVehicle:
 		var sections:Array=[]
 		for spec in p.collision_parts():
@@ -1687,6 +1698,7 @@ func _physics_process(delta:float) -> void:
 		if sandbox!=null:sandbox.brain.cortex.perception.before_step()
 		if impact_response!=null:impact_response.before_step(1.0/60.0)
 		var native_start:=Time.get_ticks_usec()
+		_tick_revamp_blast(1.0/60.0)
 		var result: int = runtime.step()
 		native_us+=Time.get_ticks_usec()-native_start
 		if impact_response!=null:impact_response.after_step(1.0/60.0)
@@ -5598,6 +5610,21 @@ func set_fighting_disabled(disabled:bool)->void:
 	_set_status("Fighting disabled" if disabled else "Fighting enabled")
 func toggle_fighting()->void:set_fighting_disabled(not fighting_disabled)
 
+func _tick_revamp_blast(dt:float)->void:
+	for id in revamp_blast_ground.keys():
+		if not agents.has(id) or runtime.is_dead(id):
+			revamp_blast_ground.erase(id);continue
+		var grounded:bool=false
+		for part in range(21):
+			if runtime.contact(id,part):grounded=true;break
+		if not grounded:
+			revamp_blast_ground[id]=0.0;continue
+		revamp_blast_ground[id]=float(revamp_blast_ground[id])+dt
+		if float(revamp_blast_ground[id])>=2.0:
+			for reaction in ["highFall","smartFall","bodyWrithe","armsWindmillAdaptive","pedalLegs"]:
+				runtime.message(id,reaction+" start=false")
+			revamp_blast_ground.erase(id)
+
 func revamp_explode(at:Vector3,radius:float,power:float)->void:
 	revamp_fx.emit(self,at,radius,power)
 	if cam!=null:revamp_shake=maxf(revamp_shake,clampf(power*.004*(1.0-cam.global_position.distance_to(at)/maxf(radius*3.0,1.0)),0.0,.22))
@@ -5613,6 +5640,7 @@ func revamp_explode(at:Vector3,radius:float,power:float)->void:
 		if awareness_controller!=null:awareness_controller.interrupt(id)
 		_release_native_authority(id)
 		runtime.blast(id,at,radius,power*.28)
+		revamp_blast_ground[id]=0.0
 		if injuries!=null:
 			var frames:PackedFloat32Array=runtime.part_frames(id)
 			if frames.size()==147:
