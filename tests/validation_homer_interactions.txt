@@ -1,0 +1,10 @@
+PASS: 34 scripts checked for duplicate top-level methods; 42 literal resources resolve.
+PASS: eight changed scripts checked for indentation increases and balanced delimiter counts (lexical heuristic).
+PASS: camera, input, grip and emotion routing markers present.
+PASS: 3075 scalar spring-limit arithmetic cases (not a native climb simulation).
+PASS: common target walk 2.35 m/s; run 3.75 m/s; run target +59.6%; clip turn interpolation 25 vs 16.
+PASS: shared locomotion routes present in native AI/player, selected Homer, and animation gait code.
+PASS: 44,844 scalar acceleration-limit cases; independent arithmetic mirror, not native gait simulation.
+PASS: all 587 native Skate manifest files present; abandoned Direct runtime absent.
+PASS: all native libraries, asset files, and project rendering/physics settings unchanged.
+Godot 4.4 or newer is required; set GODOT_BIN to its executable.

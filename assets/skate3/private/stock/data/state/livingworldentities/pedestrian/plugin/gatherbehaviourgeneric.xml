@@ -1,0 +1,34 @@
+<state name="PluginAI">
+  
+	<state name="TargetProp" interruptable="false">
+		 <behaviour name="TargetProp"/>
+		 <behaviour name="SuggestVelocity" linear="2.0"/>
+		 <transition target="Gather">
+		    <expression>
+				<condition name="AtGatherDistance"/>
+			</expression> 
+		</transition> 
+	</state>
+  
+	<state name="Gather" interruptable="false">
+    <behaviour name="DoGather" timeout="120.0"/>
+
+    <behaviour name="SuggestVelocity" linear="0.0"/>
+
+    <transition target="TargetProp">
+      <expression op="not">
+        <condition name="AtGatherDistance"/>
+      </expression>
+    </transition>
+
+    <transition target="ExitPlugin">
+			<expression>
+				<condition name="GatherTimedOut"/>
+			</expression>
+		</transition>
+	</state>
+  
+	<state name="ExitPlugin">
+		<behaviour name="ExitPlugin"/>
+	</state>
+</state>

@@ -1,0 +1,10 @@
+# Cortex: visual and physical awareness
+
+The conversation panel uses a light local theme with black text, including dropdowns and the transcript. Speech bubbles are white with black text.
+
+- Every 250 ms, eligible NPCs look for held guns and nearby props. Weapon visibility uses a wide, body-facing peripheral cone and an occlusion ray from the head. Actual barrel ray picks distinguish carried guns, direct aiming and witnessed aiming at someone else. Friendly officers carrying a weapon produce less alarm. Repeated perceptions maintain fear without repeating dialogue every scan.
+- Stationary nearby props attract attention; approaching objects raise fear, trigger dialogue and may cause avoidance. Existing native reactions still own physics, balance and bracing.
+- For moving props near an actor, sample native part motion before a physics step. After the step, require native part contact and a velocity change in the impact direction. This estimates prop impacts; it is not a per-collider native contact ID and no extra impulse or damage is applied. Moving props are tracked through player dragging/throwing/pushing/shooting and NPC push/kick/lift actions. Only a witnessed, recent handler with a matching stable identity can be blamed; otherwise the source remains unknown. Untracked forces, occluded actions and slow or purely rotating objects may not be attributed/detected.
+- The existing personality system chooses retaliation, fear, fleeing, cowering or resilience for attributed impacts. Native task authority, social rescue priorities and other controllers are preserved.
+
+Local Godot 4.7.2 tests: 41 checks, 0 failures, no script errors, including a real native contact, barrel ray target, wall occlusion, attribution and unknown-source handling. The test project uses the verified Physical Binding native libraries. The main-compatible studio source was also tested with those libraries; Android and exact checked-in older main binaries have not been independently verified. Existing shutdown resource cleanup warnings remain. No SDK compilation or new libraries.

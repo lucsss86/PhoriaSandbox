@@ -1,0 +1,12 @@
+PASS: clips: 75 clips, 3870 frames, 568890 exact float32 values. Startup JSON 5,932,536 -> 30,947 bytes.
+PASS: clips-gta1040: 75 clips, 3870 frames, 568890 exact float32 values. Startup JSON 6,467,792 -> 30,947 bytes.
+PASS: 73 project/test scripts audited for listed global/virtual method collisions; 120 literal load/preload paths exist. Both remap calls and helper fixed.
+PASS: all 2044 original files retained; all original assets, native libraries and native code byte-identical. 12 original files changed.
+Godot editor/Android launch: NOT tested by this script.
+PASS: stock profile provenance, graph-to-pose-to-packet-to-solver call ordering, rail/air consumers, explicit unresolved-service guard, preload paths.
+Actual GDScript parser and runtime: NOT RUN; use tools/check_godot_parse.sh.
+Manual PID, no-contact bleed, brake correction, reset, entry and airborne correction passed
+Grind slide/release/launch/orientation/control, manual/grind intentions and landing quality passed
+ATTACHED: 120 ticks; grounded=120; travel=4.741m; peak=3.008m/s; max hip tracking error=0.088m; reports=2019
+PASS: moving deck-relative attached pose target owner with real stock solver and feedback (host mirror; no Skate Session).
+Godot 4.4 or newer is required; set GODOT_BIN to its executable.

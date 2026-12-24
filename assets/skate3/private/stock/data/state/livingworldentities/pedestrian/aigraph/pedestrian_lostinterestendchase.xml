@@ -1,0 +1,12 @@
+<state name="LostInterestEndChase" active="true" interruptable="false">
+
+  <expression>
+    <condition name="IsEndChaseReason" mask="precond" reason="lostinterest"/>
+  </expression>
+
+  <behaviour name="MoodResetAboutChasee"/>
+  <behaviour name="SendChaseStateMessage" stateName="giveup"/>
+  <behaviour name="EndChase"/>
+  <behaviour name="UnsetWant" want="angrychase"/>
+  <behaviour name="SendSpeechEvent" speechevent="PedstrianLostInterestEndChase" speechvalue="11" />
+</state>

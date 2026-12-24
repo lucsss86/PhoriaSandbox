@@ -1,0 +1,135 @@
+{
+  "hom": {
+    "real_regions": 25,
+    "comparison_frames": 180,
+    "levels_seen": [
+      -1,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "max_peak_error": 3.063286012405797e-06,
+    "invalid_input_rejected": true
+  },
+  "active": {
+    "active_native_fall": true,
+    "start": [
+      0.07747058570384979,
+      -0.05637504532933235,
+      0.9035530686378479
+    ],
+    "end": [
+      0.7536055445671082,
+      0.011726983822882175,
+      0.1765621453523636
+    ],
+    "min_pelvis_height": 0.1751471608877182,
+    "fallen_seen": false
+  },
+  "handoff": {
+    "relax": {
+      "return": 0,
+      "start": [
+        0.07747058570384979,
+        -0.05637504532933235,
+        0.9035530686378479
+      ],
+      "end": [
+        0.2613823711872101,
+        0.05186203867197037,
+        0.27164408564567566
+      ],
+      "max_forward_displacement": 0.10823708400130272,
+      "min_pelvis_height": 0.27164408564567566,
+      "max_pelvis_height": 0.9038597345352173,
+      "dead": 0,
+      "fallen": 0
+    },
+    "dive_x": {
+      "return": 1,
+      "start": [
+        0.07747058570384979,
+        -0.05637504532933235,
+        0.9035530686378479
+      ],
+      "end": [
+        2.9894766807556152,
+        0.038722917437553406,
+        0.16553263366222382
+      ],
+      "max_forward_displacement": 2.9120060950517654,
+      "min_pelvis_height": 0.16553263366222382,
+      "max_pelvis_height": 1.0262318849563599,
+      "dead": 0,
+      "fallen": 0
+    },
+    "dive_y": {
+      "return": 1,
+      "start": [
+        0.07747058570384979,
+        -0.05637504532933235,
+        0.9035530686378479
+      ],
+      "end": [
+        0.2022504210472107,
+        3.0615484714508057,
+        0.12268435209989548
+      ],
+      "max_forward_displacement": 3.117923516780138,
+      "min_pelvis_height": 0.1222306415438652,
+      "max_pelvis_height": 0.9772705435752869,
+      "dead": 0,
+      "fallen": 0
+    }
+  },
+  "recovery": {
+    "profile": "gta1040-expanded",
+    "unresolved_slots": 157,
+    "task_file_loaded": true,
+    "idle": {
+      "pelvis": [
+        0.07747058570384979,
+        -0.05637504532933235,
+        0.9035530686378479
+      ],
+      "head": [
+        0.06548408418893814,
+        -0.16782450675964355,
+        1.6107194423675537
+      ],
+      "state": 0.0,
+      "supported": 1.0
+    },
+    "idle_params": {
+      "bodyStiffness": 9.0,
+      "damping": 0.699999988079071,
+      "elbow": 1.75,
+      "shoulder": 1.0,
+      "headLookAlwaysTimeout": 10.0,
+      "bodyTurnTimeout": 1.0
+    },
+    "placement_max": 0.3207601308822632,
+    "hand_movement_m": 0.07589293770864028,
+    "external_preemption": true,
+    "stale_expiry": true,
+    "same_body_pickup_recovery": {
+      "pelvis": [
+        0.11690948903560638,
+        -0.07516690343618393,
+        0.9002852439880371
+      ],
+      "fallen": 0,
+      "balancing": 1
+    },
+    "first_catch_frame": 2,
+    "first_support_frame": 2,
+    "shield_sustained": 0.3070776164531708,
+    "shield_first_release": 0.28252506256103516,
+    "shield_release_after_90_frames": 0.0,
+    "knockdown_frames": 18,
+    "native_shot_preemption": true
+  }
+}

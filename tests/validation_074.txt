@@ -1,0 +1,4 @@
+Offline source audit: five modified scripts, no missing registered runtime calls or duplicate function definitions.
+ARM64 bridge: 89 SDK imports resolved. Original SDK/Morpheme binaries SHA-256 matched 0.73.
+Physical punch uses relative follow targets, not animated/animation_pose. Drag release path present.
+No Godot parser, launch, network, animation, AI, contact or Android runtime test performed.

@@ -1,0 +1,56 @@
+name: Publish verified Phoria 3.8.0 community builds
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-community.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0acb893af6d5a6c0e390f0eecd85eda7362b3520
+      - name: Wait for the exact tested build run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=50689671436
+          for i in $(seq 1 120); do
+            gh run view "$run" --json headSha,jobs,status > /tmp/build.json
+            jq -e '.headSha=="0acb893af6d5a6c0e390f0eecd85eda7362b3520"' /tmp/build.json >/dev/null
+            if jq -e '[.jobs[] | select(.name=="android (32)" or .name=="android (64)" or .name=="windows" or .name=="windows_noavx" or .name=="linux" or .name=="ios" or .name=="directory_tests")] | length==7 and all(.[]; .conclusion=="success")' /tmp/build.json >/dev/null; then break; fi
+            if jq -e '.status=="completed"' /tmp/build.json >/dev/null; then cat /tmp/build.json; exit 1; fi
+            sleep 15
+          done
+          jq -e '[.jobs[] | select(.name=="android (32)" or .name=="android (64)" or .name=="windows" or .name=="windows_noavx" or .name=="linux" or .name=="ios" or .name=="directory_tests")] | length==7 and all(.[]; .conclusion=="success")' /tmp/build.json
+      - name: Check live workshop and publish signed-off builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 https://phoria-directory.pages.dev/workshop | jq -e '.addons | type == "array"'
+          curl -fsS --retry 3 'https://phoria-directory.pages.dev/rooms?protocol=8' | jq -e '.rooms | type == "array"'
+          if gh release view v3.8.0 >/dev/null 2>&1; then
+            test "$(gh api repos/${{ github.repository }}/git/ref/tags/v3.8.0 --jq .object.sha)" = "0acb893af6d5a6c0e390f0eecd85eda7362b3520"
+            exit 0
+          fi
+          mkdir release
+          gh run download 50689671436 -n Phoria-3.8.0-ARM32-APK -D arm32
+          gh run download 50689671436 -n Phoria-3.8.0-ARM64-APK -D arm64
+          gh run download 50689671436 -n Phoria-3.8.0-Windows-Normal -D windows
+          gh run download 50689671436 -n Phoria-3.8.0-Windows-NoAVX -D noavx
+          gh run download 50689671436 -n Phoria-3.8.0-Linux-x64 -D linux
+          gh run download 50689671436 -n Phoria-3.8.0-iOS-unsigned -D ios
+          cp arm32/*.apk arm64/*.apk release/
+          (cd windows && zip -qr ../release/Phoria-3.8.0-Windows-AVX.zip .)
+          (cd noavx && zip -qr ../release/Phoria-3.8.0-Windows-NoAVX.zip .)
+          cp linux/*.tar.gz ios/*.ipa release/
+          test "$(find release -type f | wc -l)" -eq 6
+          (cd release && sha256sum * > SHA256SUMS.txt)
+          gh release create v3.8.0 release/* --target 0acb893af6d5a6c0e390f0eecd85eda7362b3520 --title 'Phoria:Sandbox v3.8.0!! - The community update!!' --notes-file COMMUNITY-UPDATE.md

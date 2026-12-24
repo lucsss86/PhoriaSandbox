@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 232 ms
+Delirium startup: native initialization 18 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 295 ms
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Active Euphoria ragdoll
+PORT_FALL_NATIVE speed=10.7800013621648 health=161.259989102681
+ALS_PORT_FALL_RESULT handoffs=1 health=134.259989102681 native_physical=0
+WARNING: 48 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 20 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

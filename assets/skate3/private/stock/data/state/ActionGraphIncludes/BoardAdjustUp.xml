@@ -1,0 +1,184 @@
+<state name="Up">
+    <expression op="or">
+        <condition name="HasAGIntent" intent="BoardAdjustAngle" abs="true" greaterEqual="2.355" mask="precond"/>
+        <condition name="CurrentState" state="Down.CrailGrab.FingerFlipShuv"/>
+    </expression>
+        
+    <behaviour name="CreateConstMGIntent" MGIntent="BoardAdjustUp"/>
+    <behaviour name="BoardAdjust" MGIntentMag="UpBoardAdjustMag" MGIntentAngle="UpBoardAdjustAngle" angleFilter="angleFlip" negateOnMirror="true"/>
+    
+    <state name="TailGrab" interruptable="false">
+        <expression op="and">
+            <expression op="or">
+                <condition name="HasAGIntent" intent="BoardAdjustMag" mask="precond"/>
+                <condition name="CurrentState" state="Down.CrailGrab.FingerFlipShuv"/>
+            </expression>
+            <expression op="or">
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="LeftAirGrab" mask="always"/>
+                    <expression op="not">
+                        <condition name="IsMirrored" mask="precond"/>
+                    </expression>
+                </expression>
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="RightAirGrab" mask="always"/>
+                    <condition name="IsMirrored" mask="precond"/>
+                </expression>
+            </expression>
+        </expression>
+            
+        <behaviour name="CreateConstMGIntent" MGIntent="TailGrab"/>
+
+
+        <state name="OneFootRight" interruptable="false">
+            <expression op="or">
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                    <expression op="not">
+                        <condition name="IsMirrored" mask="precond"/>
+                    </expression>
+                    <expression op="not">
+                        <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    </expression>
+                </expression>
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    <condition name="IsMirrored" mask="precond"/>
+                    <expression op="not">
+                        <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                    </expression>
+                </expression>
+            </expression>
+
+            <behaviour name="CreateConstMGIntent" MGIntent="RightOneFootAir"/>
+
+            <transition target="IdleTailGrab"/>
+            <transition target="NoFootAirWalk"/>
+        </state>
+
+        <state name="OneFootLeft" interruptable="false">
+            <expression op="or">
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    <expression op="not">
+                        <condition name="IsMirrored" mask="precond"/>
+                    </expression>
+                    <expression op="not">
+                        <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                    </expression>
+                </expression>
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                    <condition name="IsMirrored" mask="precond"/>
+                    <expression op="not">
+                        <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    </expression>
+                </expression>
+            </expression>
+
+            <behaviour name="CreateConstMGIntent" MGIntent="LeftOneFootAir"/>
+
+            <transition target="IdleTailGrab"/>
+            <transition target="NoFootAirWalk"/>
+        </state>
+
+        <state name="NoFootAirWalk" interruptable="false">
+            <expression op="or">
+                <condition name="HasAGIntent" intent="Dismount" mask="always"/>
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                    <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                </expression>
+            </expression>
+
+            <behaviour name="CreateConstMGIntent" MGIntent="NoFootAirWalk"/>
+
+            <transition target="IdleTailGrab"/>
+            <transition target="OneFootRight"/>
+            <transition target="OneFootLeft"/>
+        </state>
+        
+        <state name="FingerFlip" interruptable="false">
+            <expression op="or">
+                <condition name="HasAGIntent" intent="L_F_Kickflip" mask="always"/>
+                <condition name="HasAGIntent" intent="L_F_Heelflip" mask="always"/>
+                <condition name="HasAGIntent" intent="L_B_Kickflip" mask="always"/>
+                <condition name="HasAGIntent" intent="L_B_Heelflip" mask="always"/>
+                <condition name="HasAGIntent" intent="FingerFlip" mask="always"/>
+            </expression>
+
+
+            <behaviour name="CreateConstMGIntent" MGIntent="FingerFlip"/>
+
+            <transition target="IdleTailGrab"/>
+        </state>
+        
+        <state name="IdleTailGrab" interruptable="false">
+            <expression op="not">
+                <expression op="or">
+                    <condition name="HasAGIntent" intent="Dismount" mask="always"/>
+                    <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                </expression>
+            </expression>
+            <transition target="OneFootRight"/>
+            <transition target="OneFootLeft"/>
+            <transition target="NoFootAirWalk"/>
+            <transition target="FingerFlip" priority="high"/>
+        </state>
+
+    </state>
+
+
+    <state name="SeatbeltGrab" interruptable="false">
+        <expression op="and">
+            <condition name="HasAGIntent" intent="BoardAdjustMag" mask="precond"/>
+            <expression op="or">
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="RightAirGrab" mask="always"/>
+                    <expression op="not">
+                        <condition name="IsMirrored" mask="precond"/>
+                    </expression>
+                </expression>
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="LeftAirGrab" mask="always"/>
+                    <condition name="IsMirrored" mask="precond"/>
+                </expression>
+            </expression>
+        </expression>
+
+        <state name="IdleSeatbeltGrab" interruptable="false">
+            <transition target="FingerFlipShuv" priority="high"/>
+        </state>
+        
+        <state name="FingerFlipShuv" interruptable="false">
+            <expression op="or">
+                <condition name="HasAGIntent" intent="L_BS_Shuvit" mask="always"/>
+                <condition name="HasAGIntent" intent="BS_Varial" mask="always"/>
+                <condition name="HasAGIntent" intent="FingerFlipShuv" mask="always"/>
+                <condition name="HasAGIntent" intent="L_FS_Shuvit" mask="always"/>
+                <condition name="HasAGIntent" intent="FS_Varial" mask="always"/>
+                <condition name="HasAGIntent" intent="FingerFlipVar" mask="always"/>
+            </expression>
+
+
+            <behaviour name="CreateConstMGIntent" MGIntent="FingerFlipShuv"/>
+
+            <transition target="Down.NoseGrab"/>
+        </state>
+        <behaviour name="CreateConstMGIntent" MGIntent="SeatbeltGrab"/>
+    </state>
+
+    <state name="Idle" interruptable="false">
+        <expression op="and">
+            <condition name="HasAGIntent" intent="BoardAdjustMag" mask="always"/>
+        </expression>
+
+
+        <transition target="Underflips" priority="high"/>
+        <transition target="LateFlips" priority="high"/>
+        <transition target="TailGrab"/>
+        <transition target="SeatbeltGrab"/>
+    </state>
+    
+</state>

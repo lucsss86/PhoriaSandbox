@@ -1,0 +1,143 @@
+<state name="$GRAB_NAME$Grab">
+    <expression op="or">
+        <expression op="and">
+            <condition name="HasAGIntent" intent="$GRAB_NAME$AirGrab" mask="always"/>
+            <expression op="not">
+                <condition name="IsMirrored" mask="precond"/>
+            </expression>
+        </expression>
+        <expression op="and">
+            <condition name="HasAGIntent" intent="$SWITCH_GRAB_NAME$AirGrab" mask="always"/>
+            <condition name="IsMirrored" mask="precond"/>
+        </expression>
+    </expression>
+        
+    <behaviour name="CreateConstMGIntent" MGIntent="$FS_OR_BS_GRAB$"/>
+
+    <state name="Dismount">
+        <expression>
+            <condition name="HasAGIntent" intent="Dismount" mask="always"/>
+        </expression>
+                    
+        <behaviour name="CreateConstMGIntent" MGIntent="$DISMOUNT$"/>
+    </state>
+
+    <state name="NewOneFoot" interruptable="false">
+        <expression>
+            <condition name="HasAGIntent" intent="NewPush" mask="precond"/>
+        </expression>
+
+        <transition target="OneFootRight"/>
+        <transition target="OneFootLeft"/>
+    </state>
+    
+    <state name="OneFootRight" active="false" interruptable="false">
+        <expression op="or">
+            <expression op="and">
+                <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                <expression op="not">
+                    <condition name="IsMirrored" mask="precond"/>
+                </expression>
+            </expression>
+            <expression op="and">
+                <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                <condition name="IsMirrored" mask="precond"/>
+            </expression>
+        </expression>
+
+
+        <behaviour name="CreateConstMGIntent" MGIntent="RightOneFootAir"/>
+        <state name="Footplant" interruptable="false">
+            <expression>
+                <condition name="IsFootPlanting"/>
+            </expression>
+            <transition target="$GRAB_NAME$Grab"/>
+        </state>
+        <state name="Idle" interruptable="false">
+            <transition target="Footplant"/>
+        </state>
+    </state>
+
+    <state name="OneFootLeft" active="false" interruptable="false">
+        <expression op="or">
+            <expression op="and">
+                <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                <expression op="not">
+                    <condition name="IsMirrored" mask="precond"/>
+                </expression>
+            </expression>
+            <expression op="and">
+                <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                <condition name="IsMirrored" mask="precond"/>
+            </expression>
+        </expression>
+
+
+        <behaviour name="CreateConstMGIntent" MGIntent="LeftOneFootAir"/>
+        <state name="Footplant" interruptable="false">
+            <expression>
+                <condition name="IsFootPlanting"/>
+            </expression>
+            <transition target="$GRAB_NAME$Grab"/>
+        </state>
+        <state name="Idle" interruptable="false">
+            <transition target="Footplant"/>
+        </state>
+    </state>
+
+    <state name="FingerFlip">
+        <expression op="or">
+            <condition name="HasAGIntent" intent="L_F_Kickflip" mask="always"/>
+            <condition name="HasAGIntent" intent="L_F_Heelflip" mask="always"/>
+            <condition name="HasAGIntent" intent="L_B_Kickflip" mask="always"/>
+            <condition name="HasAGIntent" intent="L_B_Heelflip" mask="always"/>
+            <condition name="HasAGIntent" intent="FingerFlip" mask="always"/>
+        </expression>
+
+        <behaviour name="CreateConstMGIntent" MGIntent="FingerFlip"/>
+    </state>
+    
+    <state name="FingerFlipShuv">
+        <expression op="or">
+            <expression op="or">
+                <expression op="and">
+                    <expression op="not">
+                        <condition name="IsMirrored"/>
+                    </expression>
+                    <condition name="HasAGIntent" intent="FS_Varial" mask="always"/>
+                </expression>
+                <expression op="and">
+                    <condition name="IsMirrored"/>
+                    <condition name="HasAGIntent" intent="BS_Varial" mask="always"/>
+                </expression>
+            </expression>
+            <condition name="HasAGIntent" intent="FingerFlipShuv" mask="always"/>
+        </expression>
+
+        <behaviour name="CreateConstMGIntent" MGIntent="FingerFlipShuv"/>
+
+        <transition target="Grabbing.StaleMute"/>
+    </state>
+
+    <state name="FingerFlipVar">
+        <expression op="or">
+            <expression op="or">
+                <expression op="and">
+                    <expression op="not">
+                        <condition name="IsMirrored"/>
+                    </expression>
+                    <condition name="HasAGIntent" intent="BS_Varial" mask="always"/>
+                </expression>
+                <expression op="and">
+                    <condition name="IsMirrored"/>
+                    <condition name="HasAGIntent" intent="FS_Varial" mask="always"/>
+                </expression>
+            </expression>
+            <condition name="HasAGIntent" intent="FingerFlipVar" mask="always"/>
+        </expression>
+
+        <behaviour name="CreateConstMGIntent" MGIntent="FingerFlipVar"/>
+    </state>
+
+    <state name="Idle"/>
+</state>

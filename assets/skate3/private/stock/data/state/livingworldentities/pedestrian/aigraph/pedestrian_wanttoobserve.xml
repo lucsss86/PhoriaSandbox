@@ -1,0 +1,48 @@
+<state name="ObserveNearbyEvent" active="true" interruptable="false">
+
+  <state name="ObserveCollision" active="true" interruptable="false">
+    <expression op="and">
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="nearbycollisionreaction" mask="always"/>
+      <expression op="not">
+        <condition name="SimpleTimerExpired" mask="sustain"/>
+      </expression>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="nearbycollisionreaction"/>
+    <behaviour name="WatchWantTargetWithoutInterruptingLocomotion" want="nearbycollisionreaction"/>
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianCollisionNearbyReaction" speechvalue="10" />
+    <behaviour name="SetSimpleTimer" length="3.5"/>
+    <behaviour name="UnsetWantOnEnd" want="nearbycollisionreaction"/>
+  </state>
+
+  <state name="ObserveSlam" active="true" interruptable="false">
+    <expression op="and">
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="slamreaction" mask="always"/>
+      <expression op="not">
+        <condition name="SimpleTimerExpired" mask="sustain"/>
+      </expression>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="slamreaction"/>
+    <behaviour name="WatchWantTargetWithoutInterruptingLocomotion" want="slamreaction"/>
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianStopCheer" speechvalue="25" />
+    <behaviour name="SetSimpleTimer" length="3.5"/>
+    <behaviour name="UnsetWantOnEnd" want="slamreaction"/>
+  </state>
+
+  <state name="ObserveSkaterTrick" active="true" interruptable="false">
+    <expression op="and">
+      <condition name="HasSpecificWantThatNeedsToBeAddressed" want="nearbyskatertrick" mask="always"/>
+      <expression op="not">
+        <condition name="SimpleTimerExpired" mask="sustain"/>
+      </expression>
+    </expression>
+
+    <behaviour name="KnowAboutWantTarget" want="nearbyskatertrick"/>
+    <behaviour name="WatchWantTargetWithoutInterruptingLocomotion" want="nearbyskatertrick"/>
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianLongCheer" speechvalue="23" />
+    <behaviour name="SetSimpleTimer" length="3.5"/>
+    <behaviour name="UnsetWantOnEnd" want="nearbyskatertrick"/>
+  </state>
+  
+</state>

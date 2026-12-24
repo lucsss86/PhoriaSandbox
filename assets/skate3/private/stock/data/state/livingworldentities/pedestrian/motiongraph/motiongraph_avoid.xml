@@ -1,0 +1,234 @@
+<state name="Avoid" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="Avoid" />
+	</expression>
+
+	<!--If we have a collision we need to override everything and knock the character down-->
+	<transition target="Collision">
+		<expression>
+			<condition name="HasIntent" intent="Collision" />
+		</expression>
+	</transition>
+
+	<behaviour name="StopChannel"/>
+
+	<state name="SitJump" interruptable="false">
+		<expression>
+			<condition name="HasIntent" intent="Jump" />
+			<expression op="or">
+				<condition name="LastState" state="Locomotion.Sit.SittingCyc"/>
+				<condition name="LastState" state="SitSmall"/>
+			</expression>
+		</expression>
+		<behaviour name="SendSpeechEvent" speechevent="PedestrianAvoidJump" speechvalue="4" />
+    <!--<behaviour name="ChanceToDropHandPropOnLargeAvoid"/>-->
+    
+    <state name="LeaveSit" interruptable="false">
+      <include filename="motiongraph\template\avoid.xml"
+				STATE_NAME="JumpForward"
+				INTENT_DIR="Forward"
+				ANIM_NAME="SitAvoidFwd"
+				MIRROR="false"
+				OUT_STATE="Avoid.AvoidComplete" />
+
+      <include filename="motiongraph\template\avoid.xml"
+				STATE_NAME="JumpLeft"
+				INTENT_DIR="Left"
+				ANIM_NAME="SitAvoidLeft"
+				MIRROR="false"
+				OUT_STATE="Avoid.AvoidComplete" />
+
+      <include filename="motiongraph\template\avoid.xml"
+				STATE_NAME="JumpRight"
+				INTENT_DIR="Right"
+				ANIM_NAME="SitAvoidLeft"
+				MIRROR="true"
+				OUT_STATE="Avoid.AvoidComplete" />
+    </state>
+
+    <state name="ReturnToSit" interruptable="false">
+      <state name="StillSitting" interruptable="false">
+        <behaviour name="KeepMonitorIntentInQueue" intentName="Sit"/>
+        <behaviour name="KeepSimpleTimerActive" timerName="SitTimer"/> <!-- make sure we remain sitting until the avoid is complete -->
+        <include filename="motiongraph\template\avoid.xml"
+				  STATE_NAME="JumpBack"
+				  INTENT_DIR="Back"
+				  ANIM_NAME="SitAvoidBack"
+				  MIRROR="false"
+				  OUT_STATE="Avoid.AvoidComplete" />
+
+        <transition target="NotSittingAnymore">
+          <expression op="not">
+            <condition name="HasPlugin"/>
+          </expression>
+        </transition>
+      </state>
+
+      <!-- force an avoid forward if we lose the plugin -->
+      <state name="NotSittingAnymore" active="false" interruptable="false">
+        <state name="JumpForward" interruptable="false">
+          <behaviour name="PlayRemappedAnimation" anim="SitAvoidFwd" mirrorOverride="false" blendTime="0.1"/>
+
+          <transition target="Avoid.AvoidComplete">
+            <expression>
+              <condition name="WillExpire" InTime="0.01" always="true"/>
+            </expression>
+          </transition>
+        </state>
+      </state>
+    </state>
+  </state>
+
+  <state name="SitSmall" interruptable="false">
+    <expression>
+      <condition name="LastState" state="Locomotion.Sit.SittingCyc"/>
+    </expression>
+    <behaviour name="KeepMonitorIntentInQueue" intentName="Sit"/>
+    <behaviour name="KeepSimpleTimerActive" timerName="SitTimer"/> <!-- make sure we remain sitting until the avoid is complete -->
+
+    <transition target="SitJump">
+      <expression>
+        <condition name="HasIntent" intent="Jump" />
+      </expression>
+    </transition>
+
+    <include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="AvoidForward"
+			INTENT_DIR="Forward"
+			ANIM_NAME="SitAvoidSmallFront"
+			MIRROR="false"
+			OUT_STATE="Avoid.AvoidComplete" />
+
+    <include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="AvoidLeft"
+			INTENT_DIR="Left"
+			ANIM_NAME="SitAvoidSmallLeft"
+			MIRROR="false"
+			OUT_STATE="Avoid.AvoidComplete" />
+
+    <include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="AvoidRight"
+			INTENT_DIR="Right"
+			ANIM_NAME="SitAvoidSmallLeft"
+			MIRROR="true"
+			OUT_STATE="Avoid.AvoidComplete" />
+
+    <include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="AvoidBack"
+			INTENT_DIR="Back"
+			ANIM_NAME="SitAvoidSmallBack"
+			MIRROR="false"
+			OUT_STATE="Avoid.AvoidComplete" />
+  </state>
+
+  <state name="Jump" interruptable="false">
+    <expression op="or">
+      <condition name="HasIntent" intent="Jump" />
+      <condition name="LastState" state="Locomotion.ChaseRun"/>
+    </expression>
+
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianAvoidJump" speechvalue="4" />
+    <!--<behaviour name="ChanceToDropHandPropOnLargeAvoid"/>-->
+
+		<include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="JumpForward"
+			INTENT_DIR="Forward" 
+			ANIM_NAME="AvoidJumpForward" 
+			MIRROR="false"
+			OUT_STATE="Avoid.AvoidComplete" />
+
+		<include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="JumpLeft"
+			INTENT_DIR="Left"
+			ANIM_NAME="AvoidJumpLeft"
+			MIRROR="false"
+			OUT_STATE="Avoid.AvoidComplete" />
+
+		<include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="JumpRight"
+			INTENT_DIR="Right"
+			ANIM_NAME="AvoidJumpLeft"
+			MIRROR="true"
+			OUT_STATE="Avoid.AvoidComplete" />
+
+		<include filename="motiongraph\template\avoid.xml"
+			STATE_NAME="JumpBack"
+			INTENT_DIR="Back"
+			ANIM_NAME="AvoidJumpBack"
+			MIRROR="false"
+			OUT_STATE="Avoid.AvoidComplete" />
+	</state>
+
+	<state name="Step" interruptable="false">
+		<expression>
+			<condition name="HasIntent" intent="Step" />
+		</expression>
+
+		<state name="WaitForBranch" interruptable="false">
+			<expression>
+				<condition name="BranchWindowEnabled"/>
+			</expression>
+
+			<transition target="Jump">
+				<expression>
+					<condition name="HasIntent" intent="Jump" />
+				</expression>
+			</transition>
+
+			<transition target="DoStep">
+				<expression>
+					<condition name="InTurnBranchWindow" />
+				</expression>
+			</transition>
+		</state>
+
+		<state name="DoStep" interruptable="false">
+
+			<transition target="Jump">
+				<expression>
+					<condition name="HasIntent" intent="Jump" />
+					<condition name="InTurnBranchWindow" />
+				</expression>
+			</transition>
+
+
+			<include filename="motiongraph\template\avoid.xml"
+				STATE_NAME="StepForward"
+				INTENT_DIR="Forward" 
+				ANIM_NAME="AvoidStepForward" 
+				MIRROR="false"
+				OUT_STATE="Avoid.AvoidComplete" />
+
+			<include filename="motiongraph\template\avoid.xml"
+				STATE_NAME="StepLeft"
+				INTENT_DIR="Left"
+				ANIM_NAME="AvoidStepLeft"
+				MIRROR="false"
+				OUT_STATE="Avoid.AvoidComplete" />
+
+			<include filename="motiongraph\template\avoid.xml"
+				STATE_NAME="StepRight"
+				INTENT_DIR="Right"
+				ANIM_NAME="AvoidStepLeft"
+				MIRROR="true"
+				OUT_STATE="Avoid.AvoidComplete" />
+
+			<include filename="motiongraph\template\avoid.xml"
+				STATE_NAME="StepBack"
+				INTENT_DIR="Back"
+				ANIM_NAME="AvoidStepBack"
+				MIRROR="false"
+				OUT_STATE="Avoid.AvoidComplete" />
+		</state>
+	</state>
+
+	<state name="AvoidComplete" interruptable="false" active="false">
+		<behaviour name="MajorIntentComplete" />
+		<behaviour name="SendSpeechEvent" speechevent="PedestrianWandering" speechvalue="1" />
+		<transition target="Locomotion">
+			<expression op="not">
+				<condition name="HasIntent" intent="Avoid" />
+			</expression>
+		</transition>
+	</state>
+</state>

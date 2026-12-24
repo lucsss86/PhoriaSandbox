@@ -1,0 +1,4 @@
+PASS: bridge method registration; 94 native imports resolved
+PASS: native solver and Morpheme binaries unchanged from 0.78
+PASS: Bevy emission constants, native fire routing, AI arbitration, spawn catalog and shader source checks
+NOT TESTED: Godot GDScript/shader compilation, device rendering, fire spread, performance, or native reaction behavior

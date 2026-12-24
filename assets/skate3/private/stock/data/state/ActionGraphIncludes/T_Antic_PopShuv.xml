@@ -1,0 +1,25 @@
+<state name="$ANTIC_NAME$">
+    <expression op="and">
+        <condition name="HasAGIntent" intent="AnticAngle" greaterEqual="$ANGLE_GREATER$" mask="always"/>
+        <condition name="HasAGIntent" intent="AnticAngle" lessEqual="$ANGLE_LESS$" mask="always"/>
+    </expression>
+
+    <state name="Regular" interruptable="false">
+        <expression op="not">
+            <condition name="IsMirrored" mask="precond"/>
+        </expression>
+        
+        <behaviour name="CreateConstMGIntent" MGIntent="$ANTIC_NAME$"/>        
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="AnticMag" MGIntent="AnticMag"/>
+    </state>
+                    
+    <state name="Switch" interruptable="false">
+        <expression>
+            <condition name="IsMirrored" mask="precond"/>
+        </expression>
+        
+        <behaviour name="CreateConstMGIntent" MGIntent="$SWITCH_ANTIC_NAME$"/>        
+        <behaviour name="CreateMGIntentFromAGIntent" AGIntent="AnticMag" MGIntent="AnticMag"/>
+    </state>
+</state>
+                    

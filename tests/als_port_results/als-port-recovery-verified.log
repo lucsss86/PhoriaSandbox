@@ -1,0 +1,190 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 230 ms
+Delirium startup: native initialization 6 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 255 ms
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Tool: Hero shoot
+CHECK offboard active before shot true
+CHECK native shot true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+REACTION 70 balance true fallen false drive 6 travel 0.00816910341382 foot 0.03838862851262
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+REACTION 80 balance true fallen false drive 16 travel 0.07616706192493 foot 0.0419701077044
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+REACTION 90 balance true fallen false drive 26 travel 0.17387717962265 foot 0.04496731609106
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+REACTION 100 balance true fallen false drive 36 travel 0.29066896438599 foot 0.15579949319363
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+REACTION 110 balance true fallen false drive 46 travel 0.46172448992729 foot 0.61177754402161
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+REACTION 120 balance true fallen false drive 56 travel 0.6430526971817 foot 0.63630336523056
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+CHECK port suspended during native shot true
+CHECK query motor inactive during native reaction true
+REACTION TRACE 64 inputs 61 travel 0.72410541772842 foot 0.63630336523056 shots 1
+CHECK native movement input during shot lock true
+CHECK physical translation and foot movement during reaction true
+CHECK actual firearm fired during reaction true
+CHECK no authored locomotion during shot true
+CHECK dolphin arm straight 14 true
+CHECK dolphin arm straight 18 true
+CHECK dolphin leg straight 1 true
+CHECK dolphin leg straight 4 true
+CHECK initial getup ready true
+CHECK getup and dive controls present true
+Limp ragdoll
+GETUP STATE 210 physical 0 fallen false ground false shot false body up (-0.158097, 0.802517, -0.575302) rising false
+GETUP STATE 240 physical 0 fallen false ground false shot false body up (-0.604018, 0.740938, -0.293552) rising false
+Get up — 5 second cooldown
+CHECK manual getup begins recovery true
+CHECK 5 second cooldown true
+CHECK cooldown rejects repeat true
+GETUP STATE 270 physical 0 fallen false ground false shot false body up (-0.829254, 0.233637, -0.507692) rising true
+GETUP STATE 300 physical 0 fallen false ground false shot false body up (-0.301173, 0.868688, -0.393288) rising true
+GETUP STATE 330 physical 0 fallen false ground false shot false body up (-0.046631, 0.998256, -0.03619) rising true
+Homer 0: Original get_up_fast complete — fresh native bodyBalance
+GETUP STATE 360 physical -1 fallen false ground false shot false body up (-0.050467, 0.995756, -0.076967) rising false
+GETUP STATE 390 physical -1 fallen false ground false shot false body up (-0.132198, 0.941499, -0.310004) rising false
+GETUP STATE 420 physical -1 fallen false ground false shot false body up (-0.127647, 0.940965, -0.313514) rising false
+CHECK getup actually ran on grounded fallen Homer true
+CHECK supplied ALS controller resumed after native getup true
+CHECK old adapter unused after getup true
+ALS_PORT_RECOVERY_RESULT active=true samples=418 old_samples=0
+CHECK getup cooldown expires true
+RESULT 0 failures
+WARNING: 50 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

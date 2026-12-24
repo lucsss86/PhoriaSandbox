@@ -1,0 +1,10 @@
+<state name="NoChaserAutoEndChase" active="true" interruptable="ActiveChase">
+
+  <expression op="not">
+    <condition name="IsChasing" mask="always"/>
+  </expression>
+
+  <transition target="EndChase">
+  </transition>
+
+</state>

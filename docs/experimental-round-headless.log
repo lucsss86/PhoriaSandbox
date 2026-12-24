@@ -1,0 +1,93 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Playroom
+Delirium startup: world and UI 603 ms
+Delirium startup: native initialization 11 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 657 ms
+CHECK classic available by default true
+CHECK experimental setting activates outline true
+CHECK original touch joystick skinned true
+CHECK round joystick center hit true
+CHECK round joystick edge hit true
+CHECK old square corner is not interactive true
+CHECK round joystick retains clamped analog input true
+CHECK round joystick recenters on release true
+CHECK no incorrect up/down or jump controls true
+CHECK actual rotation and freeze pair true
+CHECK reference textures used instead of procedural buttons true
+Spawned Block
+CHECK right direction uses discrete yaw true
+CHECK direction rotates actual held body true
+CHECK up direction uses discrete pitch true
+CHECK left direction reverses yaw true
+CHECK down direction reverses pitch true
+CHECK rotation stops on touch release true
+Physgun: frozen
+CHECK small freeze button freezes held object true
+CHECK six primary tool buttons true
+CHECK header buttons twenty percent smaller true
+CHECK tool buttons twenty percent smaller true
+CHECK rotation and freeze controls compact true
+CHECK compact menu tabs true
+CHECK full main menu brand with white divider and compact title true
+CHECK menu animated open true
+CHECK world never dimmed true
+CHECK menu background fully revealed true
+CHECK left panel lighter and stable true
+CHECK right edge gradually fades across panel true
+CHECK panel edge fully transparent true
+CHECK speed picker remains unchanged true
+CHECK joystick moves beside menu true
+CHECK menu intercepts viewport clicks true
+CHECK blood cleanup command true
+CHECK all original tabs retained true
+CHECK menu closes and joystick returns true
+CHECK rail hidden true
+CHECK rail revealed true
+CHECK seven speed choices true
+CHECK speed 0.1 true
+CHECK speed 0.25 true
+CHECK speed 0.5 true
+CHECK speed 1.0 true
+CHECK speed 1.25 true
+CHECK speed 1.5 true
+CHECK speed 2.0 true
+CHECK pause button works true
+CHECK follow/freecam switches true
+Tool: Push
+CHECK original tool callback true
+CHECK classic restored without restart true
+Tool: Grab
+Animator: scene preserved
+CHECK Animator has neither gameplay HUD true
+CHECK Animator excluded from experimental HUD and menu animation true
+CHECK Animator original header and left rail positions true
+CHECK Animator original toolbar toggle true
+CHECK Animator original artwork tilt true
+CHECK Animator normal mode no experimental touch controls true
+CHECK Animator original joystick only in Freecam true
+Tool: Grab
+CHECK switching Animator tool preserves Freecam true
+CHECK Animator camera toggle hides joystick true
+CHECK Animator unchanged with experimental setting off true
+Tool: Grab
+Playroom: scene preserved
+CHECK Playroom compact HUD returns after Animator true
+CHECK standalone map editor outline rail and stick true
+CHECK map editor directional rotation uses exact shell with its own freeze panel true
+CHECK map editor rail can collapse true
+CHECK map editor rail can reveal true
+CHECK map editor classic layout restored true
+RESULT 66/66 passed
+WARNING: 57 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 22 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 3 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

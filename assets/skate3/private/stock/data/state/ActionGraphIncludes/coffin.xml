@@ -1,0 +1,24 @@
+            <state name="Coffin" interruptable="false" active="false">
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                    <expression op="or">
+                        <expression op="and">
+                            <condition name="PhysFilteredState" state="ground" mask="always"/>
+                            <condition name="HasAGIntent" intent="LeftGroundGrab" mask="always"/>
+                            <condition name="HasAGIntent" intent="RightGroundGrab" mask="always"/>
+                        </expression>
+                        <expression op="and">
+                            <condition name="PhysFilteredState" state="air" mask="always"/>
+                            <condition name="HasAGIntent" intent="LeftAirGrab" mask="always"/>
+                            <condition name="HasAGIntent" intent="RightAirGrab" mask="always"/>
+                        </expression>
+                    </expression>
+                </expression>
+
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="Turn" AGIntent="Turn"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="FakieTurn" AGIntent="Turn" fakieFilter="negate"/>
+
+                <behaviour name="CreateConstMGIntent" MGIntent="Grab"/>
+                <behaviour name="CreateConstMGIntent" MGIntent="Coffin"/>
+            </state>

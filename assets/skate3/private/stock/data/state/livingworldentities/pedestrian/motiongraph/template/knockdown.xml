@@ -1,0 +1,84 @@
+<!--Knockdown template that is instantiated once for each direction the character can be hit-->
+
+<state name="$KNOCKDOWN_DIRECTION$" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="$KNOCKDOWN_DIRECTION$"/>
+	</expression>
+	
+	<state name="Falling" interruptable="false">
+		<state name="LyingDown" interruptable="false">
+			<expression>
+				<condition name="HasIntent" intent="LyingDown"/>
+			</expression>
+
+			<behaviour name="PlayRemappedAnimation" anim="$FALLING_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.4" frameOffsetTag="$GROUND_RESTART_TAG$"/>
+      <!--behaviour name="SendSpeechEvent" speechevent="PedestrianFalling"/-->
+
+			<transition target="OnTheGround">
+				<expression>
+					<condition name="WillExpire" InTime="0.01"/>
+				</expression>
+			</transition>
+		</state>
+		<state name="Crouched" interruptable="false">
+			<expression>
+				<condition name="HasIntent" intent="Crouched"/>
+			</expression>
+			
+			<behaviour name="PlayRemappedAnimation" anim="$CROUCH_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.4"/>
+
+			<transition target="OnTheGround">
+				<expression>
+					<condition name="WillExpire" InTime="0.01"/>
+				</expression>
+			</transition>
+		</state>
+		<state name="FromStand" interruptable="false">
+			<behaviour name="PlayRemappedAnimation" anim="$FALLING_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.4"/>
+		
+			<transition target="OnTheGround">
+				<expression>
+					<condition name="WillExpire" InTime="0.01"/>
+				</expression>
+			</transition>
+		</state>
+	</state>
+	
+	<state name="OnTheGround" interruptable="false" active="false">
+		<!--We only want to enter this state from Falling therefore "active" is false -->
+		<behaviour name="PlayRemappedAnimation" anim="$GROUND_CYC_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.1"/>
+	
+		<transition target="GetUp">
+			<expression>
+				<condition name="HasIntent" intent="Recover"/>
+			</expression>
+		</transition>
+	</state>
+	
+	<state name="GetUp" interruptable="false" active="false">
+		<!--We only want to enter this state from OnTheGround therefore "active" is false -->
+		<behaviour name="PlayRemappedAnimation" anim="$GETUP_ANIM$" mirrorOverride="$MIRROR$" blendTime="0.1"/>
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianRecoveringFromCollision" speechvalue="9" />
+		<transition target="Knockdown">
+			<expression>
+				<condition name="HasIntent" intent="RecoveryCollision"/>
+			</expression>
+		</transition>
+		
+		<transition target="KnockdownComplete">
+			<expression>
+				<condition name="WillExpire" InTime="0.01" always="true"/>
+			</expression>
+		</transition>
+	</state>
+		
+	<state name="KnockdownComplete" interruptable="false" active="false">
+		<behaviour name="MajorIntentComplete" />
+	
+		<transition target="Locomotion">
+			<expression op="not">
+				<condition name="HasIntent" intent="Collision" />
+			</expression>
+		</transition>
+	</state>
+</state>

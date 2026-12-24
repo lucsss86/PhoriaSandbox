@@ -1,0 +1,8 @@
+{
+  "format": "phoriaaddon",
+  "version": 1,
+  "id": "example_mod",
+  "name": "Example add-on",
+  "packages": [],
+  "entrypoint": "main.gd"
+}

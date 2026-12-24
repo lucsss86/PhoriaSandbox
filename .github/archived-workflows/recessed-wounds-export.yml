@@ -1,0 +1,22 @@
+name: Export corrected recessed wound update
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recessed-wounds-export.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recessed-wounds
+          path: |
+            scripts/poly_voxel_surface.gd
+            scripts/voxel_damage.gd
+            scripts/impact_fx.gd
+            scripts/wound_surface_flow.gd
+            tests/recessed_wounds_smoke.gd
+          if-no-files-found: error

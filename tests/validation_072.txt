@@ -1,0 +1,2 @@
+PASS: original ART joint and part data retained; 21 geometry definitions, consistent native joint pivots; all 75 clips finite with valid quaternions and anchors; new and fallback profile routing; extracted-number provenance; no guessed offset overrides.
+NOT TESTED: Godot parser and launch, native Android stability, actual balancing pose and reaction equivalence.

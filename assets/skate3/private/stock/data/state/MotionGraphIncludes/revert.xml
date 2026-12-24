@@ -1,0 +1,30 @@
+                    <state name="Revert" active="false">
+                        <transition target="Turning.Idle">
+                            <expression>
+                                <condition name="WillExpire" InTime="0.01"/>
+                            </expression>
+                        </transition>
+                        <transition target="Bumped"/>
+                        
+                        <behaviour name="AttachIntent" intent="Turn" attr="turn"/>
+                        
+                        <state name="Bs" interruptable="false">
+                            <expression>
+                                <condition name="HasIntent" intent="SlideBs180" mask="precond"/>
+                            </expression>
+                            
+                            <behaviour name="PlayAnimation" anim="B_BS_REVERT" mirrorAnim="B_FS_REVERT" time="0.2"/>
+                            <behaviour name="CreateAttribute" attName="RevertDir" update="1.0"/>
+                            <behaviour name="SetScoreAugmentation" augment="BSRevert" mirrorAugment="FSRevert"/>
+						</state>
+                        
+                        <state name="Fs" interruptable="false">
+                            <expression>
+                                <condition name="HasIntent" intent="SlideFs180" mask="precond"/>
+                            </expression>
+                            
+                            <behaviour name="PlayAnimation" anim="B_FS_REVERT" mirrorAnim="B_BS_REVERT" time="0.2"/>
+                            <behaviour name="CreateAttribute" attName="RevertDir" update="-1.0"/>
+                            <behaviour name="SetScoreAugmentation" augment="FSRevert" mirrorAugment="BSRevert"/>
+						</state>
+                    </state>

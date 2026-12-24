@@ -1,0 +1,27 @@
+name: Publish Phoria iOS
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-ios-371.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download verified iOS build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 50668169251 -n Phoria-3.7.1-iOS-unsigned -D ios
+      - name: Publish IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ipa=$(find ios -type f -name '*.ipa' -print -quit)
+          test -n "$ipa"
+          cp "$ipa" Phoria-3.7.1-Beta-iOS.ipa
+          gh release create v3.7.1-ios Phoria-3.7.1-Beta-iOS.ipa --target 83fdab7cc36b8a1dfb06b2d3781309d66fd785a8 --title "3.7.1 - Ipa build!!!" --notes "First iOS build of Phoria!! You'll need to sideload the IPA. Not tested on an actual iPhone yet." --prerelease
+          gh release delete-asset v3.7.1-beta Phoria-3.7.1-Beta-iOS.ipa --yes || true

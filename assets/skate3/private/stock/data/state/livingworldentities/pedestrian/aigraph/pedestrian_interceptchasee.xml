@@ -1,0 +1,25 @@
+<state name="InterceptChasee" active="true" interruptable="ActiveChase">
+  <expression op="or">
+    <condition name="IsZombieMode" mask="always"/>
+    <expression>
+      <condition name="IsPrimaryChaser" mask="always"/>
+      <expression op="not">
+        <condition name="ChasersAreScared" mask="always"/>
+      </expression>
+      <expression op="not">
+        <condition name="ChaseeHasProtector" mask="always"/>
+      </expression>
+    </expression>
+  </expression>
+
+  <behaviour name="IgnoreTakedownTargetNavRigVolume"/>
+  <behaviour name="TakeDownTargetablePredictions"/>
+  <behaviour name="SendChaseStateMessage" stateName="chase"/>
+
+
+  <behaviour name="InterceptChasee" minspeed="4.0" maxspeed="10.0" maxleaddist="20.0" maxpredictangle="22.5" sharpturnangle="45.0"/>
+
+  <transition target="NonInterruptibleChase.PedestrianTakeDownChasee"/>
+
+
+</state>

@@ -1,0 +1,33 @@
+CHECK construct native collision geometry true
+CHECK canal native collision geometry true
+CHECK player offboard acquired true
+CHECK physgun six first-person arm parts true
+CHECK toolgun uses same arm view true
+CHECK flight translates player true
+CHECK sprint boosts flight true
+CHECK armed flight holds aim true
+HANDOFF expected 7.86795377731323 actual 8.11474227905273
+CHECK active transition avoids launch true
+CHECK curl held in native ragdoll true
+CURL STABLE [1.0, 2.0, 0.0, 20.0, 0.67080700397491, 0.3872238099575, 0.0166666675359, 0.0]
+CHECK curl applies actual native muscle weight true
+CHECK T pose builds full joint target true
+TPOSE STABLE [1.0, 2.0, 0.0, 20.0, 0.84305375814438, 0.58228397369385, 0.0166666675359, 0.0]
+CHECK T pose applies actual native muscle weight true
+CHECK dab target true
+CHECK dive target true
+CHECK skydive target true
+CHECK open skydive target true
+CHECK pose release clears override true
+CHECK native shot starts true
+CHECK NPC fires during native reaction true
+CHECK native reaction remains locked true
+RESULT 0 failures
+MOMENTUM [0, false] before=2.27308917045593 after=2.102290391922 pass=true
+MOMENTUM [0, true] before=7.81289911270142 after=8.07978343963623 pass=true
+MOMENTUM [1, false] before=2.27308917045593 after=2.102290391922 pass=true
+MOMENTUM [1, true] before=7.81289911270142 after=8.07978343963623 pass=true
+MOMENTUM [2, false] before=2.27308917045593 after=2.102290391922 pass=true
+MOMENTUM [2, true] before=7.81289911270142 after=8.07978343963623 pass=true
+RESULT 0 failures
+Delirium startup: ready 471 ms

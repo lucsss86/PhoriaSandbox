@@ -1,0 +1,121 @@
+
+
+            <!-- Once a wheel is off the ground then let the board follow animation -->
+            <behaviour name="ForcePhysics" force="FOLLOW_ANIMATION_DATA"/>
+
+            <behaviour name="CreateAttribute" attName="PrepareJump" begin="0.0"/>
+            <behaviour name="AttachIntent" intent="BodySpin" attr="bodyspin"/>
+			
+            <state name="TailTrick">
+
+                <include filename="MotionGraphIncludes\Tricks\T_Kickflip_Unique.xml" TRICK_NAME="Kickflip" SKATER="MikeCarroll"
+                    ANIM_NAME="B_KICKFLIP_MCARROLL_INTO" ANIM_CYC_NAME="B_KICKFLIP_MCARROLL_CYC" ANIM_OUT_NAME="B_KICKFLIP_MCARROLL_OUT"
+                    BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" UNDERFLIPOUT="HEELFLIP"
+                    MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"
+                    TIME_TO_LAND_1="0.5" TIME_TO_LAND_2="0.6"/>
+
+                <include filename="MotionGraphIncludes\Tricks\T_Kickflip_Unique.xml" TRICK_NAME="Kickflip" SKATER="Gonzo"
+                    ANIM_NAME="B_KICKFLIP_GONZ_INTO" ANIM_CYC_NAME="B_KICKFLIP_GONZ_CYC" ANIM_OUT_NAME="B_KICKFLIP_GONZ_OUT"
+                    BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" UNDERFLIPOUT="HEELFLIP"
+                    MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"
+                    TIME_TO_LAND_1="0.45" TIME_TO_LAND_2="0.6"/>
+
+
+                <include filename="MotionGraphIncludes\Tricks\T_Ollie.xml" TRICK_NAME="Ollie" ANIM_NAME="B_OLLIE" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+
+                <include filename="MotionGraphIncludes\Tricks\T_Kickflip.xml" TRICK_NAME="Kickflip"
+                                        ANIM_NAME="B_KICKFLIP_IN"
+                                        ANIM_OUT_NAME="B_KICKFLIP_OUT" ANIM_CYC_NAME="B_KICKFLIP_CYC"
+                                        BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N"
+                                        MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL" UNDERFLIPOUT="HEELFLIP"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Kickflip.xml" TRICK_NAME="Heelflip"
+                                        ANIM_NAME="B_HEELFLIP_IN"
+                                        ANIM_OUT_NAME="B_HEELFLIP_OUT" ANIM_CYC_NAME="B_HEELFLIP_CYC"
+                                        BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N"
+                                        MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL" UNDERFLIPOUT="KICKFLIP"/>
+
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithUnderflip.xml" TRICK_NAME="PopShuvit" ANIM_NAME="B_POPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithUnderflip.xml" TRICK_NAME="FSPopShuvit" ANIM_NAME="B_FSPOPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="VarialKickflip" ANIM_NAME="B_VARIALKICKFLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="VarialHeelflip" ANIM_NAME="B_VARIALHEELFLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="Hardflip" ANIM_NAME="B_HARDFLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="InwardHeelflip" ANIM_NAME="B_INWARDHEELFLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="360PopShuvit" ANIM_NAME="B_360POPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="FS360PopShuvit" ANIM_NAME="B_FS360POPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="360Flip" ANIM_NAME="B_360FLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="Laserflip" ANIM_NAME="B_LASERFLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="360Hardflip" ANIM_NAME="B_360HARDFLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="360InwardHeelflip" ANIM_NAME="B_360INWARDHEELFLIP" BS_SPIN_ANIM="IA_BODYSPIN_OLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_OLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_TAIL"/>
+            </state>
+
+            <state name="NoseTrick">
+
+                <include filename="MotionGraphIncludes\Tricks\T_Ollie.xml" TRICK_NAME="Nollie" ANIM_NAME="B_NOLLIE" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Kickflip.xml" TRICK_NAME="N_Kickflip"
+                                        ANIM_NAME="B_N_KICKFLIP_IN"
+                                        ANIM_OUT_NAME="B_N_KICKFLIP_OUT" ANIM_CYC_NAME="B_N_KICKFLIP_CYC"
+                                        BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N"
+                                        MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE" UNDERFLIPOUT="N_HEELFLIP"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Kickflip.xml" TRICK_NAME="N_Heelflip"
+                                        ANIM_NAME="B_N_HEELFLIP_IN"
+                                        ANIM_OUT_NAME="B_N_HEELFLIP_OUT" ANIM_CYC_NAME="B_N_HEELFLIP_CYC"
+                                        BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N"
+                                        MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE" UNDERFLIPOUT="N_KICKFLIP"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithUnderflip.xml" TRICK_NAME="N_PopShuvit" ANIM_NAME="B_N_POPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithUnderflip.xml" TRICK_NAME="N_FSPopShuvit" ANIM_NAME="B_N_FSPOPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="N_VarialKickflip" ANIM_NAME="B_N_VARIALKICKFLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="N_VarialHeelflip" ANIM_NAME="B_N_VARIALHEELFLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="N_Hardflip" ANIM_NAME="B_N_HARDFLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="N_InwardHeelflip" ANIM_NAME="B_N_INWARDHEELFLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="N_360PopShuvit" ANIM_NAME="B_N_360POPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_Trick.xml" TRICK_NAME="N_FS360PopShuvit" ANIM_NAME="B_N_FS360POPSHUVIT" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="N_360Flip" ANIM_NAME="B_N_360FLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="N_Laserflip" ANIM_NAME="B_N_LASERFLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="N_360Hardflip" ANIM_NAME="B_N_360HARDFLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+                <include filename="MotionGraphIncludes\Tricks\T_TrickWithDarkCatch.xml" TRICK_NAME="N_360InwardHeelflip" ANIM_NAME="B_N_360INWARDHEELFLIP" BS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_BS_0_N" FS_SPIN_ANIM="IA_BODYSPIN_NOLLIE_FS_0_N" MIN_JUMP="0.0" GRIND_OUT_NAME="GRIND_OUT_NOSE"/>
+			    </state>
+
+          <state name="PushTrick">
+            <expression op="and">
+				<expression op="or">
+					<expression op="not">
+						<condition name="HasIntent" intent="Grab"/>
+					</expression>
+					<condition name="IsCrouchedEnoughForBlendToGrabCycle"/>
+				</expression>
+              <expression op="not">
+                <condition name="IsRidingFakie"/>
+              </expression>
+            </expression>
+
+            <include filename="MotionGraphIncludes\Tricks\T_PushTrick.xml" 
+                       TRICK_NAME="Boneless" TRICK_SIDE="FS"
+                       ANIM_NAME="B_FS_BONELESS"
+                       MIN_JUMP="0.0"
+                       TRANS_TARGET="InAir.GrabsTweaks.FSGrab.Cyc"/>
+                       
+              <include filename="MotionGraphIncludes\Tricks\T_PushTrick.xml" 
+                       TRICK_NAME="Boneless" TRICK_SIDE="BS"
+                       ANIM_NAME="B_BS_BONELESS"
+                       MIN_JUMP="0.0"
+                       TRANS_TARGET="InAir.GrabsTweaks.BSGrab.Cyc"/>
+
+              <include filename="MotionGraphIncludes\Tricks\T_PushTrick.xml" 
+                       TRICK_NAME="FastPlant" TRICK_SIDE="FS"
+                       ANIM_NAME="B_FS_FASTPLANT"
+                       MIN_JUMP="0.0"
+                       TRANS_TARGET="InAir.GrabsTweaks.FSGrab.Cyc"/>
+                       
+              <include filename="MotionGraphIncludes\Tricks\T_PushTrick.xml" 
+                       TRICK_NAME="FastPlant" TRICK_SIDE="BS"
+                       ANIM_NAME="B_BS_FASTPLANT"
+                       MIN_JUMP="0.0"
+                       TRANS_TARGET="InAir.GrabsTweaks.BSGrab.Cyc"/>
+
+              <include filename="MotionGraphIncludes\Tricks\T_PushTrick.xml" 
+                       TRICK_NAME="NoComply" TRICK_SIDE=""
+                       ANIM_NAME="B_NOCOMPLY_L"
+                       MIN_JUMP="0.0"
+                     TRANS_TARGET="InAir.InAirStatic"/>
+          </state>
+

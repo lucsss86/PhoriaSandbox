@@ -1,0 +1,40 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 685 ms
+Delirium startup: native initialization 12 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 733 ms
+Homer spawned
+Scene: Empty
+CHECK imported 21 body meshes and two eyes true
+CHECK Homer default and no stale checkbox true
+Homer spawned
+Homer spawned
+CHECK new spawns only true
+CHECK all 21 native body dimensions and masses unchanged true
+CHECK actual imported Fred head and eyes true
+CHECK eyes follow physical head true
+CHECK neutral exact hex true
+CHECK eyes face forward true
+CHECK expanded spawnmenu retains Fred selection true
+Homer spawned
+CHECK team red overrides neutral true
+Civilian spawned
+CHECK NPC uses same skin and neutral color true
+CHECK compact mode retains model selection true
+Homer spawned
+CHECK toggle off restores regular Homer spawn true
+CHECK eye alignment preserved during native stepping true
+CHECK neutral retained after stepping true
+RESULT 15/15 passed; 0 failures
+WARNING: 41 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 16 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

@@ -1,0 +1,97 @@
+<state name="OffBoard" active="true">
+    <expression op="or">
+        <condition name="PhysFilteredState" state="offboard" mask="always"/>
+        <condition name="PhysFilteredState" state="offboardair" mask="always"/>
+    </expression>
+
+	<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Steer"            AGIntent="OB_Steer"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_BipedWorldX"      AGIntent="OB_BipedWorldX"/>
+	<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_BipedWorldZ"      AGIntent="OB_BipedWorldZ"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_SteerMagnitude"   AGIntent="OB_Mag"/>
+	<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_BipedStickMag"	AGIntent="OB_BipedStickMag"/>
+	<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Sprint"           AGIntent="OB_Sprint"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_MOMag"            AGIntent="OB_MOMag"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_MOSteer"          AGIntent="OB_MOSteer"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_ObjectMvZ"        AGIntent="OB_ObjectMvZ"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_ObjectMvX"        AGIntent="OB_ObjectMvX"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_ObjectMvRot"      AGIntent="OB_ObjectMvRot"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_LookAtX"          AGIntent="OB_LookAtX"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_LookAtY"          AGIntent="OB_LookAtY"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_HoldBoard"        AGIntent="OB_HoldBoard"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_DropBoard"        AGIntent="OB_DropBoard"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_ThrowBoard"       AGIntent="OB_ThrowBoard"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_RetrieveBoard"    AGIntent="OB_RetrieveBoard"/>
+
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeOutRecover"      AGIntent="WipeOutRecover"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeOutRequest"      AGIntent="WipeOutRequest"/>
+
+    <transition target="OnBoardGeneral.OnBoard.Wipeout"/>
+    <transition target="OnBoardGeneral.OnBoard.Teleport"/>
+    
+    <state name="OBGround">
+        <state name="HippyJump" active="false" interruptable="false">
+            <expression>
+                <condition name="IsLandingOnBoard" mask="always"/>
+                <condition name="PhysFilteredState" state="offboard" mask="always"/>
+            </expression>
+
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="BodySpin" AGIntent="BodySpin"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Dismount" AGIntent="ToggleOffBoardState"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_DoAirBodyTweak" AGIntent="OB_DoAirBodyTweak"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_AirBodyTweakX" AGIntent="OB_AirBodyTweakX"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_AirBodyTweakY" AGIntent="OB_AirBodyTweakY"/>
+            <!-- Create Wipeout intents so that if we switch to wipeout, the transition is seamless -->
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutGestureX" AGIntent="OB_AirBodyTweakX"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutGestureY" AGIntent="OB_AirBodyTweakY"/>
+            
+            <!-- Neither of these transition targets is active by default, so we must specify the target directly -->
+            <transition target="OBAir.Dismount"/>
+            <transition target="OBAir.Default"/>
+        </state>
+        <state name="Default" interruptable="false">
+            <expression>
+                <condition name="PhysFilteredState" state="offboard" mask="always"/>
+            </expression>
+
+            <behaviour name="CreateConstMGIntent" MGIntent="OffBoard"/>
+
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Jump"     AGIntent="OB_Jump"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Mount"    AGIntent="NewToggleOffBoardState"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_MountRaw" AGIntent="ToggleOffBoardState"/>
+
+            <transition target="HippyJump"/>
+            <transition target="OnBoardGeneral.TransToOnBoard"/>
+            <transition target="OBAir.Default"/>
+        </state>
+    </state>
+
+    <state name="OBAir" active="false">
+        <state name="Dismount" active="false" interruptable="false">
+            <expression>
+                <condition name="PhysFilteredState" state="offboardair" mask="always"/>
+            </expression>
+
+            <behaviour name="CreateConstMGIntent" MGIntent="OB_Dismount"/>
+
+            <transition target="OBAir.Default"/>
+        </state>
+        <state name="Default" interruptable="false">
+            <expression>
+                <condition name="PhysFilteredState" state="offboardair" mask="always"/>
+            </expression>
+
+            <behaviour name="CreateConstMGIntent" MGIntent="OffBoardAir"/>
+
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Air" AGIntent="OB_Air"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_DoAirBodyTweak" AGIntent="OB_DoAirBodyTweak"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_AirBodyTweakX" AGIntent="OB_AirBodyTweakX"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_AirBodyTweakY" AGIntent="OB_AirBodyTweakY"/>
+            <!-- Create Wipeout intents so that if we switch to wipeout, the transition is seamless -->
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutGestureX" AGIntent="OB_AirBodyTweakX"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutGestureY" AGIntent="OB_AirBodyTweakY"/>
+
+            <transition target="OBGround.Default"/>
+            <transition target="OnBoardGeneral.TransToOnBoard"/>
+        </state>
+    </state>
+</state>

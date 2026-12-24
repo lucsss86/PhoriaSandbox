@@ -1,0 +1,13 @@
+<state name="AggressiveCaptureEndChase" active="true" interruptable="false">
+
+  <expression>
+    <condition name="IsEndChaseReason" mask="precond" reason="aggressivecapture"/>
+  </expression>
+
+  <behaviour name="SendChaseStateMessage" stateName="end"/>
+  <behaviour name="IgnoreCollisionsWithWantTarget" want="angrychase"/>
+  <behaviour name="UnsetWant" want="angrychase"/>
+  <behaviour name="SuppressMoodAboutChasee" timeout="5.5"/>
+  <behaviour name="EndChase"/>
+    
+</state>

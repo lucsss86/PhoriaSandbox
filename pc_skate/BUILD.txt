@@ -1,0 +1,6 @@
+GitHub Actions run 47673016298: success
+Commit: 5e18fbc40e68be366d21aae960378d0e7d33f6f7
+Artifact ID: 15997494172
+PE32+ Windows x86-64 DLL, 8 exports, ABI 1 verified by CI.
+DLL SHA-256: 787e803f3e32b71c414a62ba46f7ffa384e60688cf220684321e416db2af46ea
+Windows gameplay not tested.

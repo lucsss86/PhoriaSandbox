@@ -1,0 +1,37 @@
+<state name="Left">
+    <expression op="and">
+        <condition name="HasAGIntent" intent="BoardAdjustMag" mask="always"/>
+        <condition name="HasAGIntent" intent="BoardAdjustAngle" lessEqual="-0.785" mask="precond"/>
+        <condition name="HasAGIntent" intent="BoardAdjustAngle" greaterEqual="-2.355" mask="precond"/>
+    </expression>
+
+    <transition target="Underflips" priority="high"/>
+    <transition target="LateFlips" priority="high"/>
+                    
+    <state name="Regular" interruptable="false">
+        <expression op="not">
+            <condition name="IsMirrored" mask="precond"/>
+        </expression>
+                    
+        <behaviour name="CreateConstMGIntent" MGIntent="BoardAdjustLeft"/>
+        <behaviour name="BoardAdjust" MGIntentMag="LeftBoardAdjustMag" MGIntentAngle="LeftBoardAdjustAngle" angleFilter="angleRotN90" negateOnMirror="false"/>
+    
+        <transition target="Grabbing"/>
+    </state>
+                    
+    <state name="Switch" interruptable="false">
+        <expression>
+            <condition name="IsMirrored" mask="precond"/>
+        </expression>
+                    
+        <behaviour name="CreateConstMGIntent" MGIntent="BoardAdjustRight"/>
+        <behaviour name="BoardAdjust" MGIntentMag="RightBoardAdjustMag" MGIntentAngle="RightBoardAdjustAngle" angleFilter="angleRotN90"/>
+    
+        <transition target="Grabbing.StaleMute">
+            <expression op="and">
+                <condition name="HasAGIntent" intent="BoardAdjustAngle" lessEqual="-0.785" mask="precond"/>
+                <condition name="HasAGIntent" intent="BoardAdjustAngle" greaterEqual="-2.355" mask="precond"/>
+            </expression>
+        </transition>
+    </state>
+</state>

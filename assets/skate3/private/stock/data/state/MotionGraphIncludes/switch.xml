@@ -1,0 +1,46 @@
+                    <state name="Switch" active="false">
+                        <behaviour name="SetScoreAugmentation" augment="Switching"/>
+                        <behaviour name="AttachIntent" intent="Turn" attr="turn"/>
+			
+                        <behaviour name="PlayAnimation" anim="B_SWITCH" time="0.1" playBackSpeed="1.0" transitionUnder="true"/>
+                        
+                        <transition target="Turning.Idle">
+                            <expression>
+                                <condition name="WillExpire" InTime="0.02"/>
+                            </expression>
+                        </transition>
+                        <transition target="Bumped"/>
+                        
+                        <transition target="HandPlantGround"/>
+                            
+                        <state name="NoPush" interruptable="false">
+                            <transition target="PushQueued"/>
+                        </state>
+                        
+                        <state name="PushQueued">
+                            <expression>
+                                <condition name="HasIntent" intent="NewPush" mask="precond"/>
+                            </expression>
+                            
+                            <behaviour name="ComputeFirstPushStrength"/>
+                            
+                            <state name="Right" interruptable="false">
+                                <expression>
+                                    <condition name="HasIntent" intent="RightPush" mask="precond"/>
+                                </expression>
+                                <transition target="Turning.Push.PushStart.Right.FromFakie" priority="high">
+                                    <expression>
+                                        <condition name="WillExpire" InTime="0.075"/>
+                                    </expression>
+                                </transition>
+                            </state>
+                            
+                            <state name="Left" interruptable="false">
+                                <transition target="Turning.Push.PushStart.Left.FromFakie" priority="high">
+                                    <expression>
+                                        <condition name="WillExpire" InTime="0.75"/>
+                                    </expression>
+                                </transition>
+                            </state>
+                        </state>
+                    </state>

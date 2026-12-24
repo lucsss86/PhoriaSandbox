@@ -1,0 +1,9 @@
+<state name="$ANTIC_NAME$" interruptable="false">
+    <expression>
+        <condition name="HasAGIntent" intent="AnticAngle" abs="true" $ANGLE_COMPARE$="$ANGLE_VALUE$" mask="always"/>
+    </expression>
+
+    <behaviour name="CreateConstMGIntent" MGIntent="$ANTIC_NAME$"/>
+    <behaviour name="CreateMGIntentFromAGIntent" AGIntent="AnticMag" MGIntent="AnticMag"/>
+</state>
+                    

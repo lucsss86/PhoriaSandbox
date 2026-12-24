@@ -1,0 +1,23 @@
+name: Export localized wound and splatter fix
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/visual-fix-export.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-fix-files
+          path: |
+            scripts/impact_fx.gd
+            scripts/voxel_damage.gd
+            scripts/poly_voxel_surface.gd
+            tests/poly_splat_shape_smoke.gd
+            tests/poly_voxel_smoke.gd
+          if-no-files-found: error

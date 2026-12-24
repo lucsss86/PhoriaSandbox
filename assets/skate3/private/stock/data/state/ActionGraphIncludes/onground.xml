@@ -1,0 +1,132 @@
+                <transition target="TransToOffBoard"/>
+                <transition target="TeleportOffBoard"/>
+
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="RightSlideStart" AGIntent="RightSlideStart"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="RightSlide" AGIntent="RightSlide"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="LeftSlideStart" AGIntent="LeftSlideStart"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="LeftSlide" AGIntent="LeftSlide"/>
+
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="FakieTurn" AGIntent="Turn" fakieFilter="negate"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="Turn" AGIntent="Turn"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="Crouch" AGIntent="Crouch"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="HardTurnCrouch" AGIntent="HardTurnCrouch"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="SlideFs180" AGIntent="SlideFs180"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="SlideBs180" AGIntent="SlideBs180"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="AutoPumpAngle" AGIntent="AutoPumpAngle"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="AutoPumpMag" AGIntent="AutoPumpMag"/>
+
+                <state name="HippyJumping">
+                    <expression op="and">
+                        <expression op="not">
+                            <condition name="DisablePushBrake" mask="always"/>
+                        </expression>
+                        <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                        <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    </expression>
+
+                    <behaviour name="CreateMGTimeIntentFromAGIntent" MGIntent="Pushing" AGIntent="Pushing"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="NewPush" AGIntent="NewPush"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="RightPush" AGIntent="RightPush"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="LeftPush" AGIntent="LeftPush"/>
+                </state>
+
+                <state name="Grabbing">
+                    <behaviour name="CreateConstMGIntent" MGIntent="Grab"/>
+
+                    <state name="DBLGrab">
+                        <expression op="and">
+                            <condition name="HasAGIntent" intent="RightGroundGrab" mask="always"/>
+                            <condition name="HasAGIntent" intent="LeftGroundGrab" mask="always"/>
+                        </expression>
+
+                        <transition target="Coffin"/>
+
+                        <behaviour name="CreateConstMGIntent" MGIntent="GroundDBLGrab"/>
+                    </state>
+
+                    <include filename="ActionGraphIncludes\T_GroundGrab.xml" GRAB_NAME="Left" NOT_GRAB_NAME="Right" REGULAR_SIDE="FS" SWITCH_SIDE="BS"/>
+                    <include filename="ActionGraphIncludes\T_GroundGrab.xml" GRAB_NAME="Right" NOT_GRAB_NAME="Left" REGULAR_SIDE="BS" SWITCH_SIDE="FS"/>
+                </state>
+
+                <state name="Antic">
+                    <expression op="and">
+                        <condition name="HasAGIntent" intent="AnticMag" greater="0.9" mask="precond"/>
+                        <condition name="HasAGIntent" intent="AnticMag" mask="always"/>
+                    </expression>
+
+                    <transition target="Trick"/>
+
+                    <behaviour name="CreateMGIntentFromAGIntent" AGIntent="AnticMag" MGIntent="Compression"/>
+
+                    <include filename="ActionGraphIncludes\T_Antic_Ollie.xml" ANTIC_NAME="OllieAnticipation" ANGLE_COMPARE="lessEqual" ANGLE_VALUE="0.52"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="PopShuvitAnticipation" SWITCH_ANTIC_NAME="FSPopShuvitAnticipation" ANGLE_GREATER="-1.05" ANGLE_LESS="-0.52"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="FSPopShuvitAnticipation" SWITCH_ANTIC_NAME="PopShuvitAnticipation" ANGLE_GREATER="0.52" ANGLE_LESS="1.05"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="360PopShuvitAnticipation" SWITCH_ANTIC_NAME="FS360PopShuvitAnticipation" ANGLE_GREATER="-1.57" ANGLE_LESS="-1.05"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="FS360PopShuvitAnticipation" SWITCH_ANTIC_NAME="360PopShuvitAnticipation" ANGLE_GREATER="1.05" ANGLE_LESS="1.57"/>
+                    <include filename="ActionGraphIncludes\T_Antic_Ollie.xml" ANTIC_NAME="NollieAnticipation" ANGLE_COMPARE="greaterEqual" ANGLE_VALUE="2.62"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="N_PopShuvitAnticipation" SWITCH_ANTIC_NAME="N_FSPopShuvitAnticipation" ANGLE_GREATER="-2.62" ANGLE_LESS="-2.09"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="N_FSPopShuvitAnticipation" SWITCH_ANTIC_NAME="N_PopShuvitAnticipation" ANGLE_GREATER="2.09" ANGLE_LESS="2.62"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="N_360PopShuvitAnticipation" SWITCH_ANTIC_NAME="N_FS360PopShuvitAnticipation" ANGLE_GREATER="-2.09" ANGLE_LESS="-1.57"/>
+                    <include filename="ActionGraphIncludes\T_Antic_PopShuv.xml" ANTIC_NAME="N_FS360PopShuvitAnticipation" SWITCH_ANTIC_NAME="N_360PopShuvitAnticipation" ANGLE_GREATER="1.57" ANGLE_LESS="2.09"/>
+                </state>
+
+                <state name="Pushing">
+                    <expression op="and">
+                        <expression op="not">
+                            <condition name="DisablePushBrake" mask="always"/>
+                        </expression>
+                        <expression op="or">
+                            <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                            <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                        </expression>
+                    </expression>
+
+                    <behaviour name="CreateMGTimeIntentFromAGIntent" MGIntent="Pushing" AGIntent="Pushing"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="NewPush" AGIntent="NewPush"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="RightPush" AGIntent="RightPush"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="LeftPush" AGIntent="LeftPush"/>
+                </state>
+
+                <state name="Brake">
+                    <expression op="and">
+                        <condition name="HasAGIntent" intent="Brake" mask="always"/>
+                        <expression op="not">
+                            <condition name="DisablePushBrake" mask="always"/>
+                        </expression>
+                    </expression>
+
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="Brake" AGIntent="Brake"/>
+                </state>
+
+                <state name="Kickturn">
+                    <expression op="and">
+                        <condition name="PhysicsSpeedAndSlopeCompare" less="0.1" mask="precond"/>
+                        <condition name="HasAGIntent" intent="KickTurn" abs="true" greater="0.3" mask="always"/>
+                        <expression op="or">
+                            <expression op="and">
+                                <expression op="not">
+                                    <condition name="IsRidingFakie" mask="always"/>
+                                </expression>
+                                <condition name="PhysicsSpeedCompare" abs="true" less="4.0" mask="precond"/>
+                                <condition name="PhysicsSpeedCompare" abs="true" less="4.6" mask="always"/>
+                            </expression>
+                            <expression op="and">
+                                <condition name="IsRidingFakie" mask="always"/>
+                                <condition name="PhysicsSpeedCompare" abs="true" less="1.5" mask="precond"/>
+                                <condition name="PhysicsSpeedCompare" abs="true" less="2.1" mask="always"/>
+                            </expression>
+                        </expression>
+                    </expression>
+
+                    <transition target="Trick"/>
+                    <behaviour name="CreateConstMGIntent" MGIntent="NewKickTurn" onUpdate="false"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="KickTurn" AGIntent="KickTurn"/>
+                </state>
+
+                <state name="IdleTurning">
+                    <transition target="Trick"/>
+
+                    <include filename="ActionGraphIncludes\HardTurn.xml"/>
+
+                    <state name="IdleTurning"/>
+                </state>

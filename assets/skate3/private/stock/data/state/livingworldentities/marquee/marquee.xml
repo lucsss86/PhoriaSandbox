@@ -1,0 +1,30 @@
+<state name="AI">
+	<state name="Marquee">
+		<behaviour name="DisableNavigation" />
+		<behaviour name="LockToCurrentPosition"/>
+
+		<state name="Colliding" interruptable="false">
+			<expression>
+				<condition name="NeedsToBeginColliding"/>
+			</expression>
+			<behaviour name="PedestrianColliding" />
+			<transition target="Marquee">
+				<expression op="not">
+					<condition name="IsPedestrianColliding" />
+				</expression>
+			</transition>
+		</state>
+
+		<state name="TrackingSkater">
+			<expression>
+				<condition name="IsFacingSkater" FOVAngle="1.4" Distance="6.0" mask="always"/>
+			</expression>
+			<behaviour name="ProTrackSkater" RecTimer="16" />
+		</state>
+
+		<state name="HoldAtSpawn">
+			<behaviour name="ProWaitingForSkater" />
+		</state>
+
+	</state>
+</state>

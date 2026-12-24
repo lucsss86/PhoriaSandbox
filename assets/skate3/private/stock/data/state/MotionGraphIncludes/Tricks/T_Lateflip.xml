@@ -1,0 +1,23 @@
+<state name="$TRICK_NAME$" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="$GESTURE_NAME$" mask="precond"/>
+    </expression>
+    
+    <transition target="InAir">
+        <expression>
+		    <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+	</transition>
+    <transition target="OnBoard">
+        <expression>
+            <condition name="WillExpire" InTime="0.05"/>
+        </expression>
+    </transition>
+    
+    <behaviour name="ScoringTrick" trick="$TRICK_NAME$"/>
+    <behaviour name="CreateAttribute" attName="FlipTrick" always="1.0"/>
+
+    <behaviour name="PlayAnimation" anim="$ANIM_NAME$" time="0.05"/>
+    <behaviour name="SetDistComToBoard" attribute="DistToCog"/>
+    <behaviour name="SetDeckPitchAndYaw"/>
+</state>

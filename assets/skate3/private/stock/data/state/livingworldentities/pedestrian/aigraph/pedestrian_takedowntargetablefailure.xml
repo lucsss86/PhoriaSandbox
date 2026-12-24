@@ -1,0 +1,14 @@
+<state name="TakeDownTargetableFailure" interruptable="false">
+
+  <behaviour name="TakeDownTargetableFailure"/>
+  <behaviour name="SuggestVelocity" linear="0.0"/>
+  <behaviour name="TakedownTargetableClearOnEnd"/>
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianTakeDownFailure"  speechvalue="18" />
+
+  <transition target="$TAKEDOWNFAILUREEND$">
+    <expression>
+      <condition name="TakedownAnimComplete"/>
+    </expression>
+  </transition>
+
+</state>

@@ -1,0 +1,9 @@
+<state name="WantToSpectate" active="true" interruptable="false">
+
+  <expression>
+    <condition name="HasSpecificWantThatNeedsToBeAddressed" want="startspectate" mask="always"/>
+  </expression>
+
+  <include filename="aigraph/pedestrian_dostartspectating.xml"/>
+  
+</state>

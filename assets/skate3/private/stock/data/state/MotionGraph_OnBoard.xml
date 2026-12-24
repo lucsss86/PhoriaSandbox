@@ -1,0 +1,43 @@
+<state name="Motion" policy="Priority">
+
+    <!--<behaviour name="PrintOverlay"/>-->
+
+    <transition target="Teleport" priority="urgent">
+        <expression op="and">
+            <condition name="PhysFilteredState" state="teleport"/>
+            <expression op="not">
+                <condition name="CurrentState" state="Teleport"/>
+            </expression>
+        </expression>
+    </transition>
+
+    <behaviour name="AttachIntent" intent="NoInput" attr="NoInput"/>
+    
+    <include filename="MotionGraphIncludes\mount.xml"/>
+    <include filename="MotionGraphIncludes\dismount.xml"/>
+    <include filename="MotionGraphIncludes\offboard.xml"/>
+
+    <!-- The following behaviours are only needed for ForceBrake and OnBoard -->
+    <behaviour name="CharacterGesture"/>
+    <behaviour name="UpdateTimeSinceTeleport"/>
+    <behaviour name="UpdateRidingFakie" timeFromTeleportThreshold="1.0"/>
+    <behaviour name="FakieHeadChannel"/>
+
+    <include filename="MotionGraphIncludes\forcebrake.xml"/>
+    <include filename="MotionGraphIncludes\onboard.xml"/>
+    <include filename="MotionGraphIncludes\wipeout.xml"/>
+    <include filename="MotionGraphIncludes\teleport.xml"/>
+
+    <state name="Default">
+        <behaviour name="PrintText2D" x="200" y="220" numFrames="100" text="WARNING: No Motion Graph state has been resolved. We need to fix this."/>
+        <behaviour name="PlayAnimation" transType="play" anim="KeepDefaultAnim" applyPosture="false"/>
+    </state>
+
+    <state name="DebugAnimations" active="false" interruptable="false">
+        <expression>
+            <condition name="IsInDebugAnimationsMode" mask="always"/>
+        </expression>
+
+        <include filename="MotionGraphIncludes\debuganimations.xml"/>
+    </state>
+</state>

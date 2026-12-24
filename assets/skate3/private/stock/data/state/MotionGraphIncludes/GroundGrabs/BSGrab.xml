@@ -1,0 +1,155 @@
+<state name="BSGrab">
+<behaviour name="ScoringGrabs" grabName="gnd_bsgrab"/>
+
+<state name="BSGrabInto" interruptable="false">
+    <expression>
+        <condition name="HasIntent" intent="GroundBSGrab" mask="precond"/>
+    </expression>
+    
+    <behaviour name="InCandidateSlidingState"/>
+    <behaviour name="HandBusy" hand="bs"/>
+    <behaviour name="EndGesture" hand="bs"/>
+    <behaviour name="DisallowPumping"/>
+    <behaviour name="PlayAnimation" anim="BLEND_BSGRAB_INTO" time="0.1" applyPosture="false"/>
+    
+    <!--<transition target="Grabbing.DBLGrab.DBLGrabInto"/>
+    <transition target="Grabbing.FSGrab.FSGrabInto"/>-->
+    <transition target="OnGround.RidingIdle.Riding.Turning">
+        <expression op="not">
+            <condition name="HasIntent" intent="GroundBSGrab"/>
+        </expression>
+    </transition>
+    <transition target="BSGrabCyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+</state>
+
+<state name="BSGrabCyc" interruptable="false" active="false">
+    <expression>
+        <condition name="HasIntent" intent="GroundBSGrab" mask="always"/>
+    </expression>
+    
+    <transition target="InAir.GrabsTweaks.BSGrab.Cyc"/>
+    <transition target="BSGrabToDBLGrab"/>
+    <transition target="BSGrabToFSGrab"/>
+    <transition target="BSGrabOut">
+        <expression op="not">
+            <condition name="HasIntent" intent="GroundBSGrab"/>
+        </expression>
+    </transition>
+    
+    <behaviour name="InCandidateSlidingState"/>
+    <behaviour name="HandBusy" hand="bs"/>
+    <behaviour name="DisallowPumping"/>
+    
+    <behaviour name="PlayAnimation" anim="BLEND_BSGRAB" time="0.2" applyPosture="false"/>
+        
+    <state name="Idle" interruptable="false">
+        
+        <transition target="LeftSlide"/>
+        <transition target="RightSlide"/>
+    </state>
+    
+    <state name="LeftSlide" interruptable="false" active="false">
+        <expression>
+            <condition name="CanEnterSlide" right="false" mask="precond"/>
+        </expression>
+
+        <behaviour name="SetScoreAugmentation" augment="BSPowerslide" mirrorAugment="FSPowerslide"/>
+        
+        <transition target="Idle">
+            <expression>
+                <condition name="ShouldLeaveSlide" right="false"/>
+            </expression>
+        </transition>
+    </state>
+                
+    <state name="RightSlide" interruptable="false" active="false">
+        <expression>
+            <condition name="CanEnterSlide" right="true" mask="precond"/>
+        </expression>
+
+        <behaviour name="SetScoreAugmentation" augment="FSPowerslide" mirrorAugment="BSPowerslide"/>
+        
+        <transition target="Idle">
+            <expression>
+                <condition name="ShouldLeaveSlide" right="true"/>
+            </expression>
+        </transition>
+    </state>
+</state>
+
+<state name="BSGrabOut" interruptable="false" active="false">
+    <behaviour name="PlayAnimation" anim="B_BSGRAB_OUT" time="0.05" applyPosture="false"/>
+    
+    <transition target="OnGround.RidingIdle.Riding.Turning">
+        <expression>
+            <condition name="WillExpire" InTime="0.1"/>
+        </expression>
+    </transition>
+</state>
+
+<state name="BSGrabToFSGrab" interruptable="false" active="false">
+    <expression>
+        <condition name="HasIntent" intent="GroundFSGrab" mask="always"/>
+    </expression>
+    
+    <behaviour name="InCandidateSlidingState"/>
+    <behaviour name="HandBusy" hand="fs"/>
+    <behaviour name="EndGesture" hand="fs"/>
+    <behaviour name="DisallowPumping"/>
+    <behaviour name="PlayAnimation" anim="BLEND_BS2FS_TR" time="0.1" applyPosture="false"/>
+    
+    <transition target="Grabbing.FSGrab.FSGrabCyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+    <transition target="Grabbing.FSGrab.FSGrabToDBLGrab"/>
+    <transition target="Grabbing.FSGrab.FSGrabToBSGrab"/>
+    <transition target="Grabbing.FSGrab.FSGrabOut">
+        <expression op="not">
+            <condition name="HasIntent" intent="GroundFSGrab"/>
+        </expression>
+    </transition>
+</state>
+
+<state name="BSGrabToDBLGrab" interruptable="false" active="false">
+    <expression op="or">
+        <condition name="HasIntent" intent="GroundDBLGrab" mask="always"/>
+        <condition name="HasIntent" intent="Coffin" mask="always"/>
+    </expression>
+    
+    <behaviour name="InCandidateSlidingState"/>
+    <behaviour name="HandBusy" hand="fs"/>
+    <behaviour name="HandBusy" hand="bs"/>
+    <behaviour name="EndGesture" hand="fs"/>
+    <behaviour name="EndGesture" hand="bs"/>
+    <behaviour name="DisallowPumping"/>
+    <behaviour name="PlayAnimation" anim="BLEND_BS2DBL_TR" time="0.1" applyPosture="false"/>
+    
+    <transition target="Coffin">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+    <transition target="Grabbing.DBLGrab.DBLGrabCyc">
+        <expression>
+            <condition name="WillExpire" InTime="0.01"/>
+        </expression>
+    </transition>
+    <transition target="Grabbing.DBLGrab.DBLGrabToBSGrab"/>
+    <transition target="Grabbing.DBLGrab.DBLGrabToFSGrab"/>
+    <transition target="Grabbing.DBLGrab.DBLGrabOut">
+        <expression op="not">
+            <expression op="or">
+                <condition name="HasIntent" intent="GroundDBLGrab"/>
+                <condition name="HasIntent" intent="Coffin"/>
+            </expression>
+        </expression>
+    </transition>
+</state>
+
+</state>

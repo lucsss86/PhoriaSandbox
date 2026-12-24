@@ -1,0 +1,90 @@
+<!-- 
+Move onto waypoint
+=========================
+
+This implements the logic for moving a pedestrian onto a waypoint and orienting himself in the proper direction.
+
+The variable INTERACTION_SUBGRAPH should be the filename of a subgraph which defines the
+pedestrian's interaction once on the waypoint.  This subgraph should have appropriate expressions
+(probably with mask="always" or "sustain") so that once the interaction is complete the graph moves to
+ExitInteraction, or an explicit transition to ExitInteraction.
+
+Note that once on the waypoint, LockToCurrentPosition is called, so don't try to move the
+Pedestrian or play any animations without an origin locked trajectory.
+-->
+
+<state name="WaypointInteraction">
+
+  <state name="EnterInteraction" active="true" interruptable="true">
+    <expression op="not">
+      <condition name="HasWaypointLocked" mask="always"/>
+    </expression>
+
+    <behaviour name="Lock$WAYPOINT_TO_LOCK$Waypoint"/>
+    <behaviour name="SetSimpleTimer" timerName="PluginTimeout" length="60.0"/>
+
+    <transition target="ExitInteraction">
+      <expression op="not">
+        <condition name="HasWaypointLocked"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="Interaction" active="true" interruptable="true">
+    <expression>
+      <condition name="HasWaypointLocked" mask="always"/>
+    </expression>
+
+    <state name="OnWaypoint" active="true" interruptable="true">
+      <expression>
+        <condition name="DistanceFromWaypointXZ" lessEqual="$INTERACTION_DIST$" yTolerance="1.8" mask="always"/>
+      </expression>
+
+      <behaviour name="LockToCurrentPosition"/>
+
+      <state name="TurnToFaceWaypointOrientation" active="true" interruptable="true">
+        <expression op="not">
+          <condition name="IsFacingWaypointOrientation" FOVAngle="0.3" mask="always"/>
+        </expression>
+
+        <behaviour name="TurnToFaceWaypointOrientation" targetOffset="$TARGET_OFFSET$"/>
+      </state>
+
+      <!-- INTERACTION HAPPENS HERE -->
+      <include filename="$INTERACTION_SUBGRAPH$" />
+      <!-- ======================== -->
+
+    </state>
+    <!-- End OnWaypoint -->
+
+    <state name="MoveIntoPosition" active="true" interruptable="true">
+      <transition target="ExitInteraction">
+        <expression>
+          <condition name="SimpleTimerExpired" timerName="PluginTimeout"/>
+        </expression>
+      </transition>
+      
+      <state name="TargetWaypointRegular" active="true" interruptable="true">
+        <expression>
+          <condition name="DistanceFromWaypointXZ" greater="$PRECISION_DIST$" yTolerance="1.8" mask="always"/>
+        </expression>
+
+        <behaviour name="TargetWaypoint" speed="2.0" />
+      </state>
+
+      <state name="TargetWaypointPrecise" active="true" interruptable="true">
+        <expression>
+          <condition name="DistanceFromWaypointXZ" greater="$INTERACTION_DIST$" yTolerance="1.8" mask="always"/>
+        </expression>
+
+        <behaviour name="TargetWaypoint" speed="1.0" stopDistance="$STOP_DIST$" slideDistance="$SLIDE_DIST$" slideSpeed="$SLIDE_SPEED$"/>
+      </state>
+    </state> <!-- End MoveIntoPosition -->
+
+  </state> <!-- End Interaction -->
+
+  <state name="ExitInteraction" interruptable="false">
+    <behaviour name="UnlockWaypoint"/>
+    <behaviour name="ExitPlugin"/>
+  </state>
+</state> <!-- End WaypointInteraction -->

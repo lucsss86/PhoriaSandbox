@@ -1,0 +1,35 @@
+<state name="Camera" policy="Priority">
+	<state name="OnBoard">
+		<state name="WipeOut">
+			<expression>
+				<condition name="IsWipingOut" mask="always"/>
+			</expression>
+			<behaviour name="CameraChooseShot" shot1="WipeOut"/>
+		</state>
+		<state name="Air">
+			<state name="LowOllie">
+				<expression op="and">
+					<condition name="PredictedAirTime" value="0.2" comparison="GreaterThan" mask="always"/>
+					<condition name="PredictedMaxHeight" value="1.0" comparison="LessThan" mask="always"/>
+					<condition name="PredictedLandingHeight" value="-1.5" comparison="GreaterThan" mask="always"/>
+					 <expression op="not">
+						 <condition name="IsPlayerSkateboardOnGround" mask="always"/>
+                     </expression>
+				</expression>
+				<behaviour name="CameraChooseShot" shot1="LowOllie"/>
+			</state>	
+			<state name="DefaultAir">
+				<expression op="and">
+					 <condition name="PredictedAirTime" value="0.2" comparison="GreaterThan" mask="always"/>
+					 <expression op="not">
+						 <condition name="IsPlayerSkateboardOnGround" mask="always"/>
+					 </expression>
+				  </expression>
+				<behaviour name="CameraChooseShot" shot1="BL_Replay04_air"/>
+			</state>
+		</state>
+		<state name="Ground">
+			<behaviour name="CameraChooseShot" shot1="ReplayReverse"/>
+		</state>
+	</state>	
+</state>

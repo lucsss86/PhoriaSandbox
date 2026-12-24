@@ -1,0 +1,3 @@
+PASS: 24 retail movies, 179 geometry shapes, 236 texture/atlas PNGs, all geometry/bitmap references, X-ray film, native-state binding and layout/freecam source checks.
+PASS: 1126 original files retained, 6 changed; all original binary and gameplay data files identical.
+Godot parser/runtime and Android gameplay: NOT RUN.

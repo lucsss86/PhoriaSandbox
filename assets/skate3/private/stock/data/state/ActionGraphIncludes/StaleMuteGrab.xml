@@ -1,0 +1,51 @@
+                <state name="StaleMute" active="false">
+                    <state name="MuteGrab" interruptable="false">
+                        <expression op="or">
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="RightAirGrab" mask="always"/>
+                                <expression op="not">
+                                    <condition name="IsMirrored" mask="precond"/>
+                                </expression>
+                            </expression>
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="LeftAirGrab" mask="always"/>
+                                <condition name="IsMirrored" mask="precond"/>
+                            </expression>
+                        </expression>
+                            
+                        <behaviour name="CreateConstMGIntent" MGIntent="MuteGrab"/>
+
+
+                        <include filename="ActionGraphIncludes\T_StaleMuteFingerFlips.xml" SHUV_TARGET="Grabbing.RightGrab"/>
+
+                        <state name="Idle" interruptable="false">
+                            <transition target="FingerFlip"/>
+                            <transition target="FingerFlipShuv"/>
+                        </state>
+                    </state>
+
+                    <state name="StaleGrab" interruptable="false">
+                        <expression op="or">
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="LeftAirGrab" mask="always"/>
+                                <expression op="not">
+                                    <condition name="IsMirrored" mask="precond"/>
+                                </expression>
+                            </expression>
+                            <expression op="and">
+                                <condition name="HasAGIntent" intent="RightAirGrab" mask="always"/>
+                                <condition name="IsMirrored" mask="precond"/>
+                            </expression>
+                        </expression>
+
+                        <behaviour name="CreateConstMGIntent" MGIntent="StaleGrab"/>
+
+
+                        <include filename="ActionGraphIncludes\T_StaleMuteFingerFlips.xml" SHUV_TARGET="Grabbing.LeftGrab"/>
+
+                        <state name="Idle" interruptable="false">
+                            <transition target="FingerFlip"/>
+                            <transition target="FingerFlipShuv"/>
+                        </state>
+                    </state>
+                </state>

@@ -1,0 +1,6 @@
+PHORIA 4.0.0 — publishing
+
+Extract main and NoAVX ZIPs separately. Use Git on a PC.
+Clone https://github.com/lucsss86/PhoriaSandbox.git twice, checking out main and PC-NoAVX respectively. Replace the tracked project contents with the matching extracted archive (preserve .git). Use git add -A, inspect git status, commit and push each branch. Do not force push. Review deleted files before committing. Old workflows are archived under .github/archived-workflows to prevent old automatic release jobs.
+
+Open https://github.com/lucsss86/PhoriaSandbox/actions and run Phoria 4.0.0 exports on main and PC-NoAVX. Main builds Android ARM32/64, Windows and Linux; PC-NoAVX builds Windows. Download artifacts after success. Zip Windows artifact contents. Publish a new v4.0.0 release with RELEASE-4.0.0.md and the five build files. iOS SDK is included in main/tools/frozen-platform-sdks/iOS but no iOS export workflow is configured. Android uses the existing cached debug signing scheme; verify signature compatibility before distributing.

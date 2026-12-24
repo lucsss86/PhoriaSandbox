@@ -1,0 +1,36 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 423 ms
+Delirium startup: native initialization 9 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 456 ms
+Homer spawned
+Scene: Room
+Cop spawned
+Bandit spawned
+Civilian spawned
+Civilian spawned
+CHECK actor records its own incident true
+CHECK officer challenges known suspect before firing true
+CHECK suspect recognizes officer encounter true
+CHECK witness expression layered over native balance true
+FIRING OBSERVED true HEALTH 180.0 200.0
+Cop spawned
+Bandit spawned
+Civilian spawned
+SURRENDER DEBUG Hands up { "source": 0, "identity": 7, "point": (-1.957075, 0.939909, -1.89084), "direct": true, "pressure": 0.66956083151712, "mode": "Hands up", "last": 9.50000000000005, "until": 14.5000000000001, "commit": 10.1333333333333, "startle": false, "voice_at": 8.73333333333335, "next_action": 8.73333333333335, "memory_at": 10.7333333333333 } Approaching surrendered suspect
+CHECK low courage suspect chooses surrender true
+RESULT 0 failures
+WARNING: 63 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 32 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

@@ -1,0 +1,184 @@
+                <behaviour name="OffboardBodyTweakBlend" NbCycAnim="B_OBAIR_BODYTWEAK_NB_CYC_H" NbIntoAnim="B_OBAIR_BODYTWEAK_NB_INTO_H" BrCycAnim="B_OBAIR_BODYTWEAK_NB_CYC_H" BrIntoAnim="B_OBAIR_BODYTWEAK_NB_INTO_H"/>
+
+                <state name="Anticipation" active="false"  interruptable="false">
+                    <expression op="and">
+                        <condition name="HasIntent" intent="RightPush" mask="always"/>
+                        <condition name="HasIntent" intent="LeftPush" mask="always"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="B_HIPPYJUMP_ANTIC" time="0.1"/>
+                    <behaviour name="HippyJumpAntic"/>
+
+                    <state name="KickTurn" interruptable="false">
+                        <expression op="or">
+                            <condition name="HasIntent" intent="NewKickTurn" mask="precond"/>
+                            <condition name="HasIntent" intent="KickTurn" mask="always"/>
+                        </expression>
+
+                        <behaviour name="CreateAttribute" attName="KickTurn"/>
+                        <behaviour name="ResetTimeSinceKickturn"/>
+                        <behaviour name="KickTurnSteering" spinScale="0.3" maxHeight="0.3"/>
+                    </state>
+
+
+                    <state name="Carve" interruptable="false">
+
+                        <behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+                        <behaviour name="AttachIntent" intent="Turn" attr="spin"/>
+                    </state>
+                    <transition target="AnticCycle">
+                        <expression>
+                            <condition name="InStateForTime" state="Anticipation" greater="0.49"/>
+                        </expression>
+                    </transition>
+                    <transition target="Into"/>
+                </state>
+
+                <state name="AnticCycle" active="false"  interruptable="false">
+                    <expression op="and">
+                        <condition name="HasIntent" intent="RightPush" mask="always"/>
+                        <condition name="HasIntent" intent="LeftPush" mask="always"/>
+                    </expression>
+                    <behaviour name="PlayAnimation" transType="blend" anim="T_HIPPYJUMP_ANTIC_CYC" time="0.1"/>
+                    <behaviour name="HippyJumpAntic"/>
+
+                    <state name="KickTurn" interruptable="false">
+                        <expression op="or">
+                            <condition name="HasIntent" intent="NewKickTurn" mask="precond"/>
+                            <condition name="HasIntent" intent="KickTurn" mask="always"/>
+                        </expression>
+
+                        <behaviour name="CreateAttribute" attName="KickTurn"/>
+                        <behaviour name="ResetTimeSinceKickturn"/>
+                        <behaviour name="KickTurnSteering" spinScale="0.3" maxHeight="0.3"/>
+                    </state>
+
+
+                    <state name="Carve" interruptable="false">
+
+                        <behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+                        <behaviour name="AttachIntent" intent="Turn" attr="spin"/>
+                    </state>
+                    <transition target="Into"/>
+                </state>
+
+                <state name="Into" active="false" interruptable="false">
+                    <expression op="not">
+                        <expression op="and">
+                            <condition name="HasIntent" intent="RightPush" mask="precond"/>
+                            <condition name="HasIntent" intent="LeftPush" mask="precond"/>
+                        </expression>
+                    </expression>
+                    <behaviour name="CreateAttribute" attName="HippyJumping"/>
+                    <behaviour name="PlayAnimation" transType="blend" anim="B_HIPPYJUMP_INTO" time="0.1" playBackSpeed="1.1">
+                        <param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+                    </behaviour>
+                    <behaviour name="ScoringTrick" trick="hippyjump"/>
+
+                    <transition target="WipeOut">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.1"/>
+                            <expression op="not">
+                                <condition name="PhysFilteredState" state="ground" mask="always"/>
+                            </expression>
+                            <expression op="not">
+                                <condition name="PhysFilteredState" state="offboard" mask="always"/>
+                            </expression>
+                        </expression>
+                    </transition>
+                    <transition target="Cyc">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.01"/>
+                        </expression>
+                    </transition>
+
+					<transition target="HurdleCyc">
+						<expression>
+							<condition name="WillExpire" InTime="0.16"/>
+						</expression>
+					</transition>
+
+					<transition target="LandingOnBoard">
+                        <expression>
+                            <condition name="ApexReached"/>
+                        </expression>
+                    </transition>
+                </state>
+
+				<state name="HurdleCyc" interruptable="false">
+
+					<expression>
+						<condition name="IsHippyHurdling" mask="always"/>
+					</expression>
+
+					<behaviour name="PlayAnimation" transType="blend" anim="T_HIPPYJUMP_OUT_N_0_CYC" time="0.2" /> 
+					<behaviour name="ScoringTrick" trick="hippyjump"/>
+
+					<transition target="LandingOnBoard">
+						<expression op="and">
+							<condition name="ApexReached"/>
+							<expression op="not">
+								<condition name="IsHippyHurdling"/>
+							</expression>
+						</expression>
+					</transition>
+
+					<transition target="WipeOut">
+						<expression>
+							<condition name="PhysFilteredState" state="ground"/>
+						</expression>
+					</transition>
+
+					<transition target="Cyc"/>
+				</state>
+
+				<state name="Cyc" active="false" interruptable="false">
+
+					<expression op="not">
+						<condition name="IsHippyHurdling" mask="always"/>
+					</expression>
+
+					<behaviour name="PlayAnimation" transType="blend" anim="B_HIPPYJUMP_CYC" time="0.1">
+						<param SetBlend="true" from="lastAnim" attribute="TrickHeight"/>
+					</behaviour>
+					<behaviour name="ScoringTrick" trick="hippyjump"/>
+
+					<transition target="LandingOnBoard">
+						<expression>
+							<condition name="ApexReached"/>
+						</expression>
+					</transition>
+
+					<transition target="WipeOut">
+						<expression>
+							<condition name="PhysFilteredState" state="ground"/>
+						</expression>
+					</transition>
+
+					<transition target="HurdleCyc"/>
+
+				</state>
+
+                <state name="LandingOnBoard" active="false" interruptable="false">
+                    <expression>
+                        <condition name="CanLandOnBoard" mask="precond"/>
+                        <condition name="OBTimeToLand" greater="0.05" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="CreateAttribute" attName="DoLandOnBoard"/>
+                    <behaviour name="LandOnBoard"/>
+                    <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog" bone="RightToeBase"/>
+                    <behaviour name="ApplyingBodyTilt"/>
+
+                    <transition target="Land"/>
+                    <transition target="WipeOut" priority="high">
+                        <expression op="not">
+                            <condition name="CanLandOnBoard"/>
+                        </expression>
+                    </transition>
+
+                    <state name="Default" interruptable="false">
+                        <behaviour name="PlayAnimation" anim="B_AIR_CYC" time="0.2" transitionUnder="true">
+                            <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                        </behaviour>
+                    </state>
+                </state>

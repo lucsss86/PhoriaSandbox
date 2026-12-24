@@ -1,0 +1,32 @@
+<state name="SecondaryChaser" active="true" interruptable="ActiveChase">
+
+	<!-- Because the primary chaser is already handled 'earlier', any other chasers fall into this by default -->
+
+	<behaviour name="SendChaseStateMessage" stateName="chase"/>
+	<behaviour name="UpdateBlockPrediction"/>
+
+	<state name="WithProtector" active="true" interruptable="ActiveChase">
+		<expression op="and">
+			<condition name="ChaseeHasProtector" mask="always"/>
+      <expression op="not">
+        <condition name="IsZombieMode" mask="always"/>
+      </expression>
+		</expression>
+		<behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="true"/>
+		<include filename="aigraph/pedestrian_formationchaser.xml"/>
+	</state>
+
+	<state name="WithoutProtector" active="true" interruptable="ActiveChase">
+    <expression op="not">
+      <condition name="IsZombieMode" mask="always"/>
+    </expression>
+    
+		<behaviour name="IgnoreTakedownTargetNavRigVolume"/>
+		<behaviour name="TakeDownTargetablePredictions"/>
+
+		<transition target="NonInterruptibleChase.PedestrianTakeDownChasee"/>
+
+		<include filename="aigraph/pedestrian_formationchaser.xml"/>
+	</state>
+
+</state>

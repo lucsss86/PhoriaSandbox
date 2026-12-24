@@ -1,0 +1,11 @@
+ <state name="ChaseChasee" active="true" interruptable="false">
+
+	<behaviour name="ChangeNavModifierSetting" modifier="ChaseGlue" set_to="false"/>
+  <behaviour name="ChangeNavModifierSetting" modifier="Pedestrian" set_to="false"/>
+  <behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="false"/>
+   
+  <include filename="aigraph/pedestrian_startchase.xml"/>
+  <include filename="aigraph/pedestrian_activechase.xml"/>
+  <include filename="aigraph/pedestrian_endchase.xml"/>
+
+</state>
