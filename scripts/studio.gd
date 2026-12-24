@@ -1396,7 +1396,7 @@ func _append_box(data:PackedFloat32Array,t:Transform3D,half:Vector3,vel:Vector3)
 	data.append_array(PackedFloat32Array([p.x,-p.z,p.y,q.x,q.y,q.z,q.w,half.x,half.y,half.z,vel.x,-vel.z,vel.y]))
 
 func _player_upright_assist()->void:
-	if presentation_settings!=null and bool(presentation_settings.values.get("revamp_spine_anchor",true)) and session_mode==2 and player_mode:
+	if presentation_settings!=null and revamp_tools.flying and session_mode==2 and player_mode:
 		var motion:Vector2=(stick+touch_stick+Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))).limit_length(1.0)
 		var vertical:float=float(PCBindings.down("jump") or "Jump" in control_touches.values())-float(PCBindings.down("crouch") or "Crouch" in control_touches.values())
 		revamp_tools.anchor(self,1.0/60.0,motion,vertical);return
@@ -2409,6 +2409,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 				point = p
 	var query := PhysicsRayQueryParameters3D.create(from,from+direction*50.0)
 	var object_hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if tool=="Remove" and revamp_tools.delete_balloon(self,from,direction,minf(closest,from.distance_to(object_hit.position) if not object_hit.is_empty() else 50.0)):return
 	if tool in ["Balloon","Rope","Resize"]:
 		revamp_tools.pick(self,from,direction,object_hit,best_id,best_part,point,closest);return
 	if not object_hit.is_empty() and object_hit.collider.has_meta("monster_spider") and from.distance_to(object_hit.position)<closest and tool in ["Remove","Push","Shoot","Melee"]:
@@ -4481,10 +4482,7 @@ func _toggle_physical_flight()->void:
 		revamp_tools.flying=not revamp_tools.flying;revamp_tools.anchor_id=-1;revamp_tools.jump_time=0.0
 	elif session_mode==5:player_motion.toggle_flight()
 func _hero_jump()->void:
-	if session_mode==2 and player_mode and sandbox!=null and agents.has(sandbox.hero) and bool(presentation_settings.values.get("revamp_spine_anchor",true)):
-		if not revamp_tools.flying and recovery.feet_supported(sandbox.hero):
-			revamp_tools.jump_speed=3.4;revamp_tools.jump_time=0.68
-		return
+	if session_mode==2 and revamp_tools.flying:return
 	if session_mode==5 and player_motion!=null:
 		player_motion.request_jump();return
 	if player_mode and sandbox!=null and agents.has(sandbox.hero) and not recovery.shot_locked(sandbox.hero):
@@ -5607,6 +5605,10 @@ func revamp_explode(at:Vector3,radius:float,power:float)->void:
 	for id in agents:
 		var distance:float=runtime.center(id).distance_to(at)
 		if distance>=radius:continue
+		if runtime.is_dead(id):
+			var push:Vector3=(runtime.center(id)-at+Vector3.UP*.15).normalized()
+			runtime.impulse(id,0,runtime.center(id),push*power*.28*maxf(0.0,1.0-distance/radius))
+			continue
 		_release_taxi_hold(id)
 		if awareness_controller!=null:awareness_controller.interrupt(id)
 		_release_native_authority(id)
