@@ -1,6 +1,9 @@
 name: Import Phoria 4.0.0
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-phoria-v4.yml']
 permissions:
   contents: write
 jobs:
