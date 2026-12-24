@@ -155,6 +155,7 @@ func tick(h,dt:float)->void:
 	for old_id in rope_reacting:
 		if not active_reactions.has(old_id) and h.agents.has(old_id):
 			h.runtime.stable_combat(old_id,PackedFloat32Array(),PackedFloat32Array(),2,0.0)
+			h.runtime.message(old_id,"pedalLegs start=false")
 	rope_reacting=active_reactions
 
 func _rope_reaction(h,e:Dictionary,active:Dictionary)->void:
