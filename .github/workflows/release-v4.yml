@@ -163,11 +163,13 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p /tmp/ios-export /tmp/release
-          "$GODOT_BIN" --headless --editor --path . --import --quit
-          "$GODOT_BIN" --headless --path . --export-release iOS /tmp/ios-export/Phoria.ipa
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/ios-import.log
+          if grep -E "Parse Error:|SCRIPT ERROR:|Failed to load script" /tmp/ios-import.log; then exit 1; fi
+          "$GODOT_BIN" --headless --path . --export-release iOS /tmp/ios-export/Phoria.ipa 2>&1 | tee /tmp/ios-export.log
+          if grep -E "Parse Error:|SCRIPT ERROR:|Failed to load script" /tmp/ios-export.log; then exit 1; fi
           project=$(find /tmp/ios-export -name '*.xcodeproj' -print -quit)
           test -n "$project"
-          xcodebuild -project "$project" -configuration Release -sdk iphoneos -derivedDataPath /tmp/derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          xcodebuild -project "$project" -scheme Phoria -configuration Release -sdk iphoneos -derivedDataPath /tmp/derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
           app=$(find /tmp/derived/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)
           test -n "$app"
           mkdir -p /tmp/ipa/Payload
