@@ -1,0 +1,27 @@
+extends SceneTree
+## Execute with Godot 4.4+. Compares new and original animation paths.
+const Extra=preload("res://scripts/skate_direct/motion_extra.gd")
+const Recovery=preload("res://scripts/animated_motion.gd")
+const Motion=preload("res://scripts/skate_direct/motion_host.gd")
+func _require(ok:bool,message:String)->bool:
+	if not ok:printerr("Part 25 smoke FAILED: "+message);quit(1)
+	return ok
+func _initialize()->void:
+	var extra=Extra.new()
+	if not _require(extra.configure(),"turning settings load"):return
+	for value in [Vector2.ZERO,Vector2(0.3,0.4),Vector2(-0.5,0.7),Vector2(0.8,-0.4)]:
+		for kind in ["quick","slow"]:
+			var result:Vector2=extra._remap_turn_vector(value,kind)
+			if not _require(result.is_finite() and absf(result.x)<=1.0 and absf(result.y)<=1.0,"turn vector"):return
+	for gta1040 in [false,true]:
+		var fast=Recovery.new(null,[],gta1040)
+		var reference=Recovery.new(null,[],gta1040)
+		var path:String="res://assets/animations/clips-gta1040.json" if gta1040 else "res://assets/animations/clips.json"
+		reference.clip_bank=null;reference.clips=JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not _require(fast.clip_bank!=null and fast.clips.size()==reference.clips.size(),"packed bank init"):return
+		for clip in fast.clips:
+			for phase in [0.0,0.123,0.5,0.877,1.0]:
+				if not _require(fast._sample(clip,phase)==reference._sample(clip,phase),"animation equivalence "+clip):return
+		if not _require(fast.frame_cache.size()<=6,"cache bound"):return
+	print("Part 25 startup smoke passed")
+	quit(0)

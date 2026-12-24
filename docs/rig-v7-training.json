@@ -1,0 +1,79 @@
+{
+  "seed": 7021,
+  "architecture": [
+    53,
+    32,
+    22
+  ],
+  "families": 9,
+  "source_skeletons": 12,
+  "source_joints": 1060,
+  "labels": "Automatically recognized source skeleton roles; auxiliary class 21. Not human anatomical annotations.",
+  "augmentation": "Balanced family/class sampling; positional jitter, lateral and height scaling. Synthetic augmentation is not counted as real models.",
+  "validation": "Leave one character family out, keeping duplicate exports together. Scores describe joint classification, not native physics reliability.",
+  "folds": [
+    {
+      "family": "als",
+      "joints": 79,
+      "top1_accuracy": 0.9240506329113924,
+      "confident_predictions": 22,
+      "confident_correct": 18
+    },
+    {
+      "family": "boykisser",
+      "joints": 63,
+      "top1_accuracy": 1.0,
+      "confident_predictions": 19,
+      "confident_correct": 19
+    },
+    {
+      "family": "deadpool",
+      "joints": 534,
+      "top1_accuracy": 0.9400749063670412,
+      "confident_predictions": 106,
+      "confident_correct": 82
+    },
+    {
+      "family": "fred",
+      "joints": 27,
+      "top1_accuracy": 1.0,
+      "confident_predictions": 21,
+      "confident_correct": 21
+    },
+    {
+      "family": "hatkid",
+      "joints": 72,
+      "top1_accuracy": 0.9027777777777778,
+      "confident_predictions": 20,
+      "confident_correct": 19
+    },
+    {
+      "family": "male_07",
+      "joints": 71,
+      "top1_accuracy": 0.9436619718309859,
+      "confident_predictions": 24,
+      "confident_correct": 21
+    },
+    {
+      "family": "niko",
+      "joints": 159,
+      "top1_accuracy": 0.9937106918238994,
+      "confident_predictions": 18,
+      "confident_correct": 18
+    },
+    {
+      "family": "standard_simulation",
+      "joints": 34,
+      "top1_accuracy": 0.8823529411764706,
+      "confident_predictions": 17,
+      "confident_correct": 16
+    },
+    {
+      "family": "tung",
+      "joints": 21,
+      "top1_accuracy": 1.0,
+      "confident_predictions": 21,
+      "confident_correct": 21
+    }
+  ]
+}

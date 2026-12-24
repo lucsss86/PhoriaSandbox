@@ -1,0 +1,23 @@
+extends SceneTree
+## Requires Godot 4.4+. No native bridge required for these packet checks.
+const Attr=preload("res://scripts/skate_direct/clip_attributes.gd")
+const Packet=preload("res://scripts/skate_direct/motion_packet.gd")
+const Owner=preload("res://scripts/skate_direct/gameplay_owner.gd")
+func _require(ok:bool,message:String)->bool:
+	if not ok:printerr("Part 24 smoke FAILED: "+message);quit(1)
+	return ok
+func _initialize()->void:
+	var owner=Owner.new()
+	owner.use_motion=true
+	var bone:Array=Attr.name_words("RightToeBase")
+	bone.append(Attr.word_float(1.0))
+	owner.packet.consume({"packets":[{"name":Attr.name_words("Turn"),"value":0.5},{"name":Attr.name_words("Balance"),"value":-0.3},{"name":Attr.name_words("Brake"),"value":0.7},{"name":Attr.name_words("FrontFlip"),"value":1.0},{"name":Attr.name_words("WantsLeftAirGrab"),"value":1.0}],"attributes":[{"name":Attr.name_words("push_contact"),"kind":3,"status":4,"payload":bone}]},Vector3(0.05,0,0),1.0/60.0)
+	if not _require(is_equal_approx(owner.packet.value("Turn"),-0.5),"native Turn sign"):return
+	if not _require(owner.packet.flag("flags2468",26) and owner.packet.flag("flags2468",25) and is_equal_approx(owner.packet.push_speed,3.0),"right push contact"):return
+	var controls:Dictionary=owner.controls_for_solver({"Turn":-1.0,"RightAirGrab":1.0,"Ollie":1.0})
+	if not _require(is_equal_approx(float(controls["Turn"]),0.5) and is_equal_approx(float(controls["Manual"]),-0.3),"host sign boundary"):return
+	if not _require(controls.has("Pushing") and controls.has("FrontFlip") and controls.has("LeftAirGrab") and not controls.has("RightAirGrab") and controls.has("Ollie"),"packet authority"):return
+	owner.packet.consume({},Vector3.ZERO,1.0/60.0)
+	if not _require(not owner.packet.push_contact and not owner.packet.flag("flags2468",27),"frame reset"):return
+	print("Part 24 motion smoke passed")
+	quit(0)

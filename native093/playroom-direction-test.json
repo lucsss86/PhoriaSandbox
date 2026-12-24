@@ -1,0 +1,47 @@
+{
+  "weapon": "pistol",
+  "force": 50.0,
+  "damage": 25.0,
+  "results": [
+    {
+      "native_direction": [
+        1,
+        0,
+        0
+      ],
+      "first_step_velocity_projection": 2.801577303558588,
+      "health_after": 175.0,
+      "finite_60_frames": true
+    },
+    {
+      "native_direction": [
+        -1,
+        0,
+        0
+      ],
+      "first_step_velocity_projection": 2.783059384673834,
+      "health_after": 175.0,
+      "finite_60_frames": true
+    },
+    {
+      "native_direction": [
+        0,
+        1,
+        0
+      ],
+      "first_step_velocity_projection": 3.7357909120619297,
+      "health_after": 175.0,
+      "finite_60_frames": true
+    },
+    {
+      "native_direction": [
+        0,
+        -1,
+        0
+      ],
+      "first_step_velocity_projection": 3.6762350164353848,
+      "health_after": 175.0,
+      "finite_60_frames": true
+    }
+  ]
+}

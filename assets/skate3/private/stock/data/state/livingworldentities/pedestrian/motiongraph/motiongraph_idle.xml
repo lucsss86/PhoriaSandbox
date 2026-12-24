@@ -1,0 +1,175 @@
+<state name="Idle" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="Idle" mask="always"/>
+	</expression>
+
+	<behaviour name="SendSpeechEvent" speechevent="PedestrianIdle" speechvalue="2" />
+
+	<!--If we have a collision we need to override everything and knock the character down-->
+	<transition target="Collision">
+		<expression>
+			<condition name="HasIntent" intent="Collision" />
+		</expression>
+	</transition>
+
+	<transition target="Avoid">
+		<expression>
+			<condition name="HasIntent" intent="Avoid" />
+		</expression>
+	</transition>
+
+	<state name="IdleInto" interruptable="false">
+		<expression op="or">
+			<condition name="LastState" state="Locomotion.Walk"/>
+			<condition name="LastState" state="Locomotion.ChaseRun"/>
+			<condition name="LastState" state="Locomotion.Shuffle"/>
+		</expression>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseRight" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR180" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="ReverseLeft" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR180" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight135" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR135" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft135" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR135" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight90" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR90" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft90" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR90" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnRight45" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR45" 
+			TRANS_MIRRORED="false"
+			/>
+
+		<include filename="motiongraph\template\blendedtransition.xml" 
+			TRANS_INTENT="TurnLeft45" 
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="StandTurnR45" 
+			TRANS_MIRRORED="true"
+			/>
+
+		<include filename="motiongraph\template\blendedtransnoturn.xml" 
+			TRANS_NAME="WalkToIdle"
+			LAST_STATE="Locomotion.Walk"
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="Walk2Stand" 
+			/>
+
+		<include filename="motiongraph\template\blendedtransnoturn.xml" 
+			TRANS_NAME="ShuffleToIdle"
+			LAST_STATE="Locomotion.Shuffle"
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="Shuffle2Stand" 
+			/>
+
+		<include filename="motiongraph\template\blendedtransnoturn.xml" 
+			TRANS_NAME="ChaseRunToIdle"
+			LAST_STATE="Locomotion.ChaseRun"
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="ChaseRun2Stand" 
+			/>
+
+		<include filename="motiongraph\template\blendedtransnoturn.xml" 
+			TRANS_NAME="StrafeToIdle"
+			LAST_STATE="Locomotion.Strafe"
+			EXIT_STATE="Idle.IdleDefault"
+			TRANS_ANIM="Strafe2Stand" 
+			/>
+	</state>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="ReverseRight" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR180" 
+		TURN_ANIM_OUT="StandTurnR180Out"
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="ReverseLeft" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR180" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight135" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR135" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft135" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR135" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight90" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR90" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft90" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR90" 
+		TURN_MIRRORED="true"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnRight45" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR45" 
+		TURN_MIRRORED="false"
+		/>
+
+	<include filename="motiongraph\template\blendedturn.xml" 
+		TURN_INTENT="TurnLeft45" 
+		BASE_SPEED_CYCLE="Idle.IdleDefault"
+		TURN_ANIM="StandTurnR45" 
+		TURN_MIRRORED="true"
+		/>
+
+	<state name="IdleDefault">
+		<state name="Basic">
+			<behaviour name="PlayRemappedAnimation" anim="IdleBasicCyc" blendTime="0.1" cycleSwappingPercentage="0.5"/>
+		</state>
+	</state>
+</state>

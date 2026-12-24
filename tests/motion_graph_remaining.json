@@ -1,0 +1,4 @@
+{
+  "condition:IsDropInWithoutTransition": 1,
+  "condition:AngleAdjustByAnimationEndLessThan": 32
+}

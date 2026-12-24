@@ -1,0 +1,38 @@
+<state name="Converse" active="true" interruptable="ConversationIsOn">
+  
+  <!--
+    this state and its substates are interruptable up to ConversationIsOn,
+    which is defined in conversation.xml.  This prevents ConversationIsComplete
+    from transitioning us to ConversationIsOff until we want it to.
+  -->
+  
+  <expression op="and">
+    <condition name="HasMonitoredIntent" intentName="Converse" mask="sustain"/>
+  </expression>
+  
+  <behaviour name="ConversationSignalInPosition"/>
+  <behaviour name="CreateSimpleMonitoredIntent" intentName="Converse" numberOfStages="2" stage2Name="StopConverse"/>
+  <behaviour name="SetExplicitTurnDirectionToWaypointOrientation"/>
+
+  <state name="EndConverse" active="true" interruptable="false">
+    <!-- this is the "clean end" to a conversation.  incrementing the packet stage completes our intent and boots us out of the super state -->
+    <expression>
+      <condition name="ConversationIsComplete"/>
+    </expression>
+
+    <behaviour name="IncrementMonitoredPacketStage" intentName="Converse"/>
+  </state>
+  
+  <state name="Speak" active="true" interruptable="ConversationIsOn">
+    <expression>
+      <condition name="ConversationThisParticipantIsSpeaker" mask="always"/>
+    </expression>
+
+    <behaviour name="ConversationSpeak"/>
+  </state>
+
+  <state name="ListenToSpeaker" active="true" interruptable="ConversationIsOn">
+    <behaviour name="ConversationListenToSpeaker"/>
+  </state>
+  
+</state> <!-- End Converse -->

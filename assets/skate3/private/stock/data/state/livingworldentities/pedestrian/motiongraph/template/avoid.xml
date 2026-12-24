@@ -1,0 +1,13 @@
+<state name="$STATE_NAME$" interruptable="false">
+  <expression>
+    <condition name="HasIntent" intent="$INTENT_DIR$" />
+  </expression>
+
+  <behaviour name="PlayRemappedAnimation" anim="$ANIM_NAME$" mirrorOverride="$MIRROR$" blendTime="0.1"/>
+
+  <transition target="$OUT_STATE$">
+    <expression>
+      <condition name="WillExpire" InTime="0.01" always="true"/>
+    </expression>
+  </transition>
+</state>

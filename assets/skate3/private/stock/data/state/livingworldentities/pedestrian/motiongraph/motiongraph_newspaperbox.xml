@@ -1,0 +1,51 @@
+<state name="UseNewspaperBox" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="UseNewspaperBox" mask="always"/>
+	</expression>
+
+  <!--If we have a collision we need to override everything and knock the character down
+      We may need to revisit this if holdable props (ie. money, ATM card) need to be dropped-->
+  <transition target="Collision">
+    <expression>
+      <condition name="HasIntent" intent="Collision" />
+    </expression>
+  </transition>
+  
+	<state name="UsingNewspaperBox" interruptable="false">
+     
+    <state name="CollectGoods" interruptable="false">
+      <behaviour name="PlayRemappedAnimation" anim="NewspaperCollect" mirrorOverride="false" blendTime="0.1"/>
+
+      <state name="WaitForHandProp" interruptable="false">
+        <transition target="CollectHandProp">
+          <expression>
+            <condition name="InTurnBranchWindow"/>
+          </expression>
+        </transition>
+      </state>
+
+      <state name="CollectHandProp" interruptable="false" active="false">
+        <behaviour name="SpawnInteractionBasedHandProp"/>
+      </state>
+
+      <transition target="UseNewspaperBoxComplete">
+        <expression>
+          <condition name="WillExpire" InTime="0.01" always="true"/>
+        </expression>
+      </transition>
+    </state>
+    
+    <state name="UseNewspaperBoxComplete" interruptable="false" active="false">
+      <behaviour name="IntentStageComplete" decrement="true"/>
+      <behaviour name="MajorIntentComplete" />
+
+      <transition target="Locomotion">
+        <expression op="not">
+          <condition name="HasIntent" intent="UseNewspaperBox"/>
+        </expression>
+      </transition>
+    </state>    
+    
+	</state>
+
+</state>

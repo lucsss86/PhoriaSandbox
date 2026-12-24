@@ -1,0 +1,29 @@
+name: Export integration source for local runtime validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/integration-source.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Collect complete changed files
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/source-patch
+          git diff --name-only -z --diff-filter=ACMRT 63f1ec7ec3a8d35e5767500eaa6ac9551aea4e88 HEAD -- scripts assets bridge tests | while IFS= read -r -d '' file; do
+            mkdir -p "/tmp/source-patch/$(dirname "$file")"
+            cp "$file" "/tmp/source-patch/$file"
+          done
+          git rev-parse HEAD > /tmp/source-patch/source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integration-replacement-files
+          path: /tmp/source-patch
+          if-no-files-found: error

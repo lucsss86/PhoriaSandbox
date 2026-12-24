@@ -1,0 +1,69 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 234 ms
+Delirium startup: native initialization 6 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 259 ms
+Homer spawned
+Scene: Empty
+CHECK character studio opens true
+CHECK 21 auto rig handles true
+CHECK original Homer volumes and joints true
+CHECK fitted native ghost volumes true
+CHECK rigid mesh selection actually affects skin weights true
+CHECK blended assignment normalized true
+CHECK authored idle manifest valid true
+CHECK idle A restores exact authored rotations true
+CHECK reject invalid idle strength true
+CHECK pose mesh built true
+CHECK hand IK preserves limb length true
+CHECK manual rig edit true
+CHECK character saved true
+CHECK mod export true
+CHECK mod reimport true
+CHECK idle and mesh assignments round trip true
+CHECK persistent catalog after registry reload true
+CHECK native simulator initialized true
+CHECK native idle muscle target accepted in simulation true
+CHECK idle and push native simulation finite true
+Homer spawned
+CHECK native actor with imported skeleton true
+CHECK native body transforms true
+CHECK native body sizing applied true
+CHECK native fitted rig selected true
+CHECK native rig returns rotations and root true
+CHECK spawned native actor carries idle true
+CHECK 21 skin bindings true
+CHECK spawned sandbox actor uses native idle target true
+CHECK new bridge methods present true
+CHECK invalid collider scale rejected true
+CHECK invalid idle tone rejected true
+CHECK native stock physical binding true
+CHECK native edited collider spawn true
+CHECK native radial edit applied true
+CHECK bound mod saved true
+Homer spawned
+CHECK bound mod uses native preset and skin true
+CHECK requested body type preserved true
+CHECK bound authored idle installed true
+CHECK bound skin topology true
+CHECK bound soft idle accepted true
+Homer spawned
+CHECK normal Homer has no custom idle controller true
+CHECK object GLB import true
+CHECK automatic compound collision fitted true
+CHECK compound collision edited true
+CHECK object test physics true
+CHECK object saved true
+Spawned Test object
+CHECK custom object spawned true
+CHECK two native collision proxies true
+RESULT 0 failures
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

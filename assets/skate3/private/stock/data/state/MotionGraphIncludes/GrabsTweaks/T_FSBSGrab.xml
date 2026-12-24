@@ -1,0 +1,380 @@
+<state name="$GRAB_NAME$">
+
+    <state name="Into" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="$GRAB_NAME$" mask="precond"/>
+        </expression>
+
+        <behaviour name="HandBusy" hand="$HAND$"/>
+        <behaviour name="EndGesture" hand="$HAND$"/>
+        <behaviour name="PlayAnimation" anim="$ANIM_INTO$" time ="0.1" playBackSpeed="2.0" applyPosture="false"/>
+
+        <!--<transition target="$OTHER_GRAB_NAME$.Cyc"/>
+        <transition target="DBLGrab.Cyc"/>-->
+        <transition target="Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="DismountTrans">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="OneFootAir">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="FingerFlip">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="FingerFlipVar">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="$GRAB_NAME$FingerFlipShuv">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="ToOffBoard" priority="high">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Out">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Cyc" interruptable="false" active="false">
+        <expression op="or">
+            <condition name="HasIntent" intent="$GRAB_NAME$" mask="precond"/>
+            <expression op="and">
+                <condition name="HasIntent" intent="MuteGrab" mask="precond"/>
+                <condition name="HasIntent" intent="FingerFlipShuv" mask="precond"/>
+            </expression>
+            <condition name="CurrentState" state="FingerFlipVar.GrabOut"/>
+        </expression>
+
+        <behaviour name="HandBusy" hand="$HAND$"/>
+        <behaviour name="SetGrabType" grab="$GRAB_TYPE$"/>
+        <behaviour name="FilterMotionGraphIntent" intent="TweakX" filteredIntent="TweakX" blend="0.116" blendOut="0.133" clampVel="0.1"/>
+        <behaviour name="FilterMotionGraphIntent" intent="TweakY" filteredIntent="TweakY" blend="0.116" blendOut="0.133" clampVel="0.1"/>
+
+        <behaviour name="PlayAnimation" anim="$ANIM_CYC$" time ="0.1" applyPosture="false"/>
+        <behaviour name="TweakProject"/>
+
+        <behaviour name="ScoringGrabs" intentX="TweakX" intentY="TweakY" grabName="$GRAB_NAME$" up="$GRAB_NAME$_UP" left="$GRAB_NAME$_LEFT" down="$GRAB_NAME$_DOWN" right="$GRAB_NAME$_RIGHT"/>
+
+        <transition target="WipeOut" priority="high">
+            <expression op="or">
+                <expression op="and">
+                    <expression op="or">
+                        <expression op="not">
+                            <condition name="PhysFilteredState" state="air"/>
+                        </expression>
+                        <condition name="TrucksOrDeckInContact"/>
+                    </expression>
+                    <condition name="HasTweak" greaterEqual="0.4"/>
+                </expression>
+                <condition name="PhysicsWantsWipeOut"/>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+        <transition target="OnGround.RidingIdle.Riding.Turning.Grabbing.$GRAB_NAME$.$GRAB_NAME$Cyc" priority="high"/>
+        <transition target="Land.GrabLanding.$GRAB_NAME$" priority="high"/>
+        <transition target="ToDBLGrab"/>
+        <transition target="DismountTrans"/>
+        <transition target="OneFootAir"/>
+        <transition target="FingerFlip"/>
+        <transition target="FingerFlipVar"/>
+        <transition target="$GRAB_NAME$FingerFlipShuv"/>
+        <transition target="ToOffBoard"  priority="high"/>
+        <transition target="Out">
+            <expression>
+                <condition name="HasTweak" less="0.2"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="DismountTrans" active="false">
+        <transition target="WipeOut" priority="high">
+            <expression op="or">
+                <expression op="not">
+                    <condition name="PhysFilteredState" state="air"/>
+                </expression>
+                <condition name="TrucksOrDeckInContact"/>
+            </expression>
+        </transition>
+
+        <behaviour name="HandBusy" hand="$HAND$"/>
+
+        <behaviour name="CreateAttribute" attName="ChristAir"/>
+        <behaviour name="CreateAttribute" attName="DisableFeetTargetIK"/>
+        <behaviour name="ScoringGrabs" grabName="$SCORING_NAME$"/>
+
+        <state name="Into" interruptable="false">
+            <expression>
+                <condition name="HasIntent" intent="$DISMOUNT$" mask="precond"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="$DISMOUNT_SWITCH$GR_DSMNT_$DISMOUNT_SHORT_NAME$_$HAND$_0_INTO" time ="0.1" applyPosture="false"/>
+
+            <transition target="ToSuperman"/>
+            <transition target="Out.EarlyOut">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="ChristEarlyOut"/>
+                </expression>
+            </transition>
+            <transition target="Cyc">
+                <expression>
+                    <condition name="WillExpire" InTime="0.01"/>
+                </expression>
+            </transition>
+        </state>
+
+        <state name="Cyc" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" anim="$DISMOUNT_SWITCH$GR_DSMNT_$DISMOUNT_SHORT_NAME$_$HAND$_0_CYC" time ="0.1" applyPosture="false"/>
+
+            <transition target="ToSuperman"/>
+            <transition target="Out.FullOut"/>
+        </state>
+
+        <state name="Out" active="false">
+            <expression op="not">
+                <condition name="HasIntent" intent="$DISMOUNT$" mask="precond"/>
+            </expression>
+
+            <state name="EarlyOut" active="false" interruptable="false">
+                <behaviour name="PlayAnimation" anim="$DISMOUNT_SWITCH$GR_DSMNT_$DISMOUNT_SHORT_NAME$_$HAND$_MED_OUT" time ="0.2" playBackSpeed="0.8" applyPosture="false"/>
+            </state>
+
+            <state name="FullOut" active="false" interruptable="false">
+                <behaviour name="PlayAnimation" anim="$DISMOUNT_SWITCH$GR_DSMNT_$DISMOUNT_SHORT_NAME$_$HAND$_0_OUT" time ="0.1" playBackSpeed="1.2" applyPosture="false"/>
+            </state>
+
+            <transition target="$GRAB_NAME$.Cyc">
+                <expression>
+                    <condition name="WillExpire" InTime="0.01"/>
+                </expression>
+            </transition>
+            <transition target="$GRAB_NAME$.Out">
+                <expression>
+                    <condition name="WillExpire" InTime="0.01"/>
+                </expression>
+            </transition>
+        </state>
+        <state name="ToSuperman" active="false" interruptable="false">
+            <expression op="or">
+                <condition name="HasIntent" intent="Superman" mask="precond"/>
+                <expression op="and">
+                    <condition name="HasAGIntent" intent="LeftAirGrab" mask="precond"/>
+                    <condition name="HasAGIntent" intent="RightAirGrab" mask="precond"/>
+                </expression>
+            </expression>
+            
+            <behaviour name="PlayAnimation" anim="GR_DSMNT_N_$DISMOUNT_SHORT_NAME$_TO_SUPER" time="0.1" playBackSpeed="1.3" applyPosture="false"/>
+
+            <transition target="DBLGrab.Superman.SupermanCyc">
+                <expression>
+                    <condition name="WillExpire" InTime="0.01"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="OneFootAir" active="false">
+        <behaviour name="HandBusy" hand="$HAND$"/>
+
+        <transition target="WipeOut" priority="high">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+        </transition>
+
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAir.xml"
+                 ONE_FOOT_STATE="FSRightFoot"
+                 TRANSITION_BASE="FSGrab"
+                 INTENT_NAME="FSGrab"
+                 WHICH_FOOT_AIR="RightOneFootAir"
+                 SCORING_NAME="fs_onefoot_right"
+                 SCORING_NAME_FP="fsgrab_fs_footplant"
+                 ANIM_SPECIFIER="FSR"/>
+
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAir.xml"
+                 ONE_FOOT_STATE="FSLeftFoot"
+                 TRANSITION_BASE="FSGrab"
+                 INTENT_NAME="FSGrab"
+                 WHICH_FOOT_AIR="LeftOneFootAir"
+                 SCORING_NAME="fs_backfoot"
+                 SCORING_NAME_FP="fsgrab_bs_footplant"
+                 ANIM_SPECIFIER="FSL"/>
+        
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAir.xml"
+                 ONE_FOOT_STATE="BSRightFoot"
+                 TRANSITION_BASE="BSGrab"
+                 INTENT_NAME="BSGrab"
+                 WHICH_FOOT_AIR="RightOneFootAir"
+                 SCORING_NAME="bs_onefoot_behind"
+                 SCORING_NAME_FP="bsgrab_fs_footplant"
+                 ANIM_SPECIFIER="BSR"/>
+        
+        <include filename="MotionGraphIncludes\GrabsTweaks\T_1FtAir.xml"
+                 ONE_FOOT_STATE="BSLeftFoot"
+                 TRANSITION_BASE="BSGrab"
+                 INTENT_NAME="BSGrab"
+                 WHICH_FOOT_AIR="LeftOneFootAir"
+                 SCORING_NAME="bs_onefoot_front"
+                 SCORING_NAME_FP="bsgrab_bs_footplant"
+                 ANIM_SPECIFIER="BSL"/>
+
+    </state>
+
+
+    <include filename="MotionGraphIncludes\GrabsTweaks\T_GrabFingerFlip.xml" GRAB_SHORT_NAME="$HAND$" GRAB_FULL_NAME="$GRAB_NAME$" CYCLE_TARGET="$GRAB_NAME$.Cyc"/>
+
+    <include filename="MotionGraphIncludes\GrabsTweaks\T_FingerFlipShuv.xml"
+        FINGERFLIP_NAME="$GRAB_NAME$FingerFlipShuv"
+        GRAB_FULLNAME="$GRAB_NAME$"
+        GRAB_SHORTNAME="$HAND$_GRAB"
+        TARGET_GRAB_FULLNAME="$FINGER_FLIP_SHUV_TARGET$Grab"
+        TARGET_GRAB_SHORTNAME="$FINGER_FLIP_SHUV_TARGET$"/>
+
+
+    <state name="FingerFlipVar" active="false" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="FingerFlipVar" mask="precond"/>
+        </expression>
+
+        <behaviour name="ScoringTrick" trick="$HAND$grabvarial_fingerflip"/>
+
+        <state name="Into" interruptable="false">
+            <behaviour name="PlayAnimation" anim="F_FLIP_$HAND$_GRAB_VARIAL_INTO" time="0.05" applyPosture="false"/>
+
+            <transition target="GrabOut">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05"/>
+                </expression>
+            </transition>
+
+        </state>
+
+        <state name="GrabOut" active="false" interruptable="false">
+            <behaviour name="PlayAnimation" anim="F_FLIP_$HAND$_GRAB_VARIAL_OUT" time="0.05" applyPosture="false"/>
+            <behaviour name="SetDistComToBoard" attribute="DistToCog"/>
+            <behaviour name="FingerFlipOut" grabintent="$GRAB_NAME$"/>
+
+            <transition target="$GRAB_NAME$.Cyc">
+                <expression op="and">
+                    <condition name="WillExpire" InTime="0.05"/>
+                    <condition name="HasIntent" intent="$GRAB_NAME$" mask="always"/>
+                </expression>
+            </transition>
+            <transition target="InAir">
+                <expression op="and">
+                    <condition name="WillExpire" InTime="0.05"/>
+                    <expression op="not">
+                        <condition name="HasIntent" intent="$GRAB_NAME$" mask="always"/>
+                    </expression>
+                </expression>
+            </transition>
+
+        </state>
+    </state>
+
+    <state name="Out" interruptable="false" active="false">
+        <expression op="not">
+            <condition name="HasIntent" intent="$GRAB_NAME$" mask="precond"/>
+        </expression>
+
+        <behaviour name="PlayAnimation" anim="$ANIM_OUT$" playBackSpeed="2.0" time ="0.1" applyPosture="false"/>
+
+        <transition target="ToDBLGrab"/>
+        <transition target="InAir">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="WipeOut" priority="high">
+            <expression>
+                <condition name="PhysicsWantsWipeOut"/>
+            </expression>
+        </transition>
+
+        <transition target="Dismount.Air.Jumpout" priority="high"/>
+        <transition target="Dismount.Ground.Runout" priority="high"/>
+    </state>
+
+    <state name="ToDBLGrab" interruptable="false" active="false">
+        <expression op="or">
+            <condition name="HasIntent" intent="DBLGrab" mask="always"/>
+            <condition name="HasIntent" intent="Coffin" mask="always"/>
+        </expression>
+
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="EndGesture" hand="bs"/>
+        <behaviour name="EndGesture" hand="fs"/>
+        <behaviour name="PlayAnimation" anim="$ANIM_TRANS_TO_DBL$" time ="0.1" applyPosture="false"/>
+
+        <transition target="OnGround.RidingIdle.Riding.Turning.Grabbing.DBLGrab.DBLGrabCyc" priority="med"/>
+        <transition target="Land.GrabLanding.DBLGrab" priority="med"/>
+        <transition target="DBLGrab.Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Coffin">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="DBLGrab.Out">
+            <expression op="not">
+                <condition name="HasIntent" intent="Coffin"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="FromDBLGrab" interruptable="false" active="false">
+        <expression>
+            <condition name="HasIntent" intent="$GRAB_NAME$" mask="always"/>
+        </expression>
+
+        <behaviour name="HandBusy" hand="$HAND$"/>
+        <behaviour name="EndGesture" hand="$HAND$"/>
+        <behaviour name="PlayAnimation" anim="$ANIM_TRANS_FROM_DBL$" time ="0.1" applyPosture="false"/>
+
+        <transition target="OnGround.RidingIdle.Riding.Turning.Grabbing.$GRAB_NAME$.$GRAB_NAME$Cyc" priority="med"/>
+        <transition target="Land.GrabLanding.$GRAB_NAME$" priority="med"/>
+        <transition target="Cyc">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Out"/>
+    </state>
+
+    <state name="ToOffBoard" active="false" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="OB_Dismount" mask="precond"/>
+        </expression>
+
+        <behaviour name="CreateAttribute" attName="TransitioningOnOffBoard"/>
+        <behaviour name="PlayAnimation" anim="BR_DISMOUNT_$HAND$_INTO_BR_AIR" transType="blend" time="0.1" blendWithCurrentFrame="true" applyPosture="false"/>
+        <behaviour name="AirDismounting" />
+
+        <transition target="Dismount.Air.AirIntoLand">
+            <expression>
+                <condition name="WillExpire" InTime="0.0" />
+            </expression>
+        </transition>
+    </state>
+</state>

@@ -1,0 +1,19 @@
+﻿<state name="$LOCO_STATE$_$GROUND_SLOPE$" interruptable="true">
+    <expression op="and">
+        <condition name="LocoState" locostate="$LOCO_STATE$" mask="always"/>
+        <condition name="GroundSlopeType" slopetype="$GROUND_SLOPE$" mask="always"/>
+    </expression>
+
+    <state name="WithBoard" interruptable="true">
+        <expression>
+            <condition name="IsHoldingSkateboard" mask="always"/>
+        </expression>
+        <behaviour name="PlayAnimation" transType="blend" anim="BR_$LOCO_ANIM$" time="0.2" />
+    </state>
+    <state name="NoBoard" interruptable="true">
+        <expression op="not">
+            <condition name="IsHoldingSkateboard" mask="always"/>
+        </expression>
+        <behaviour name="PlayAnimation" transType="blend" anim="NB_$LOCO_ANIM$" time="0.2" />
+    </state>
+</state>

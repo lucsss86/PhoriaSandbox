@@ -1,0 +1,2 @@
+PASS: ARM64 bridge compilation; 84 native SDK imports resolved against packaged binary; 84 script runtime method references registered; no duplicate GDScript function definitions in project scripts; additional local executable reads verified against the supplied 1.0.4.0 SHA-256; default numerical profile unchanged at f32/f64 value level; seven differing candidates isolated in opt-in profile.
+NOT TESTED: Godot parser/runtime launch, live physics behavior, native GitHub SDK build and compatibility. Previous engine binary retained.

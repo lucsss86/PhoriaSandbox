@@ -1,0 +1,81 @@
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WantsLeftAirGrab" AGIntent="LeftAirGrab"/>
+                <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WantsRightAirGrab" AGIntent="RightAirGrab"/>
+				<behaviour name="CreateMGIntentFromAGIntent" MGIntent="Pushing" AGIntent="Pushing"/>
+
+                <transition target="TransToOffBoardAir"/>
+
+                <state name="HandPlant">
+                    <expression>
+                        <condition name="IsHandPlanting" state="air" mask="always"/>
+                    </expression>
+                    
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="HandPlantTweakX" AGIntent="HandPlantTweakX"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="HandPlantTweakY" AGIntent="HandPlantTweakY"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="HandPlantDismount" AGIntent="HandPlantDismount"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="HandPlantOneFootRight" AGIntent="HandPlantOneFootRight"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="HandPlantOneFootLeft" AGIntent="HandPlantOneFootLeft"/>
+                </state>
+
+                <state name="Grabbing">
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="TweakX" AGIntent="TweakX" defaultValue="0.0" mirrorFilter="negate"/>
+                    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="TweakY" AGIntent="TweakY" defaultValue="0.0"/>
+
+                    <state name="DBLGrab">
+                        <expression op="and">
+                            <condition name="HasAGIntent" intent="LeftAirGrab" mask="always"/>
+                            <condition name="HasAGIntent" intent="RightAirGrab" mask="always"/>
+                        </expression>
+
+                        <transition target="Coffin"/>
+                        <transition target="Superman"/>
+
+                        <behaviour name="CreateConstMGIntent" MGIntent="DBLGrab"/>
+                    </state>
+
+                    <include filename="ActionGraphIncludes\superman.xml"/>
+                    
+                    <include filename="ActionGraphIncludes\T_Grab.xml" GRAB_NAME="Left" SWITCH_GRAB_NAME="Right" FS_OR_BS_GRAB="FSGrab" DISMOUNT="FSChrist"/>
+                    <include filename="ActionGraphIncludes\T_Grab.xml" GRAB_NAME="Right" SWITCH_GRAB_NAME="Left" FS_OR_BS_GRAB="BSGrab" DISMOUNT="BSChrist"/>
+
+                    <include filename="ActionGraphIncludes\StaleMuteGrab.xml"/>
+                </state>
+
+
+                <state name="BoardAdjusting">
+                    <include filename="ActionGraphIncludes\BoardAdjustUp.xml"/>
+                    <include filename="ActionGraphIncludes\BoardAdjustDown.xml"/>
+                    <include filename="ActionGraphIncludes\BoardAdjustLeft.xml"/>
+                    <include filename="ActionGraphIncludes\BoardAdjustRight.xml"/>
+                </state>
+
+                <state name="NewOneFoot" interruptable="false">
+                    <expression>
+                        <condition name="HasAGIntent" intent="NewPush" mask="precond"/>
+                    </expression>
+
+                    <transition target="OneFootRight"/>
+                    <transition target="OneFootLeft"/>
+                </state>
+
+                <state name="OneFootRight" active="false" interruptable="false">
+                    <expression>
+                        <condition name="HasAGIntent" intent="RightPush" mask="always"/>
+                    </expression>
+
+
+                    <behaviour name="CreateConstMGIntent" MGIntent="RightOneFootAir"/>
+                </state>
+
+                <state name="OneFootLeft" active="false" interruptable="false">
+                    <expression>
+                        <condition name="HasAGIntent" intent="LeftPush" mask="always"/>
+                    </expression>
+
+
+                    <behaviour name="CreateConstMGIntent" MGIntent="LeftOneFootAir"/>
+                </state>
+                
+                <state name="Idle">
+                    <transition target="LateFlips" priority="high"/>
+
+                </state>

@@ -1,0 +1,26 @@
+name: Export animation rollback update
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/animation-rollback-export.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: animation-rollback-update
+          path: |
+            scripts/offboard_core.gd
+            scripts/sandbox_offboard_mode.gd
+            scripts/player_sandbox.gd
+            scripts/studio.gd
+            scripts/homer_brain.gd
+            scripts/gesture_wheel.gd
+            scripts/construction_catalog.gd
+            scripts/poly_voxel_surface.gd
+            scripts/living_npcs.gd
+          if-no-files-found: error

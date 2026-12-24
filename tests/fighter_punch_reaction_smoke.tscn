@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/fighter_punch_reaction_smoke.gd" id="1"]
+[node name="FighterPunchReactionSmoke" type="Node3D"]
+script = ExtResource("1")

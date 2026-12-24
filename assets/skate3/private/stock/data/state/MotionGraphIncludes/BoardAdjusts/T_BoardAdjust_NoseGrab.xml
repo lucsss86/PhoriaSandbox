@@ -1,0 +1,394 @@
+<state name="$NAME$">
+
+    <!--
+    <behaviour name="ScoringAttribute" attName="$NAME$" signalType="held" 
+        intentX="TweakX" intentY="TweakY"/>
+    -->
+
+    <behaviour name="FilterMotionGraphIntent" intent="$NAME$BoardAdjustAngle" filteredIntent="BoardAdjustAngle" blend="0.25" blendOut="0.08" clampAcc="0.03" clampVel="0.2"/>
+    <behaviour name="FilterMotionGraphIntent" intent="$NAME$BoardAdjustMag" filteredIntent="BoardAdjustMag" blend="0.25" blendOut="0.08" clampAcc="0.03" clampVel="0.2"/>
+
+    <state name="Idle">
+        <behaviour name="CreateAttribute" attName="BoardAdjust$NAME$" update="1.0"/>
+        <expression>
+            <condition name="HasIntent" intent="BoardAdjust$NAME$" mask="precond"/>
+        </expression>
+
+        <transition target="Grab"/>
+        <transition target="InAir">
+            <expression op="and">
+                <expression op="not">
+                    <condition name="HasIntent" intent="BoardAdjust$NAME$"/>
+                </expression>
+                <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustAngle" abs="true" less="0.4"/>
+                <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustMag" abs="true" less="0.4"/>
+            </expression>
+        </transition>
+
+        <transition target="Lateflip" priority="med"/>
+        <transition target="DarkLateflip" priority="med"/>
+
+        <state name="Air" interruptable="false">
+            <behaviour name="PlayAnimation" anim="$ANIM_NAME$" time="0.2" applyPosture="false">
+                <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+                <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustMag" rename="Magnitude" normalize="false"/>
+            </behaviour>
+
+            <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog"/>
+        </state>
+    </state>
+
+    <state name="RocketAir" active="false">
+        <expression>
+            <condition name="HasIntent" intent="BoardAdjust$NAME$" mask="precond"/>
+        </expression>
+        <transition target="WipeOut" priority="high">
+            <expression op="or">
+                <expression op="not">
+                    <condition name="PhysFilteredState" state="air"/>
+                </expression>
+                <condition name="TrucksOrDeckInContact"/>
+            </expression>
+        </transition>
+
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="EndGesture" hand="fs"/>
+        <behaviour name="EndGesture" hand="bs"/>
+
+        <behaviour name="CreateAttribute" attName="Grabbing" update="1.0"/>
+
+        <state name="Into" interruptable="false">
+            <expression>
+                <condition name="HasIntent" intent="RocketAir" mask="precond"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="S_GR_NOSEGRAB_ROCKETAIR_N_0_INTO" time="0.1" applyPosture="false"/>
+
+            <transition target="Cycle">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+            <transition target="Out">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+        </state>
+
+        <state name="Cycle" active="false" interruptable="false">
+            <expression>
+                <condition name="HasIntent" intent="RocketAir" mask="always"/>
+            </expression>
+            <behaviour name="ScoringGrabs" grabName="rocketair"/>
+            <behaviour name="PlayAnimation" anim="S_GR_NOSEGRAB_ROCKETAIR_N_0_CYC" time="0.1" applyPosture="false"/>
+
+            <transition target="Out"/>
+        </state>
+
+        <state name="Out" active="false" interruptable="false">
+            <expression op="not">
+                <condition name="HasIntent" intent="RocketAir" mask="precond"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="S_GR_NOSEGRAB_ROCKETAIR_N_0_OUT" time="0.1" applyPosture="false"/>
+
+            <transition target="Grab.Grabbing.Cycle">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05"/>
+                </expression>
+            </transition>
+            <transition target="Grab.Out">
+                <expression>
+                    <condition name="WillExpire" InTime="0.05"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="Grab" active="false">
+        <behaviour name="CreateAttribute" attName="Grabbing" update="1.0"/>
+
+        <state name="Grabbing">
+            <!--
+            <transition target="WipeOut" priority="high">
+                <expression op="and">
+                    <expression op="or">
+                        <expression op="not">
+                            <condition name="PhysFilteredState" state="air"/>
+                        </expression>
+                        <condition name="TrucksOrDeckInContact"/>
+                    </expression>
+                    <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustMag" abs="true" greater="0.0"/>
+                </expression>
+            </transition>
+            -->
+
+            <behaviour name="HandBusy" hand="bs"/>
+            <behaviour name="EndGesture" hand="bs"/>
+
+            <state name="Into" interruptable="false">
+                <expression>
+                    <condition name="HasIntent" intent="BoardAdjust$NAME$" mask="precond"/>
+                    <expression op="or">
+                        <condition name="HasIntent" intent="$GRAB$" mask="precond"/>
+                        <condition name="HasIntent" intent="RocketAir" mask="precond"/>
+                    </expression>
+                </expression>
+
+                <behaviour name="PlayAnimation" anim="$GRAB_ANIM_INTO$" time="0.1" applyPosture="false">
+                    <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+                    <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustMag" rename="Magnitude" normalize="false"/>
+                </behaviour>
+
+                <transition target="Cycle">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+                <transition target="RocketAir">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+                <transition target="OneFootAir">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+                <transition target="NoFootAirWalk">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+                <transition target="FingerFlip">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+                <transition target="Out">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                </transition>
+            </state>
+
+            <state name="Cycle" active="false" interruptable="false">
+                <expression>
+                    <condition name="HasIntent" intent="$GRAB$" mask="always"/>
+                </expression>
+
+                <behaviour name="HandBusy" hand="bs"/>
+                <behaviour name="SetGrabType" grab="Nose"/>
+
+                <behaviour name="ScoringGrabs" angle="BoardAdjustAngle" magnitude="BoardAdjustMag" grabName="NoseGrab" left="NoseGrab_LEFT" down="NoseGrab" right="NoseGrab_RIGHT" invertY="true"/>
+                <behaviour name="PlayAnimation" anim="$GRAB_ANIM_CYC$" time="0.1" applyPosture="false">
+                    <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+                    <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustMag" rename="Magnitude" normalize="false"/>
+                </behaviour>
+
+                <transition target="OneFootAir"/>
+                <transition target="NoFootAirWalk"/>
+                <transition target="RocketAir"/>
+                <transition target="FingerFlip"/>
+                <transition target="Out"/>
+            </state>
+
+            <state name="NoFootAirWalk" active="false" interruptable="false">
+
+                <behaviour name="ScoringGrabs" grabName="nosegrab_airwalk"/>
+
+                <state name="Into" interruptable="false">
+                    <expression op="and">
+                        <condition name="HasIntent" intent="$GRAB$" mask="precond"/>
+                        <condition name="HasIntent" intent="NoFootAirWalk" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="PlayAnimation" anim="2FT_AIR_GRAB_N_NOSE_0_INTO" time ="0.1" applyPosture="false"/>
+
+                    <transition target="Cyc">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.01"/>
+                        </expression>
+                    </transition>
+                </state>
+
+                <state name="Cyc" active="false" interruptable="false">
+                    <behaviour name="PlayAnimation" anim="2FT_AIR_GRAB_N_NOSE_0_CYC" time ="0.1" applyPosture="false"/>
+
+                    <transition target="Out"/>
+                </state>
+
+                <state name="Out" active="false" interruptable="false">
+                    <expression op="not">
+                        <condition name="HasIntent" intent="NoFootAirWalk" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="PlayAnimation" anim="2FT_AIR_GRAB_N_NOSE_0_OUT" time ="0.1" playBackSpeed="1.2" applyPosture="false"/>
+
+                    <transition target="$NAME$.Grab.Grabbing.Cycle">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.01"/>
+                        </expression>
+                    </transition>
+                    <transition target="$NAME$.Grab.Out">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.01"/>
+                        </expression>
+                    </transition>
+                </state>
+            </state>
+
+            <state name="OneFootAir" active="false">
+                <transition target="WipeOut" priority="high">
+                    <expression op="or">
+                        <expression op="not">
+                            <condition name="PhysFilteredState" state="air"/>
+                        </expression>
+                        <condition name="TrucksOrDeckInContact"/>
+                    </expression>
+                </transition>
+
+                <include filename="MotionGraphIncludes\BoardAdjusts\T_BA1FtAir.xml"
+                         ONE_FOOT_STATE="NoseLeftFoot"
+                         TRANSITION_BASE="$NAME$.Grab"
+                         INTENT_NAME="$GRAB$"
+                         WHICH_FOOT_AIR="LeftOneFootAir"
+                         SCORING_NAME="nosegrab_onefoot_front"
+                         INTO_ANIM="1FT_AIR_GRAB_N_NOSEL_0_INTO"
+                         CYC_ANIM="1FT_AIR_GRAB_N_NOSEL_0_CYC"
+                         EARLY_OUT_ANIM="1FT_AIR_GRAB_N_NOSEL_MED_OUT"
+                         FULL_OUT_ANIM="1FT_AIR_GRAB_N_NOSEL_0_OUT"/>
+
+                <include filename="MotionGraphIncludes\BoardAdjusts\T_BA1FtAir.xml"
+                         ONE_FOOT_STATE="NoseRightFoot"
+                         TRANSITION_BASE="$NAME$.Grab"
+                         INTENT_NAME="$GRAB$"
+                         WHICH_FOOT_AIR="RightOneFootAir"
+                         SCORING_NAME="nosegrab_onefoot_behind"
+                         INTO_ANIM="1FT_AIR_GRAB_N_NOSER_0_INTO"
+                         CYC_ANIM="1FT_AIR_GRAB_N_NOSER_0_CYC"
+                         EARLY_OUT_ANIM="1FT_AIR_GRAB_N_NOSER_MED_OUT"
+                         FULL_OUT_ANIM="1FT_AIR_GRAB_N_NOSER_0_OUT"/>
+            </state>
+
+
+            <include filename="MotionGraphIncludes\GrabsTweaks\T_GrabFingerFlip.xml" GRAB_SHORT_NAME="nose" GRAB_FULL_NAME="$GRAB$" CYCLE_TARGET="Grab.Grabbing.Cycle"/>
+
+            <state name="CrailGrab">
+                <expression>
+                    <condition name="HasIntent" intent="BoardAdjust$NAME$" mask="precond"/>
+                </expression>
+                <behaviour name="HandBusy" hand="fs"/>
+                <behaviour name="EndGesture" hand="fs"/>
+
+                <state name="Into" interruptable="false">
+                    <expression>
+                        <condition name="HasIntent" intent="CrailGrab" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="PlayAnimation" anim="B_CRAILGRAB_INTO" time="0.1" playBackSpeed="1.2" applyPosture="false">
+                        <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+                    </behaviour>
+
+                    <transition target="Cycle">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.1"/>
+                        </expression>
+                    </transition>
+                    <transition target="Out">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.1"/>
+                        </expression>
+                    </transition>
+                    <transition target="CrailFingerFlipShuv">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.01"/>
+                        </expression>
+                    </transition>
+                </state>
+
+
+                <state name="Cycle" active="false" interruptable="false">
+                    <expression>
+                        <condition name="HasIntent" intent="CrailGrab" mask="always"/>
+                    </expression>
+
+                    <behaviour name="HandBusy" hand="fs"/>
+
+                    <behaviour name="ScoringGrabs" angle="BoardAdjustAngle" magnitude="BoardAdjustMag" grabName="CrailGrab" left="CrailGrab_LEFT" down="CrailGrab" right="CrailGrab_RIGHT" invertY="true"/>
+                    <behaviour name="PlayAnimation" anim="B_CRAILGRAB_CYC" time="0.1" applyPosture="false">
+                        <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+                    </behaviour>
+
+                    <transition target="CrailFingerFlipShuv"/>
+                    <transition target="Out"/>
+                </state>
+
+                <state name="Out" active="false" interruptable="false">
+                    <expression op="not">
+                        <condition name="HasIntent" intent="CrailGrab" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="PlayAnimation" anim="B_CRAILGRAB_OUT" time="0.1">
+                        <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+                    </behaviour>
+
+                    <transition target="Idle">
+                        <expression>
+                            <condition name="WillExpire" InTime="0.1"/>
+                        </expression>
+                    </transition>
+                    <transition target="InAir">
+                        <expression op="and">
+                            <expression op="not">
+                                <condition name="HasIntent" intent="BoardAdjust$NAME$"/>
+                            </expression>
+                            <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustAngle" abs="true" less="0.4"/>
+                            <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustMag" abs="true" less="0.4"/>
+                        </expression>
+                    </transition>
+                </state>
+
+
+                <include filename="MotionGraphIncludes\GrabsTweaks\T_BAFingerFlipShuv.xml"
+                    FINGERFLIP_NAME="CrailFingerFlipShuv"
+                    GRAB_FULLNAME="CrailGrab"
+                    GRAB_SHORTNAME="CRAIL"
+                    TARGET_GRAB_FULLNAME="TailGrab"
+                    TARGET_GRAB_SHORTNAME="TAIL_GRAB"
+                    GRAB_SCORENAME="Crail"
+                    TARGET_GRAB_SCORENAME="Tail"
+                    ADJUST_NAME="Up"/>
+            </state>
+
+        </state>
+
+        <state name="Out" active="false" interruptable="false">
+            <expression op="not">
+                <condition name="HasIntent" intent="$GRAB$" mask="precond"/>
+            </expression>
+
+            <behaviour name="PlayAnimation" anim="$GRAB_ANIM_OUT$" time="0.1" applyPosture="false">
+                <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustAngle" rename="Angle$NAME$" normalize="false"/>
+                <param SetBlend="true" from="filteredIntent" filteredIntent="BoardAdjustMag" rename="Magnitude" normalize="false"/>
+            </behaviour>
+
+            <transition target="Idle">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+            </transition>
+            <transition target="InAir">
+                <expression op="and">
+                    <expression op="not">
+                        <condition name="HasIntent" intent="BoardAdjust$NAME$"/>
+                    </expression>
+                    <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustAngle" abs="true" less="0.4"/>
+                    <condition name="HasFilteredMotionGraphIntent" intent="BoardAdjustMag" abs="true" less="0.4"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+</state>

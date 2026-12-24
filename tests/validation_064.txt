@@ -1,0 +1,1 @@
+PASS: independent desktop button ownership and releases; touch grab and camera routing; tap during orbit; input-time pick ray; pitch sign and focus cleanup (static/math only).

@@ -1,0 +1,1 @@
+PASS: five-mode selector routing, startup diagnostics, living actor selection, running-state startup, 587 asset sizes, native ABI binaries and Hall of Meat unchanged. Source checks only; Godot/Android runtime not executed.

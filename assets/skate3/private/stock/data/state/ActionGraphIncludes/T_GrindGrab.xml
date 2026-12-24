@@ -1,0 +1,22 @@
+<state name="$GRAB_NAME$Grab">
+    <expression op="and">
+        <condition name="HasAGIntent" intent="$GRAB_NAME$GroundGrab" mask="always"/>
+        <expression op="not">
+            <condition name="HasAGIntent" intent="$NOT_GRAB_NAME$GroundGrab" mask="always"/>
+        </expression>
+    </expression>
+                    
+    <state name="Regular">
+        <expression op="not">
+            <condition name="IsMirrored" mask="always"/>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="$REGULAR_GRAB$"/>
+    </state>
+                    
+    <state name="Switch">
+        <expression>
+            <condition name="IsMirrored" mask="always"/>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="$SWITCH_GRAB$"/>
+    </state>
+</state>

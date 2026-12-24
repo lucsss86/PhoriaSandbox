@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 262 ms
+Delirium startup: native initialization 6 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 286 ms
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+MANTLE_ENTRY band=High height=1.66935378313065
+ALS_PORT_MANTLE_RESULT {"completed":true,"entered":true,"failures":0,"feet":"(0.017971, 1.65025, -0.65)","frames":120,"high":true,"modes":["Idle","Walk","Run","High mantle"],"peak":1.6690000295639}
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

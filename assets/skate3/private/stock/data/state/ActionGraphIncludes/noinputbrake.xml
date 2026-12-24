@@ -1,0 +1,21 @@
+            <behaviour name="CreateConstMGIntent" MGIntent="Brake" value="1.0"/>
+
+            <state name="StartBrake" interruptable="false">
+                <expression>
+                    <condition name="PhysicsSpeedCompare" greater="5.0" mask="precond"/>
+                </expression>
+
+                <transition target="WaitBrake">
+                    <expression>
+                        <condition name="PhysicsSpeedCompare" less="0.5"/>
+                    </expression>
+                </transition>
+            </state>
+
+            <state name="WaitBrake" active="false" interruptable="false">
+                <transition target="OnBoard">
+                    <expression>
+                        <condition name="InParentStateForTime" greater="10.0"/>
+                    </expression>
+                </transition>
+            </state>

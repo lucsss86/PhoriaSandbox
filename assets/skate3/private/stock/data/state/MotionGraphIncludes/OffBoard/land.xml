@@ -1,0 +1,7 @@
+﻿<state name="$LAND_FLAT$" interruptable="false">
+    <expression>
+        <condition name="HasAnimAttribute" attribute="$JUMP_ANIM$" mask="precond" />
+    </expression>
+
+    <behaviour name="PlayAnimation" transType="blend" anim="$LAND_FLAT$" time="0.05" />
+</state>

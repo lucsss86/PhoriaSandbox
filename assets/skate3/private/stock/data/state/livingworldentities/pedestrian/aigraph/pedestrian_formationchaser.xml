@@ -1,0 +1,19 @@
+<state name="FormationChaser" active="true" interruptable="ActiveChase">
+
+	<!-- Because the primary chaser is already handled 'earlier', any other chasers fall into this by default -->
+
+	<state name="BlockChasee" active="true" interruptable="ActiveChase">
+		<expression>
+			<condition name="ChaserShouldBlock" mask="always"/>
+		</expression>
+
+		<behaviour name="BlockChasee" attargetdist="1.0" slowspeed="2.0"/>
+		<behaviour name="SendSpeechEvent" speechevent="PedestrianBlock" speechvalue="65" />
+		<behaviour name="ChangeNavModifierSetting" modifier="Pedestrian" set_to="true"/>
+	</state>
+
+	<state name="PursueChasee" active="true" interruptable="ActiveChase">
+		<behaviour name="PursueChasee"/>
+	</state>
+
+</state>

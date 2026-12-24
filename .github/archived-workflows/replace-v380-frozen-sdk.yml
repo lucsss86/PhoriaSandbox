@@ -1,0 +1,12 @@
+name: Retired one-time iOS SDK build (locked)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  locked:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo 'Native builds are permanently locked. Reuse the verified iOS archive from run 50706652846; see NATIVE-SDK-LOCK.txt.'
+          exit 1

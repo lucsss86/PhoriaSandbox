@@ -1,0 +1,22 @@
+name: Export persistent pool index performance update
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/blood-performance-export.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-performance
+          path: |
+            scripts/impact_fx.gd
+            scripts/wound_surface_flow.gd
+            scripts/voxel_damage.gd
+            scripts/poly_voxel_surface.gd
+            tests/blood_performance_smoke.gd
+          if-no-files-found: error

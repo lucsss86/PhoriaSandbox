@@ -1,0 +1,3 @@
+PASS: fixed scripts/studio.gd line 2435: _morpheme_editor_refresh().
+PASS: local underscore-prefixed calls resolve in all 12 GDScript files.
+No Godot executable or Android runtime is available; parser/launch not executed.

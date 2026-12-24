@@ -1,0 +1,53 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 437 ms
+Delirium startup: native initialization 9 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 471 ms
+Homer spawned
+Scene: Empty
+ALS_NATIVE_HIP_SPAN Average native=0.18011611700058 source=0.18011611700058
+ALS_VISUAL_LEG_SEAM_ERROR Average 0.00000024168898
+ALS_IDLE_ANCHOR_ERROR Average 0.00000011944189
+ALS_MODEL_SIZE Average thigh scale=1.0 idle samples=81
+ALS_NATIVE_HIP_SPAN Small native=0.16467761993408 source=0.18011611700058
+ALS_VISUAL_LEG_SEAM_ERROR Small 0.00000017393556
+ALS_IDLE_ANCHOR_ERROR Small 0.00000012287812
+ALS_MODEL_SIZE Small thigh scale=1.0 idle samples=81
+ALS_NATIVE_HIP_SPAN Large native=0.19555425643921 source=0.18011611700058
+ALS_VISUAL_LEG_SEAM_ERROR Large 0.00000048720187
+ALS_IDLE_ANCHOR_ERROR Large 0.0000000372529
+ALS_MODEL_SIZE Large thigh scale=1.0 idle samples=81
+ALS_NATIVE_HIP_SPAN Fat native=0.18184757232666 source=0.18011611700058
+ALS_VISUAL_LEG_SEAM_ERROR Fat 0.00000095653718
+ALS_IDLE_ANCHOR_ERROR Fat 0.00000011920929
+ALS_MODEL_SIZE Fat thigh scale=1.0 idle samples=81
+ALS_NATIVE_HIP_SPAN Lanky native=0.19050645828247 source=0.18011611700058
+ALS_VISUAL_LEG_SEAM_ERROR Lanky 0.00000047706993
+ALS_IDLE_ANCHOR_ERROR Lanky 0.00000000745058
+ALS_MODEL_SIZE Lanky thigh scale=1.0 idle samples=81
+ALS_NATIVE_HIP_SPAN Stocky native=0.17523384094238 source=0.18011611700058
+ALS_VISUAL_LEG_SEAM_ERROR Stocky 0.00000095587836
+ALS_IDLE_ANCHOR_ERROR Stocky 0.0
+ALS_MODEL_SIZE Stocky thigh scale=1.0 idle samples=81
+ALS_NATIVE_HIP_SPAN Custom native=0.22678279876709 source=0.18011611700058
+ALS_VISUAL_LEG_SEAM_ERROR Custom 0.00000098311148
+ALS_IDLE_ANCHOR_ERROR Custom 0.00000004470348
+ALS_MODEL_SIZE Custom thigh scale=1.0 idle samples=81
+ALS_OPT_RESULT {"after":{"indices":49632,"surfaces":2,"vertices":10269},"before":{"indices":49632,"surfaces":15,"vertices":10269},"idle_max_component_error":0.0,"new_idle_us_per_sample":28.919,"old_idle_us_per_sample":51.856}
+ALS_IDLE_STATE Average owned=true supported=true balancing=true
+ALS_IDLE_STATE Small owned=true supported=true balancing=true
+ALS_IDLE_STATE Large owned=true supported=true balancing=true
+ALS_IDLE_STATE Fat owned=true supported=true balancing=true
+ALS_IDLE_STATE Lanky owned=true supported=true balancing=true
+ALS_IDLE_STATE Stocky owned=true supported=true balancing=true
+ALS_IDLE_STATE Custom owned=true supported=true balancing=true
+ALS_MODEL_RESULT 7 resized models; all 21 skin bones follow native ragdoll
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

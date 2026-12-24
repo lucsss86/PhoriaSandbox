@@ -1,0 +1,35 @@
+<state name="$GRIND_NAME$">
+    <expression>
+        <condition name="IsGrinding" grindName="$GRIND_NAME$" mask="always"/>
+    </expression>
+
+    <include filename="MotionGraphIncludes\Grinds\T_GrindGrabs.xml" 
+             GRAB="$GRAB$"
+             INTENT="$GRAB_INTENT$"
+             INTO_ANIM="$GRAB_INTO_ANIM$"
+             CYCLE_ANIM="$GRAB_CYCLE_ANIM$"
+             OUT_ANIM="$GRAB_OUT_ANIM$"
+             GRAB_TYPE="$GRAB_TYPE$"
+             OTHER_GRAB_TYPE="$OTHER_GRAB_TYPE$"
+             BUSY_HAND="$BUSY_HAND$"
+             GRIND_SCORE="$GRIND_NAME$"/>
+
+    <state name="Cycle">
+        
+        <behaviour name="ScoringTrick" trick="$GRIND_NAME$"/>
+
+        <behaviour name="PlayAnimation" anim="$ANIM$" time="0.3" blendWithCurrentFrame="true" applyPosture="true"/>
+        <behaviour name="GrindControlFade" distBoardToCogAnimAttribute="DistToCog" twistAnimAttribute="twist" twistMGIntent="GrindBalanceX" mTime="2.5"/>
+
+        <transition target="$GRAB$"/>
+
+        <transition target="Trick"/>
+    </state>
+
+    
+    <transition target="InAir">
+        <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="1.0" blendWithCurrentFrame="true" useChannelFromWeights="true"/>
+    </transition>
+
+	<transition target="DroppingIn.$GRAB_TYPE$" />
+</state>

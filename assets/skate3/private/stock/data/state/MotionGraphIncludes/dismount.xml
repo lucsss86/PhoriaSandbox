@@ -1,0 +1,283 @@
+<state name="Dismount" interruptable="false">
+    <behaviour name="CreateAttribute" attName="SkaterOffBoard"/>
+    <behaviour name="AttachIntent" intent="GrabWorld" attr="GrabWorld"/>
+    <behaviour name="AttachIntent" intent="OB_Sprint" attr="OB_Sprint"/>
+    <behaviour name="AttachIntent"  intent="OB_Dismount"  attr="OB_Dismount"/>
+    <behaviour name="AttachIntent" intent="OB_HoldBoard" attr="OB_HoldBoard"/>
+    <behaviour name="AttachIntent"  intent="OB_Jump"  attr="OB_Jump"/>
+    <behaviour name="ControlAirLegExtension" driveDistToCog="disttocog" bone="RightToeBase"/>
+
+    <transition target="DebugAnimations"/>
+    <transition target="WipeOut" priority="high">
+        <expression op="or">
+            <condition name="HasIntent" intent="WipeOutRequest"/>
+            <condition name="IsPhysicsWiping"/>
+            <condition name="PhysicsWantsWipeOut"/>
+            <condition name="PhysFilteredState" state="wipeout"/>
+        </expression>
+    </transition>
+
+    <state name="Air">
+        <transition target="OffBoard.OBGround.Landing"/>
+
+        <behaviour name="OffboardBodyTweakBlend"/>
+        
+        <state name="HippyRunout" active="false" interruptable="false">
+            <behaviour name="CreateAttribute"  attName="OB_AIR"/>
+            <behaviour name="CreateAttribute" attName="RunoutDismount"/>
+            <behaviour name="MatchAirTime" />
+            <behaviour name="PlayAnimation" anim="HIPPYOUT_FWD_TO_BIG_FWD_25" time="0.1">
+                <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+            </behaviour>
+        </state>
+
+        <state name="Jumpout">
+            <expression op="or">
+                <expression op="and">
+                    <condition name="PhysicsWantsRunout"/>
+                    <condition name="OBTrajTime" greater="0.32" mask="precond"/>
+                </expression>
+                <expression op="and">
+                    <condition name="HasIntent" intent="OB_Dismount" mask="precond"/>
+                    <condition name="PhysFilteredState" state="grind"/>
+                </expression>
+            </expression>
+            
+            <behaviour name="AddRunoutAttribs"/>
+            <behaviour name="CreateAttribute"  attName="OB_AIR"/>
+            <behaviour name="CreateAttribute" attName="RunoutDismount"/>
+            <behaviour name="MatchAirTime" />
+            <behaviour name="PlayAnimation" anim="SS_JUMPOUT" time="0.1">
+                <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+            </behaviour>
+        </state>
+
+        <state name="UserDismount" interruptable="false">
+            <expression op="and">
+                <condition name="HasIntent" intent="OB_Dismount" mask="precond"/>
+				<condition name="PhysFilteredState" state="air"/>
+                <expression op="not">
+                    <expression op="or">
+                        <condition name="PhysFilteredState" state="grind" mask="precond"/>
+                        <condition name="IsRetrievingSkateboard" mask="precond"/>
+                        <condition name="IsDroppingSkateboard" mask="precond"/>
+                    </expression>
+                </expression>
+            </expression>
+
+            <behaviour name="CreateAttribute"  attName="OB_Unmounting"/>
+
+            <state name="KickoutToAir" interruptable="false">
+				<behaviour name="CreateAttribute"  attName="DangerZone"/>
+                <behaviour name="PlayAnimation" anim="BR_KICKOUT_INTO_NB_AIR" time="0.1">
+                    <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                </behaviour>
+                <transition target="Air.AirIntoLand">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.2"/>
+                    </expression>
+                </transition>
+            </state>
+        </state>
+
+        <state name="AirIntoLand" active="false" interruptable="false">
+            <behaviour name="ToggleBoard"/>
+            <behaviour name="CreateAttribute"  attName="OB_AIR"/>
+            <behaviour name="MatchAirTime"/>
+            <behaviour name="PlayAnimation" anim="JBR_AIRDISMOUNT_TO_BIG_DN_0" noBoardAnim="JNB_KICKOUT_TO_SML_FWD_75" time="0.2"/>
+        </state>
+    </state>
+
+    <state name="Ground">
+		<behaviour name="AttachIntent"  intent="OB_Steer"          attr="ob_Turn" />
+		<behaviour name="AttachIntent"  intent="OB_BipedWorldZ"    attr="OB_BipedWorldZ" />
+		<behaviour name="AttachIntent"  intent="OB_BipedWorldX"    attr="OB_BipedWorldX" />
+        <behaviour name="AttachIntent"  intent="OB_SteerMagnitude" attr="ob_Mag" />
+
+        <state name="SpawnDismount" interruptable="false">
+            <expression>
+                <condition name="HasIntent" intent="OB_SpawnDismount"/>
+            </expression>
+
+            <behaviour name="ForcePhysics" force="FOLLOW_ANIMATION_DATA"/>
+            <behaviour name="CreateAttribute"  attName="OB_TRAJ"/>
+            <behaviour name="PlayAnimation" transType="blend" anim="BR_SPAWN_DISMOUNT_INTO_STAND_0" time="0.1" playBackSpeed="0.5"/>
+
+            <transition target="OffBoard.OBGround.Locomotion">
+                <expression>
+                    <condition name="WillExpire" InTime="0.0"/>
+                </expression>
+            </transition>
+            <transition target="OffBoard.OBAir">
+                <expression>
+                    <condition name="WillExpire" InTime="0.0"/>
+                </expression>
+            </transition>
+        </state>
+        
+        <state name="Runout" interruptable="false">
+            <expression>
+                <condition name="PhysicsWantsRunout"/>
+            </expression>
+            <behaviour name="CreateAttribute"  attName="OB_TRAJ"/>
+            <behaviour name="CreateAttribute" attName="RunoutDismount"/>
+            <behaviour name="CreateAttribute" attName="TurnScale" always="0.5"/>
+            <behaviour name="CreateAttribute" attName="AnimPhysBlendSec" always="2.0"/>
+
+            <behaviour name="AddRunoutAttribs"/>
+            <behaviour name="PlayAnimation" anim="SS_RUNOUT_GROUND" time="0.2">
+                <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+            </behaviour>
+            
+           <transition target="OffBoard.OBGround.Locomotion">
+                <expression>
+                    <condition name="WillExpire" InTime="0.1"/>
+                </expression>
+                <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.1"/>
+            </transition>
+            <transition target="OffBoard.OBGround.Locomotion">
+                <expression op="and">
+                    <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                    <expression op="or">
+                        <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="0.01"/>
+                        <condition name="HasIntent" intent="OB_Sprint"/>
+                    </expression>
+                </expression>
+            </transition>
+            <transition target="OffBoard.OBAir">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                </expression>
+            </transition>
+            <transition target="Mount">
+                <expression>
+                    <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                </expression>
+            </transition>
+        </state>
+
+        <state name="UserDismount" interruptable="false">
+            <expression>
+                <condition name="HasIntent" intent="OB_Dismount"/>
+                <expression op="not">
+                    <expression op="or">
+                        <condition name="PhysFilteredState" state="grind" mask="precond"/>
+                        <condition name="IsRetrievingSkateboard" mask="precond"/>
+                        <condition name="IsDroppingSkateboard" mask="precond"/>
+                    </expression>
+                </expression>
+            </expression>
+
+            <behaviour name="ToggleBoard"/>
+            <behaviour name="CreateAttribute"  attName="OB_Unmounting"/>
+
+            <state name="FakieDismount">
+                <expression>
+                    <condition name="IsRidingFakie"/>
+                </expression>
+
+                <behaviour name="SetTurning" angleName="angle" dirName="dir" quicknessName="quickness" holdingName="holding"/>
+                <behaviour name="PlayAnimation" anim="B_SWITCH" time="0.15" playBackSpeed="2.0"/>
+
+                <transition target="RegDismount">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.25" waitForTransitions="false"/>
+                    </expression>
+                </transition>
+            </state>
+
+            <state name="RegDismount">
+                <expression op="not">
+                    <expression op="or">
+                        <condition name="IsRidingFakie"/>
+                        <condition name="DisableDismount"/>
+                    </expression>
+                </expression>
+
+                <behaviour name="ForcePhysics" force="FOLLOW_ANIMATION_DATA"/>
+                <behaviour name="CreateAttribute" attName="TransitioningOnOffBoard"/>
+
+                <transition target="OffBoard.OBGround.Locomotion">
+                    <expression>
+                        <condition name="WillExpire" InTime="0.1"/>
+                    </expression>
+                    <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.1"/>
+                </transition>
+                <transition target="OffBoard.OBGround.Locomotion">
+                    <expression op="and">
+                        <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                        <condition name="HasIntent" intent="OB_Jump"/>
+                    </expression>
+                </transition>
+                <transition target="OffBoard.OBAir"/>
+                <transition target="Mount">
+                    <expression>
+                        <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                    </expression>
+                </transition>
+
+                <state name="IntoStand" interruptable="false">
+                    <expression>
+                        <condition name="ComVelCompare" abs="true" less="1.0" mask="precond"/>
+                    </expression>
+
+                    <behaviour name="PlayAnimation" transType="blend" anim="BR_DISMOUNT_INTO_STAND_0" time="0.2">
+                        <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                    </behaviour>
+
+                    <transition target="IntoNotStand">
+                        <expression op="or">
+                            <condition name="HasIntent" intent="OB_BipedWorldX" greaterThanAbs="0.2" mask="always"/>
+                            <condition name="HasIntent" intent="OB_BipedWorldZ" greaterThanAbs="0.2" mask="always"/>
+                        </expression>
+                        <hook name="OverideNextAnimTransitionHook" blendMatchPhase="true" transType="blend" time="0.1"/>
+                    </transition>
+                </state>
+
+                <state name="IntoNotStand" interruptable="false">
+                    <state name="Run" interruptable="false">
+                        <expression>
+                            <condition name="ComVelCompare" abs="true" less="8.0" mask="precond"/>
+                        </expression>
+
+                        <behaviour name="PlayAnimation" transType="blend" anim="BR_DISMOUNT_INTO_RUN_FWD" time="0.1" >
+                            <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                        </behaviour>
+                    </state>
+
+                    <state name="FastRun" interruptable="false">
+                        <expression>
+                            <condition name="ComVelCompare" abs="true" less="15.0" mask="precond"/>
+                        </expression>
+
+                        <behaviour name="PlayAnimation" transType="blend" anim="BR_DISMOUNT_FAST_INTO_RUN_FWD" time="0.1" >
+                            <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                        </behaviour>
+                    </state>
+
+                    <state name="Runout" interruptable="false">
+                        <behaviour name="CreateAttribute"  attName="OB_TRAJ"/>
+                        <behaviour name="CreateAttribute" attName="RunoutDismount"/>
+                        <behaviour name="CreateAttribute" attName="TurnScale" always="0.5"/>
+                        <behaviour name="CreateAttribute" attName="AnimPhysBlendSec" always="2.0"/>
+
+                        <behaviour name="AddRunoutAttribs"/>
+                        <behaviour name="PlayAnimation" anim="SS_RUNOUT_GROUND" time="0.2">
+                            <param SetBlend="true" from="lastAnim" attribute="disttocog"/>
+                        </behaviour>
+                    </state>
+
+                    <transition target="OffBoard.OBGround.Locomotion">
+                        <expression op="and">
+                            <condition name="HasAnimAttribute" attribute="CanBranch"/>
+                            <expression op="or">
+                                <condition name="HasIntent" intent="OB_SteerMagnitude" lessEqual="0.01"/>
+                                <condition name="HasIntent" intent="OB_Sprint"/>
+                            </expression>
+                        </expression>
+                    </transition>
+                </state>
+            </state>
+        </state>
+    </state>
+</state>

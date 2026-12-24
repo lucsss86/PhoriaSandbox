@@ -1,0 +1,12 @@
+{
+  "same_agent_support_recovery": true,
+  "physically_fallen_before": 1,
+  "fallen_after": 0,
+  "balancing_after": 1,
+  "pelvis_after": [
+    0.06996031850576401,
+    -0.0339338481426239,
+    0.8946826457977295
+  ],
+  "physics_frames": 379
+}

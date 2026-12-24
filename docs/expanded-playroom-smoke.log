@@ -1,0 +1,44 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Playroom
+Delirium startup: world and UI 1172 ms
+Delirium startup: native initialization 92 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 1427 ms
+CHECK expanded default map true
+CHECK native static triangle collider registered true
+CHECK 120 small stairs and both stepped guards true
+CHECK 15 staggered cylindrical pegs true
+CHECK transparent glass material true
+CHECK Godot stair collision true
+CHECK solid central ramp collision true
+CHECK physical glass stops bodies true
+CHECK open bottom exit true
+CHECK open top entry true
+CHECK native drop actor spawn true
+PLINKO start=(-42.73804, 23.24853, -17.98471) end=(-43.71335, 2.682742, -17.54513) min_y=2.68274211883545 contacts=1165 max_z_offset=1.15817451477051
+CHECK native drop simulation finite true
+CHECK native ragdoll contacts pegs true
+CHECK native ragdoll stays inside glass true
+CHECK native ragdoll reaches open exit true
+CHECK native stairs surface contact true
+CHECK native ramp surface contact true
+Homer spawned
+Scene: Empty
+CHECK other maps remain selectable true
+Homer spawned
+Scene: Playroom
+CHECK Playroom reload native collision true
+RESULT 19/19 passed
+WARNING: 57 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 22 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

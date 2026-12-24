@@ -1,0 +1,89 @@
+<state name="SPECTATE">
+
+    <behaviour name="OverridePluginCollision"/>
+    <behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="false"/>
+    <behaviour name="DisableHeavyCollision"/>
+    <behaviour name="DisableCollisionSliding"/>
+    <behaviour name="DisableAllMoods"/>
+
+
+    <state name="SetupSpectate" interruptable="false">
+        <transition target="LockAndTargetWayPoint">
+            <expression op="not">
+                <condition name="IsAtWaypoint"/>
+            </expression>
+        </transition>
+        <transition target="Spectate">
+            <expression>
+                <condition name="IsAtWaypoint"/>
+            </expression>
+        </transition>
+        <transition target="ExitPlugin">
+            <expression op="not">
+                <condition name="HasWaypointLocked"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="LockAndTargetWayPoint" interruptable="false">
+        <behaviour name="LockAndTargetWayPoint"/>
+
+        <transition target="Spectate">
+            <expression>
+                <condition name="IsAtWaypoint"/>
+            </expression>
+        </transition>
+    </state>
+
+    <state name="Spectate" interruptable="false">
+        <behaviour name="LockToCurrentPosition"/>
+        <state name="FaceSkater" interruptable="false">
+            <behaviour name="TurnToFaceSkater"/>
+            <transition target="SpectateSkater">
+                <expression>
+                    <condition name="IsFacingSkater" FOVAngle="0.8"/>
+                </expression>
+            </transition>
+        </state>
+        <state name="SpectateSkater" interruptable="false">
+
+            <behaviour name="Spectate" useAudioThresholds="false" shortCheerThreshold="50" longCheerThreshold="400" boredomTime="15"/>
+            <behaviour name="StandAndWatchSkater"/>
+
+            <transition target="SpectateCollision">
+                <expression>
+                    <condition name="NeedsToBeginColliding"/>
+                </expression>
+            </transition>
+
+            <transition target="LockAndTargetWayPoint">
+                <expression op="not">
+                    <condition name="IsAtWaypoint"/>
+                </expression>
+            </transition>
+
+            <transition target="ExitPlugin">
+                <expression op="not">
+                    <condition name="HasWaypointLocked"/>
+                </expression>
+            </transition>
+        </state>
+    </state>
+
+    <state name="SpectateCollision" interruptable="false">
+        <behaviour name="OverrideAnimData" overrideEntityName="marquee" />
+        <behaviour name="PedestrianColliding" />
+        <transition target="SetupSpectate">
+            <expression op="not">
+                <condition name="IsPedestrianColliding" />
+            </expression>
+        </transition>
+    </state>
+
+    <state name="ExitPlugin" interruptable="false">
+        <behaviour name="UnlockWaypoint"/>
+        <behaviour name="ExitPlugin"/>
+    </state>
+
+</state>
+

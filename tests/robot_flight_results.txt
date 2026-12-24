@@ -1,0 +1,72 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 325 ms
+Delirium startup: native initialization 32 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 407 ms
+Homer spawned
+Scene: Room
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Tool: Complex Mechanisms
+Physical flight: camera-facing torso thrust; WASD/stick; Shift/Run boosts; Jump rises; crouch descends.
+Tool: Hero shoot
+FLIGHT (1.811959, 0.963531, 0.015292) -> (1.815324, 1.49354, -2.175338) max alt 0.53000897169113 vel (0.00052, 0.508393, -2.273224) ticks 103
+CHECK native flight active true
+CHECK native ascent true
+CHECK forward flight true
+CHECK flight owns native control true
+CHECK gun fires during physical flight true
+Tool: Grab
+TURN (0.714868, -0.528536, -0.457835) -> (0.412832, -0.518095, -0.749098) expected (0.0, 0.0, -1.0)
+CHECK physical upper torso turns toward look true
+CHECK physgun in flight true
+Flight off — native fall
+Airborne recovery: preparing native stance
+CHECK flight releases true
+Tool: Grab
+Playroom: scene preserved
+Homer spawned
+Scene: Room
+Spawned Turret mount
+Selected #1 Turret
+Selected #2 Constant
+Homer spawned
+CHECK wire B holds fire true
+TURRET shots 7 hits 5 target hp 50.0
+CHECK fixed turret fired true
+CHECK native hit true
+CHECK native damage true
+Homer spawned
+Spawned Robot chassis
+Spawned Robot limb
+Selected #4 Robot joint
+Spawned Robot limb
+Selected #5 Robot joint
+Spawned Robot limb
+Selected #6 Robot joint
+Spawned Robot limb
+Selected #7 Robot joint
+Selected #3 Walking turret
+CHECK walker joints true
+WALKER shots 6 hits 6
+CHECK walking turret fired true
+CHECK walking turret native hit true
+RESULT 0 failures
+WARNING: 43 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 20 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 2 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

@@ -1,0 +1,41 @@
+﻿<state name="FingerFlip" active="false">
+    <expression>
+        <condition name="HasIntent" intent="FingerFlip" mask="precond"/>
+    </expression>
+
+    <behaviour name="ScoringTrick" trick="$GRAB_SHORT_NAME$grab_fingerflip"/>
+
+    <state name="Into" interruptable="false">
+        <behaviour name="PlayAnimation" anim="F_FLIP_$GRAB_SHORT_NAME$_GRAB_INTO_0_N" time="0.05" applyPosture="false"/>
+
+        <transition target="GrabOut">
+            <expression>
+                <condition name="WillExpire" InTime="0.05"/>
+            </expression>
+        </transition>
+
+    </state>
+
+    <state name="GrabOut" active="false" interruptable="false">
+        <behaviour name="PlayAnimation" anim="F_FLIP_$GRAB_SHORT_NAME$_GRAB_OUT" time="0.05" applyPosture="false"/>
+        <behaviour name="SetDistComToBoard" attribute="DistToCog"/>
+        <behaviour name="FingerFlipOut" grabintent="$GRAB_FULL_NAME$"/>
+
+        <transition target="$CYCLE_TARGET$">
+            <expression op="and">
+                <condition name="WillExpire" InTime="0.05"/>
+                <condition name="HasIntent" intent="$GRAB_FULL_NAME$" mask="always"/>
+            </expression>
+        </transition>
+        <transition target="InAir">
+            <expression op="and">
+                <condition name="WillExpire" InTime="0.05"/>
+                <expression op="not">
+                    <condition name="HasIntent" intent="$GRAB_FULL_NAME$" mask="always"/>
+                </expression>
+            </expression>
+        </transition>
+
+    </state>
+
+</state>

@@ -1,0 +1,23 @@
+<state name="Camera" policy="Priority">
+
+  <state name="CameraLow">
+    <expression op="or">
+      <condition name="IsCameraTypeActive" type="0" mask="always"/>
+      <condition name="IsInObserverMode" mask="always"/>
+    </expression>
+    <include filename="cameragraph_low.xml"/>
+  </state>
+
+  <state name="CameraHigh">
+    <expression>
+      <condition name="IsCameraTypeActive" type="1" mask="always"/>
+    </expression>
+    <include filename="cameragraph_high.xml"/>
+  </state>
+
+  <state name="Default">
+    <behaviour name="PrintText2D" x="40" y="220" numFrames="100" text="WARNING: No Camera Graph state has been resolved. We need to fix this."/>
+    <behaviour name="CameraChooseShot" shot1="bl_chase"/>
+  </state>
+
+</state>

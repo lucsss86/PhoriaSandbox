@@ -1,0 +1,327 @@
+<state name="OnBoardGeneral">
+    <transition target="OffBoard.OBAir.Dismount" priority="high"/>
+
+    <state name="ForceBrake" interruptable="false">
+        <expression op="and">
+            <condition name="HasAGIntent" intent="ForceBrake" mask="always"/>
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport" mask="always"/>
+            </expression>
+        </expression>
+
+        <behaviour name="CreateConstMGIntent" MGIntent="Brake" value="1.0"/>
+        <behaviour name="CreateConstMGIntent" MGIntent="ForceBrake" value="1.0"/>
+    </state>
+
+    <state name="NoInputBrake">
+        <expression op="and">
+            <condition name="TimeSinceLastInput" greater="10.0" mask="always"/>
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport" mask="always"/>
+            </expression>
+        </expression>
+
+        <include filename="ActionGraphIncludes\noinputbrake.xml"/>
+    </state>
+
+    <state name="OnBoard">
+
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="ExitGrind" AGIntent="ExitGrind"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeOutRecover" AGIntent="WipeOutRecover"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeOutRequest" AGIntent="WipeOutRequest"/>
+
+        <behaviour name="BodyFlippingSignal"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="Manual" AGIntent="Manual"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="ManualBrake" AGIntent="ManualBrake"/>
+        <behaviour name="CreateMGTimeIntentFromAGIntent" MGIntent="ManualEngageTime" AGIntent="Manual"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="BodySpin" AGIntent="BodySpin"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="DarkCatch" AGIntent="DarkCatch"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="NewDarkCatch" AGIntent="NewDarkCatch"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="BodyAdjustX" AGIntent="OB_OBJECTMVX"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="BodyAdjustZ" AGIntent="OB_OBJECTMVZ"/>
+
+
+		<transition target="ForceBrake"/>
+        <transition target="NoInputBrake"/>
+
+        <transition target="OffBoard.OBGround.HippyJump"/>
+
+        <state name="Grinding">
+            <expression>
+                <condition name="IsGrinding" mask="always"/>
+            </expression>
+
+            <include filename="ActionGraphIncludes\grinding.xml"/>
+        </state>
+
+        <state name="InAir">
+            <expression>
+                <condition name="PhysFilteredState" state="air" mask="always"/>
+            </expression>
+
+            <include filename="ActionGraphIncludes\air.xml"/>
+
+            <state name="TransToOffBoardAir" interruptable="false">
+                <expression>
+                    <condition name="HasAGIntent" intent="NewToggleOffBoardState" mask="precond"/>
+                    <condition name="TimeToLand" greater="0.3" mask="precond"/>
+                </expression>
+                <behaviour name="CreateConstMGIntent" MGIntent="OB_Dismount"/>
+
+                <transition target="OffBoard.OBAir.Dismount"/>
+                <transition target="OnBoardGeneral">
+                    <expression op="and">
+                        <expression op="not">
+                            <condition name="PhysFilteredState" state="air"/>
+                        </expression>
+                        <expression op="not">
+                            <condition name="PhysFilteredState" state="offboardair"/>
+                        </expression>
+                    </expression>
+                </transition>
+            </state>
+        </state>
+
+        <include filename="ActionGraphIncludes\coffin.xml"/>
+
+        <state name="OnGround">
+            <expression>
+                <condition name="PhysFilteredState" state="ground" mask="always"/>
+                <expression op="not">
+                    <condition name="HasAGIntent" intent="ToggleOffBoardState" mask="always"/>
+                </expression>
+            </expression>
+
+            <include filename="ActionGraphIncludes\onground.xml"/>
+            <transition target="Underflips" priority="high"/>
+        </state>
+
+        <state name="Underflips" active="false">
+            <expression op="and">
+                <condition name="HasAGIntent" intent="Trick" mask="precond"/>
+                <condition name="IsTricking" mask="precond"/>
+            </expression>
+
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="Trick" MGIntent="Trick"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="GestureSpeed" MGIntent="GestureSpeed"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="TrickHeight" MGIntent="TrickHeight"/>
+
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="Nollie" MGIntent="U_Nollie"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="L_F_Kickflip" MGIntent="U_L_F_Kickflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="L_F_Heelflip" MGIntent="U_L_F_Heelflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="L_B_Kickflip" MGIntent="U_L_B_Kickflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="L_B_Heelflip" MGIntent="U_L_B_Heelflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="Fingerflip" MGIntent="U_Fingerflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="Kickflip" MGIntent="U_Kickflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="Heelflip" MGIntent="U_Heelflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="N_Kickflip" MGIntent="U_N_Kickflip"/>
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="N_Heelflip" MGIntent="U_N_Heelflip"/>
+
+        </state>
+        <state name="Trick" active="false">
+            <expression>
+                <condition name="HasAGIntent" intent="Trick" mask="precond"/>
+            </expression>
+
+            <include filename="ActionGraphIncludes\trick.xml"/>
+        </state>
+
+        <state name="LateFlips" active="false">
+            <expression>
+                <condition name="HasAGIntent" intent="Trick" mask="precond"/>
+            </expression>
+
+            <behaviour name="CreateMGIntentFromAGIntent" AGIntent="Trick" MGIntent="Trick"/>
+
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="L_F_Kickflip" TRICK_NAME="L_F_Kickflip" SWITCH_TRICK_NAME="L_F_Heelflip" STATE_NAME="L_F_Kickflip"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="L_F_Heelflip" TRICK_NAME="L_F_Heelflip" SWITCH_TRICK_NAME="L_F_Kickflip" STATE_NAME="L_F_Heelflip"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="L_B_Kickflip" TRICK_NAME="L_B_Kickflip" SWITCH_TRICK_NAME="L_B_Heelflip" STATE_NAME="L_B_Kickflip"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="L_B_Heelflip" TRICK_NAME="L_B_Heelflip" SWITCH_TRICK_NAME="L_B_Kickflip" STATE_NAME="L_B_Heelflip"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="Kickflip" TRICK_NAME="L_F_Kickflip" SWITCH_TRICK_NAME="L_F_Heelflip" STATE_NAME="L_F_Kickflip2"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="Heelflip" TRICK_NAME="L_F_Heelflip" SWITCH_TRICK_NAME="L_F_Kickflip" STATE_NAME="L_F_Heelflip2"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="Ollie" TRICK_NAME="L_F_Kickflip" SWITCH_TRICK_NAME="L_F_Heelflip" STATE_NAME="L_F_Kickflip3"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="Nollie" TRICK_NAME="L_B_Kickflip" SWITCH_TRICK_NAME="L_B_Heelflip" STATE_NAME="L_B_Kickflip3"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="L_FS_Shuvit" TRICK_NAME="L_FS_Shuvit" SWITCH_TRICK_NAME="L_BS_Shuvit" STATE_NAME="L_FS_Shuvit"/>
+            <include filename="ActionGraphIncludes\T_Trick.xml" GESTURE_NAME="L_BS_Shuvit" TRICK_NAME="L_BS_Shuvit" SWITCH_TRICK_NAME="L_FS_Shuvit" STATE_NAME="L_BS_Shuvit"/>
+        </state>
+        <state name="TrickOutOfTipSlashGrind" active="false">
+            <expression>
+                <condition name="HasAGIntent" intent="Trick" mask="precond"/>
+            </expression>
+
+            <include filename="ActionGraphIncludes\trickoutoftipslashgrind.xml"/>
+        </state>
+
+        <state name="Wipeout">
+            <expression>
+                <condition name="PhysFilteredState" state="wipeout"/>
+            </expression>
+
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutGestureX" AGIntent="WipeoutGestureX"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutGestureY" AGIntent="WipeoutGestureY"/>
+
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutControlX" AGIntent="WipeoutControlX"/>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutControlY" AGIntent="WipeoutControlY"/>
+
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="WipeoutPushOff"  AGIntent="WipeoutPushOff"/>
+        </state>
+
+        <state name="Teleport">
+            <expression>
+                <condition name="PhysFilteredState" state="teleport"/>
+            </expression>
+        </state>
+    </state>
+
+    <!-- Wait for physics to synchronize -->
+    <state name="TeleportOffBoard" interruptable="false">
+        <expression op="and">
+            <expression op="or">
+                <condition name="PhysicsRequestsDismount" mask="precond"/>
+            </expression>
+
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport"/>
+            </expression>
+            <expression op="not">
+                <condition name="DisableDismount" mask="always"/>
+            </expression>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="OB_SpawnDismount"/>
+        <behaviour name="CreateConstMGIntent" MGIntent="OffBoard"/>
+
+        <transition target="OffBoard.OBAir.Dismount"/>
+        <transition target="OffBoard.OBGround.Default"/>
+        <transition target="OnBoard"> <!-- Safety mechanism to get out of this state if we ever get to onboard unexpectedly -->
+            <expression>
+                <condition name="InParentStateForTime" greater="0.5"/>
+            </expression>
+        </transition>
+    </state>
+    
+    <state name="TransToOffBoard" interruptable="false">
+        <expression op="and">
+            <expression op="or">
+                <condition name="HasAGIntent" intent="NewToggleOffBoardState" mask="precond"/>
+            </expression>
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport"/>
+            </expression>
+            <expression op="not">
+                <condition name="DisableDismount" mask="always"/>
+            </expression>
+            <expression op="not">
+                <condition name="IsGrabbingObject"/>
+            </expression>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="OB_Dismount"/>
+        <behaviour name="CreateConstMGIntent" MGIntent="OffBoard"/>
+
+        <transition target="OnBoard.InAir.TransToOffBoardAir"/>
+        <transition target="TransitioningToOffBoard"/>
+        <transition target="OnBoard.Wipeout" priority="high"/>
+        <transition target="OnBoard.Teleport" priority="high"/>
+        <transition target="OffBoard.OBAir.Dismount"/>
+        <transition target="OffBoard.OBGround.Default"/>
+    </state>
+
+    <state name="TransitioningToOffBoard" active="false" interruptable="false">
+        <expression op="and">
+            <condition name="HasAnimAttribute" attribute="IdleDismounting" mask="always"/>
+            <expression op="not">
+                <condition name="PhysFilteredState" state="air"/>
+            </expression>
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport"/>
+            </expression>
+            <expression op="not">
+                <condition name="DisableDismount" mask="precond"/>
+            </expression>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="OB_Dismount"/>
+        <behaviour name="CreateConstMGIntent" MGIntent="OffBoard"/>
+
+        <!--        <transition target="OffBoard.OBAir.Dismount"/>-->
+
+        <transition target="OffBoard.OBAir.Dismount"/>
+        <transition target="OffBoard.OBGround.Default"/>
+        <transition target="OnBoard.Wipeout" priority="high"/>
+        <transition target="OnBoard.Teleport" priority="high"/>
+    </state>
+
+    <!-- Wait for physics to synchronize -->
+    <state name="TransToOnBoard" active="false" interruptable="false">
+        <expression>
+            <expression op="or">
+                <condition name="PhysFilteredState" state="offboard" mask="always"/>
+                <condition name="PhysFilteredState" state="offboardair" mask="always"/>
+            </expression>
+            <expression op="or">
+                <condition name="HasAGIntent" intent="NewToggleOffBoardState" mask="precond"/>
+            </expression>
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport"/>
+            </expression>
+            <expression op="not">
+                <condition name="IsGrabbingObject"/>
+            </expression>
+        </expression>
+        <behaviour name="CreateConstMGIntent" MGIntent="OB_Mount"/>
+
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Steer"            AGIntent="OB_Steer"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_BipedWorldX"      AGIntent="OB_BipedWorldX"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_BipedWorldZ"      AGIntent="OB_BipedWorldZ"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_SteerMagnitude"   AGIntent="OB_Mag"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_MountRaw"         AGIntent="ToggleOffBoardState"/>
+
+        <transition target="TransitioningToOnBoard"/>
+        <transition target="OnBoard.Wipeout" priority="high"/>
+        <transition target="OnBoard.Teleport" priority="high"/>
+    </state>
+
+    <state name="TransitioningToOnBoard" active="false" interruptable="false">
+        <expression op="or">
+            <condition name="HasAnimAttribute" attribute="OB_Mounting" mask="precond"/>
+            <expression op="not">
+                <condition name="PhysFilteredState" state="teleport" mask="precond"/>
+            </expression>
+            <condition name="IsInLocomotion" mask="precond"/>
+        </expression>
+
+        <behaviour name="CreateConstMGIntent" MGIntent="OB_Mount"/>
+
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Steer"            AGIntent="OB_Steer"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_BipedWorldX"      AGIntent="OB_BipedWorldX"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_BipedWorldZ"      AGIntent="OB_BipedWorldZ"/>
+		<behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_SteerMagnitude"   AGIntent="OB_Mag"/>
+        <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_MountRaw"         AGIntent="ToggleOffBoardState"/>
+
+        <state name="Mirrored" interruptable="false">
+            <expression>
+                <condition name="IsMirrored"/>
+            </expression>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="BSGrab" AGIntent="LeftAirGrab"/>
+        </state>
+        <state name="UnMirrored" interruptable="false">
+            <expression op="not">
+                <condition name="IsMirrored"/>
+            </expression>
+            <behaviour name="CreateMGIntentFromAGIntent" MGIntent="BSGrab" AGIntent="RightAirGrab"/>
+        </state>
+
+        <transition target="OffBoard.OBGround.Default"/>
+        <transition target="OnBoardGeneral.OnBoard">
+            <expression>
+                <expression op="not">
+                    <condition name="HasAnimAttribute" attribute="OB_Mounting" mask="precond"/>
+                </expression>
+                <expression op="not">
+                    <condition name="PhysFilteredState" state="offboard"/>
+                </expression>
+            </expression>
+        </transition>
+        <transition target="OnBoard.Wipeout" priority="high"/>
+        <transition target="OnBoard.Teleport" priority="high"/>
+    </state>
+
+</state>

@@ -1,0 +1,9 @@
+PASS: swept collision (fast hit, miss, receding, horizon), real native message routes, two-attempt ledge gate, contact support, current-state rearm, and 90 native method names. No Godot runtime executed.
+PASS: actor removal does not call missing forget(); cache erased before native teardown; tree-exit cleanup and repair guards; mode switching retains actor teardown.
+PASS: independent desktop button ownership and releases; touch grab and camera routing; tap during orbit; input-time pick ray; pitch sign and focus cleanup (static/math only).
+Clip count: 75 stop: 18 aim: 4
+Worst quaternion norm error: 9.36962856190604e-08 worst anchor error (m): 2.476750295770471e-07
+Native method registrations: 90 unregistered script calls: 0
+Native library hashes:
+libdelirium_room.so 96a2ed0d7b82bac1994b6fbf1a1287fe2e93027601056bbcccc74444900b2041
+libph_euphoria_runtime.so a48f3e62dd694d9cb2d772c3a7259a226c4ad4775d71a7bcf052f651d955cfcd

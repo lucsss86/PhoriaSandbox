@@ -1,0 +1,342 @@
+<state name="SkitchPush">
+
+	<behaviour name="AttachIntent" intent="PushSpeed" attr="PushSpeed"/>
+	<behaviour name="AttachIntent" intent="PushContact" attr="PushContact"/>
+	<behaviour name="AttachIntent" intent="FakieTurn" attr="turn"/>
+
+	<state name="PushInto" interruptable="false">
+
+		<state name="Left">
+			<expression>
+				<condition name="HasIntent" intent="LeftPush" mask="precond"/>
+			</expression>
+
+			<transition target="PushCycle.Left" >
+				<expression>
+					<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+				</expression>
+			</transition>
+
+			<transition target="PushOut.Left" >
+				<expression>
+					<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+				</expression>
+			</transition>
+
+
+
+			<state name="Both" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="both" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_INTO" mirrorAnim="B_M_SkitchPush_INTO" time="0.2" />
+			</state>
+
+			<state name="LH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="back" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_LH_INTO" mirrorAnim="B_M_SkitchPush_LH_INTO" time="0.2" />
+			</state>
+
+			<state name="RH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="front" mask="precond"/>
+				</expression>
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_RH_INTO" mirrorAnim="B_M_SkitchPush_RH_INTO" time="0.2" />
+			</state>
+			
+		</state>
+
+		<state name="Right">
+			<expression>
+				<condition name="HasIntent" intent="RightPush" mask="precond"/>
+			</expression>
+
+			<transition target="PushCycle.Right">
+				<expression>
+					<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+				</expression>
+			</transition>
+
+			<transition target="PushOut.Right">
+				<expression>
+					<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+				</expression>
+			</transition>
+
+			<state name="Both" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="both" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_INTO" mirrorAnim="B_R_SkitchPush_INTO" time="0.2" />
+			</state>
+
+			<state name="LH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="back" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_LH_INTO" mirrorAnim="B_R_SkitchPush_LH_INTO" time="0.2" />
+			</state>
+
+			<state name="RH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="front" mask="precond"/>
+				</expression>
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_RH_INTO" mirrorAnim="B_R_SkitchPush_RH_INTO" time="0.2" />
+			</state>
+
+		</state>
+
+	</state>
+
+	<state name="PushCycle" active="false" >
+
+		<state name="Left" interruptable="false">
+
+			<expression>
+				<condition name="HasIntent" intent="LeftPush" mask="precond"/>
+			</expression>
+
+			<transition target="Skitching">
+				<expression op="and">
+					<condition name="ExpireInTime" greaterEqual="0.16"/>
+					<expression op="not">
+						<condition name="HasIntent" intent="LeftPush"/>
+					</expression>
+				</expression>
+			</transition>
+
+			<transition target="PushOut.Left">
+				<expression op="and">
+					<expression op="not">
+						<condition name="HasIntent" intent="LeftPush" mask="precond"/>
+					</expression>
+					<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+				</expression>
+			</transition>
+
+			<state name="Both" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="both" mask="precond"/>
+				</expression>
+
+				<transition target="LH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<transition target="RH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_CYC" mirrorAnim="B_M_SkitchPush_CYC" transType="sequence" />
+			</state>
+
+			<state name="LH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="back" mask="precond"/>
+				</expression>
+
+				<transition target="RH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<transition target="Both">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_LH_CYC" mirrorAnim="B_M_SkitchPush_LH_CYC" transType="sequence" />
+			</state>
+
+			<state name="RH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="front" mask="precond"/>
+				</expression>
+
+				<transition target="LH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<transition target="Both">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_RH_CYC" mirrorAnim="B_M_SkitchPush_RH_CYC" transType="sequence" />
+			</state>
+
+
+
+		</state>
+
+		<state name="Right" interruptable="false">
+
+			<expression>
+				<condition name="HasIntent" intent="RightPush" mask="precond"/>
+			</expression>
+
+			<transition target="Skitching">
+				<expression op="and">
+					<condition name="ExpireInTime" greaterEqual="0.16"/>
+					<expression op="not">
+						<condition name="HasIntent" intent="RightPush"/>
+					</expression>
+				</expression>
+			</transition>
+
+			<transition target="PushOut.Right">
+				<expression op="and">
+					<expression op="not">
+						<condition name="HasIntent" intent="RightPush" mask="precond"/>
+					</expression>
+					<condition name="WillExpire" InTime="0.01" waitForTransitions="false"/>
+				</expression>
+			</transition>
+
+			<state name="Both" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="both" mask="precond"/>
+				</expression>
+
+				<transition target="LH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<transition target="RH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_CYC" mirrorAnim="B_R_SkitchPush_CYC" transType="sequence" />
+			</state>
+
+			<state name="LH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="back" mask="precond"/>
+				</expression>
+
+				<transition target="RH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<transition target="Both">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_LH_CYC" mirrorAnim="B_R_SkitchPush_LH_CYC" transType="sequence" />
+			</state>
+
+			<state name="RH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="front" mask="precond"/>
+				</expression>
+
+				<transition target="LH">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<transition target="Both">
+					<expression>
+						<condition name="WillExpire" InTime="0.1"/>
+					</expression>
+				</transition>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_RH_CYC" mirrorAnim="B_R_SkitchPush_RH_CYC" transType="sequence" />
+			</state>
+
+
+		</state>
+	</state>
+
+	<state name="PushOut" active="false" >
+
+		<transition target="Skitching">
+			<expression>
+				<condition name="WillExpire" InTime="0.01"/>
+			</expression>
+		</transition>
+
+		<state name="Left" interruptable="false">
+
+			<state name="Both" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="both" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_OUT" mirrorAnim="B_M_SkitchPush_OUT" transType="sequence" />
+			</state>
+
+			<state name="LH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="back" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_LH_OUT" mirrorAnim="B_M_SkitchPush_LH_OUT" transType="sequence" />
+			</state>
+
+			<state name="RH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="front" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_R_SkitchPush_RH_CYC" mirrorAnim="B_M_SkitchPush_RH_CYC" transType="sequence" />
+			</state>
+
+		</state>
+
+		<state name="Right" interruptable="false">
+			
+			<state name="Both" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="both" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_OUT" mirrorAnim="B_R_SkitchPush_OUT" transType="sequence" />
+			</state>
+
+			<state name="LH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="back" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_LH_OUT" mirrorAnim="B_R_SkitchPush_LH_OUT" transType="sequence" />
+			</state>
+
+			<state name="RH" interruptable="false">
+				<expression>
+					<condition name="SkitchingPosition" side="front" mask="precond"/>
+				</expression>
+
+				<behaviour name="PlayAnimation" anim="B_M_SkitchPush_RH_OUT" mirrorAnim="B_R_SkitchPush_RH_OUT" transType="sequence" />
+			</state>
+		</state>
+	</state>
+
+</state>
+
+
+	

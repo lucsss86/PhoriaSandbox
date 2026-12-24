@@ -1,0 +1,5 @@
+<state name="Motion" policy="Priority">
+	<state name="Locomotion" policy="Priority">
+		<behaviour name="PlayRemappedAnimation" anim="FACE_HAND_TEST"/>
+	</state>
+</state>

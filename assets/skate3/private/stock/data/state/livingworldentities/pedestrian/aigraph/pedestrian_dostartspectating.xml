@@ -1,0 +1,72 @@
+<state name="SpectatingSession" active="true" interruptable="false">
+  
+  <state name="BeginSpectate" active="true" interruptable="false">    
+    <transition target="GetToPoint">
+      <expression op="and">
+        <condition name="IsSkaterSessioning" />
+        <expression op="not">
+          <condition name="IsNearSessionSpectatePoint" />
+        </expression>
+      </expression>
+    </transition>    
+    <transition target="Spectate">
+      <expression op="and">
+        <condition name="IsSkaterSessioning" />
+        <condition name="IsNearSessionSpectatePoint" />
+      </expression>
+    </transition>    
+    <transition target="ExitSpectate">
+      <expression op="not">
+        <condition name="IsSkaterSessioning"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="GetToPoint" interruptable="false">
+    <behaviour name="DoSpectating" />
+
+    <transition target="Spectate">
+      <expression op="and">
+        <condition name="IsSkaterSessioning" />
+        <condition name="IsNearSessionSpectatePoint" />
+      </expression>
+    </transition>
+    <transition target="ExitSpectate">
+      <expression op="not">
+        <condition name="IsSkaterSessioning" />
+      </expression>
+    </transition>
+  </state>
+
+  <state name="Spectate" interruptable="false">
+    <behaviour name="LockToCurrentPosition" />
+    <state name="FaceSkater" interruptable="false">
+      <behaviour name="TurnToFaceSkater" />
+      <transition target="SpectateSkater">
+        <expression>
+          <condition name="IsFacingSkater" FOVAngle="0.8" />
+        </expression>
+      </transition>
+    </state>
+    
+    <state name="SpectateSkater" interruptable="false">
+      <behaviour name="Spectate" shortCheerThreshold="50" longCheerThreshold="400" />
+      <behaviour name="StandAndWatchSkater"/>
+
+      <transition target="ExitSpectate">
+        <expression op="not">
+          <condition name="IsSkaterSessioning"/>
+        </expression>
+      </transition>
+    </state>
+  </state>
+  
+  <state name="ExitSpectate" interruptable="false">
+    <behaviour name="UnsetWant" want="startspectate"/>
+
+    <transition target="Pedestrian">
+      <!-- this shouldn't be necessary, but we'll force it anyway -->
+    </transition>
+  </state>
+
+</state>

@@ -1,0 +1,1 @@
+Source checks: Showcase hard directional shadow map disabled; normal lighting retained; shared feathered contact textures for characters/feet/props/grounded blocks. Native and unrelated files byte-identical. ZIP integrity checked. No Godot executable or live visual test.

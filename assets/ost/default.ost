@@ -1,0 +1,168 @@
+{
+  "format": "Delirium Default OST",
+  "version": 1,
+  "source": "wake up! it's 2000s again - frutiger aero playlist [Cz2YCRmDOFk].mp3",
+  "encoding": "MP3 packet copy; lossless ZIP compression; no re-encoding",
+  "segmentation": "First 20 sequential sections at detected quiet transitions; original song titles unavailable in the file.",
+  "tracks": [
+    {
+      "id": "default-ost-01.mp3",
+      "name": "Default OST 01",
+      "pack": "track-01.ostpack",
+      "entry": "track.mp3",
+      "duration": 102.768,
+      "source_start": 0.0,
+      "source_end": 102.736,
+      "sha256": "812e26d2ec2f74adb541d91b842a932775599674caee9e845e0956cf1c6c1872",
+      "size": 2466476
+    },
+    {
+      "id": "default-ost-02.mp3",
+      "name": "Default OST 02",
+      "pack": "track-02.ostpack",
+      "entry": "track.mp3",
+      "duration": 162.072,
+      "source_start": 102.736,
+      "source_end": 264.781,
+      "sha256": "08869c2726b87ccd29b9bf0c47bf4c80c721c18ea31ef4ac6f57ae16441fbcaf",
+      "size": 3889772
+    },
+    {
+      "id": "default-ost-03.mp3",
+      "name": "Default OST 03",
+      "pack": "track-03-a.ostpack",
+      "entry": "track.mp3",
+      "duration": 617.952,
+      "source_start": 264.781,
+      "source_end": 882.701,
+      "sha256": "c0efb46f2144ddc0afcc37a5b5ad008660d2ca22658aa9635e688dc8cbb8e953",
+      "size": 14830892,
+      "pieces": [
+        "track-03-a.ostpack",
+        "track-03-b.ostpack"
+      ]
+    },
+    {
+      "id": "default-ost-04.mp3",
+      "name": "Default OST 04",
+      "pack": "track-04.ostpack",
+      "entry": "track.mp3",
+      "duration": 189.552,
+      "source_start": 882.701,
+      "source_end": 1072.232,
+      "sha256": "825cf277ab40ef4379a9326e0635669e8ff0617662326076ac36c85f70e7d87c",
+      "size": 4549292
+    },
+    {
+      "id": "default-ost-05.mp3",
+      "name": "Default OST 05",
+      "pack": "track-05.ostpack",
+      "entry": "track.mp3",
+      "duration": 176.736,
+      "source_start": 1072.232,
+      "source_end": 1248.96,
+      "sha256": "9995b98c208d3ab2d65cf249889fba511739d036ce234b15036f9efdb894d63f",
+      "size": 4241708
+    },
+    {
+      "id": "default-ost-07.mp3",
+      "name": "Default OST 07",
+      "pack": "track-07.ostpack",
+      "entry": "track.mp3",
+      "duration": 181.704,
+      "source_start": 1460.56,
+      "source_end": 1642.241,
+      "sha256": "7708e22c612e7ca0892a42803b93b23f9e47ffbde64c194ece9ce30a73c79ab2",
+      "size": 4360940
+    },
+    {
+      "id": "default-ost-08.mp3",
+      "name": "Default OST 08",
+      "pack": "track-08.ostpack",
+      "entry": "track.mp3",
+      "duration": 163.992,
+      "source_start": 1642.241,
+      "source_end": 1806.213,
+      "sha256": "f2ca32f66a98c9b902610cbb10f6a62f06eecd0fdf5a4696c005c12cd0f7b4bf",
+      "size": 3935852
+    },
+    {
+      "id": "default-ost-09.mp3",
+      "name": "Default OST 09",
+      "pack": "track-09.ostpack",
+      "entry": "track.mp3",
+      "duration": 168.264,
+      "source_start": 1806.213,
+      "source_end": 1974.447,
+      "sha256": "cd53a24022f9dcaa7fe59edf6651c0be51b35e352dda14aa89f53bd83c7b8064",
+      "size": 4038380
+    },
+    {
+      "id": "default-ost-10.mp3",
+      "name": "Default OST 10",
+      "pack": "track-10.ostpack",
+      "entry": "track.mp3",
+      "duration": 152.088,
+      "source_start": 1974.447,
+      "source_end": 2126.504,
+      "sha256": "c50662f1347c7eb25dcb9f84db92e36fe1b7556f8bf613abf28c3fc89406461d",
+      "size": 3650156
+    },
+    {
+      "id": "default-ost-14.mp3",
+      "name": "Default OST 14",
+      "pack": "track-14.ostpack",
+      "entry": "track.mp3",
+      "duration": 162.12,
+      "source_start": 2730.395,
+      "source_end": 2892.491,
+      "sha256": "c6768281c32c72330172569f004392b4c6cb6df18a142bcacb0618dea04a4d35",
+      "size": 3890924
+    },
+    {
+      "id": "default-ost-15.mp3",
+      "name": "Default OST 15",
+      "pack": "track-15.ostpack",
+      "entry": "track.mp3",
+      "duration": 92.088,
+      "source_start": 2892.491,
+      "source_end": 2984.564,
+      "sha256": "07ffc7a36ec7a2b2e6bd37b5e0ff667eebe405843086d8fd21b4c6e7c6fc89a7",
+      "size": 2210156
+    },
+    {
+      "id": "default-ost-17.mp3",
+      "name": "Default OST 17",
+      "pack": "track-17.ostpack",
+      "entry": "track.mp3",
+      "duration": 73.128,
+      "source_start": 3095.119,
+      "source_end": 3168.222,
+      "sha256": "1f89356a0d04596cb75ed052d4d0bdcb1ccc3706cd1d8c3dc6b688c7cbf2546d",
+      "size": 1755116
+    },
+    {
+      "id": "default-ost-18.mp3",
+      "name": "Default OST 18",
+      "pack": "track-18.ostpack",
+      "entry": "track.mp3",
+      "duration": 119.904,
+      "source_start": 3168.222,
+      "source_end": 3288.1,
+      "sha256": "13813c693977f8d254b46d39b4c2cfcd6d3037677ba3c47bb209c1d9c373840d",
+      "size": 2877740
+    },
+    {
+      "id": "default-ost-19.mp3",
+      "name": "Default OST 19",
+      "pack": "track-19.ostpack",
+      "entry": "track.mp3",
+      "duration": 125.76,
+      "source_start": 3288.1,
+      "source_end": 3413.843,
+      "sha256": "618e4a3ce87566d469aa5a1c7f6d84ec5cb7b38ee85971987974e2b7efd71901",
+      "size": 3018284
+    }
+  ],
+  "selection": "Original tracks 01\u201320 except 06, 11, 12, 13, 16 and 20. Original numbering retained."
+}

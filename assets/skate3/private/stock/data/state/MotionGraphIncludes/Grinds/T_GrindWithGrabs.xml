@@ -1,0 +1,44 @@
+<state name="$GRIND_NAME$">
+    <expression>
+        <condition name="IsGrinding" grindName="$GRIND_NAME$" mask="always"/>
+    </expression>
+
+    <include filename="MotionGraphIncludes\Grinds\T_GrindGrabs.xml" 
+             GRAB="$FSGRAB$"
+             INTENT="GrindFSGrab" 
+             INTO_ANIM="$FSGRAB_INTO_ANIM$"
+             CYCLE_ANIM="$FSGRAB_CYCLE_ANIM$"
+             OUT_ANIM="$FSGRAB_OUT_ANIM$"
+             GRAB_TYPE="$FSGRAB_TYPE$"
+             OTHER_GRAB_TYPE="$OTHER_FSGRAB_TYPE$"
+             BUSY_HAND="fs"
+             GRIND_SCORE="$GRIND_NAME$"/>
+    
+    <include filename="MotionGraphIncludes\Grinds\T_GrindGrabs.xml"
+             GRAB="$BSGRAB$"
+             INTENT="GrindBSGrab"
+             INTO_ANIM="$BSGRAB_INTO_ANIM$"
+             CYCLE_ANIM="$BSGRAB_CYCLE_ANIM$"
+             OUT_ANIM="$BSGRAB_OUT_ANIM$"
+             GRAB_TYPE="$BSGRAB_TYPE$"
+             OTHER_GRAB_TYPE="$OTHER_BSGRAB_TYPE$"
+             BUSY_HAND="bs"
+             GRIND_SCORE="$GRIND_NAME$"/>
+
+    <state name="Cycle">
+        
+        <behaviour name="ScoringTrick" trick="$GRIND_NAME$"/>
+
+        <behaviour name="PlayAnimation" anim="$ANIM$" time="0.3" blendWithCurrentFrame="true" applyPosture="true"/>
+        <behaviour name="GrindControlFade" distBoardToCogAnimAttribute="DistToCog" twistAnimAttribute="twist" twistMGIntent="GrindBalanceX" mTime="2.5"/>
+
+        <transition target="$FSGRAB$"/>
+        <transition target="$BSGRAB$"/>
+
+        <transition target="Trick"/>
+    </state>
+
+    <transition target="InAir">
+        <hook name="OverideNextAnimTransitionHook" transType="channelblend" time="0.3" blendWithCurrentFrame="true" useChannelFromWeights="true"/>
+    </transition>
+</state>

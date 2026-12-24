@@ -1,0 +1,15 @@
+Delirium — Contact Injury Update
+Requires the previous Community NPC / Main Menu update (or use the cumulative ZIP).
+Changes: sustained finite separation emitters for poly blood, collision-based bursts,
+contact-gated drag marks, living NPC injury dialogue and native muscle guarding,
+Distorted Homer two-hand contact actions and heavy-hit game injury dispatch.
+No native binaries or Euphoria presets changed. Existing damage/visual toggles apply.
+Separation visual source duration is 28 gameplay seconds; maximum active particles 400,
+maximum wound sources 48; direct wound emissions limited to 12 per simulation step.
+Distress behavior is bounded to 12 seconds, does not replace native reaction ownership,
+and excludes fighters from the NPC-specific distress/bleed-out path.
+Tests: native headless contact-injury 18/18; Community 22/22; existing flow profile
+and blood optimization passed. Ground trails tested with deterministic contact packets
+and Godot floor collision. Grapple and heavy-hit dispatch tested using controlled
+contact geometry; autonomous frequency, final visual tuning and Android not verified.
+Existing native/Godot shutdown resource warnings remain.

@@ -1,0 +1,1 @@
+PASS: native bridge stable pose, mixed pose, balance, fade release, invalid length and seven animals; peak animation weight 0.698

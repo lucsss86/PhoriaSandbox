@@ -1,0 +1,11 @@
+[package]
+name = "godot-skate"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[lib]
+name = "delirium_skate"
+crate-type = ["cdylib"]
+[dependencies]
+skate-host = { path = "../skate-host" }
+bevy = { version = "=0.20.0", default-features = false, features = ["std", "multi_threaded", "bevy_log"] }

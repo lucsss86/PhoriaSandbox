@@ -1,0 +1,122 @@
+<state name="Collision" interruptable="false" >
+	<expression>
+		<condition name="HasIntent" intent="Collision"/>
+	</expression>
+
+	<behaviour name="StopChannel"/>
+
+	<state name="Knockdown" interruptable="false">
+		<expression op="or">
+			<condition name="HasIntent" intent="RecoveryCollision"/>
+			<condition name="HasIntent" intent="Knockdown"/>
+		</expression>
+
+		<behaviour name="SendSpeechEvent" speechevent="PedestrianCollisionKnockdown" speechvalue="6" />
+
+		<include filename="motiongraph\template\knockdown.xml" 
+			KNOCKDOWN_DIRECTION="FromFront" 
+			FALLING_ANIM="WipeoutBackFall"
+			GROUND_CYC_ANIM="WipeoutBackGroundCyc"
+			GETUP_ANIM="WipeoutBackGetUp"
+			CROUCH_ANIM="WipeoutBackCrouch"
+			MIRROR="false" 
+			GROUND_RESTART_TAG="WipeoutBackGroundRestartTime" />
+		<include filename="motiongraph\template\knockdown.xml" 
+			KNOCKDOWN_DIRECTION="FromBack" 
+			FALLING_ANIM="WipeoutFwdFall"
+			GROUND_CYC_ANIM="WipeoutFwdGroundCyc"
+			GETUP_ANIM="WipeoutFwdGetUp"
+			CROUCH_ANIM="WipeoutFwdCrouch"
+			MIRROR="false"
+			GROUND_RESTART_TAG="WipeoutFwdGroundRestartTime" />
+		<include filename="motiongraph\template\knockdown.xml" 
+			KNOCKDOWN_DIRECTION="FromLeft" 
+			FALLING_ANIM="WipeoutLeftFall"
+			GROUND_CYC_ANIM="WipeoutLeftGroundCyc"
+			GETUP_ANIM="WipeoutLeftGetUp"
+			CROUCH_ANIM="WipeoutLeftCrouch"
+			MIRROR="true"
+			GROUND_RESTART_TAG="WipeoutLeftGroundRestartTime" />
+		<include filename="motiongraph\template\knockdown.xml"
+			KNOCKDOWN_DIRECTION="FromRight"
+			FALLING_ANIM="WipeoutLeftFall"
+			GROUND_CYC_ANIM="WipeoutLeftGroundCyc"
+			GETUP_ANIM="WipeoutLeftGetUp"
+			CROUCH_ANIM="WipeoutLeftCrouch"
+			MIRROR="false"
+			GROUND_RESTART_TAG="WipeoutLeftGroundRestartTime" />
+	</state>
+
+
+	<state name="Standing" interruptable="false">
+		<state name="Colliding" interruptable="false">
+			<behaviour name="SendSpeechEvent" speechevent="PedestrianCollisionStanding" speechvalue="7" />
+
+			<!--If we aren't doing a knockdown collision then do a standing collision, if we add more type we could make this something inbetween-->
+			<state name="FromFront" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromFront"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionBackStanding" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+			<state name="FromBack" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromBack"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionFwdStanding" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+			<state name="FromLeft" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromLeft"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionLeftStanding" mirrorOverride="true" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+			<state name="FromRight" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="FromRight"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="CollisionLeftStanding" mirrorOverride="false" blendTime="0.3"/>
+
+				<transition target="StandingCollisionComplete">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+		</state>
+
+		<state name="StandingCollisionComplete" active="false" interruptable="false">
+			<behaviour name="MajorIntentComplete" />
+			<behaviour name="SendSpeechEvent" speechevent="PedestrianWandering" speechvalue="1" />
+
+			<!-- Wait for this animation to complete before deciding where to jump to-->
+			<transition target="Locomotion">
+				<expression op="not">
+					<condition name="HasIntent" intent="Collision" />
+				</expression>
+			</transition>
+		</state>
+	</state>
+</state>

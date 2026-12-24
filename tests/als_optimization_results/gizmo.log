@@ -1,0 +1,43 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 593 ms
+Delirium startup: native initialization 50 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 730 ms
+Homer spawned
+Scene: Empty
+CHECK additive transform toolbar with native rotation true
+CHECK move X handle picks true
+CHECK drag moves collider offset true
+CHECK resize Y handle picks true
+CHECK resize changes collider length true
+CHECK rotation Z ring pickable true
+CHECK rotation handle drag starts true
+CHECK ring drag records a collider rotation true
+CHECK edited native collider spawns true
+CHECK rotation affects real native collider orientation true
+CHECK native offset is applied true
+CHECK native length change applied true
+CHECK live preview matches native orientation true
+CHECK new optional rotation valid true
+CHECK invalid rotation rejected true
+CHECK rotated mod saved true
+CHECK rotated mod exported true
+CHECK rotation round trip true
+CHECK rotated collider simulation starts true
+CHECK rotated actor remains finite through native physics true
+CHECK surface preview on and legacy dots optional true
+CHECK selected area surface color uploaded true
+CHECK assigned area remains highlighted true
+CHECK orbit does not rebuild paint colors true
+CHECK cached brush selects surface vertices true
+CHECK erase updates the same mesh true
+RESULT 0 failures
+WARNING: 47 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 19 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 2 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

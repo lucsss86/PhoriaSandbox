@@ -1,0 +1,89 @@
+<state name="$GRAB$">
+
+    <behaviour name="CreateAttribute" attName="Grabbing" update="1.0"/>
+    <behaviour name="CreateAttribute" attName="PhysGrindGrabMinHeight" always="0.2"/>
+
+    <state name="Into" interruptable="false">
+        <expression op="and">
+            <condition name="HasIntent" intent="GrindDoubleGrab" mask="precond"/>
+            <expression op="not">
+                <condition name="IsCrouchedEnoughForBlendToGrabCycle" mask="precond"/>
+            </expression>
+        </expression>
+
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="EndGesture" hand="fs"/>
+        <behaviour name="EndGesture" hand="bs"/>
+        <behaviour name="PlayAnimation" anim="$INTO_ANIM$" time="0.3" applyPosture="false"/>
+        <behaviour name="ScoringTrick" trick="$GRIND_SCORE$"/>
+
+        <transition target="GrabCycle">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+        <transition target="Out"/>
+    </state>
+
+    <state name="GrabCycleDirect" interruptable="false">
+        <expression>
+            <condition name="HasIntent" intent="GrindDoubleGrab" mask="always"/>
+            <expression op="or">
+                <condition name="CurrentGrabType" grab="Tail" mask="precond"/>
+                <condition name="CurrentGrabType" grab="Nose" mask="precond"/>
+                <expression op="and">
+                    <condition name="IsCrouchedEnoughForBlendToGrabCycle"/>
+                    <expression op="not">
+                        <condition name="CurrentGrabType" grab="FS" mask="precond"/>
+                    </expression>
+                    <expression op="not">
+                        <condition name="CurrentGrabType" grab="BS" mask="precond"/>
+                    </expression>
+                </expression>
+            </expression>
+        </expression>
+        <behaviour name="ScoringTrick" trick="$GRAB$"/>
+        <transition target="GrabCycle">
+            <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3"/>
+        </transition>
+    </state>
+
+    <state name="GrabCycle" active="false" interruptable="false">
+        <expression op="and">
+            <condition name="HasIntent" intent="GrindDoubleGrab" mask="always"/>
+        </expression>
+
+        <behaviour name="ScoringTrick" trick="$GRAB$"/>
+        <behaviour name="HandBusy" hand="fs"/>
+        <behaviour name="HandBusy" hand="bs"/>
+        <behaviour name="PlayAnimation" anim="$CYCLE_ANIM$" time="0.1" applyPosture="false"/>
+        <transition target="$TRANS_TARGET1$.GrabCycle">
+            <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3"/>
+        </transition>
+        <transition target="$TRANS_TARGET2$.GrabCycle">
+            <hook name="OverideNextAnimTransitionHook" transType="blend" time="0.3"/>
+        </transition>
+        <transition target="Out"/>
+    </state>
+
+    <state name="Out" active="false" interruptable="false">
+        <expression op="or">
+            <expression op="not">
+                <condition name="HasIntent" intent="GrindDoubleGrab" mask="precond"/>
+            </expression>
+            <condition name="PhysFilteredState" state="air"/>
+        </expression>
+
+        <behaviour name="ScoringTrick" trick="$GRIND_SCORE$"/>
+        <behaviour name="PlayAnimation" anim="$OUT_ANIM$" time="0.1" applyPosture="false"/>
+
+        <transition target="$TRANS_TARGET1$"/>
+        <transition target="$TRANS_TARGET2$"/>
+        <transition target="Cycle">
+            <expression>
+                <condition name="WillExpire" InTime="0.01"/>
+            </expression>
+        </transition>
+    </state>
+</state>

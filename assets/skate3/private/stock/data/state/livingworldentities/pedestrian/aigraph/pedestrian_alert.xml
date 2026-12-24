@@ -1,0 +1,34 @@
+<state name="Alert" active="true" interruptable="PedestrianAddressWants">
+
+  <state name="DoAlert" active="true" interruptable="PedestrianAddressWants">
+    <expression op="and">
+      <condition name="IsWantTargetWithinAlertDistance" want="alertto"/>
+      <expression op="not">
+        <condition name="SimpleTimerExpired" timerName="AlertTimer" mask="sustain"/>
+      </expression>
+    </expression>
+
+    <behaviour name="AlertToWantTarget" want="alertto"/>
+    <behaviour name="SetAlertTimer"/>
+    <behaviour name="UnsetWantOnEnd" want="alertto"/> <!-- since this is interruptable make sure we unset it on the way out -->
+
+    <state name="WatchAlertTarget" active="true" interruptable="PedestrianAddressWants">
+      <expression>
+        <condition name="DistanceToWantTarget" want="alertto" less="4.5" mask="precond"/> <!-- need to get this close to stop -->
+        <condition name="DistanceToWantTarget" want="alertto" less="7.5" mask="sustain"/> <!-- need to get outside this to approach -->
+      </expression>
+
+      <behaviour name="StopAndFaceWantTarget" want="alertto"/>
+    </state>
+
+    <state name="ApproachAlertTarget" active="true" interruptable="PedestrianAddressWants">
+      <behaviour name="ApproachWantTarget" want="alertto" speed="2.0"/>
+    </state>
+  </state>
+
+  <state name="AutoEndAlert" active="true" interruptable="PedestrianAddressWants">
+    <!-- we fall into here if we don't satisfy any conditions to get into the DoAlert state -->
+    <behaviour name="UnsetWant" want="alertto"/>
+  </state>
+
+</state>

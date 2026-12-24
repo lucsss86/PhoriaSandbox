@@ -1,0 +1,30 @@
+<state name="Action" policy="Priority">
+
+    <!--<behaviour name="BillyDebug"/>-->
+    <behaviour name="JuiceHook"/>
+
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureDownStart" AGIntent="GestureDownStart"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureLeftStart" AGIntent="GestureLeftStart"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureRightStart" AGIntent="GestureRightStart"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureUpStart" AGIntent="GestureUpStart"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureDownHeld" AGIntent="GestureDownHeld"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureLeftHeld" AGIntent="GestureLeftHeld"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureRightHeld" AGIntent="GestureRightHeld"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GestureUpHeld" AGIntent="GestureUpHeld"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="NoInput" AGIntent="NoInput"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="GrabWorld" AGIntent="GrabWorld"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="PhysGrindTranslation" AGIntent="PhysGrindTranslation"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="PhysGrindStabilityNudge" AGIntent="PhysGrindStabilityNudge"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="PhysGrindUpDown" AGIntent="PhysGrindUpDown"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="PhysBodySpin" AGIntent="PhysBodySpin"/>
+    <behaviour name="CreateMGIntentFromAGIntent" MGIntent="OB_Toggle" AGIntent="NewToggleOffBoardState"/>
+
+    <include filename="ActionGraphIncludes\onboardgeneral.xml"/>
+
+    <include filename="ActionGraphIncludes\offboard.xml"/>
+
+
+    <state name="Default">
+        <behaviour name="PrintText2D" x="200" y="200" numFrames="100" text="WARNING: No Action Graph state has been resolved. We need to fix this."/>
+    </state>
+</state>

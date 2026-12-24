@@ -1,0 +1,59 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Scene: Room
+Delirium startup: world and UI 720 ms
+Delirium startup: native initialization 15 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 773 ms
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Tool: Hero shoot
+CHECK offboard active before shot true
+CHECK native shot true
+REACTION 70 balance true fallen false drive 7 travel 0.00388204259798 foot 0.06476537138224
+REACTION 80 balance true fallen false drive 17 travel 0.04597787559032 foot 0.10783951729536
+REACTION 90 balance true fallen false drive 27 travel 0.10295159369707 foot 0.11913330852985
+REACTION 100 balance true fallen false drive 37 travel 0.23372413218021 foot 0.11913330852985
+REACTION 110 balance true fallen false drive 47 travel 0.4150495827198 foot 0.28009501099586
+REACTION 120 balance true fallen false drive 57 travel 0.58223223686218 foot 0.70970863103867
+REACTION TRACE 64 inputs 62 travel 0.6521178483963 foot 0.85780876874924 shots 1
+CHECK native movement input during shot lock true
+CHECK physical translation and foot movement during reaction true
+CHECK actual firearm fired during reaction true
+CHECK no authored locomotion during shot true
+CHECK dolphin arm straight 14 true
+CHECK dolphin arm straight 18 true
+CHECK dolphin leg straight 1 true
+CHECK dolphin leg straight 4 true
+CHECK initial getup ready true
+CHECK getup and dive controls present true
+Limp ragdoll
+GETUP STATE 210 physical 0 fallen false ground false shot false body up (-0.254547, 0.768664, -0.586823) rising false
+Get up — 5 second cooldown
+CHECK manual getup begins recovery true
+CHECK 5 second cooldown true
+CHECK cooldown rejects repeat true
+GETUP STATE 240 physical 0 fallen false ground false shot false body up (-0.9233, 0.348203, -0.162085) rising true
+GETUP STATE 270 physical 0 fallen false ground false shot false body up (-0.621722, 0.411973, -0.666138) rising true
+GETUP STATE 300 physical 0 fallen false ground false shot false body up (-0.119587, 0.98165, -0.148531) rising true
+Homer 0: Original get_up_fast complete — fresh native bodyBalance
+GETUP STATE 330 physical -1 fallen false ground false shot false body up (-0.053564, 0.997355, -0.049135) rising false
+GETUP STATE 360 physical -1 fallen false ground false shot false body up (-0.026397, 0.995718, -0.088591) rising false
+GETUP STATE 390 physical -1 fallen false ground false shot false body up (-0.015891, 0.994216, -0.106221) rising false
+GETUP STATE 420 physical -1 fallen false ground false shot false body up (0.060714, 0.988885, -0.135719) rising false
+CHECK getup actually ran on grounded fallen Homer true
+CHECK getup cooldown expires true
+RESULT 0 failures
+WARNING: 44 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 17 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

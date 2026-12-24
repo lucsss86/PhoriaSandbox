@@ -1,0 +1,13 @@
+{
+  "source_sha256": "a818afed47e646f7141289c4210d08ec7d03bba212ba938a77f062fd526e35cd",
+  "skitch_transition_time": 0.8299999833106995,
+  "stick_magnitude_threshold": 0.20000000298023224,
+  "trick_height_settings": [
+    true,
+    true
+  ],
+  "clamp_jump": true,
+  "clamp_low": 0.4950000047683716,
+  "clamp_high": 0.8999999761581421,
+  "time_tags": {}
+}

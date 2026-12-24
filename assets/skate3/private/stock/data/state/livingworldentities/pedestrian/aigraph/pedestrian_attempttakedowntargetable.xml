@@ -1,0 +1,63 @@
+<state name="AttemptTakeDownTargetable" active="true" interruptable="false">
+  <expression>
+    <condition name="HasMonitoredIntent" intentName="ActiveTakedown" mask="sustain"/>
+  </expression>
+
+  <behaviour name="IgnoreTakedownTargetNavRigVolume"/>
+  <behaviour name="SetSimpleTimer" timerName="AttemptTakeDownTimeout" length="3.0"/>
+  <behaviour name="SuggestVelocity" linear="0.0"/>
+  <behaviour name="SendSpeechEvent" speechevent="PedestrianAttemptTakeDown" speechvalue="17" />
+  <behaviour name="InvalidateNavTargetsOnEnd"/>
+
+  <behaviour name="TakedownTargetableClearOnEnd"/>
+  
+  <!--
+      AttemptTakeDownTargetable creates a 2 stage packet, stage 1 is the attempt and stage 2 is the
+      failure.  If we actually succeed in the takedown, then the behaviour TakedownTargetableSuccess overwrites
+      stage 2 with a success stage.
+    -->
+  <behaviour name="AttemptTakeDownTargetable"/>
+
+  <state name="WaitForTakedownDecision" active="true" interruptable="false">
+    <transition target="TakeDownTargetableSuccess">
+      <expression>
+        <condition name="TakeDownAttemptSuccessful"/>
+      </expression>
+    </transition>
+
+    <transition target="TakeDownTargetableFailure">
+      <expression op="or">
+        <condition name="TakeDownAttemptFailed"/>
+        <condition name="SimpleTimerExpired" timerName="AttemptTakeDownTimeout"/>
+      </expression>
+    </transition>
+  </state>
+
+  <state name="TakeDownTargetableFailure" active="false" interruptable="false">
+    <behaviour name="TakeDownTargetableFailure"/>
+    <behaviour name="SendSpeechEvent" speechevent="PedestrianTakeDownFailure"  speechvalue="18" />
+  </state>
+
+  <state name="TakeDownTargetableSuccess" active="false" interruptable="false">
+    <behaviour name="TakeDownTargetableSuccess"/>
+    <behaviour name="ChaserGroupEndChase" reason="aggressivecapture"/>
+
+    <state name="TauntAfterTakedown" interruptable="false">
+      <expression>
+        <condition name="HasSpecificWantThatNeedsToBeAddressed" want="angrychase"/>
+        <expression op="not">
+          <condition name="IsZombieMode"/>
+        </expression>
+      </expression>
+
+      <behaviour name="ActivateRelatedWant" originalWant="angrychase" relatedWant="taunt" deactivateOriginalWant="true"/>
+      <behaviour name="SetWaitingToReactFlagOnBegin"/>
+    </state>
+
+    <state name="NoTaunt" interruptable="false">
+      <!-- if we decide to taunt, this speech event is handled inside the taunt.  otherwise we do it here -->
+      <!-- this has been moved to the code since we need to determine if the target of the takedown was the player or not-->
+      <!--behaviour name="SendSpeechEvent" speechevent="PedestrianTakeDownSuccess" speechvalue="19"  /-->
+    </state>
+  </state>
+</state>

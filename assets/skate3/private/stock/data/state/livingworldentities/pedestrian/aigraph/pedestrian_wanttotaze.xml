@@ -1,0 +1,61 @@
+<state name="PedestrianWantToTaze" active="true" interruptable="false">
+	<expression>
+		<condition name="HasSpecificWantThatNeedsToBeAddressed" want="taze" mask="always"/>
+	</expression>
+
+	<behaviour name="ChangeNavModifierSetting" modifier="SkaterAvoidance" set_to="false"/>
+
+  <state name="DropHandProp" interruptable="PedestrianWantToTaze">
+    <expression op="and">
+      <condition name="HasHandProp" mask="always"/>
+      <expression op="not">
+        <condition name="IsHoldingSpecificHandProp" handprop="tazr" mask="always"/>
+      </expression>
+    </expression>
+
+    <behaviour name="DropHandProp"/>
+  </state>
+
+  <state name="HasTazer" interruptable="false">
+    <behaviour name="StopAndFaceWantTarget" want="taze"/>
+    <behaviour name="UnregisterTazerOnEnd"/>
+
+    <state name="DrawTazer" interruptable="false">
+      <behaviour name="SetSimpleTimer" length="10.0"/>
+      <behaviour name="SetSimpleTimer" timerName="TazerWaitTime" length="1.5"/>
+			<behaviour name="DrawTazer" want="taze"/>
+      
+			<transition target="TazeEntity">
+				<expression>
+					<condition name="IsFacingWantTarget" want="taze" angle="20.0" distance="10.0" />
+          <condition name="HasLineOfSightToTazeTarget"/>
+          <condition name="SimpleTimerExpired" timerName="TazerWaitTime"/>
+          <condition name="HasDrawnTazer"/>
+				</expression>
+			</transition>
+
+      <transition target="EndTaze">
+        <expression>
+          <condition name="SimpleTimerExpired"/>
+        </expression>
+      </transition>
+		</state>
+
+		<state name="TazeEntity" active="false" interruptable="false">
+			<behaviour name="TazeWantTarget" want="taze"/>
+      <behaviour name="RegisterTazer" want="taze"/>
+      <behaviour name="SetSimpleTimer" timerName="TazerCycTime" length="2.0"/>
+
+			<transition target="EndTaze">
+				<expression>
+					<condition name="SimpleTimerExpired" timerName="TazerCycTime"/>
+				</expression>
+			</transition>
+		</state>
+
+		<state name="EndTaze" active="false" interruptable="false">
+			<behaviour name="EndTaze" want="taze"/>
+			<behaviour name="UnsetWant" want="taze"/>
+		</state>
+	</state>
+</state>

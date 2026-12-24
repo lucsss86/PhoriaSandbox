@@ -1,0 +1,79 @@
+<!-- Comment template -->
+				<!-- Conditions to enter and stay in the state -->
+				<!-- ########## Behaviour ########## -->
+				<!-- Transitions to the next state -->
+				<!-- Parameters of the state -->
+<!-- End comment template -->
+
+
+<!-- ###################################################################################################################################### -->
+<!--                                                                 Motion                                                                 -->
+<!-- ###################################################################################################################################### -->
+<state name="Motion" policy="Priority">
+
+
+	<!-- ###################################################################################################################################### -->
+	<!--                                                            Motion.Locomotion                                                            -->
+	<!-- ###################################################################################################################################### -->
+	<state name="Photographer" policy="Priority">
+
+        <include filename="motiongraph_marquee_collision.xml" RETURN_STATE="Photographer"/>
+
+		<state name="TrackTarget" interruptable="false">
+			<expression>
+				<condition name="HasIntent" intent="PhotographSkater" mask="always"/>
+			</expression>
+
+			<state name="TrackTargetFromIdle" interruptable="false">
+				<expression>
+					<condition name="LastState" state="Photographer.Idle"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="PHOT_SHOOT_FROMSTAND_N_0_INTO" blendTime="1.0"/>
+
+				<transition target="TrackTarget.TrackTargetCyc">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+
+			<state name="TrackTargetCyc" interruptable="false">
+				<behaviour name="PlayRemappedAnimation" anim="PHOTO_SHOOT_BLEND" blendTime="0.1"/>
+			</state>
+		</state>
+
+		<state name="Idle">
+			<state name="IdleFromTracking" interruptable="false">
+				<expression>
+					<condition name="LastState" state="Photographer.TrackTarget"/>
+				</expression>
+
+				<behaviour name="PlayRemappedAnimation" anim="PHOT_SHOOT_FROMSTAND_N_0_OUT" blendTime="1.0"/>
+
+				<transition target="Idle.IdleCyc">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+
+			<state name="IdleReview" interruptable="false">
+				<expression>
+					<condition name="HasIntent" intent="Review"/>
+				</expression>
+				<behaviour name="PlayRemappedAnimation" anim="PHOT_SHOOT_REVIEW_N_0_N" blendTime="0.1"/>
+
+				<transition target="Idle.IdleCyc">
+					<expression>
+						<condition name="WillExpire" InTime="0.01"/>
+					</expression>
+				</transition>
+			</state>
+			
+			<state name="IdleCyc">
+				<behaviour name="PlayRemappedAnimation" anim="IdleBasicCyc" blendTime="0.1"/>
+			</state>
+		</state>
+	</state>
+</state>

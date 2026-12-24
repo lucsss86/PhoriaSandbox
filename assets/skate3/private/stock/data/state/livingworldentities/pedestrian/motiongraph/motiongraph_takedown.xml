@@ -1,0 +1,83 @@
+<state name="Takedown" interruptable="false">
+	<expression>
+		<condition name="HasIntent" intent="DoTakeDown"/>
+	</expression>
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="ClothesLineR" 
+		MIRROR="false"
+		ATTACK_ANIM="TakedownClothesLine"
+		SUCCESS_ANIM="TakedownClothesLineSuccess"
+		FAIL_ANIM="TakedownClothesLineFail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="ClothesLineL" 
+		MIRROR="true"
+		ATTACK_ANIM="TakedownClothesLine"
+		SUCCESS_ANIM="TakedownClothesLineSuccess"
+		FAIL_ANIM="TakedownClothesLineFail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="PushR135" 
+		MIRROR="false"
+		ATTACK_ANIM="TakedownPushRight135"
+		SUCCESS_ANIM="TakedownPushRight135Success"
+		FAIL_ANIM="TakedownPushRight135Fail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="PushL135" 
+		MIRROR="true"
+		ATTACK_ANIM="TakedownPushRight135"
+		SUCCESS_ANIM="TakedownPushRight135Success"
+		FAIL_ANIM="TakedownPushRight135Fail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="PushR90" 
+		MIRROR="false"
+		ATTACK_ANIM="TakedownPushRight90"
+		SUCCESS_ANIM="TakedownPushRight90Success"
+		FAIL_ANIM="TakedownPushRight90Fail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="PushL90" 
+		MIRROR="true"
+		ATTACK_ANIM="TakedownPushRight90"
+		SUCCESS_ANIM="TakedownPushRight90Success"
+		FAIL_ANIM="TakedownPushRight90Fail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="PushFront" 
+		MIRROR="false"
+		ATTACK_ANIM="TakedownPushFront"
+		SUCCESS_ANIM="TakedownPushFrontSuccess"
+		FAIL_ANIM="TakedownPushFrontFail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="PushCatch" 
+		MIRROR="false"
+		ATTACK_ANIM="TakedownPushCatch"
+		SUCCESS_ANIM="TakedownPushCatchSuccess"
+		FAIL_ANIM="TakedownPushCatchFail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="CheckFront" 
+		MIRROR="false"
+		ATTACK_ANIM="TakedownCheckFront"
+		SUCCESS_ANIM="TakedownCheckFrontSuccess"
+		FAIL_ANIM="TakedownCheckFrontFail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="CheckRight" 
+		MIRROR="false"
+		ATTACK_ANIM="TakedownCheckRight"
+		SUCCESS_ANIM="TakedownCheckRightSuccess"
+		FAIL_ANIM="TakedownCheckRightFail" />
+
+	<include filename="motiongraph\template\attack.xml" 
+		ATTACK_DIRECTION="CheckLeft" 
+		MIRROR="true"
+		ATTACK_ANIM="TakedownCheckRight"
+		SUCCESS_ANIM="TakedownCheckRightSuccess"
+		FAIL_ANIM="TakedownCheckRightFail" />
+
+</state>

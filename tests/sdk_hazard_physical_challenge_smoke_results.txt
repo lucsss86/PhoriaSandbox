@@ -1,0 +1,62 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 502 ms
+Delirium startup: native initialization 10 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 536 ms
+Homer spawned
+Scene: Room
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Civilian spawned
+Tool: Hero shoot
+AIM DEBUG (-0.33281, 0.911633, -2.901739) actual (-0.41497, 0.897889, -2.998347) observer 0
+AIM DEBUG (-0.524655, 0.936876, -2.82694) actual (-0.640399, 0.920041, -2.972285) observer 0
+AIM DEBUG (-0.538444, 0.954425, -2.903019) actual (-0.595978, 0.945335, -2.976805) observer 0
+AIM DEBUG (-0.420586, 0.946876, -2.628437) actual (-0.518167, 0.928693, -2.750171) observer 0
+ROLE Smart Civilian state=Witness / Hands up choice= align=-1.0
+CHECK Smart Civilian perceived direct aim true
+CHECK Smart Civilian actual raised arm response true
+CHECK Smart Civilian native body ownership true
+Hero spawned
+Scene: Room
+Cop spawned
+Tool: Hero shoot
+AIM DEBUG (-0.183583, 0.943102, -2.427639) actual (-0.219617, 0.925855, -2.542284) observer 1
+AIM DEBUG (-0.217369, 0.941558, -1.926707) actual (-0.242157, 0.928996, -1.999336) observer 1
+AIM DEBUG (-0.177288, 0.953151, -1.863876) actual (-0.196523, 0.941284, -1.933081) observer 1
+AIM DEBUG (-0.179096, 0.961604, -1.836802) actual (-0.210267, 0.943465, -1.943519) observer 1
+ROLE Smart Cop state=Officer aiming / challenge choice= align=0.99196618795395
+CHECK Smart Cop perceived direct aim true
+CHECK Smart Cop actual raised arm response true
+CHECK Smart Cop native body ownership true
+Hero spawned
+Scene: Room
+Criminal spawned
+Tool: Hero shoot
+AIM DEBUG (0.050775, 0.95489, -2.842914) actual (0.030158, 0.939804, -2.958873) observer 1
+AIM DEBUG (0.044943, 0.947601, -2.838029) actual (0.027854, 0.936855, -2.927442) observer 1
+AIM DEBUG (0.042517, 0.950499, -2.780535) actual (0.026128, 0.937395, -2.882211) observer 1
+AIM DEBUG (0.044463, 0.949829, -2.768757) actual (0.026293, 0.935109, -2.883295) observer 1
+ROLE Smart Criminal state=Armed encounter choice=Resist align=0.99479871988297
+CHECK Smart Criminal perceived direct aim true
+CHECK Smart Criminal actual raised arm response true
+CHECK Smart Criminal native body ownership true
+RESULT 0 failures
+WARNING: 45 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 18 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools12BucketMediumE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

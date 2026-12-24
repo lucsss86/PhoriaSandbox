@@ -1,0 +1,72 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+Scene: Room
+Delirium startup: world and UI 400 ms
+Delirium startup: native initialization 38 ms
+Homer spawned
+Full Delirium | Advisor off
+Open Delirium++ 903 | ABI 100 | GTA IV 1.0.4.0 reconstructed physical reference | 1.0.4.0: 104 local matches; 602 not semantically mapped
+Delirium startup: ready 490 ms
+Homer spawned
+Scene: Construct Complex XL
+CHECK construct native collision geometry true
+Homer spawned
+Scene: Canal Works XL
+CHECK canal native collision geometry true
+Homer spawned
+Scene: Empty
+Hero spawned
+Tool: Grab
+Tool: Hero melee
+Sandbox Player Mode: scene preserved
+Tool: Grab
+CHECK player offboard acquired true
+CHECK physgun six first-person arm parts true
+Tool: Complex Mechanisms
+CHECK toolgun uses same arm view true
+Tool: Hero melee
+Creative flight
+CHECK flight translates player true
+CHECK sprint boosts flight true
+Tool: Hero shoot
+CHECK armed flight holds aim true
+Flight off
+Tool: Hero melee
+Active Euphoria ragdoll
+HANDOFF expected 7.86795377731323 actual 8.11474227905273
+CHECK active transition avoids launch true
+Hold pose: Curl
+CHECK curl held in native ragdoll true
+CURL STABLE [1.0, 2.0, 0.0, 20.0, 0.67080700397491, 0.3872238099575, 0.0166666675359, 0.0]
+CHECK curl applies actual native muscle weight true
+Hold pose: T pose
+CHECK T pose builds full joint target true
+TPOSE STABLE [1.0, 2.0, 0.0, 20.0, 0.84305375814438, 0.58228397369385, 0.0166666675359, 0.0]
+CHECK T pose applies actual native muscle weight true
+Hold pose: Dab
+CHECK dab target true
+Hold pose: Dive
+CHECK dive target true
+Hold pose: Skydive
+CHECK skydive target true
+Hold pose: Open skydive
+CHECK open skydive target true
+CHECK pose release clears override true
+Tool: Grab
+Playroom: scene preserved
+Sheriff spawned
+Homer spawned
+CHECK native shot starts true
+CHECK NPC fires during native reaction true
+CHECK native reaction remains locked true
+RESULT 0 failures
+WARNING: 45 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 18 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage13DummyMaterialE' were leaked at exit.
+ERROR: 1 RID allocations of type 'N13RendererDummy15MaterialStorage11DummyShaderE' were leaked at exit.
+ERROR: 3 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.

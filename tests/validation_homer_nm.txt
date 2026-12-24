@@ -1,0 +1,11 @@
+PASS 2352 local health / parent-descendant cases; capacities and parent map match the project rig.
+PASS 512 movement impairment cases.
+PASS 4096 modeled exclusive-ownership combinations (policy mirror only).
+PASS 2187 eye-aperture arithmetic combinations.
+PASS source wiring: three gun paths, native shot-lock settling, conditional severing, no animation pin/handoff in injury controller.
+PASS 36 scripts checked for duplicate top-level functions; 44 literal load/preload paths resolve.
+LIMITATION: No Godot runtime in this environment. Native get-up success, limb sever timing, poses, and parser compatibility require device validation.
+PASS: clips: 75 clips, 3870 frames, 568890 exact float32 values. Startup JSON 5,932,536 -> 30,947 bytes.
+PASS: clips-gta1040: 75 clips, 3870 frames, 568890 exact float32 values. Startup JSON 6,467,792 -> 30,947 bytes.
+PASS: 39 scripts audited; 48 literal resource paths exist.
+Godot editor/Android launch: NOT tested by this script.

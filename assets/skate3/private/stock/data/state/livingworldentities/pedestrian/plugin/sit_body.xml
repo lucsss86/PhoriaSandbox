@@ -1,0 +1,40 @@
+<state name="InteractWithSittable" interruptable="false">
+
+	<expression>
+		<condition name="HasMonitoredIntent" intentName="Sit" mask="sustain"/>
+	</expression>
+
+	<behaviour name="SetExplicitTurnDirectionToWaypointOrientation"/>
+	<behaviour name="OwnPluginObject"/>
+	<behaviour name="IgnoreStandingCollisions"/>
+	<behaviour name="CreateSimpleMonitoredIntent" intentName="Sit" numberOfStages="2" stage2Name="StandUp"/>
+
+	<state name="EnterInteraction" interruptable="false">
+		<behaviour name="SetSitTimer"/>
+
+		<transition target="WaitOutTimer">
+			<expression>
+				<condition name="GoingToStandBackUp"/>
+			</expression>
+		</transition>
+
+		<!-- if we aren't going to stand back up, remain sitting forever -->
+		<transition target="SitForever"/>      
+	</state>
+
+	<state name="SitForever" interruptable="false">
+	</state>
+
+	<state name="WaitOutTimer" interruptable="false">
+		<transition target="IncrementPacketStage">
+			<expression>
+				<condition name="SimpleTimerExpired" timerName="SitTimer"/>
+			</expression>
+		</transition>
+	</state>
+
+	<state name="IncrementPacketStage" interruptable="false">
+		<behaviour name="IncrementMonitoredPacketStage" intentName="Sit"/>
+	</state>
+
+</state>
