@@ -132,12 +132,27 @@ func pose(a:Dictionary,id:int)->void:
 		if host.runtime.is_severed(id,i):continue
 		var parent:Transform3D=nodes[parents[i]].transform
 		nodes[i].position=parent*offsets[i]
+	# Idle-only arm correction, preserving shoulder transforms and limb lengths.
+	if not wilma and a.get("modern_idle",false) and host.runtime.is_balancing(id):
+		for upper in [14,18]:
+			if host.runtime.is_severed(id,upper) or host.runtime.is_severed(id,upper+1) or host.runtime.is_severed(id,upper+2):continue
+			var pivot:Vector3=nodes[upper].position
+			var axis:Vector3=(nodes[upper+1].position-pivot).normalized()
+			var inward:Vector3=nodes[10].position-pivot
+			inward.y=0.0
+			if axis.length_squared()<0.5 or inward.length_squared()<0.00001:continue
+			var target:Vector3=(axis+inward.normalized()*0.10).normalized()
+			var correction:=Basis(Quaternion(axis,target))
+			for part in range(upper,upper+3):
+				var t:Transform3D=nodes[part].transform
+				nodes[part].transform=Transform3D(correction*t.basis,pivot+correction*(t.origin-pivot))
 	if a.get("modern_moving_hulls",false):
 		for i in 21:
 			if host.runtime.is_severed(id,i):continue
 			var body_frame:Transform3D=native_frames[i]
 			var local:Vector3=body_frame.affine_inverse()*nodes[i].position
-			host.runtime.collider_transform(id,i,PackedFloat32Array([local.x,local.y,local.z,0,0,0,1]))
+			var rotation:Quaternion=(body_frame.basis.inverse()*nodes[i].basis).orthonormalized().get_rotation_quaternion()
+			host.runtime.collider_transform(id,i,PackedFloat32Array([local.x,local.y,local.z,rotation.x,rotation.y,rotation.z,rotation.w]))
 
 func mesh_for(i:int,d:Dictionary)->Mesh:
 	var ratio:=_size(d)/_size(host.rig[i])
@@ -248,9 +263,8 @@ func idle(id:int,allowed:bool,busy:bool,time:float,f:PackedFloat32Array)->void:
 			if i in [15,19]:aim=lateral*.05+side.cross(Vector3.BACK)*(.15+breath)-Vector3.BACK
 			if not wilma:
 				var backward:Vector3=-side.cross(Vector3.BACK)
-				if i in [13,17]:aim=lateral*.55-Vector3.BACK*.70+backward*.08
-				elif i in [14,18]:aim=lateral*.025-Vector3.BACK+backward*.035
-				else:aim=lateral*.015-Vector3.BACK+side.cross(Vector3.BACK)*.09
+				if i in [13,17]:aim-=Vector3.BACK*.38;aim+=backward*.095
+				else:aim+=backward*.15
 			q=Quaternion((q*axis).normalized(),aim.normalized())*q
 		var p:int=parents[i]
 		var pos:Vector3=r._p(out,p)+r._q(out,p)*anchor[i]-q*own[i]
