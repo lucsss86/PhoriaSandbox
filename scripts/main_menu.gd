@@ -7,6 +7,7 @@ const MenuFred=preload("res://scripts/menu_homer.gd")
 const MAPS:Array[String]=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL","Living City XXL","Radical Skate Park XL","Construct Complex XL","Canal Works XL"]+preload("res://scripts/playroom_maps.gd").NAMES
 const AWARENESS_RANGES={"air_upright": [0.35, 0.95], "air_max_impact": [3.0, 15.0], "air_max_spin": [1.0, 9.0], "air_pose_strength": [0.1, 1.0], "air_blend_time": [0.08, 0.7], "prediction": [0.2, 1.3], "brace_range": [0.35, 1.4], "compact_reach": [0.18, 0.43], "compact_spacing": [0.045, 0.15], "low_curl": [0.0, 0.5], "protect_time": [0.08, 0.4], "observe_time": [0.2, 1.2], "protect_speed": [0.4, 4.0], "look_hold": [0.0, 1.5], "attention_duration": [0.3, 2.5], "attention_cooldown": [1.0, 10.0], "arm_response_weight": [0.15, 0.85], "torso_response_weight": [0.0, 0.55], "arm_response_blend": [0.05, 0.5], "arm_release_time": [0.1, 0.6], "look_down": [0.0, 0.7], "support_margin": [0.1, 0.5], "restore_delay": [3.0, 8.0], "airborne_balance_delay": [2.0, 5.0], "look_speed": [0.1, 1.5], "grab_reach": [0.4, 1.1], "grab_strength": [80.0, 1000.0], "pedal_radius": [0.08, 0.5], "pedal_speed": [1.0, 12.0], "pedal_stiffness": [3.0, 16.0]}
 var host
+var christmas_snow: ColorRect
 var settings
 var root:Control
 var panel:VBoxContainer
@@ -472,6 +473,18 @@ func _responsive()->void:
 	else:ui_theme.default_font_size=18;panel.offset_right=-32
 	if dark_catalog_theme!=null:dark_catalog_theme.default_font_size=ui_theme.default_font_size
 func _process(dt:float)->void:
+	if is_instance_valid(root):
+		if not is_instance_valid(christmas_snow):
+			christmas_snow=ColorRect.new()
+			christmas_snow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			root.add_child(christmas_snow)
+			christmas_snow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			var snow_shader:=Shader.new()
+			snow_shader.code="shader_type canvas_item; float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} void fragment(){vec2 p=UV*vec2(38.0,22.0);p.y-=TIME*1.8;vec2 cell=floor(p);vec2 q=fract(p)-vec2(hash(cell),0.5);float a=(1.0-smoothstep(0.035,0.085,length(q)))*0.65;COLOR=vec4(1.0,1.0,1.0,a);}"
+			var snow_material:=ShaderMaterial.new()
+			snow_material.shader=snow_shader
+			christmas_snow.material=snow_material
+		christmas_snow.visible=bool(settings.values.get("christmas_theme",true))
 	if host!=null and host.lan!=null and is_instance_valid(host.lan.internet):
 		host.lan.internet.browser_open=active_tab=="Multiplayer" and is_instance_valid(root) and root.visible
 	if active_tab=="Multiplayer" and is_instance_valid(lan_status) and host.lan!=null:
