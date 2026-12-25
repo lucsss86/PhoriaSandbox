@@ -1,0 +1,55 @@
+name: Integrate prebuilt collider binaries
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/integrate-collider-binaries.yml']
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [v4-ARM64, v4-ARM32, v4-NoAVX, v4-Linux]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          lfs: true
+      - name: Fetch and install existing artifacts
+        env:
+          GH_TOKEN: ${{ secrets.SDK_ARTIFACT_TOKEN || github.token }}
+          BRANCH: ${{ matrix.branch }}
+        run: |
+          set -euxo pipefail
+          install_artifact() {
+            local run="$1" name="$2" dest="$3" tmp
+            tmp="$(mktemp -d)"
+            gh run download "$run" -R lucsss86/Open-Delirium-PlusPlus -n "$name" -D "$tmp"
+            mkdir -p "$dest"
+            case "$name" in
+              *windows*) files="delirium_physics.dll delirium_studio.dll";;
+              *) files="libdelirium_room.so libdelirium_studio.so";;
+            esac
+            for f in $files; do
+              test -s "$tmp/$f"
+              cp "$tmp/$f" "$dest/$f"
+              git add -- "$dest/$f"
+            done
+          }
+          case "$BRANCH" in
+            v4-ARM64)
+              install_artifact 51777607996 phoria-collider-windows-avx bin/windows
+              install_artifact 51777964035 phoria-collider-android-arm64 bin ;;
+            v4-ARM32) install_artifact 51777964035 phoria-collider-android-arm32 bin/arm32 ;;
+            v4-NoAVX) install_artifact 51777613171 phoria-collider-windows-noavx bin/windows ;;
+            v4-Linux) install_artifact 51777964035 phoria-collider-linux bin/linux ;;
+          esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "Integrate prebuilt native collider SDK and bridge"
+            git push origin "HEAD:$BRANCH"
+          fi
