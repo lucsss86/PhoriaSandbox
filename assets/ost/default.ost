@@ -162,6 +162,106 @@
       "source_end": 3413.843,
       "sha256": "618e4a3ce87566d469aa5a1c7f6d84ec5cb7b38ee85971987974e2b7efd71901",
       "size": 3018284
+    },
+    {
+      "id": "christmas-01.mp3",
+      "name": "Christmas_07",
+      "pack": "christmas-01.ostpack",
+      "entry": "track.mp3",
+      "duration": 86.5,
+      "sha256": "bc01657022773d320b19d4ea95cfe341c640416bfb9335132d82877671dc9950",
+      "size": 1038860,
+      "priority": true
+    },
+    {
+      "id": "christmas-02.mp3",
+      "name": "Christmas_03",
+      "pack": "christmas-02.ostpack",
+      "entry": "track.mp3",
+      "duration": 257.4,
+      "sha256": "30fd46945c37f988ab39f6761b5724186b5944b1f7005b80fbb9d23144085b75",
+      "size": 3089420,
+      "priority": true
+    },
+    {
+      "id": "christmas-03.mp3",
+      "name": "Christmas_06",
+      "pack": "christmas-03.ostpack",
+      "entry": "track.mp3",
+      "duration": 384.0,
+      "sha256": "d26328a018d3f3bf13658fb1c321f3c8393083c28800e8ec6644c4a06fe2dc68",
+      "size": 4608620,
+      "priority": true
+    },
+    {
+      "id": "christmas-04.mp3",
+      "name": "Christmas_09",
+      "pack": "christmas-04.ostpack",
+      "entry": "track.mp3",
+      "duration": 42.46,
+      "sha256": "2121cde39bb78cb6caead2073e73462d3808a5aa8ca91d50931947dcc2281bcb",
+      "size": 510380,
+      "priority": true
+    },
+    {
+      "id": "christmas-05.mp3",
+      "name": "Christmas_02",
+      "pack": "christmas-05.ostpack",
+      "entry": "track.mp3",
+      "duration": 325.0,
+      "sha256": "2d8415dc82bc5e66d9c1902ef5e35606924995e4827773af96516f0f3d04ec4f",
+      "size": 3900716,
+      "priority": true
+    },
+    {
+      "id": "christmas-06.mp3",
+      "name": "Rassvet",
+      "pack": "christmas-06.ostpack",
+      "entry": "track.mp3",
+      "duration": 108.0,
+      "sha256": "71b1c46ac40376a81169af89ed4bcada87f38b13adf5067d3bcabe1ec143fb81",
+      "size": 2593196,
+      "priority": true
+    },
+    {
+      "id": "christmas-07.mp3",
+      "name": "Christmas_05",
+      "pack": "christmas-07.ostpack",
+      "entry": "track.mp3",
+      "duration": 146.6,
+      "sha256": "3d4fbac9a52152e7cafdb46dfffd3bb560cab660935d0af17cbb0450d19d4ad6",
+      "size": 1760012,
+      "priority": true
+    },
+    {
+      "id": "christmas-08.mp3",
+      "name": "Christmas_01",
+      "pack": "christmas-08.ostpack",
+      "entry": "track.mp3",
+      "duration": 339.5,
+      "sha256": "8af70251e54fa48805be4da6198c3effb39d5f9e946e14aeff8de4dd9d81eac5",
+      "size": 4074668,
+      "priority": true
+    },
+    {
+      "id": "christmas-09.mp3",
+      "name": "Christmas_08",
+      "pack": "christmas-09.ostpack",
+      "entry": "track.mp3",
+      "duration": 210.5,
+      "sha256": "7b7a21e092934f291fcc7931482e355533fcf5d4d68b1d97d7898c2dc520f5e3",
+      "size": 2526668,
+      "priority": true
+    },
+    {
+      "id": "christmas-10.mp3",
+      "name": "Christmas_04",
+      "pack": "christmas-10.ostpack",
+      "entry": "track.mp3",
+      "duration": 354.5,
+      "sha256": "14118a8ac7f21b9c79c16f6d835743e5eb024bca9368cb077176959bcc4a82ca",
+      "size": 4254668,
+      "priority": true
     }
   ],
   "selection": "Original tracks 01\u201320 except 06, 11, 12, 13, 16 and 20. Original numbering retained."
