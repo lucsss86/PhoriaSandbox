@@ -41,8 +41,8 @@ func equip(title: String) -> void:
 	var part: Dictionary = actor.rig[spec[0]]
 	var radius: float = maxf(0.025, float(part.get("radius", 0.12)))
 	var half: float = maxf(0.0, float(part.get("half", 0.0)))
-	var bounds := AABB(Vector3(-radius,-radius,-radius-half),Vector3(radius*2.0,radius*2.0,(radius+half)*2.0))
-	if part.has("boxed"):
+	var bounds := AABB(Vector3(-radius,-radius-half,-radius),Vector3(radius*2.0,(radius+half)*2.0,radius*2.0))
+	if part.get("boxed") != null:
 		var h: Array = part["boxed"]
 		if h.size() >= 3:
 			var extent := Vector3(float(h[0]),float(h[1]),float(h[2]))
@@ -60,17 +60,16 @@ func equip(title: String) -> void:
 	mesh.height = 1.0
 	mesh.radial_segments = 32
 	visual.mesh = mesh
-	var height: float = size.z + clearance*2.0
-	if spec[1] in ["hat","cap"]: height = size.z * (0.8 if spec[1] == "hat" else 0.4)
-	visual.scale = Vector3(size.x*0.5+clearance,height,size.y*0.5+clearance)
+	var height: float = size.y + clearance*2.0
+	if spec[1] in ["hat","cap"]: height = size.y * (0.8 if spec[1] == "hat" else 0.4)
+	visual.scale = Vector3(size.x*0.5+clearance,height,size.z*0.5+clearance)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = spec[2]
 	mat.roughness = 0.95
 	visual.material_override = mat
 	anchor.add_child(visual)
-	visual.rotation.x = PI / 2.0
 	visual.position = center
-	if spec[1] in ["hat", "cap"]: visual.position.z = bounds.end.z + height*0.5 - clearance
+	if spec[1] in ["hat", "cap"]: visual.position.y = bounds.end.y + height*0.5 - clearance
 	worn.append({"id":id, "node":visual, "last":visual.global_position, "velocity":Vector3.ZERO, "damage":0.0, "age":0.0, "kind":spec[1]})
 func tick(delta: float) -> void:
 	if delta <= 0.0: return
