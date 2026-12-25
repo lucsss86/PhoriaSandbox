@@ -89,30 +89,13 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 		var radial:float=clampf(maxf(bounds.size.x/maxf(size.x,.001),bounds.size.z/maxf(size.z,.001)),.35,2.5)
 		var axial:float=clampf(bounds.size.y/maxf(size.y,.001),.35,2.5)
 		edits.append_array(PackedFloat32Array([center.x,center.y,center.z,radial,axial]))
-	var id:int=host.runtime.spawn_bound(at,body,seed,custom,PackedFloat32Array(),77.0,edits if wilma else PackedFloat32Array())
+	var id:int=host.runtime.spawn_bound(at,body,seed,custom,PackedFloat32Array(),77.0,edits) if wilma else host.runtime.spawn_body(at,0.0,body,seed,custom)
 	if id<0 and not wilma:id=host.runtime.spawn_body(at,0.0,body,seed,custom)
 	if id>=0:
 		ref["modern_visual_rig"]=original
 		ref["modern_centers"]=centers if wilma else []
 		if not wilma:ref.erase("modern_centers")
-		if not wilma and host.runtime.has_method("collider_hull"):
-			var installed:=true
-			for i in 21:
-				var mesh:Mesh=mesh_for(i,original[i])
-				var hull:=mesh.create_convex_shape(true,false)
-				if hull==null:
-					installed=false
-					break
-				var vertices:=PackedFloat32Array()
-				for v in hull.points:
-					vertices.append_array(PackedFloat32Array([v.x,v.y,v.z]))
-				var local:Vector3=frames[i].affine_inverse()*visual[i].origin
-				if host.runtime.collider_hull(id,i,vertices)<0 or host.runtime.collider_transform(id,i,PackedFloat32Array([local.x,local.y,local.z,0,0,0,1]))<0:
-					installed=false
-					break
-			if not installed:
-				for i in 21:host.runtime.collider_reset(id,i)
-			ref["modern_moving_hulls"]=installed
+		if not wilma:ref["modern_moving_hulls"]=false
 	return id
 
 # Each pivot is expressed in the parent body frame, preserving each source limb length.
@@ -248,8 +231,9 @@ func idle(id:int,allowed:bool,busy:bool,time:float,f:PackedFloat32Array)->void:
 			if i in [15,19]:aim=lateral*.05+side.cross(Vector3.BACK)*(.15+breath)-Vector3.BACK
 			if not wilma:
 				var backward:Vector3=-side.cross(Vector3.BACK)
-				if i in [13,17]:aim-=Vector3.BACK*.38;aim+=backward*.095
-				else:aim+=backward*.15
+				if i in [13,17]:aim=lateral*.55-Vector3.BACK*.70+backward*.08
+				elif i in [14,18]:aim=lateral*.025-Vector3.BACK+backward*.035
+				else:aim=lateral*.015-Vector3.BACK+side.cross(Vector3.BACK)*.09
 			q=Quaternion((q*axis).normalized(),aim.normalized())*q
 		var p:int=parents[i]
 		var pos:Vector3=r._p(out,p)+r._q(out,p)*anchor[i]-q*own[i]
