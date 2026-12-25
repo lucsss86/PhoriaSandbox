@@ -2,15 +2,15 @@
 
 <img src="assets/delirium-icon.png" width="100" alt="Delirium logo">
 
-# PhoriaSB - Delirium Sandbox
+# Phoria:Sandbox - Delirium Sandbox
 
-**Originally made by PVCPC, improved and ported to android by r_4d** See [NOTICE](NOTICE) for project attribution.
+**Originally made by PVCPC, improved and ported to android by r_4d** See [NOTICE](NOTICE) for project attribution. IF USING THE CODE, CREDIT R_4D OR THE GITHUB. 
 
 **A little sandbox about physics, Euphoria ragdolls, and random bs.**
 
 A lightweight Godot playground powered by **Open Delirium++** — our modified native Delirium 0.9.3 SDK. 
 
-so,to resume it! - It is a reconstruction of the iconic and fun.. Euphoria Dynamic Motion Synthesis, from the GTA IV files, but with stand-in numbers and no need for the game, integrated into a sandbox to play around!
+so,to resume it! - It is a source accurate recreation of the iconic and fun.. Euphoria Dynamic Motion Synthesis, from the GTA IV gameplay, but with stand-in numbers and no need for the game, integrated into a sandbox to play around!
 
 [Explore the SDK](https://github.com/lucsss86/Open-Delirium-PlusPlus) · [Upstream Delirium](https://github.com/PVCPC/delirium-physics) · [Controls](#getting-started) · [My story](#how-did-i-even-get-here)
 
