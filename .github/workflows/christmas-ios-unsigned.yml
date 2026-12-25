@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - .github/workflows/christmas-ios-unsigned.yml
+permissions:
+  contents: write
 jobs:
   ios:
     runs-on: macos-latest
@@ -36,7 +38,8 @@ jobs:
         run: |
           project=$(find "$RUNNER_TEMP/ios" -name '*.xcodeproj' -type d | head -1)
           test -n "$project"
-          xcodebuild -project "$project" -configuration Debug -sdk iphoneos -arch arm64 -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
+          scheme=$(xcodebuild -list -json -project "$project" | python3 -c 'import json,sys; p=json.load(sys.stdin)["project"]; print((p.get("schemes") or p["targets"])[0])')
+          xcodebuild -project "$project" -scheme "$scheme" -configuration Debug -sdk iphoneos -arch arm64 -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
           app=$(find "$RUNNER_TEMP/derived/Build/Products/Debug-iphoneos" -maxdepth 1 -name '*.app' -type d | head -1)
           test -n "$app"
           mkdir -p "$RUNNER_TEMP/package/Payload"
@@ -48,3 +51,7 @@ jobs:
           name: Phoria-Christmas-iOS-unsigned
           path: ${{ runner.temp }}/PhoriaSandbox-unsigned.ipa
           if-no-files-found: error
+      - name: Attach IPA to Christmas release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload 5.0.0Christmas "$RUNNER_TEMP/PhoriaSandbox-unsigned.ipa" --repo "$GITHUB_REPOSITORY" --clobber
