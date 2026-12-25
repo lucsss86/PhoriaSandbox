@@ -69,7 +69,7 @@ jobs:
           echo 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android' >> "$GITHUB_ENV"
       - name: Install rebuilt collision SDK and bridge
         env:
-          GH_TOKEN: ${{ secrets.SDK_ARTIFACT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           PLATFORM: ${{ matrix.target }}
         run: |
           set -euxo pipefail
