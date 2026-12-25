@@ -155,6 +155,7 @@ func mesh_for(i:int,d:Dictionary)->Mesh:
 	var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL]
 	for j in vertices.size():
 		vertices[j]=xf*vertices[j]
+		if not wilma and i==10:vertices[j]+=rest[10].inverse()*Vector3(0,-.012,0)
 		normals[j]=(normal*normals[j]).normalized()
 	a[Mesh.ARRAY_VERTEX]=vertices;a[Mesh.ARRAY_NORMAL]=normals
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
@@ -176,7 +177,7 @@ func fit(a:Dictionary)->void:
 	var factor:float=settings["Head size"]*.01*float(visual_rig[12].radius)/float(host.rig[12].radius)
 	for j in a.face.size():
 		var side:=1.0 if j==0 else -1.0
-		var delta:=Vector3(side*float(settings["Eye spacing"])*.0005,float(settings["Eye height"])*.001,0)
+		var delta:=Vector3(side*(float(settings["Eye spacing"])*.0005),float(settings["Eye height"])*.001-(0.005 if not wilma else 0.0),0)
 		a.face[j].transform=Transform3D(Basis.from_scale(Vector3.ONE*factor),rest[12].inverse()*Vector3(delta.x,0,delta.y)*factor)
 
 func apply(id:int)->void:
@@ -236,17 +237,22 @@ func idle(id:int,allowed:bool,busy:bool,time:float,f:PackedFloat32Array)->void:
 			var up:Vector3=q*Vector3.UP
 			if up.z<0:up=-up
 			if i>=11:q=Quaternion(up,Quaternion(side,lean*.7)*Vector3.BACK)*q
-			else:q=Quaternion(side,lean*.6)*q
+			else:q=Quaternion(side,lean*.6-(deg_to_rad(5.0) if not wilma and i==10 else 0.0))*q
 		elif i in [16,20]:
 			q=r._q(out,i-1)*rest[i-1].inverse()*rest[i]
 		else:
 			var axis:Vector3=anchor[i+1]-own[i]
 			var lateral:=side*(1.0 if i<17 else -1.0)
-			var aim:=lateral-Vector3.BACK*.18
+			var aim:=lateral-Vector3.BACK*(.18 if wilma else .32)
 			if i in [14,18]:aim=lateral*tan(deg_to_rad(idle_settings["Arm spread"]))-Vector3.BACK
 			if i in [15,19]:aim=lateral*.05+side.cross(Vector3.BACK)*(.15+breath)-Vector3.BACK
+			if not wilma:
+				var backward:Vector3=-side.cross(Vector3.BACK)
+				if i in [13,17]:aim-=Vector3.BACK*.32;aim+=backward*.095
+				else:aim+=backward*.15
 			q=Quaternion((q*axis).normalized(),aim.normalized())*q
 		var p:int=parents[i]
 		var pos:Vector3=r._p(out,p)+r._q(out,p)*anchor[i]-q*own[i]
+		if not wilma and i==10:pos+=Vector3.BACK*.004+side.cross(Vector3.BACK)*.012
 		r._write(out,i,pos,q.normalized())
 	a.modern_idle=host.runtime.stable_combat(id,out,weights,2,.18)>=0
