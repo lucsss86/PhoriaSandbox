@@ -11,7 +11,17 @@ const ITEMS = {
 	"Hoodie": [10, "cloth", Color.DARK_BLUE],
 	"Jacket": [10, "cloth", Color.BROWN],
 	"Scarf": [11, "cloth", Color.RED],
-	"Backpack": [10, "pack", Color.BROWN]
+	"Backpack": [10, "pack", Color.BROWN],
+	"Party hat": [12, "hat", Color.HOT_PINK],
+	"Wizard hat": [12, "hat", Color.PURPLE],
+	"Clown hat": [12, "hat", Color.YELLOW],
+	"Winter coat": [10, "cloth", Color.DARK_RED],
+	"Santa coat": [10, "cloth", Color.RED],
+	"Elf tunic": [10, "cloth", Color.GREEN],
+	"Denim jacket": [10, "cloth", Color.STEEL_BLUE],
+	"Suit jacket": [10, "cloth", Color.BLACK],
+	"Bow tie": [11, "pack", Color.RED],
+	"Bucket hat": [12, "cap", Color.BEIGE]
 }
 var host
 var worn: Array[Dictionary] = []
@@ -43,7 +53,7 @@ func equip(title: String) -> void:
 	anchor.add_child(visual)
 	visual.rotation.x = PI / 2.0
 	if spec[1] in ["hat", "cap"]: visual.position.z = radius
-	worn.append({"id":id, "node":visual, "last":visual.global_position, "velocity":Vector3.ZERO, "damage":0.0, "kind":spec[1]})
+	worn.append({"id":id, "node":visual, "last":visual.global_position, "velocity":Vector3.ZERO, "damage":0.0, "age":0.0, "kind":spec[1]})
 func tick(delta: float) -> void:
 	if delta <= 0.0: return
 	for i in range(worn.size()-1, -1, -1):
@@ -54,9 +64,10 @@ func tick(delta: float) -> void:
 			continue
 		var velocity: Vector3 = (node.global_position - Vector3(item.last)) / delta
 		var acceleration: float = velocity.distance_to(item.velocity) / delta
+		item.age += delta
 		item.last = node.global_position
 		item.velocity = velocity
-		if item.kind in ["hat", "cap"] and acceleration > 160.0:
+		if item.age > 0.25 and item.kind in ["hat", "cap"] and acceleration > 160.0:
 			detach(i)
 func damage(id: int, part: int, amount: float) -> void:
 	for i in range(worn.size()-1, -1, -1):
@@ -65,6 +76,9 @@ func damage(id: int, part: int, amount: float) -> void:
 		if host.agents[id].nodes[part] != item.node.get_parent(): continue
 		item.damage += maxf(amount, 0.0)
 		if item.damage >= 40.0: detach(i)
+		elif item.kind == "cloth":
+			var material: StandardMaterial3D = item.node.material_override
+			material.albedo_color = material.albedo_color.darkened(0.08)
 func detach(index: int) -> void:
 	var item: Dictionary = worn[index]
 	var visual: MeshInstance3D = item.node
