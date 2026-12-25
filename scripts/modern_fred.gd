@@ -248,7 +248,7 @@ func idle(id:int,allowed:bool,busy:bool,time:float,f:PackedFloat32Array)->void:
 			if i in [15,19]:aim=lateral*.05+side.cross(Vector3.BACK)*(.15+breath)-Vector3.BACK
 			if not wilma:
 				var backward:Vector3=-side.cross(Vector3.BACK)
-				if i in [13,17]:aim-=Vector3.BACK*.32;aim+=backward*.095
+				if i in [13,17]:aim-=Vector3.BACK*.38;aim+=backward*.095
 				else:aim+=backward*.15
 			q=Quaternion((q*axis).normalized(),aim.normalized())*q
 		var p:int=parents[i]
