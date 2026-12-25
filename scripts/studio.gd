@@ -1776,7 +1776,7 @@ func _rotation_tick(dt:float)->void:
 	var experimental:bool=drawn_ui!=null and drawn_ui.enabled() and session_mode==0
 	var k:float=clampf(ui_root.size.y/720.0,0.55,1.4)
 	rotation_pad.configure_exact(experimental,k*0.70 if experimental else 1.0)
-	rotation_pad.visible=session_mode==0 and not frontend_active and not ui_hidden and not _expanded_spawn_active() and (experimental or (free_move and (placing or held)))
+	rotation_pad.visible=OS.has_feature("mobile") and session_mode==0 and not frontend_active and not ui_hidden and not _expanded_spawn_active() and (experimental or (free_move and (placing or held)))
 	var base_position:=Vector2(ui_root.size.x-354*k,ui_root.size.y-284*k) if experimental else Vector2(maxf(90,ui_root.size.x-160),maxf(80,ui_root.size.y-230))
 	var requested:float=clampf(float(presentation_settings.values.get("touch_size",50.0))/50.0,0.02,2.0)
 	var offset:Vector2=ui_root.size-base_position
@@ -1784,8 +1784,12 @@ func _rotation_tick(dt:float)->void:
 	var factor:float=minf(requested,maxf(1.0,fit))
 	rotation_pad.scale=Vector2.ONE*factor
 	rotation_pad.position=ui_root.size-offset*factor
-	if not rotation_pad.visible:rotation_pad.clear();return
-	var axis:Vector3=rotation_pad.world_axis(cam)
+	var axis:=Vector3.ZERO
+	if OS.has_feature("mobile"):
+		if not rotation_pad.visible:rotation_pad.clear();return
+		axis=rotation_pad.world_axis(cam)
+	elif session_mode==0 and not frontend_active and not ui_hidden and not _expanded_spawn_active() and not (get_viewport().gui_get_focus_owner() is LineEdit):
+		axis=Vector3.UP*(float(PCBindings.down("room_rotate_right"))-float(PCBindings.down("room_rotate_left")))+cam.global_basis.x*(float(PCBindings.down("room_rotate_up"))-float(PCBindings.down("room_rotate_down")))
 	if axis.length_squared()<0.001:return
 	if placing:
 		catalog.preview.global_basis=(Basis(axis.normalized(),axis.length()*dt*2.1)*catalog.preview.global_basis).orthonormalized();return
@@ -1921,6 +1925,7 @@ func _unhandled_input(event:InputEvent) -> void:
 	if frontend_active or frontend_input_blocked or (lan!=null and lan.is_client()) or (is_instance_valid(player_vitals) and player_vitals.death_active):return
 	if session_mode==4 and skate!=null and event is InputEventKey and skate.key(event):return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if session_mode==0 and PCBindings.resolve("Playroom",event)=="room_freeze":_freeze_target(true);return
 		if player_mode and sandbox!=null and not free_move and not taxi_drive:
 			if session_mode==2 and sandbox.equipped=="Fists":
 				var punch:String=PCBindings.resolve("Physical fighter",event)
