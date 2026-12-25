@@ -21,6 +21,8 @@ var selected_prop: RigidBody3D
 var selected_body := -1
 var selected_part:int=-1
 var part_pins:Dictionary={}
+var pin_rotations:Dictionary={}
+var freeze_flash_shader:Shader
 var physics_distance := 3.0
 var ai_enabled := true
 var sprint := false
@@ -210,7 +212,7 @@ func remove(id:int)->void:
 func clear()->void:
 	if studio.player_motion!=null:studio.player_motion.leave()
 	player_tools.reset()
-	brain.clear();weapon_fx.clear();part_pins.clear();selected_part=-1
+	brain.clear();weapon_fx.clear();part_pins.clear();pin_rotations.clear();selected_part=-1
 	hero_melee.clear();hero_queued=false;hero_combo=0
 	sense_positions.clear();sense_velocities.clear();roles.clear();brains.clear();pending.clear();last_attack.clear();role_weapon.clear();undo_stack.clear();hero=-1;selected_body=-1;selected_prop=null
 	simulation_time=0.0;ai_clock=0.0;held_fire_at=0.0
@@ -522,6 +524,7 @@ func player_attack(armed:bool,screen:Vector2=Vector2.INF)->void:
 		studio._release_native_authority(hero)
 		studio.recovery.action(hero,name,studio.yaw)
 func tick(dt:float,move:Vector2)->void:
+	_tick_pin_rotation(dt)
 	simulation_time+=dt;ai_clock+=dt
 	_tick_reload(dt)
 	player_tools.limit_camera_input()
@@ -636,6 +639,7 @@ func beam_tick()->void:
 func release_part_pin(id:int,part:int)->void:
 	if not part_pins.has(id) or not part_pins[id].has(part):return
 	if studio.agents.has(id):studio.runtime.release(id,part)
+	pin_rotations.erase(Vector2i(id,part))
 	part_pins[id].erase(part)
 	if part_pins[id].is_empty():part_pins.erase(id)
 func freeze_target(on:bool)->void:
@@ -652,6 +656,11 @@ func freeze_target(on:bool)->void:
 	if is_instance_valid(selected_prop):
 		if bool(selected_prop.get_meta("map_geometry",false)):studio._set_status("Map geometry stays anchored");return
 		selected_prop.freeze=on
+		if on:
+			selected_prop.linear_velocity=Vector3.ZERO
+			selected_prop.angular_velocity=Vector3.ZERO
+			for child in selected_prop.get_children():
+				if child is MeshInstance3D:_freeze_flash(child)
 		if not on:selected_prop.sleeping=false
 	elif studio.agents.has(selected_body) and selected_part>=0:
 		if not on:
@@ -664,6 +673,11 @@ func freeze_target(on:bool)->void:
 				studio._set_status("Native part pin failed");return
 			if not part_pins.has(selected_body):part_pins[selected_body]={}
 			part_pins[selected_body][selected_part]=anchor
+			var frames:PackedFloat32Array=studio.runtime.part_frames(selected_body)
+			var k:int=selected_part*7
+			if frames.size()>=k+7:
+				pin_rotations[Vector2i(selected_body,selected_part)]=studio.ZUP*Quaternion(frames[k+3],frames[k+4],frames[k+5],frames[k+6]).normalized()
+			_freeze_flash(studio.agents[selected_body].nodes[selected_part])
 		studio._set_status("Part anchored; other joints remain physical" if on else "Part anchor released");return
 	studio._set_status("Physgun: frozen" if on else "Physgun: released freeze")
 func rotate_target(axis:Vector3,angle:float)->void:
@@ -824,3 +838,39 @@ func spawn_melee_pickup(role:String,at:Vector3)->void:
 	for id in roles:
 		if _alive(id) and id!=hero and int(studio.agents[id].get("team",0))>0 and studio.runtime.center(id).distance_to(at)<1.1:
 			equip_pickup(id,body);break
+
+func _tick_pin_rotation(dt:float)->void:
+	for key in pin_rotations.keys():
+		if not studio.agents.has(key.x) or not part_pins.has(key.x) or not part_pins[key.x].has(key.y):
+			pin_rotations.erase(key)
+			continue
+		var f:PackedFloat32Array=studio.runtime.part_frames(key.x)
+		var j:int=key.y*7
+		if f.size()<j+7:continue
+		var q:Quaternion=studio.ZUP*Quaternion(f[j+3],f[j+4],f[j+5],f[j+6]).normalized()
+		var error:Quaternion=(pin_rotations[key]*q.inverse()).normalized()
+		if error.w<0.0:error=-error
+		var angle:float=error.get_angle()
+		if angle<0.002:continue
+		var axis:Vector3=error.get_axis()
+		var p:=Vector3(f[j],f[j+2],-f[j+1])
+		var d:Dictionary=studio.agents[key.x].rig[key.y]
+		var arm:Vector3=axis.cross(Vector3.UP if absf(axis.y)<0.9 else Vector3.RIGHT).normalized()*maxf(0.05,float(d.radius))
+		var impulse:Vector3=axis.cross(arm).normalized()*clampf(angle*float(d.mass)*dt*35.0,0.0,3.0)
+		studio.runtime.impulse(key.x,key.y,p+arm,impulse)
+		studio.runtime.impulse(key.x,key.y,p-arm,-impulse)
+func _freeze_flash(node:MeshInstance3D)->void:
+	if node.mesh==null:return
+	if freeze_flash_shader==null:
+		freeze_flash_shader=Shader.new()
+		freeze_flash_shader.code="shader_type spatial; render_mode unshaded,cull_front,blend_mix,depth_draw_never; uniform float opacity=1.0; void vertex(){VERTEX+=NORMAL*0.006;} void fragment(){ALBEDO=vec3(0.72,0.91,1.0);ALPHA=opacity;}"
+	var shell:=MeshInstance3D.new()
+	shell.mesh=node.mesh
+	shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat:=ShaderMaterial.new()
+	mat.shader=freeze_flash_shader
+	shell.material_override=mat
+	node.add_child(shell)
+	var tween:=shell.create_tween()
+	tween.tween_method(func(v:float):mat.set_shader_parameter("opacity",v),1.0,0.0,0.65)
+	tween.tween_callback(shell.queue_free)
