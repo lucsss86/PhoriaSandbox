@@ -93,12 +93,29 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 	if id>=0:
 		ref["modern_visual_rig"]=original
 		ref["modern_centers"]=centers
+		if not wilma and host.runtime.has_method("collider_hull"):
+			var installed:=true
+			for i in 21:
+				var mesh:Mesh=mesh_for(i,original[i])
+				var hull:=mesh.create_convex_shape(true,false)
+				var vertices:=PackedFloat32Array()
+				for v in hull.points:
+					vertices.append_array(PackedFloat32Array([v.x,v.y,v.z]))
+				if host.runtime.collider_hull(id,i,vertices)<0:
+					installed=false
+					break
+			if not installed:
+				for i in 21:host.runtime.collider_reset(id,i)
+			ref["modern_moving_hulls"]=installed
 	return id
 
 # Each pivot is expressed in the parent body frame, preserving each source limb length.
 func pose(a:Dictionary,id:int)->void:
 	var nodes:Array=a.nodes
 	var offsets:Array=a.modern_offsets
+	var native_frames:Array=[]
+	if a.get("modern_moving_hulls",false):
+		for node in nodes:native_frames.append(node.transform)
 	# Reconstruct original body origins before applying the existing visual chain.
 	if a.has("modern_centers"):
 		for i in 21:
@@ -109,6 +126,12 @@ func pose(a:Dictionary,id:int)->void:
 		if host.runtime.is_severed(id,i):continue
 		var parent:Transform3D=nodes[parents[i]].transform
 		nodes[i].position=parent*offsets[i]
+	if a.get("modern_moving_hulls",false):
+		for i in 21:
+			if host.runtime.is_severed(id,i):continue
+			var body_frame:Transform3D=native_frames[i]
+			var local:Vector3=body_frame.affine_inverse()*nodes[i].position
+			host.runtime.collider_transform(id,i,PackedFloat32Array([local.x,local.y,local.z,0,0,0,1]))
 
 func mesh_for(i:int,d:Dictionary)->Mesh:
 	var ratio:=_size(d)/_size(host.rig[i])
