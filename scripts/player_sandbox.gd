@@ -365,7 +365,7 @@ func _hit(id:int,attack:Dictionary)->void:
 	var chest:=Vector3(target_frames[70],target_frames[72],-target_frames[71])
 	var ray:Vector3=(chest-origin).normalized()
 	if armed:shot_feedback(id,origin,ray)
-	var pick:PackedFloat32Array=studio.runtime.ray_pick(other,origin,chest+ray*0.5)
+	var pick:PackedFloat32Array=studio._actor_ray_pick(other,origin,chest+ray*0.5)
 	if pick.size()!=4:return
 	q=Vector3(pick[1],pick[2],pick[3]);var part:int=int(pick[0])
 	if not armed and origin.distance_to(q)>0.85:return
@@ -449,7 +449,7 @@ func _hero_strike_contact(dt:float)->void:
 	var victim:int=-1;var best:float=INF;var hit:=Vector3.ZERO;var hit_part:int=-1
 	for other in roles:
 		if other==hero or not _alive(other):continue
-		var pick:PackedFloat32Array=studio.runtime.ray_pick(other,previous,now+movement.normalized()*0.065)
+		var pick:PackedFloat32Array=studio._actor_ray_pick(other,previous,now+movement.normalized()*0.065)
 		if pick.size()!=4:continue
 		var point:=Vector3(pick[1],pick[2],pick[3]);var distance:float=point.distance_to(previous)
 		if distance<best and _visible(previous,point):victim=other;best=distance;hit=point;hit_part=int(pick[0])
@@ -505,7 +505,7 @@ func player_attack(armed:bool,screen:Vector2=Vector2.INF)->void:
 		var distance_limit:=100.0
 		for id in roles:
 			if id==hero or not _alive(id):continue
-			var picked:PackedFloat32Array=studio.runtime.ray_pick(id,origin,origin+ray*40.0)
+			var picked:PackedFloat32Array=studio._actor_ray_pick(id,origin,origin+ray*40.0)
 			if picked.size()!=4:continue
 			var point:=Vector3(picked[1],picked[2],picked[3])
 			if origin.distance_to(point)<distance_limit and p.distance_to(point)<best and _visible(p,point):
