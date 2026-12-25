@@ -143,6 +143,11 @@ func apply_filter(image:TextureRect)->void:
 		mat.shader=preload("res://assets/showcase/pastel_filter.gdshader")
 	elif style_index()>=STYLE_NAMES.size():
 		mat=shader_styles.material_for(style_index()-STYLE_NAMES.size(),"canvas_item")
+	if is_soft_studio() and bool(values.get("vignette",true)):
+		mat=ShaderMaterial.new()
+		var shader:=Shader.new()
+		shader.code="shader_type canvas_item; void fragment(){vec4 c=texture(TEXTURE,UV);float d=length((UV-vec2(0.5))*vec2(1.0,0.85));float edge=smoothstep(0.18,0.68,d);c.rgb=clamp(c.rgb*(1.035-0.15*edge),0.0,1.0);COLOR=c;}"
+		mat.shader=shader
 	image.material=mat
 func _apply_style_mesh(node:Node)->void:
 	if not is_instance_valid(node):return
