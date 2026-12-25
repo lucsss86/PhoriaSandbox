@@ -7,6 +7,7 @@ const OBJECTS=["Ball","Block","Crate","Barrel","Wrecking ball","Heavy block","Ra
 const TEAMS=["Neutral","Blue","Red","Green","Yellow","Purple","Orange","Cyan","White"]
 const COLORS=[Color(0.45,0.68,0.85),Color(0.12,0.40,0.97),Color(0.93,0.16,0.20),Color(0.18,0.75,0.32),Color(0.98,0.81,0.13),Color(0.65,0.25,0.91),Color(0.98,0.43,0.12),Color(0.10,0.84,0.85),Color(0.9,0.9,0.9)]
 var host
+var accessories
 var panel:VBoxContainer
 var listing:VBoxContainer
 var items:Array=[]
@@ -65,6 +66,7 @@ var icon_cache:Dictionary={}
 const Mechanisms=preload("res://scripts/complex_mechanisms.gd")
 func _init(studio)->void:
 	host=studio
+	accessories=preload("res://scripts/accessories.gd").new(host)
 	material=ShaderMaterial.new();material.shader=preload("res://assets/showcase/placement_preview.gdshader")
 func build(v:VBoxContainer)->void:
 	panel=v;panel.theme=UI.theme()
@@ -327,9 +329,12 @@ func _category(name:String)->void:
 					if n.to_lower() not in ["unarmed","fist","fists"]:_item(n,{"kind":"gun","weapon":i,"name":n})
 		"Objects":
 			var groups:=OptionButton.new()
-			for group in ["Objects","Geometry","Fun & Misc"]:groups.add_item(group)
-			groups.select(["Objects","Geometry","Fun & Misc"].find(object_group));listing.add_child(groups)
+			for group in ["Objects","Geometry","Fun & Misc","Accessories"]:groups.add_item(group)
+			groups.select(["Objects","Geometry","Fun & Misc","Accessories"].find(object_group));listing.add_child(groups)
 			groups.item_selected.connect(func(i):object_group=groups.get_item_text(i);_category("Objects"))
+			if object_group=="Accessories":
+				accessories.build(listing)
+				return
 			if object_group=="Geometry":
 				for shape in ["Map block","Ramp","Platform","Wall","Floor","Ceiling","Pillar","Stairs","Doorway","Window wall","Sphere","Cylinder"]:_item(shape,{"kind":"geometry","name":shape})
 				return
