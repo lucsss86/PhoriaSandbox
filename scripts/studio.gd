@@ -2420,7 +2420,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 	var point := Vector3.ZERO
 	for id in agents:
 		if player_mode and sandbox!=null and id==sandbox.hero:continue
-		var hit: PackedFloat32Array = runtime.ray_pick(id,from,from+direction*50.0)
+		var hit: PackedFloat32Array = _actor_ray_pick(id,from,from+direction*50.0)
 		if hit.size() == 4:
 			var p := Vector3(hit[1],hit[2],hit[3])
 			var d := from.distance_to(p)
@@ -4818,7 +4818,7 @@ func _update_floating_weapon(dt:float)->void:
 	var closest:float=60.0
 	var aimed:int=-1
 	for id in agents:
-		var hit:PackedFloat32Array=runtime.ray_pick(id,origin,origin+dir*closest)
+		var hit:PackedFloat32Array=_actor_ray_pick(id,origin,origin+dir*closest)
 		if hit.size()==4:
 			var gap:float=origin.distance_to(Vector3(hit[1],hit[2],hit[3]))
 			if gap<closest:closest=gap;aimed=id
@@ -5664,7 +5664,7 @@ func revamp_explode(at:Vector3,radius:float,power:float)->void:
 					if blood_enabled and amount>12.0 and impact_fx!=null:
 						var normal:Vector3=(point-at).normalized()
 						if normal.length_squared()<.01:normal=Vector3.UP
-						var hit:PackedFloat32Array=runtime.ray_pick(id,point-normal*.45,point)
+						var hit:PackedFloat32Array=_actor_ray_pick(id,point-normal*.45,point)
 						if hit.size()==4 and int(hit[0])==part:point=Vector3(hit[1],hit[2],hit[3])
 						_voxel_hit(id,part,point,normal)
 						impact_fx.emit(point,-normal,5)
@@ -5674,3 +5674,28 @@ func revamp_explode(at:Vector3,radius:float,power:float)->void:
 		if not is_instance_valid(b) or b.freeze:continue
 		var d:Vector3=b.global_position-at
 		if d.length()<radius:b.apply_central_impulse((d+Vector3.UP*.15).normalized()*power*.32*maxf(0.0,1.0-d.length()/radius))
+
+# Native picking can miss moving convex hulls. Pick the actual visible body mesh.
+func _actor_ray_pick(id:int,from:Vector3,to:Vector3)->PackedFloat32Array:
+	var actor:Dictionary=agents.get(id,{})
+	if not actor.get("modern_moving_hulls",false):
+		return runtime.ray_pick(id,from,to)
+	var best:=PackedFloat32Array()
+	var closest:float=from.distance_to(to)
+	for i in range(actor.nodes.size()):
+		if runtime.is_severed(id,i):continue
+		var node=actor.nodes[i]
+		if not is_instance_valid(node) or not node is MeshInstance3D or node.mesh==null:continue
+		var a:Vector3=node.to_local(from)
+		var b:Vector3=node.to_local(to)
+		if not node.mesh.get_aabb().intersects_segment(a,b):continue
+		var faces:PackedVector3Array=node.mesh.get_faces()
+		for j in range(0,faces.size()-2,3):
+			var hit=Geometry3D.segment_intersects_triangle(a,b,faces[j],faces[j+1],faces[j+2])
+			if hit==null:continue
+			var p:Vector3=node.to_global(hit)
+			var d:float=from.distance_to(p)
+			if d<closest:
+				closest=d
+				best=PackedFloat32Array([float(i),p.x,p.y,p.z])
+	return best
