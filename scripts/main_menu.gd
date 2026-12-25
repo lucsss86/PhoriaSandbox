@@ -92,7 +92,7 @@ func setup(studio,config)->void:
 	var words:=VBoxContainer.new();words.alignment=BoxContainer.ALIGNMENT_CENTER;row.add_child(words)
 	var logo:=TextureRect.new();logo.texture=preload("res://assets/ui/phoria-wordmark.png");logo.custom_minimum_size=Vector2(365,133);logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;var word_slot:=Control.new();word_slot.custom_minimum_size=Vector2(365,133);words.add_child(word_slot);word_slot.add_child(logo);logo.size=word_slot.custom_minimum_size;wordmark=logo;wordmark_home=logo.position
 	_add_brand_shadow(wordmark,preload("res://assets/ui/phoria-wordmark-shadow.png"))
-	var hint:=Label.new();hint.text="Tap Modern Fred to push" if hero.native_available() else "Native physics unavailable";hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hint.add_theme_color_override("font_color",Color(0.40,0.45,0.51));left.add_child(hint);hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);hint.offset_top=-36;hint.offset_bottom=-12
+	var hint:=Label.new();hint.text="Tap Fred to push" if hero.native_available() else "Native physics unavailable";hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;hint.add_theme_color_override("font_color",Color(0.40,0.45,0.51));left.add_child(hint);hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE);hint.offset_top=-36;hint.offset_bottom=-12
 	panel=VBoxContainer.new();panel.add_theme_constant_override("separation",12);root.add_child(panel);panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);panel.anchor_left=0.49;panel.offset_left=0;panel.offset_right=-32;panel.offset_top=46;panel.offset_bottom=-30
 	_build_catalog_skin()
 	tabs=HFlowContainer.new();tabs.add_theme_constant_override("h_separation",4);tabs.add_theme_constant_override("v_separation",4);panel.add_child(tabs)
@@ -478,9 +478,12 @@ func _process(dt:float)->void:
 			christmas_snow=ColorRect.new()
 			christmas_snow.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			root.add_child(christmas_snow)
-			christmas_snow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			root.move_child(christmas_snow,2)
+			christmas_snow.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+			christmas_snow.anchor_right=0.47
+			christmas_snow.offset_bottom=110.0
 			var snow_shader:=Shader.new()
-			snow_shader.code="shader_type canvas_item; float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} void fragment(){vec2 p=UV*vec2(38.0,22.0);p.y-=TIME*1.8;vec2 cell=floor(p);vec2 q=fract(p)-vec2(hash(cell),0.5);float a=(1.0-smoothstep(0.035,0.085,length(q)))*0.65;COLOR=vec4(1.0,1.0,1.0,a);}"
+			snow_shader.code="shader_type canvas_item; float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} void fragment(){vec2 p=UV*vec2(22.0,5.0);p.y-=TIME*0.65;vec2 cell=floor(p);vec2 q=fract(p)-vec2(hash(cell),0.5);float a=(1.0-smoothstep(0.035,0.085,length(q)))*0.35*(1.0-smoothstep(0.45,1.0,UV.y));COLOR=vec4(1.0,1.0,1.0,a);}"
 			var snow_material:=ShaderMaterial.new()
 			snow_material.shader=snow_shader
 			christmas_snow.material=snow_material
