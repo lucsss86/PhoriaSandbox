@@ -66,7 +66,7 @@ func setup(settings,native_runtime,definition:Array,skin=null)->void:
 	camera=Camera3D.new();camera.projection=Camera3D.PROJECTION_ORTHOGONAL;camera.size=2.9;camera.position=Vector3(0.4,1.32,4.4);add_child(camera);camera.look_at(Vector3(0,0.96,0));camera.current=true
 	if skin==null:skin=FredSkin.new(null)
 	modern_profile=ModernFred.new(self)
-	var modern_ready:bool=modern_profile.ready_meshes()
+	var modern_ready:bool=false
 	if modern_ready:skin=modern_profile
 	fred_visual=skin.ready_meshes()
 	for i in range(rig.size()):
