@@ -90,6 +90,7 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 		var axial:float=clampf(bounds.size.y/maxf(size.y,.001),.35,2.5)
 		edits.append_array(PackedFloat32Array([center.x,center.y,center.z,radial,axial]))
 	var id:int=host.runtime.spawn_bound(at,body,seed,custom,PackedFloat32Array(),77.0,edits if wilma else PackedFloat32Array())
+	if id<0 and not wilma:id=host.runtime.spawn_body(at,0.0,body,seed,custom)
 	if id>=0:
 		ref["modern_visual_rig"]=original
 		ref["modern_centers"]=centers if wilma else []
