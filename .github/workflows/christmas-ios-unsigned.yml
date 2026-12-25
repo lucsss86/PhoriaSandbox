@@ -1,0 +1,50 @@
+name: Christmas unsigned iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/christmas-ios-unsigned.yml
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v4-iOS
+          lfs: true
+      - name: Install Godot
+        run: |
+          version=4.8-stable
+          base=https://github.com/godotengine/godot-builds/releases/download
+          if ! curl -fL --retry 2 "$base/$version/Godot_v${version}_macos.universal.zip" -o /tmp/godot.zip; then
+            version=4.7.2-stable
+            curl -fL --retry 2 "$base/$version/Godot_v${version}_macos.universal.zip" -o /tmp/godot.zip
+          fi
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          echo "/tmp/godot/Godot.app/Contents/MacOS" >> "$GITHUB_PATH"
+          curl -fL "$base/$version/Godot_v${version}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/templates
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates"
+          mv /tmp/templates/templates "$HOME/Library/Application Support/Godot/export_templates/${version/-/.}"
+      - name: Export Xcode project
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios"
+          sed -i '' 's/application\/app_store_team_id=""/application\/app_store_team_id="0000000000"/' export_presets.cfg
+          Godot --headless --editor --path . --import
+          Godot --headless --path . --export-debug iOS "$RUNNER_TEMP/ios/PhoriaSandbox.ipa"
+      - name: Build unsigned device application
+        run: |
+          project=$(find "$RUNNER_TEMP/ios" -name '*.xcodeproj' -type d | head -1)
+          test -n "$project"
+          xcodebuild -project "$project" -configuration Debug -sdk iphoneos -arch arm64 -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
+          app=$(find "$RUNNER_TEMP/derived/Build/Products/Debug-iphoneos" -maxdepth 1 -name '*.app' -type d | head -1)
+          test -n "$app"
+          mkdir -p "$RUNNER_TEMP/package/Payload"
+          ditto "$app" "$RUNNER_TEMP/package/Payload/PhoriaSandbox.app"
+          cd "$RUNNER_TEMP/package"
+          zip -qry "$RUNNER_TEMP/PhoriaSandbox-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-Christmas-iOS-unsigned
+          path: ${{ runner.temp }}/PhoriaSandbox-unsigned.ipa
+          if-no-files-found: error
