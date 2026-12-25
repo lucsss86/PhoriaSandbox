@@ -37,22 +37,40 @@ func equip(title: String) -> void:
 	if not host.agents.has(id): return
 	var spec: Array = ITEMS[title]
 	var anchor: Node3D = host.agents[id].nodes[spec[0]]
-	var radius: float = float(host.agents[id].rig[spec[0]].get("radius", 0.12))
-	radius = clampf(radius, 0.05, 0.5)
+	var actor: Dictionary = host.agents[id]
+	var part: Dictionary = actor.rig[spec[0]]
+	var radius: float = maxf(0.025, float(part.get("radius", 0.12)))
+	var half: float = maxf(0.0, float(part.get("half", 0.0)))
+	var bounds := AABB(Vector3(-radius,-radius,-radius-half),Vector3(radius*2.0,radius*2.0,(radius+half)*2.0))
+	if part.has("boxed"):
+		var h: Array = part["boxed"]
+		if h.size() >= 3:
+			var extent := Vector3(float(h[0]),float(h[1]),float(h[2]))
+			bounds = AABB(-extent,extent*2.0)
+	if actor.get("modern_moving_hulls",false) and anchor is MeshInstance3D:
+		var skin := anchor as MeshInstance3D
+		if skin.mesh != null: bounds = skin.mesh.get_aabb()
+	var center := bounds.get_center()
+	var size := bounds.size
+	var clearance := 0.012
 	var visual := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius * (0.12 if spec[1] == "hat" else 1.12)
-	mesh.bottom_radius = radius * 1.18
-	mesh.height = radius * (1.7 if spec[1] == "hat" else 1.1)
-	mesh.radial_segments = 24
+	mesh.top_radius = 0.12 if spec[1] == "hat" else 1.0
+	mesh.bottom_radius = 1.0
+	mesh.height = 1.0
+	mesh.radial_segments = 32
 	visual.mesh = mesh
+	var height: float = size.z + clearance*2.0
+	if spec[1] in ["hat","cap"]: height = size.z * (0.8 if spec[1] == "hat" else 0.4)
+	visual.scale = Vector3(size.x*0.5+clearance,height,size.y*0.5+clearance)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = spec[2]
 	mat.roughness = 0.95
 	visual.material_override = mat
 	anchor.add_child(visual)
 	visual.rotation.x = PI / 2.0
-	if spec[1] in ["hat", "cap"]: visual.position.z = radius
+	visual.position = center
+	if spec[1] in ["hat", "cap"]: visual.position.z = bounds.end.z + height*0.5 - clearance
 	worn.append({"id":id, "node":visual, "last":visual.global_position, "velocity":Vector3.ZERO, "damage":0.0, "age":0.0, "kind":spec[1]})
 func tick(delta: float) -> void:
 	if delta <= 0.0: return
@@ -86,10 +104,13 @@ func detach(index: int) -> void:
 	var body := RigidBody3D.new()
 	body.mass = 0.15
 	host.add_child(body)
-	body.global_transform = pose
+	body.global_transform = pose.orthonormalized()
 	visual.reparent(body, true)
 	var shape := CollisionShape3D.new()
 	var hull := visual.mesh.create_convex_shape()
+	var points := hull.points
+	for j in range(points.size()): points[j] *= visual.scale
+	hull.points = points
 	shape.shape = hull
 	body.add_child(shape)
 	body.linear_velocity = Vector3(item.velocity).limit_length(12.0)
