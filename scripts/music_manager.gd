@@ -238,6 +238,8 @@ func _process(delta:float)->void:
 		played.clear();candidates=pool.filter(func(id):return tracks.has(id))
 	if candidates.size()>1:candidates.erase(last)
 	if candidates.is_empty():return
+	var priority:Array=candidates.filter(func(id):return bool(tracks[id].get("priority",false)))
+	if not priority.is_empty():candidates=priority
 	var next:String=str(candidates.pick_random() if options.shuffle else candidates[0])
 	play_track(next,false)
 func play_track(id:String,preview:bool=true)->void:
