@@ -1,0 +1,135 @@
+name: Quick patch + improvements
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/quick-patch.yml']
+permissions:
+  contents: write
+env:
+  GODOT_VERSION: 4.7.2-stable
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {branch: v4-ARM32, target: ARM32, preset: Android ARM32, bits: 32}
+          - {branch: v4-ARM64, target: ARM64, preset: Android, bits: 64}
+          - {branch: v4-ARM64, target: Windows-AVX, preset: Windows Desktop x64, bits: 0}
+          - {branch: v4-NoAVX, target: Windows-NoAVX, preset: Windows Desktop x64, bits: 0}
+          - {branch: v4-Linux, target: Linux-x64, preset: Linux x86_64, bits: 0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          lfs: true
+      - uses: actions/setup-java@v4
+        if: matrix.bits != 0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Godot and templates
+        run: |
+          set -euxo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          unzip -jo /tmp/templates.tpz 'templates/android_release.apk' 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+      - name: Prepare Android
+        if: matrix.bits != 0
+        env:
+          BITS: ${{ matrix.bits }}
+        run: |
+          set -euxo pipefail
+          if [[ "$BITS" == 32 ]]; then export TARGET=armv7-linux-androideabi CLANG=armv7a-linux-androideabi26-clang; else export TARGET=aarch64-linux-android CLANG=aarch64-linux-android26-clang; fi
+          bash tools/setup_feature_android.sh
+          if [[ "$BITS" == 32 ]]; then cp bin/arm32/*.so bin/; fi
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+      - uses: actions/cache@v4
+        if: matrix.bits != 0
+        with:
+          path: ~/.cache/optiphoria-signing
+          key: delirium-signing-${{ matrix.bits }}-v1
+      - name: Android signing
+        if: matrix.bits != 0
+        run: |
+          mkdir -p "$HOME/.cache/optiphoria-signing"
+          key="$HOME/.cache/optiphoria-signing/debug.keystore"
+          if [[ ! -s "$key" ]]; then keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Phoria"; fi
+          echo "OPTI_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key" >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey' >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android' >> "$GITHUB_ENV"
+      - name: Install rebuilt collision SDK and bridge
+        env:
+          GH_TOKEN: ${{ secrets.SDK_ARTIFACT_TOKEN }}
+          PLATFORM: ${{ matrix.target }}
+        run: |
+          set -euxo pipefail
+          case "$PLATFORM" in
+            ARM32) run=51699560750; artifact=android-arm32; dest=bin/arm32;;
+            ARM64) run=51699560750; artifact=android-arm64; dest=bin;;
+            Linux-x64) run=51699560750; artifact=linux; dest=bin/linux;;
+            Windows-AVX) run=51700370376; artifact=windows-avx; dest=bin/windows;;
+            Windows-NoAVX) run=51700375803; artifact=windows-noavx; dest=bin/windows;;
+          esac
+          gh run download "$run" --repo lucsss86/Open-Delirium-PlusPlus --name "phoria-collider-$artifact" --dir /tmp/collider-sdk
+          find /tmp/collider-sdk -type f -exec cp {} "$dest/" \;
+          if [[ "$PLATFORM" == ARM32 ]]; then cp bin/arm32/*.so bin/; fi
+      - name: Export and validate
+        env:
+          TARGET_NAME: ${{ matrix.target }}
+          PRESET: ${{ matrix.preset }}
+          BITS: ${{ matrix.bits }}
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/release /tmp/package
+          sed -i 's/version\/name="[^"]*"/version\/name="4.0.0"/g; s/version\/code=[0-9]*/version\/code=80/g' export_presets.cfg
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/import.log; then exit 1; fi
+          if [[ "$BITS" != 0 ]]; then
+            apk="/tmp/release/Phoria-4.0.1-$TARGET_NAME.apk"
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" "$apk"
+            python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "$apk"
+            python3 tools/verify_optiphoria.py "$BITS" "$apk"
+          elif [[ "$TARGET_NAME" == Linux* ]]; then
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" /tmp/package/Phoria.x86_64
+            cp bin/linux/*.so /tmp/package/
+            chmod +x /tmp/package/Phoria.x86_64
+            /tmp/package/Phoria.x86_64 --headless --audio-driver Dummy --quit-after 180
+            tar -czf "/tmp/release/Phoria-4.0.1-$TARGET_NAME.tar.gz" -C /tmp/package .
+          else
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" /tmp/package/Phoria.exe
+            cp bin/windows/*.dll /tmp/package/
+            (cd /tmp/package && zip -qr "/tmp/release/Phoria-4.0.1-$TARGET_NAME.zip" .)
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-${{ matrix.target }}
+          path: /tmp/release/
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Phoria-*
+          merge-multiple: true
+          path: release
+      - name: Publish quick patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          cd release
+          rm -f *.idsig
+          sha256sum * > SHA256SUMS.txt
+          gh release create v4.0.1 --repo "$GITHUB_REPOSITORY" --target v4-ARM64 --title "quick patch + improvements" --notes "Hey guys!! Quick patch for the Playroom update! Modern Fred's experimental mesh-derived moving collisions, ground anchor removal (flight-only anchor), spike impalement and collision improvements, balloon removal, native rope pedalling and explosion reaction fixes. iOS is still pending." *
