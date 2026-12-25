@@ -6,6 +6,7 @@ const FredSkin=preload("res://scripts/fred_skin.gd")
 const ModernFred=preload("res://scripts/modern_fred.gd")
 var lan=null
 var modern_profile
+var santa_hat: Node3D
 var modern_actor:Dictionary={}
 const ZUP=Quaternion(Vector3.RIGHT,-PI/2.0)
 var runtime
@@ -107,6 +108,7 @@ func frame_preview(aspect:float)->void:
 	if camera==null:return
 	camera.h_offset=camera.size*aspect*0.265;camera.v_offset=0.35
 func refresh()->void:
+	_update_santa_hat()
 	if env==null:return
 	config.lighting(env,key,fill,floor_mat)
 	for node in parts:config.material(node.material_override)
@@ -251,3 +253,36 @@ func _render_native()->void:
 func _render_face()->void:
 	if parts.size()!=21 or fred_visual:return
 	face.update(features,parts[12].transform,rig[12],float(rig[12].radius),Vector3.ZERO,false,clock,0.0,Vector3.ZERO,false,0.0,Vector4(0,0,0,0.25))
+
+func _update_santa_hat()->void:
+	if parts.size() != 21: return
+	if not is_instance_valid(santa_hat):
+		santa_hat = Node3D.new()
+		parts[12].add_child(santa_hat)
+		var bounds: AABB = parts[12].mesh.get_aabb()
+		var r: float = maxf(bounds.size.x,bounds.size.z)*0.57
+		santa_hat.position = Vector3(bounds.get_center().x,bounds.end.y-r*0.10,bounds.get_center().z)
+		var cone := CylinderMesh.new()
+		cone.bottom_radius = r
+		cone.top_radius = r*0.04
+		cone.height = r*1.9
+		_hat_piece(cone,Color(0.85,0.035,0.06),Vector3.UP*r*0.95)
+		var brim := CylinderMesh.new()
+		brim.top_radius = r*1.08
+		brim.bottom_radius = r*1.08
+		brim.height = r*0.28
+		_hat_piece(brim,Color.WHITE,Vector3.ZERO)
+		var pom := SphereMesh.new()
+		pom.radius = r*0.23
+		pom.height = r*0.46
+		_hat_piece(pom,Color.WHITE,Vector3.UP*r*1.9)
+	santa_hat.visible = bool(config.values.get("christmas_theme",true))
+func _hat_piece(mesh: Mesh, color: Color, at: Vector3)->void:
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 1.0
+	piece.material_override = mat
+	santa_hat.add_child(piece)
+	piece.position = at
