@@ -7,7 +7,6 @@ const MenuFred=preload("res://scripts/menu_homer.gd")
 const MAPS:Array[String]=["Room","Empty","Showcase plaza","Industrial yard","Tower and stairs","Large city block","Training campus","Metro district XL","Freight terminal XL","Adventure campus XL","Stairs","High ledge","Low wall","Railing","Street","Wall","Ledge","Obstacle course","Ramp","Delirium Skate District","Skate park geometry","Sky towers XL","Mega ramps XL","Ramp complex XL","Living City XXL","Radical Skate Park XL","Construct Complex XL","Canal Works XL"]+preload("res://scripts/playroom_maps.gd").NAMES
 const AWARENESS_RANGES={"air_upright": [0.35, 0.95], "air_max_impact": [3.0, 15.0], "air_max_spin": [1.0, 9.0], "air_pose_strength": [0.1, 1.0], "air_blend_time": [0.08, 0.7], "prediction": [0.2, 1.3], "brace_range": [0.35, 1.4], "compact_reach": [0.18, 0.43], "compact_spacing": [0.045, 0.15], "low_curl": [0.0, 0.5], "protect_time": [0.08, 0.4], "observe_time": [0.2, 1.2], "protect_speed": [0.4, 4.0], "look_hold": [0.0, 1.5], "attention_duration": [0.3, 2.5], "attention_cooldown": [1.0, 10.0], "arm_response_weight": [0.15, 0.85], "torso_response_weight": [0.0, 0.55], "arm_response_blend": [0.05, 0.5], "arm_release_time": [0.1, 0.6], "look_down": [0.0, 0.7], "support_margin": [0.1, 0.5], "restore_delay": [3.0, 8.0], "airborne_balance_delay": [2.0, 5.0], "look_speed": [0.1, 1.5], "grab_reach": [0.4, 1.1], "grab_strength": [80.0, 1000.0], "pedal_radius": [0.08, 0.5], "pedal_speed": [1.0, 12.0], "pedal_stiffness": [3.0, 16.0]}
 var host
-var christmas_snow: ColorRect
 var settings
 var root:Control
 var panel:VBoxContainer
@@ -473,20 +472,16 @@ func _responsive()->void:
 	else:ui_theme.default_font_size=18;panel.offset_right=-32
 	if dark_catalog_theme!=null:dark_catalog_theme.default_font_size=ui_theme.default_font_size
 func _process(dt:float)->void:
-	if is_instance_valid(root):
-		if not is_instance_valid(christmas_snow):
-			christmas_snow=ColorRect.new()
-			christmas_snow.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			brand.add_child(christmas_snow)
-			christmas_snow.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-			christmas_snow.offset_top=-10.0
-			christmas_snow.offset_bottom=22.0
-			var snow_shader:=Shader.new()
-			snow_shader.code="shader_type canvas_item; void fragment(){float x=UV.x;float top=0.24+0.055*sin(x*71.0)+0.04*sin(x*143.0);float bottom=0.66+0.13*sin(x*45.0)+0.07*sin(x*103.0)+0.04*sin(x*197.0);float edge=smoothstep(top-0.025,top+0.025,UV.y)*(1.0-smoothstep(bottom-0.025,bottom+0.025,UV.y));edge*=smoothstep(0.0,0.018,x)*(1.0-smoothstep(0.982,1.0,x));vec3 col=mix(vec3(1.0),vec3(0.72,0.83,0.92),smoothstep(0.45,0.88,UV.y));COLOR=vec4(col,edge);}"
-			var snow_material:=ShaderMaterial.new()
-			snow_material.shader=snow_shader
-			christmas_snow.material=snow_material
-		christmas_snow.visible=bool(settings.values.get("christmas_theme",true))
+	if is_instance_valid(panel):
+		if snow_cap_material==null:
+			snow_cap_material=ShaderMaterial.new()
+			var shader:=Shader.new()
+			shader.code="shader_type canvas_item; void fragment(){float x=UV.x;float n=sin(x*39.0)+0.4*sin(x*91.0);float top=0.12+0.05*n;float bottom=0.68+0.11*n;float a=smoothstep(top-0.05,top+0.05,UV.y)*(1.0-smoothstep(bottom-0.05,bottom+0.05,UV.y));a*=smoothstep(0.0,0.04,x)*(1.0-smoothstep(0.96,1.0,x));vec3 c=mix(vec3(1.0),vec3(0.75,0.84,0.91),smoothstep(0.42,0.82,UV.y));COLOR=vec4(c,a);}"
+			snow_cap_material.shader=shader
+		snow_refresh-=dt
+		if snow_refresh<=0.0:
+			snow_refresh=0.25
+			_catalog_snow(panel,catalog_dark and bool(settings.values.get("christmas_theme",true)))
 	if host!=null and host.lan!=null and is_instance_valid(host.lan.internet):
 		host.lan.internet.browser_open=active_tab=="Multiplayer" and is_instance_valid(root) and root.visible
 	if active_tab=="Multiplayer" and is_instance_valid(lan_status) and host.lan!=null:
@@ -664,3 +659,22 @@ func _animation_action(id:int,path:String)->void:
 		var dialog:=ConfirmationDialog.new();dialog.dialog_text="Delete this saved animation?";root.add_child(dialog);dialog.confirmed.connect(func():DirAccess.remove_absolute(ProjectSettings.globalize_path(path));DirAccess.remove_absolute(ProjectSettings.globalize_path(path+".png"));_switch_tab("Animator"));dialog.popup_centered()
 func _open_animation(path:String,export_kind:String)->void:
 	animation_launch_path=path;animation_export=export_kind;launch_mode=3;_launch()
+
+# Individual snow caps follow the catalog controls, never the branding or screen.
+var snow_cap_material:ShaderMaterial
+var snow_refresh:float=0.0
+func _catalog_snow(node:Node,enabled:bool)->void:
+	if node is ColorRect and node.name=="ChristmasSnowCap":return
+	if node is Button or node is PanelContainer or node is Panel:
+		var cap:ColorRect=node.get_node_or_null("ChristmasSnowCap") as ColorRect
+		if enabled and cap==null:
+			cap=ColorRect.new()
+			cap.name="ChristmasSnowCap"
+			cap.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			cap.material=snow_cap_material
+			node.add_child(cap)
+			cap.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+			cap.offset_left=2.0;cap.offset_right=-2.0
+			cap.offset_top=-4.0;cap.offset_bottom=7.0
+		if cap!=null:cap.visible=enabled
+	for child in node.get_children():_catalog_snow(child,enabled)
