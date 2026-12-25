@@ -96,7 +96,8 @@ jobs:
         run: |
           project=$(find "$RUNNER_TEMP/ios" -name '*.xcodeproj' -type d | head -1)
           test -n "$project"
-          xcodebuild -project "$project" -configuration Debug -sdk iphoneos -arch arm64 -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
+          scheme=$(xcodebuild -list -json -project "$project" | python3 -c 'import json,sys; p=json.load(sys.stdin)["project"]; print((p.get("schemes") or p["targets"])[0])')
+          xcodebuild -project "$project" -scheme "$scheme" -configuration Debug -sdk iphoneos -arch arm64 -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
           app=$(find "$RUNNER_TEMP/derived/Build/Products/Debug-iphoneos" -maxdepth 1 -name '*.app' -type d | head -1)
           test -n "$app"
           mkdir -p "$RUNNER_TEMP/package/Payload"
@@ -139,17 +140,22 @@ jobs:
           cat > notes.md <<'EOF'
           MERRY CHRISTMAS EVERYONE!!!!
 
-          Sooo... here's Phoria 5.0CH!! A very Christmas update!!!!
+          Sooo... I decided to make a little Christmas update for Phoria:Sandbox! And it ended up being a bit more than just Christmas stuff lol.
 
-          - Snow sitting on the black menu buttons and panels (not falling everywhere lol).
-          - Fred has a Christmas hat!
-          - New Christmas priority OSTs, including Rassvet.
-          - Accessories, including hats that can fall off.
-          - Modern Fred's idle arms and custom hit detection have been adjusted.
-          - Freeze improvements, PC Playroom controls and an optional studio vignette.
-          - You can turn off the Christmas theme in Experimental Updates.
+          ### The Christmas stuff!!
+          - Snow sitting on the main menu buttons and panels!
+          - Fred now has a Christmas hat.
+          - 10 new priority OSTs, including Rassvet! The original OSTs are still there too.
+          - You can disable the Christmas theme in Experimental Updates if you want.
 
-          These are experimental builds, so expect some bugs!!
+          ### The other stuff
+          - Accessories! Hats, clothes and some other stuff to put on your characters. Hats can also fall off!
+          - Some changes to freezing objects and body parts, including rotational stabilization and a little freeze effect.
+          - PC Playroom controls: arrow keys for rotation and 5 for freezing.
+          - Classic Fred is back as the default character, and there's a new optional studio vignette.
+
+          These are experimental debug builds, so expect some bugs.
+
           Anyways, merry Christmas and have fun!!!!
           EOF
           if test -f release/Phoria-5.0CH-iOS-unsigned.ipa; then
@@ -157,4 +163,12 @@ jobs:
           else
             echo 'iOS export is not available yet.' >> notes.md
           fi
-          gh release create 5.0.0Christmas release/* --target v4-ARM64 --title "Phoria:Sandbox - a very Christmas update!!!!" --notes-file notes.md --prerelease
+          if gh release view 5.0.0Christmas >/dev/null 2>&1; then
+            gh release edit 5.0.0Christmas --title "Phoria:Sandbox - a very Christmas update!!!!" --notes-file notes.md
+            gh release upload 5.0.0Christmas release/* --clobber
+          else
+            gh release create 5.0.0Christmas release/* --target v4-ARM64 --title "Phoria:Sandbox - a very Christmas update!!!!" --notes-file notes.md --prerelease
+          fi
+          git fetch origin v4-ARM64
+          git tag -f 5.0.0Christmas FETCH_HEAD
+          git push origin refs/tags/5.0.0Christmas --force
