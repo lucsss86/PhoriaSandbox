@@ -9,6 +9,7 @@ permissions:
 jobs:
   ios:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +34,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ios"
           sed -i '' 's/application\/app_store_team_id=""/application\/app_store_team_id="0000000000"/' export_presets.cfg
           Godot --headless --editor --path . --import
-          Godot --headless --path . --export-debug iOS "$RUNNER_TEMP/ios/PhoriaSandbox.ipa"
+          Godot --headless --path . --export-debug iOS "$RUNNER_TEMP/ios/PhoriaSandbox.xcodeproj" || test -n "$(find "$RUNNER_TEMP/ios" -name '*.xcodeproj' -type d -print -quit)"
+      - name: Inspect generated project
+        run: |
+          find "$RUNNER_TEMP/ios" -maxdepth 3 -print
+          xcodebuild -version
       - name: Build unsigned device application
         run: |
           project=$(find "$RUNNER_TEMP/ios" -name '*.xcodeproj' -type d | head -1)
