@@ -1,0 +1,72 @@
+name: Integrate Christmas OST
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/integrate-christmas-ost.yml
+permissions:
+  contents: write
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [v4-ARM64, v4-NoAVX, v4-ARM32, v4-Linux, v4-iOS]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/christmas
+          gh release download Ydu --repo "$GITHUB_REPOSITORY" --dir /tmp/christmas
+          ls -lh /tmp/christmas
+      - name: Validate and integrate soundtrack
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile, json, hashlib, io, subprocess
+          root=pathlib.Path('/tmp/christmas')
+          dest=pathlib.Path('assets/ost')
+          audio=[]
+          def scan(name,data,depth=0):
+              if name.lower().endswith('.mp3'):
+                  audio.append((name,data))
+              elif depth<3 and zipfile.is_zipfile(io.BytesIO(data)):
+                  with zipfile.ZipFile(io.BytesIO(data)) as z:
+                      for n in z.namelist():
+                          if not n.endswith('/'): scan(n,z.read(n),depth+1)
+          for p in sorted(root.iterdir()):
+              scan(p.name,p.read_bytes())
+          if len(audio)!=10:
+              raise SystemExit(f'Expected ten separate MP3 tracks, found {len(audio)}; refusing incomplete integration')
+          manifest=dest/'default.ost'
+          m=json.loads(manifest.read_text())
+          m['tracks']=[t for t in m['tracks'] if not t['id'].startswith('christmas-')]
+          for i,(name,data) in enumerate(audio,1):
+              ident=f'christmas-{i:02d}'
+              pack=ident+'.ostpack'
+              with zipfile.ZipFile(dest/pack,'w',zipfile.ZIP_DEFLATED) as z:
+                  z.writestr('track.mp3',data)
+              tmp=pathlib.Path('/tmp/probe.mp3')
+              tmp.write_bytes(data)
+              duration=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',str(tmp)]))
+              m['tracks'].append(dict(id=ident+'.mp3',name=pathlib.Path(name).stem,pack=pack,entry='track.mp3',duration=duration,sha256=hashlib.sha256(data).hexdigest(),size=len(data),priority=True))
+          manifest.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('scripts/music_manager.gd')
+          s=p.read_text()
+          if 'get("priority",false)' not in s and 'get("priority", false)' not in s:
+              raise SystemExit('Priority playback logic missing on this branch')
+          PY
+      - name: Commit soundtrack
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/ost
+          git diff --cached --quiet || git commit -m "Integrate Christmas priority soundtrack"
+          git push origin HEAD:${{ matrix.branch }}
