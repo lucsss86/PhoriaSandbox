@@ -817,7 +817,10 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	agents[id]["character_model"]=model
 	if binding_ref.has("modern_centers"):
 		agents[id]["modern_centers"]=binding_ref.modern_centers
+	if binding_ref.has("modern_visual_rig"):
 		agents[id]["modern_visual_rig"]=binding_ref.modern_visual_rig
+	if binding_ref.has("modern_moving_hulls"):
+		agents[id]["modern_moving_hulls"]=binding_ref.modern_moving_hulls
 	if custom_model:
 		agents[id]["native_fitted"]=native_fitted
 		if not creator_mods.attach_character(self,id,model,binding_ref):
