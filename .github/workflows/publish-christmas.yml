@@ -1,0 +1,57 @@
+name: Publish Christmas release
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/publish-christmas.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified exports
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 51804933526
+          path: builds
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir release
+          for target in windows-avx windows-noavx android-arm64 android-arm32 linux-x64; do
+            dir="builds/Phoria-Christmas-$target"
+            test -d "$dir"
+            case "$target" in
+              android-*) cp "$dir/PhoriaSandbox.apk" "release/PhoriaSandbox-$target.apk" ;;
+              linux-*) chmod +x "$dir/PhoriaSandbox.x86_64"; (cd "$dir" && tar -czf "../../release/PhoriaSandbox-$target.tar.gz" .) ;;
+              *) (cd "$dir" && zip -qr "../../release/PhoriaSandbox-$target.zip" .) ;;
+            esac
+          done
+          cat > notes.md <<'EOF'
+          MERRY CHRISTMAS EVERYONE!!!!
+
+          Sooo... I decided to make a little Christmas update for Phoria:Sandbox! And it ended up being a bit more than just Christmas stuff lol.
+
+          ### The Christmas stuff!!
+          - Snow falling in the main menu!
+          - Modern Fred now has a Christmas hat.
+          - 10 new priority OSTs, including Rassvet! The original OSTs are still there too.
+          - You can disable the Christmas theme in Experimental Updates if you want.
+
+          ### The other stuff
+          - Accessories! Hats, clothes and some other stuff to put on your characters. Hats can also fall off!
+          - Some changes to freezing objects and body parts, including rotational stabilization and a little freeze effect.
+          - PC Playroom controls: arrow keys for rotation and 5 for freezing.
+          - Modern Fred pose adjustments and a new optional studio vignette.
+
+          These are experimental debug builds, so expect some bugs. Windows AVX/NoAVX, Android ARM64/ARM32 and Linux are available now. iOS is still being worked on.
+
+          Anyways, merry Christmas and have fun!!!!
+          EOF
+          gh release create v4.0.0-christmas release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Phoria:Sandbox - a very Christmas update!!!!" --notes-file notes.md --prerelease
