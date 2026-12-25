@@ -89,19 +89,24 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 		var radial:float=clampf(maxf(bounds.size.x/maxf(size.x,.001),bounds.size.z/maxf(size.z,.001)),.35,2.5)
 		var axial:float=clampf(bounds.size.y/maxf(size.y,.001),.35,2.5)
 		edits.append_array(PackedFloat32Array([center.x,center.y,center.z,radial,axial]))
-	var id:int=host.runtime.spawn_bound(at,body,seed,custom,PackedFloat32Array(),77.0,edits)
+	var id:int=host.runtime.spawn_bound(at,body,seed,custom,PackedFloat32Array(),77.0,edits if wilma else PackedFloat32Array())
 	if id>=0:
 		ref["modern_visual_rig"]=original
-		ref["modern_centers"]=centers
+		ref["modern_centers"]=centers if wilma else []
+		if not wilma:ref.erase("modern_centers")
 		if not wilma and host.runtime.has_method("collider_hull"):
 			var installed:=true
 			for i in 21:
 				var mesh:Mesh=mesh_for(i,original[i])
 				var hull:=mesh.create_convex_shape(true,false)
+				if hull==null:
+					installed=false
+					break
 				var vertices:=PackedFloat32Array()
 				for v in hull.points:
 					vertices.append_array(PackedFloat32Array([v.x,v.y,v.z]))
-				if host.runtime.collider_hull(id,i,vertices)<0:
+				var local:Vector3=frames[i].affine_inverse()*visual[i].origin
+				if host.runtime.collider_hull(id,i,vertices)<0 or host.runtime.collider_transform(id,i,PackedFloat32Array([local.x,local.y,local.z,0,0,0,1]))<0:
 					installed=false
 					break
 			if not installed:
