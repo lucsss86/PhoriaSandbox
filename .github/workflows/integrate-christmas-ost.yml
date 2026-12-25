@@ -24,6 +24,11 @@ jobs:
           mkdir -p /tmp/christmas
           gh release download Ydu --repo "$GITHUB_REPOSITORY" --dir /tmp/christmas
           ls -lh /tmp/christmas
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffprobe -version
       - name: Validate and integrate soundtrack
         run: |
           python3 - <<'PY'
