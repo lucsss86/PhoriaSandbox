@@ -477,13 +477,12 @@ func _process(dt:float)->void:
 		if not is_instance_valid(christmas_snow):
 			christmas_snow=ColorRect.new()
 			christmas_snow.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			root.add_child(christmas_snow)
-			root.move_child(christmas_snow,2)
+			brand.add_child(christmas_snow)
 			christmas_snow.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-			christmas_snow.anchor_right=0.47
-			christmas_snow.offset_bottom=110.0
+			christmas_snow.offset_top=-10.0
+			christmas_snow.offset_bottom=22.0
 			var snow_shader:=Shader.new()
-			snow_shader.code="shader_type canvas_item; float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} void fragment(){vec2 p=UV*vec2(22.0,5.0);p.y-=TIME*0.65;vec2 cell=floor(p);vec2 q=fract(p)-vec2(hash(cell),0.5);float a=(1.0-smoothstep(0.035,0.085,length(q)))*0.35*(1.0-smoothstep(0.45,1.0,UV.y));COLOR=vec4(1.0,1.0,1.0,a);}"
+			snow_shader.code="shader_type canvas_item; void fragment(){float x=UV.x;float top=0.24+0.055*sin(x*71.0)+0.04*sin(x*143.0);float bottom=0.66+0.13*sin(x*45.0)+0.07*sin(x*103.0)+0.04*sin(x*197.0);float edge=smoothstep(top-0.025,top+0.025,UV.y)*(1.0-smoothstep(bottom-0.025,bottom+0.025,UV.y));edge*=smoothstep(0.0,0.018,x)*(1.0-smoothstep(0.982,1.0,x));vec3 col=mix(vec3(1.0),vec3(0.72,0.83,0.92),smoothstep(0.45,0.88,UV.y));COLOR=vec4(col,edge);}"
 			var snow_material:=ShaderMaterial.new()
 			snow_material.shader=snow_shader
 			christmas_snow.material=snow_material
