@@ -1585,7 +1585,9 @@ func _physics_process(delta:float) -> void:
 	if is_instance_valid(creator_studio):return
 	if lan!=null and lan.is_client() and not lan.skate_room:lan.client_tick(delta);return
 	if frontend_active:return
-	if catalog!=null:catalog.tick()
+	if catalog!=null:
+		catalog.tick()
+		catalog.accessories.tick(delta)
 	revamp_tools.tick(self,delta)
 	revamp_fx.tick(delta)
 	if queued_pointer:
