@@ -1,0 +1,160 @@
+name: Phoria 5.0CH build and publish
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/christmas-5-release.yml
+permissions:
+  contents: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {branch: v4-ARM64, preset: "Windows Desktop x64", target: windows-avx, file: PhoriaSandbox.exe}
+          - {branch: v4-NoAVX, preset: "Windows Desktop x64", target: windows-noavx, file: PhoriaSandbox.exe}
+          - {branch: v4-ARM64, preset: Android, target: android-arm64, file: PhoriaSandbox.apk}
+          - {branch: v4-ARM32, preset: "Android ARM32", target: android-arm32, file: PhoriaSandbox.apk}
+          - {branch: v4-Linux, preset: "Linux x86_64", target: linux-x64, file: PhoriaSandbox.x86_64}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          lfs: true
+      - name: Install matching Godot and templates
+        run: |
+          set -e
+          version=4.8-stable
+          base=https://github.com/godotengine/godot-builds/releases/download
+          if ! curl -fL --retry 2 "$base/$version/Godot_v${version}_linux.x86_64.zip" -o /tmp/godot.zip; then
+            version=4.7.2-stable
+            curl -fL --retry 2 "$base/$version/Godot_v${version}_linux.x86_64.zip" -o /tmp/godot.zip
+          fi
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v* /usr/local/bin/godot
+          curl -fL --retry 2 "$base/$version/Godot_v${version}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/${version/-/.}"
+          godot --version
+      - uses: actions/setup-java@v4
+        if: startsWith(matrix.target, 'android')
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android
+        if: startsWith(matrix.target, 'android')
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          keytool -genkeypair -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug" -keyalg RSA -keysize 2048 -validity 10000
+          for v in 4.8 4.7; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME" > "$HOME/.config/godot/editor_settings-$v.tres"
+          done
+      - name: Import project
+        run: godot --headless --editor --path . --import
+      - name: Export
+        run: |
+          mkdir -p "$RUNNER_TEMP/export"
+          godot --headless --path . --export-debug "${{ matrix.preset }}" "$RUNNER_TEMP/export/${{ matrix.file }}"
+          test -s "$RUNNER_TEMP/export/${{ matrix.file }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-Christmas-${{ matrix.target }}
+          path: ${{ runner.temp }}/export/
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v4-iOS
+          lfs: true
+      - name: Install Godot
+        run: |
+          version=4.8-stable
+          base=https://github.com/godotengine/godot-builds/releases/download
+          if ! curl -fL --retry 2 "$base/$version/Godot_v${version}_macos.universal.zip" -o /tmp/godot.zip; then
+            version=4.7.2-stable
+            curl -fL --retry 2 "$base/$version/Godot_v${version}_macos.universal.zip" -o /tmp/godot.zip
+          fi
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          echo "/tmp/godot/Godot.app/Contents/MacOS" >> "$GITHUB_PATH"
+          curl -fL "$base/$version/Godot_v${version}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/templates
+          mkdir -p "$HOME/Library/Application Support/Godot/export_templates"
+          mv /tmp/templates/templates "$HOME/Library/Application Support/Godot/export_templates/${version/-/.}"
+      - name: Export Xcode project
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios"
+          sed -i '' 's/application\/app_store_team_id=""/application\/app_store_team_id="0000000000"/' export_presets.cfg
+          Godot --headless --editor --path . --import
+          Godot --headless --path . --export-debug iOS "$RUNNER_TEMP/ios/PhoriaSandbox.ipa"
+      - name: Build unsigned device application
+        run: |
+          project=$(find "$RUNNER_TEMP/ios" -name '*.xcodeproj' -type d | head -1)
+          test -n "$project"
+          xcodebuild -project "$project" -configuration Debug -sdk iphoneos -arch arm64 -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
+          app=$(find "$RUNNER_TEMP/derived/Build/Products/Debug-iphoneos" -maxdepth 1 -name '*.app' -type d | head -1)
+          test -n "$app"
+          mkdir -p "$RUNNER_TEMP/package/Payload"
+          ditto "$app" "$RUNNER_TEMP/package/Payload/PhoriaSandbox.app"
+          cd "$RUNNER_TEMP/package"
+          zip -qry "$RUNNER_TEMP/PhoriaSandbox-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-Christmas-iOS-unsigned
+          path: ${{ runner.temp }}/PhoriaSandbox-unsigned.ipa
+          if-no-files-found: error
+
+  publish:
+    needs: [export, ios]
+    if: ${{ always() && needs.export.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package builds
+        run: |
+          mkdir release
+          for target in windows-avx windows-noavx; do
+            (cd "artifacts/Phoria-Christmas-$target" && zip -qr "$GITHUB_WORKSPACE/release/Phoria-5.0CH-$target.zip" .)
+          done
+          for target in android-arm64 android-arm32; do
+            cp "artifacts/Phoria-Christmas-$target/PhoriaSandbox.apk" "release/Phoria-5.0CH-$target.apk"
+          done
+          chmod +x artifacts/Phoria-Christmas-linux-x64/PhoriaSandbox.x86_64
+          tar -czf release/Phoria-5.0CH-linux-x64.tar.gz -C artifacts/Phoria-Christmas-linux-x64 .
+          if test -f artifacts/Phoria-Christmas-iOS-unsigned/PhoriaSandbox-unsigned.ipa; then
+            cp artifacts/Phoria-Christmas-iOS-unsigned/PhoriaSandbox-unsigned.ipa release/Phoria-5.0CH-iOS-unsigned.ipa
+          fi
+      - name: Publish Christmas release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          MERRY CHRISTMAS EVERYONE!!!!
+
+          Sooo... here's Phoria 5.0CH!! A very Christmas update!!!!
+
+          - Snow sitting on the black menu buttons and panels (not falling everywhere lol).
+          - Fred has a Christmas hat!
+          - New Christmas priority OSTs, including Rassvet.
+          - Accessories, including hats that can fall off.
+          - Modern Fred's idle arms and custom hit detection have been adjusted.
+          - Freeze improvements, PC Playroom controls and an optional studio vignette.
+          - You can turn off the Christmas theme in Experimental Updates.
+
+          These are experimental builds, so expect some bugs!!
+          Anyways, merry Christmas and have fun!!!!
+          EOF
+          if test -f release/Phoria-5.0CH-iOS-unsigned.ipa; then
+            echo 'iOS is unsigned and requires signing before installation.' >> notes.md
+          else
+            echo 'iOS export is not available yet.' >> notes.md
+          fi
+          gh release create 5.0.0Christmas release/* --target v4-ARM64 --title "Phoria:Sandbox - a very Christmas update!!!!" --notes-file notes.md --prerelease
