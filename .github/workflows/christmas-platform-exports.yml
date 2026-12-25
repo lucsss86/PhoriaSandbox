@@ -1,0 +1,66 @@
+name: Christmas platform exports
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/christmas-platform-exports.yml
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {branch: v4-ARM64, preset: "Windows Desktop x64", target: windows-avx, file: PhoriaSandbox.exe}
+          - {branch: v4-NoAVX, preset: "Windows Desktop x64", target: windows-noavx, file: PhoriaSandbox.exe}
+          - {branch: v4-ARM64, preset: Android, target: android-arm64, file: PhoriaSandbox.apk}
+          - {branch: v4-ARM32, preset: "Android ARM32", target: android-arm32, file: PhoriaSandbox.apk}
+          - {branch: v4-Linux, preset: "Linux x86_64", target: linux-x64, file: PhoriaSandbox.x86_64}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          lfs: true
+      - name: Install matching Godot and templates
+        run: |
+          set -e
+          version=4.8-stable
+          base=https://github.com/godotengine/godot-builds/releases/download
+          if ! curl -fL --retry 2 "$base/$version/Godot_v${version}_linux.x86_64.zip" -o /tmp/godot.zip; then
+            version=4.7.2-stable
+            curl -fL --retry 2 "$base/$version/Godot_v${version}_linux.x86_64.zip" -o /tmp/godot.zip
+          fi
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v* /usr/local/bin/godot
+          curl -fL --retry 2 "$base/$version/Godot_v${version}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/${version/-/.}"
+          godot --version
+      - uses: actions/setup-java@v4
+        if: startsWith(matrix.target, 'android')
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android
+        if: startsWith(matrix.target, 'android')
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          keytool -genkeypair -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug" -keyalg RSA -keysize 2048 -validity 10000
+          for v in 4.8 4.7; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME" > "$HOME/.config/godot/editor_settings-$v.tres"
+          done
+      - name: Import project
+        run: godot --headless --editor --path . --import
+      - name: Export
+        run: |
+          mkdir -p "$RUNNER_TEMP/export"
+          godot --headless --path . --export-debug "${{ matrix.preset }}" "$RUNNER_TEMP/export/${{ matrix.file }}"
+          test -s "$RUNNER_TEMP/export/${{ matrix.file }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-Christmas-${{ matrix.target }}
+          path: ${{ runner.temp }}/export/
+          if-no-files-found: error
