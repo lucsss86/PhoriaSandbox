@@ -1042,11 +1042,29 @@ func _action_tick(id:int,dt:float)->void:
 			a.duration=maxf(float(a.duration),t+0.40);return
 		var can_see:bool=sandbox._visible(_p(f,12),_p(tf,10))
 		a["lost_view"]=maxf(0.0,float(a.get("lost_view",0.0))+(dt if not can_see else -dt*3.0))
-		if float(a.lost_view)>0.55:finish(id);return
+		if float(a.lost_view)>(1.55 if kind=="Gun aim" else .55):finish(id);return
 		# Locomotion and arm animation share the existing native controller.
 		var gap:float=own.distance_to(at)
 		var walk_input:=Vector2.ZERO
-		if kind=="Gun aim" and gap>8.0 and can_see:walk_input.y=0.32
+		if kind=="Gun aim":
+			var eye:=_p(f,12)
+			if time>=float(a.get("probe_at",0.0)):
+				a.probe_at=time+.24
+				var right:=Vector3(-dir.z,0,dir.x).normalized()
+				var enemy:=_p(tf,10)
+				var strafe:=0.0
+				for side in [-1.0,1.0]:
+					var step:Vector3=right*side*.78
+					if not sandbox._visible(own,own+step):continue
+					var exposed:bool=sandbox._visible(eye+step,enemy)
+					if exposed!=can_see and (not can_see or float(a.get("next_fire",0.0))-time>.22):
+						strafe=side*.44;break
+				a.strafe=strafe
+				a.high=can_see and gap<7.0 and rng.randf()<.34 and sandbox._visible(eye,_p(tf,12))
+			walk_input.x=float(a.get("strafe",0.0))
+			if gap<2.8 and sandbox._visible(own,own-dir*.7):walk_input.y=-.38
+			elif gap>8.0 and can_see:walk_input.y=.32
+			elif not can_see and is_zero_approx(walk_input.x):walk_input.x=.28 if id%2==0 else -.28
 		if kind=="Threaten" and living.is_officer(id) and can_see:
 			if gap>1.65:walk_input.y=clampf((gap-1.5)*.30,.12,.38)
 			elif threats.surrendering(target) or (target==sandbox.hero and combat_player_move.length()<.12 and sandbox.equipped!="Gun" and t>1.0):
@@ -1055,7 +1073,7 @@ func _action_tick(id:int,dt:float)->void:
 		else:host.runtime.walk(id,0.0,0.0,host.recovery._body_heading(f))
 		var bones:=PackedFloat32Array()
 		for bone in [0,8,10,12]:bones.append_array(tf.slice(bone*7,bone*7+3))
-		var aim_point:Vector3=_p(tf,10)
+		var aim_point:Vector3=_p(tf,12 if a.get("high",false) else 10)
 		if not living.has(id) and not host.agents[id].has("held_weapon_visual"):
 			if host.runtime.set_attacker(id,bones,1)>=0:native_aim[id]=true
 			else:_point(id,aim_point,false)
@@ -1661,7 +1679,7 @@ func tick(dt:float,player_move:Vector2)->void:
 			# Release stale learned-walk ownership after landing, never during a native reaction.
 			if sandbox._alive(id) and host.runtime.is_fallen(id) and not host.runtime.task_running(id) and not host.recovery.shot_locked(id) and not host.freefall_actors.has(id) and not host._awareness_busy(id):
 				_stop_learned(id)
-				if not fitted and host.agents[id].get("body","Average")!="Average" and not host.monsters.relentless(id):_custom_body_rise(id,dt)
+				if host.recovery.rising(id):continue
 			elif not fitted:ground_wait.erase(id)
 			continue
 		if id!=sandbox.hero and not Fighters.PROFILES.has(str(sandbox.roles[id])):
@@ -1693,7 +1711,6 @@ func tick(dt:float,player_move:Vector2)->void:
 		if id==sandbox.hero and sandbox.equipped=="Gun":_release_manual(id);continue
 		if not physical(id):continue
 		if host.agents[id].get("body","Average")!="Average" and host.runtime.is_fallen(id):
-			if not fitted and not host.monsters.relentless(id):_custom_body_rise(id,dt)
 			continue
 		if not fitted:ground_wait.erase(id)
 		if id==sandbox.hero:
