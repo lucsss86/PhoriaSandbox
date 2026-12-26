@@ -187,6 +187,9 @@ func spawn_geometry(kind:String,at:Vector3)->RigidBody3D:
 	b.set_meta("kind",kind);b.set_meta("map_geometry",true);b.set_meta("half",dims*0.5);b.set_meta("map_power",10.0);_id(b)
 	var c:=CollisionShape3D.new();var mi:=MeshInstance3D.new();b.add_child(c);b.add_child(mi)
 	var material:=StandardMaterial3D.new();material.albedo_color=Color(0.35,0.57,0.70) if kind not in ["Spike","Damage block","Sandbox turret"] else Color(0.75,0.25,0.20);mi.material_override=material
+	if kind=="Spike":
+		material.albedo_color=Color("9299a2");material.metallic=.68;material.roughness=.32
+		b.continuous_cd=true
 	host.add_child(b);b.global_position=at+Vector3.UP*(dims.y*0.5+0.02);host.props.append(b);_resize(b,dims)
 	if kind=="Ramp":b.rotation.x=-0.30
 	if kind=="Sandbox turret":
@@ -376,7 +379,7 @@ func tick(dt:float,advance:bool)->void:
 			if is_instance_valid(w["joint"]):w["joint"].queue_free()
 			welds.remove_at(i)
 	if not advance:return
-	_tick_pins()
+	_tick_pins(dt)
 	if enabled and not preview and host.session_mode!=3 and host.drawer.visible and host.drawer_tabs.current_tab==host.tab_index.get("Map maker",-1):return
 	action_clock+=dt;poll+=dt
 	var hazards:bool=poll>=0.20
@@ -407,7 +410,7 @@ func tick(dt:float,advance:bool)->void:
 					var i:int=int(b.get_meta("map_waypoint",0))%points.size();var d:Vector3=_vec(points[i])-b.global_position;d.y=0
 					if d.length()<2.5:i=(i+1)%points.size();b.set_meta("map_waypoint",i);d=_vec(points[i])-b.global_position;d.y=0
 					var local:Vector3=b.global_basis.inverse()*d.normalized();b.freeze=false;b.drive(Vector2(clampf(-local.x*2.0,-1,1),0.65 if local.z>0.15 else 0.30),clampf(float(m.get("speed",6.0)),2,12),dt,false)
-		if hazards and (host.session_mode!=3 or preview):_hazard(b)
+		if (hazards or b.get_meta("kind","")=="Spike") and (host.session_mode!=3 or preview):_hazard(b)
 func _hazard(b:RigidBody3D)->void:
 	var kind:String=str(b.get_meta("kind",""))
 	if kind in ["Mine","Banana peel"]:
@@ -480,27 +483,29 @@ func _spike_contact(b:RigidBody3D)->void:
 	var half:Vector3=b.get_meta("half",Vector3.ONE*.5)
 	var tip:Vector3=b.to_global(Vector3(0,half.y,0))
 	var axis:Vector3=b.global_basis.y.normalized()
+	var previous:Vector3=b.get_meta("last_tip",tip)
+	b.set_meta("last_tip",tip)
+	if previous.distance_to(tip)>half.y*2.0:previous=tip
 	for id in host.agents:
-		if pins.has(id) or host.drag_id==id or host.taxi_holds.has(id):continue
-		if host.runtime.center(id).distance_to(tip)>2.5:continue
-		var frames:PackedFloat32Array=host.runtime.part_frames(id)
-		if frames.size()!=147:continue
-		var body_rig:Array=host.agents[id].get("rig",host.rig)
-		for part in range(21):
-			if host.runtime.is_severed(id,part):continue
-			var center:=Vector3(frames[part*7],frames[part*7+2],-frames[part*7+1])
-			var radius:float=float(body_rig[part].get("radius",.08))
-			var closest:Vector3=Geometry3D.get_closest_point_to_segment(center,tip-axis*.12,tip+axis*.06)
-			if center.distance_to(closest)>radius+maxf(.025,half.x*.18):continue
-			var point:Vector3=closest
-			var hit:PackedFloat32Array=host.runtime.ray_pick(id,closest-axis*.35,center)
-			if hit.size()==4 and int(hit[0])==part:point=Vector3(hit[1],hit[2],hit[3])
-			if host.runtime.grab(id,part,point,tip)<0:continue
-			var power:float=float(b.get_meta("map_power",10.0))
-			pins[id]={"body":b,"part":part,"anchor":Vector3(0,half.y,0),"until":action_clock+120.0}
-			host.injuries.hit(id,part,point,power)
-			preload("res://scripts/revamp_penetration.gd").update(host,pins[id],id,part,point,axis,.025,power)
-			break
+		if pins.has(id) or host.drag_id==id or host.taxi_holds.has(id) or host._skate_owns(id):continue
+		if host.runtime.center(id).distance_to(tip)>2.5+previous.distance_to(tip):continue
+		var travel:Vector3=tip-previous
+		var hit:PackedFloat32Array=host.runtime.ray_pick(id,previous-axis*minf(.18,half.y*.5),tip+axis*.015)
+		if hit.size()!=4:continue
+		var part:=int(hit[0])
+		if host.runtime.is_severed(id,part):continue
+		var point:=Vector3(hit[1],hit[2],hit[3])
+		var motion:PackedFloat32Array=host.runtime.part_motion(id)
+		if motion.size()!=126:continue
+		var v:=Vector3(motion[part*6],motion[part*6+2],-motion[part*6+1])
+		var closing:float=(b.linear_velocity+b.angular_velocity.cross(tip-b.global_position)-v).dot(axis)
+		if closing<.32 and travel.dot(axis)<.015:continue
+		var anchor:=Vector3(0,clampf(b.to_local(point).y,0,half.y),0)
+		if host.runtime.grab(id,part,point,b.to_global(anchor))<0:continue
+		var power:float=float(b.get_meta("map_power",10.0))
+		pins[id]={"body":b,"part":part,"anchor":anchor,"until":action_clock+120.0}
+		host.injuries.hit(id,part,point,power)
+		preload("res://scripts/revamp_penetration.gd").update(host,pins[id],id,part,point,axis,maxf(.015,half.y-anchor.y),power)
 
 func describe(b:RigidBody3D)->Dictionary:
 	var row:Dictionary=_transform(b);var mesh:MeshInstance3D=_mesh(b);var color:Color=Color(0.5,0.5,0.5)
@@ -666,7 +671,7 @@ func range_hit(b:Variant)->void:
 			if is_instance_valid(mat):mat.emission_enabled=false)
 	_note("Range target hits: %d"%hits)
 
-func _tick_pins()->void:
+func _tick_pins(dt:float)->void:
 	if host.runtime==null:return
 	for id in pins.keys():
 		var pin:Dictionary=pins[id];var b:Variant=pin["body"];var part:int=pin["part"]
@@ -680,9 +685,9 @@ func _tick_pins()->void:
 		var motion:PackedFloat32Array=host.runtime.part_motion(id)
 		var axial_speed:float=0.0
 		if motion.size()>=part*6+3:
-			axial_speed=Vector3(motion[part*6],motion[part*6+2],-motion[part*6+1]).dot(b.global_basis.y.normalized())
+			axial_speed=(Vector3(motion[part*6],motion[part*6+2],-motion[part*6+1])-b.linear_velocity-b.angular_velocity.cross(p-b.global_position)).dot(b.global_basis.y.normalized())
 		var resistance:float=maxf(.1,float(b.get_meta("map_power",10.0))*.035)
-		var slide:float=signf(axial_speed)*maxf(0.0,absf(axial_speed)-resistance)/60.0
+		var slide:float=signf(axial_speed)*maxf(0.0,absf(axial_speed)-resistance)*dt
 		anchor.y=clampf(anchor.y+clampf(slide,-.045,.045),-half.y*.8,half.y+.09)
 		anchor.x=0.0;anchor.z=0.0
 		if anchor.y>half.y+.08 or anchor.y< -half.y-.08 or absf(local.y-anchor.y)>.7:
