@@ -339,6 +339,7 @@ func _category(name:String)->void:
 				for shape in ["Map block","Ramp","Platform","Wall","Floor","Ceiling","Pillar","Stairs","Doorway","Window wall","Sphere","Cylinder"]:_item(shape,{"kind":"geometry","name":shape})
 				return
 			if object_group=="Fun & Misc":
+				for height in [.5,1.0,2.0]:_item("Fine spike / "+str(height)+" m",{"kind":"geometry","name":"Spike","dimensions":Vector3(.10,height,.10)})
 				for size in [0.5,1.0,2.0]:_item("Spike / "+str(size)+" m",{"kind":"geometry","name":"Spike","scale_factor":size})
 				_item("Pole",{"kind":"geometry","name":"Cylinder","dimensions":Vector3(0.18,3.0,0.18)})
 				for misc_name in ["Mine","Banana peel"]:_item(misc_name,{"kind":"prop","name":misc_name})
@@ -601,10 +602,12 @@ func _start(item:Dictionary,pos:Vector2,id:int)->void:
 			match str(item.name):
 				"Ramp":size=Vector3(3,.35,4)
 				"Platform":size=Vector3(4,.35,4)
-				"Spike":size=Vector3(.6,1,.6)
+				"Spike":size=item.get("dimensions",Vector3(.6,1,.6)*float(item.get("scale_factor",1)))
 				"Range target":size=Vector3(.7,1.2,.15)
 		var shape:Mesh
-		if str(item.get("name","")) in ["Ball","Small ball","Large ball","Wrecking ball"]:
+		if item.get("name","")=="Spike":
+			var cone:=CylinderMesh.new();cone.top_radius=0;cone.bottom_radius=size.x*.5;cone.height=size.y;shape=cone
+		elif str(item.get("name","")) in ["Ball","Small ball","Large ball","Wrecking ball"]:
 			var sphere:=SphereMesh.new();sphere.radius=size.x*0.5;sphere.height=size.y;shape=sphere
 		elif str(item.get("name","")) in ["Barrel","Traffic barrel","Fire","Tire","Steering wheel prop","Turbine housing","Jet nozzle"]:
 			var cylinder:=CylinderMesh.new();cylinder.top_radius=size.x*0.5;cylinder.bottom_radius=size.x*0.5;cylinder.height=size.y;shape=cylinder

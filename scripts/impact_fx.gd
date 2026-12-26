@@ -416,7 +416,7 @@ func tick(dt:float)->void:
 					if shift.length_squared()>0.0000001:
 						var probe:Dictionary=_ray(space,at+shift+normal*0.02,at+shift-normal*0.025)
 						if not probe.is_empty() and Vector3(probe.normal).dot(normal)>0.95:node.position=probe.position+normal*0.003
-					if normal.y>0.65:
+					if normal.y>0.65 and not (hit.get("collider") is PhysicsBody3D and not hit.collider is StaticBody3D):
 						for other in _nearby_pools(node.position):
 							perf.pool_candidates=int(perf.pool_candidates)+1
 							if bool(other.get("retired",false)) or other==d:continue
@@ -442,11 +442,23 @@ func tick(dt:float)->void:
 					node.mesh=splats[i%8]
 				node.material_override=pool_material
 				d["landed"]=true;d["v"]=Vector3.ZERO;d["age"]=0.0
-				if bool(d.get("poly",false)) and normal.y>0.65:_index_pool(d)
+				var carrier=hit.get("collider")
+				if carrier is RigidBody3D or carrier is AnimatableBody3D or carrier is CharacterBody3D:
+					d.surface=weakref(carrier)
+					d.local_mark=carrier.global_transform.affine_inverse()*node.global_transform.orthonormalized()
+					d.trail=true
+				elif bool(d.get("poly",false)) and normal.y>0.65:_index_pool(d)
 			else:
 				node.position=next;d["v"]=v
 				if bool(d.get("jet",false)) and d.has("stream_length"):_jet_visual(d,v)
 		else:
+			if d.has("surface"):
+				var carrier=d.surface.get_ref()
+				if not is_instance_valid(carrier) or not carrier.is_inside_tree():
+					d.retired=true;_unindex_pool(d);_recycle(node);drops.remove_at(i);continue
+				var keep_scale:=node.scale
+				node.global_transform=carrier.global_transform*d.local_mark
+				node.scale=keep_scale
 			perf.settled_particles=int(perf.settled_particles)+1
 			if bool(d.get("poly",false)) and float(d.age)>=1.0 and life-float(d.age)>1.0 and not bool(d.get("scale_dirty",false)):continue
 			d["scale_dirty"]=false

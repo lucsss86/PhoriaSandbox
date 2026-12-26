@@ -172,7 +172,7 @@ func setup(anim,root:Control)->void:
 	scene.item_selected.connect(change_scene)
 	var space:=Control.new();space.size_flags_horizontal=Control.SIZE_EXPAND_FILL;h.add_child(space)
 	title_edit=LineEdit.new();title_edit.text=a.project_title;title_edit.custom_minimum_size.x=190;h.add_child(title_edit);title_edit.text_changed.connect(func(v:String):a.project_title=v;a.dirty=true)
-	button(h,"Sky",toggle_sky);button(h,"▣ Save",a.save);button(h,"MP4",a.start_export);button(h,"Animation",a.export_bvh)
+	button(h,"Sky",toggle_sky);button(h,"▣ Save",a.save);button(h,"MP4",a.start_export);button(h,"Animation",a.animation_menu)
 	rail=panel();rail.add_theme_stylebox_override("panel",StyleBoxEmpty.new());var v:=VBoxContainer.new();v.add_theme_constant_override("separation",8);rail.add_child(v);tools=VBoxContainer.new();tools.add_theme_constant_override("separation",8);v.add_child(tools)
 	for spec in [["Pose","res://assets/ui/polished/exact_Grab.png"],["Puppeteer","res://assets/ui/editor/tool_puppet.svg"],["Move","res://assets/ui/editor/tool_move.svg"],["Rotate","res://assets/ui/editor/tool_rotate.svg"],["Behavior","res://assets/ui/editor/tool_euphoria.png"],["Dismember","res://assets/ui/editor/tool_knife.svg"],["Camera","res://assets/ui/editor/tool_freecam.svg"],["Lamp","res://assets/ui/editor/tool_lamp.svg"],["Remove","res://assets/ui/editor/tool_delete.svg"]]:
 		var slot:=Control.new();slot.mouse_filter=Control.MOUSE_FILTER_IGNORE;slot.custom_minimum_size=Vector2(55,48);tools.add_child(slot);tool_slots[spec[0]]=slot
