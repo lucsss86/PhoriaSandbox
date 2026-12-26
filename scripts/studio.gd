@@ -845,7 +845,14 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	agents[id]["contact_shadow"]=blob
 	agents[id]["foot_shadows"]=[_new_ao_shadow(root,soft_shadow_material),_new_ao_shadow(root,soft_shadow_material)]
 	for foot_shadow in agents[id]["foot_shadows"]:foot_shadow.set_meta("ao_kind","foot")
-	if recovery!=null:recovery.actor_rigs[id]=actor_rig
+	if recovery!=null:
+		if model=="Modern Fred" or (model in ["Homer","Fred"] and body!="Average"):
+			var measured:Dictionary={"rig":actor_rig.duplicate(true)}
+			creator_mods.fit_actor_definition(measured,runtime,id,rig,binding_ref)
+			recovery.actor_rigs[id]=measured.rig
+			if agents[id].get("moving_primitives",false):
+				measured.rig[0].primitive_bind=agents[id].primitive_bind
+		else:recovery.actor_rigs[id]=actor_rig
 	_apply_body_palette(id)
 	runtime.reaction_flags(id,_effective_reaction_flags())
 	runtime.muscle_strength(id,strength_scale)
@@ -1383,11 +1390,11 @@ func _prop_collision_parts(p:RigidBody3D)->Array:
 		if map_maker!=null:
 			for pin in map_maker.pins.values():
 				if pin.body==p:pinned=true;break
-		var count:int=2 if pinned else 6
+		var count:int=3 if pinned else 8
 		for i in range(count):
-			var fraction:float=(float(i)+.5)/6.0
+			var fraction:float=(float(i)+.5)/8.0
 			var width:float=1.0-fraction
-			sections.append([p.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,-half.y+2.0*half.y*fraction,0)),Vector3(half.x*width,half.y/6.0,half.z*width)])
+			sections.append([p.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,-half.y+2.0*half.y*fraction,0)),Vector3(half.x*width,half.y/8.0,half.z*width)])
 		return sections
 	if p is TaxiVehicle:
 		var sections:Array=[]
@@ -1684,7 +1691,7 @@ func _physics_process(delta:float) -> void:
 				if not player_mode:recovery.action_tick(id,1.0/60.0)
 				var pose_override: PackedFloat32Array = PackedFloat32Array()
 				# Original clip playback owns recovery. Morpheme is advisory only.
-				var result_recovery: String = recovery.tick(id,1.0/60.0,auto_recovery and (injuries==null or injuries.mobility(id)>0.0) and (injuries==null or not injuries.enabled or not injuries._ai(id) or injuries.uses_animated_rise(id)) and (agents[id].get("body","Average")=="Average" or monsters.humanoids.has(id)) and float(agents[id]["health"])>0.0 and (monsters.humanoids.has(id) or not (_delirium_awareness_active() and awareness_controller.supported(id))),drag_id==id,pose_override)
+				var result_recovery: String = recovery.tick(id,1.0/60.0,auto_recovery and (injuries==null or injuries.mobility(id)>0.0) and (injuries==null or not injuries.enabled or not injuries._ai(id) or injuries.uses_animated_rise(id)) and float(agents[id]["health"])>0.0 and (monsters.humanoids.has(id) or not (_delirium_awareness_active() and awareness_controller.supported(id))),drag_id==id,pose_override)
 				if result_recovery != "": _set_status("Homer %d: %s" % [id,result_recovery])
 		_freefall_tick(1.0/60.0)
 		_hazard_tick(1.0/60.0)
@@ -1704,6 +1711,7 @@ func _physics_process(delta:float) -> void:
 		if impact_response!=null:impact_response.before_step(1.0/60.0)
 		var native_start:=Time.get_ticks_usec()
 		_tick_revamp_blast(1.0/60.0)
+		_sync_primitive_poses()
 		var result: int = runtime.step()
 		native_us+=Time.get_ticks_usec()-native_start
 		if impact_response!=null:impact_response.after_step(1.0/60.0)
@@ -2703,11 +2711,8 @@ func _task(which:String) -> void:
 			sandbox.brain.ground_wait[selected]=1.5
 			sandbox.brain._custom_body_rise(selected,0.0,true)
 			return
-		if agents[selected].get("body","Average")!="Average":
-			if recovery._grounded_for_getup(selected,runtime.part_frames(selected)) and recovery.recovery_clear(selected,runtime.part_frames(selected)):runtime.recover(selected,0.5)
-			return
 		if recovery != null:
-			if recovery.begin(selected):_set_status("Original animated get-up started")
+			if recovery.begin(selected):_set_status("Adaptive get-up started")
 			else:_set_status("Get-up unavailable: body must be lying on a supporting surface")
 		return
 	if recovery != null:
@@ -5675,10 +5680,10 @@ func revamp_explode(at:Vector3,radius:float,power:float)->void:
 		var d:Vector3=b.global_position-at
 		if d.length()<radius:b.apply_central_impulse((d+Vector3.UP*.15).normalized()*power*.32*maxf(0.0,1.0-d.length()/radius))
 
-# Native picking can miss moving convex hulls. Pick the actual visible body mesh.
+# Legacy bridges lack moving primitives. Use visible triangles only there.
 func _actor_ray_pick(id:int,from:Vector3,to:Vector3)->PackedFloat32Array:
 	var actor:Dictionary=agents.get(id,{})
-	if not actor.get("modern_moving_hulls",false):
+	if actor.get("character_model","")!="Modern Fred" or actor.get("moving_primitives",false):
 		return runtime.ray_pick(id,from,to)
 	var best:=PackedFloat32Array()
 	var closest:float=from.distance_to(to)
@@ -5699,3 +5704,8 @@ func _actor_ray_pick(id:int,from:Vector3,to:Vector3)->PackedFloat32Array:
 				closest=d
 				best=PackedFloat32Array([float(i),p.x,p.y,p.z])
 	return best
+
+
+func _sync_primitive_poses()->void:
+	for id in agents:
+		if agents[id].get("moving_primitives",false):_update_homer(id)

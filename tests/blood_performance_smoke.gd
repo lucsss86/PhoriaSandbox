@@ -8,7 +8,7 @@ class Fixture extends Node3D:
 func _initialize()->void:call_deferred("run")
 func run()->void:
 	var host:=Fixture.new();root.add_child(host)
-	var fx=FX.new(host);fx.poly=true
+	var fx=FX.new(host);fx.poly=true;fx.violence_level=2
 	for i in range(100):
 		fx.emit(Vector3(float(i)*0.7,0.01,0),Vector3.DOWN,1)
 		fx.drops.back().v=Vector3.DOWN*2.0

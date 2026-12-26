@@ -990,7 +990,7 @@ func _hybrid(k:String,t:float,range_key:Dictionary,muscular:bool=false,deadline:
 			if previous.is_empty() or previous.kind!="muscle" or _muscle_policy(previous)!=MUSCLE_DEVELOPER or float(previous.get("weight",1.0))<0.999:continue
 			if float(previous.t)<=t-1.0/FRAME_RATE+0.00001:continue
 			following={}
-		elif muscular and not frame_mode and not following.is_empty() and following.kind=="muscle" and float(following.t)<=t+lead+0.00001 and (previous.is_empty() or previous.kind!="muscle"):
+		elif muscular and not following.is_empty() and not following.has("hold") and following.kind=="muscle" and float(following.t)<=t+lead+0.00001 and (previous.is_empty() or previous.kind!="muscle"):
 			# First muscle key begins driving before the authored frame, using
 			# the range's initial pose (or preceding authored pose) as its source.
 			var source:Dictionary=previous if not previous.is_empty() else {"t":maxf(start,float(following.t)-lead),"value":range_key.value}
@@ -998,7 +998,11 @@ func _hybrid(k:String,t:float,range_key:Dictionary,muscular:bool=false,deadline:
 		if previous.is_empty() or (previous["kind"]=="muscle")!=muscular:continue
 		if not following.is_empty() and following["kind"]!=previous["kind"]:following={}
 		var release_weight:float=1.0
-		if muscular and not deadline and frame_mode:
+		if muscular and previous.has("hold"):
+			var span:=float(previous.hold)
+			if t>=float(previous.t)+span-.000001:continue
+			if not following.is_empty() and float(following.t)>float(previous.t)+span+.00001:following={}
+		elif muscular and not deadline and frame_mode:
 			var age:float=maxf(0.0,t-float(previous.t))
 			var continuous:bool=not following.is_empty() and float(following.t)-float(previous.t)<=lead+0.00001
 			if not continuous:
@@ -1283,7 +1287,7 @@ func tick(dt:float)->void:
 					_hybrid(k,playhead,range_key)
 					_hybrid(k,playhead,range_key,true)
 					_model_idle_tick(k,playhead,range_key)
-			host._sync_boxes();host.runtime.step()
+			host._sync_boxes();host._sync_primitive_poses();host.runtime.step()
 			for k in live:
 				var range_key:Dictionary=active_ranges.get(k,{})
 				if not range_key.is_empty():
@@ -1358,7 +1362,7 @@ func _tick_drag_muscle()->void:
 	var rc:int=host.runtime.stable_animator(id,muscle_drag_value,muscle_drag_mask) if muscle_mode==MUSCLE_DEVELOPER else host.runtime.stable_combat(id,muscle_drag_value,muscle_drag_mask,muscle_mode,1.0)
 	if rc>=0:
 		muscle_owned[muscle_drag_track]=id
-		host._sync_boxes();host.runtime.step()
+		host._sync_boxes();host._sync_primitive_poses();host.runtime.step()
 	else:_note("Native muscle preview rejected (%d)"%rc)
 func _release_drag_muscle()->void:
 	if muscle_drag_started:_release_muscle(muscle_drag_track)
@@ -1634,20 +1638,115 @@ func _finish_export(ok:bool)->void:
 	export_error=video.error;export_result="saved" if success else ("failed" if ok or not export_error.is_empty() else "canceled")
 	video=null;stop();_refresh_delete_buttons()
 	host._resize_render()
-	if success:_note("MP4 saved: "+ProjectSettings.globalize_path(record_path))
+	if success:_note("MP4 saved: "+ProjectSettings.globalize_path(record_path));copy_video_dialog.call_deferred()
 	else:_note(export_error if not export_error.is_empty() else "Video export canceled")
 
+func muscle_seconds()->float:
+	if workspace!=null and is_instance_valid(workspace.duration):
+		return maxf(1.0/edit_fps,workspace.duration.value/edit_fps) if frame_mode else workspace.duration.value
+	return frame_duration.value/edit_fps if frame_mode else physics_duration.value
+
+func animation_menu()->void:
+	var menu:=PopupMenu.new()
+	host.ui_root.add_child(menu)
+	for label in ["Export actor BVH","Import BVH as pose","Import BVH as muscle targets","Apply Duration to selected muscle key","Save last MP4…"]:menu.add_item(label)
+	menu.index_pressed.connect(func(index:int):
+		match index:
+			0:export_bvh()
+			1,2:choose_bvh(index==2)
+			3:
+				if selected_key.get("kind","")!="muscle" or playing or recording:_note("Select a muscle key while stopped");return
+				remember();selected_key.hold=muscle_seconds();_changed(float(selected_key.t));_note("Muscle duration %.3f s"%float(selected_key.hold))
+			4:copy_video_dialog()
+	)
+	menu.popup_hide.connect(menu.queue_free)
+	menu.popup_centered()
+
 func copy_video_dialog()->void:
-	if OS.get_name()=="Android":publish_video(false);return
 	if recording or record_path.is_empty() or not FileAccess.file_exists(record_path):_note("Export an MP4 first");return
-	var dialog:=FileDialog.new();dialog.access=FileDialog.ACCESS_FILESYSTEM;dialog.file_mode=FileDialog.FILE_MODE_SAVE_FILE;dialog.filters=PackedStringArray(["*.mp4 ; MP4 video"]);dialog.current_file=record_path.get_file();dialog.title="Copy exported video"
+	_save_copy(record_path)
+
+func _save_copy(source:String)->void:
+	var ext:=source.get_extension()
+	var dialog:=FileDialog.new()
+	dialog.access=FileDialog.ACCESS_FILESYSTEM;dialog.file_mode=FileDialog.FILE_MODE_SAVE_FILE
+	dialog.use_native_dialog=true;dialog.filters=PackedStringArray(["*."+ext+" ; "+ext.to_upper()])
+	dialog.current_file=source.get_file();dialog.title="Save "+ext.to_upper()
 	host.ui_root.add_child(dialog)
 	dialog.file_selected.connect(func(path:String):
-		var destination:String=path if path.ends_with(".mp4") else path+".mp4"
-		var result:int=DirAccess.copy_absolute(ProjectSettings.globalize_path(record_path),destination)
-		_note("Video copied: "+destination if result==OK else "Copy failed: destination not writable")
+		var destination:String=path if path.to_lower().ends_with("."+ext) or path.begins_with("content://") else path+"."+ext
+		if destination!=ProjectSettings.globalize_path(source):
+			var input:=FileAccess.open(source,FileAccess.READ)
+			var output:=FileAccess.open(destination,FileAccess.WRITE) if input!=null else null
+			var ok:=output!=null
+			while ok and input.get_position()<input.get_length():
+				var block:=input.get_buffer(mini(262144,input.get_length()-input.get_position()))
+				ok=not block.is_empty() and output.store_buffer(block)
+			if output!=null:output.close()
+			_note("Saved "+destination if ok else "Copy failed. Original kept at "+source)
 		dialog.queue_free())
-	dialog.canceled.connect(dialog.queue_free);dialog.popup_centered_ratio(0.85)
+	dialog.canceled.connect(dialog.queue_free);dialog.popup_centered_ratio(.85)
+
+func choose_bvh(muscles:bool)->void:
+	if recording or playing or not bindings.has(target_key) or bindings[target_key].type!="actor":_note("Stop playback and select an actor");return
+	var dialog:=FileDialog.new();dialog.use_native_dialog=true;dialog.access=FileDialog.ACCESS_FILESYSTEM
+	dialog.file_mode=FileDialog.FILE_MODE_OPEN_FILE;dialog.filters=PackedStringArray(["*.bvh ; Phoria BVH"])
+	host.ui_root.add_child(dialog)
+	dialog.file_selected.connect(func(path:String):
+		dialog.queue_free()
+		if not import_bvh(path,muscles):_note("Choose a Phoria 21-part BVH and a free interval under 120 seconds"))
+	dialog.canceled.connect(dialog.queue_free);dialog.popup_centered_ratio(.85)
+
+func import_bvh(path:String,muscles:bool)->bool:
+	if recording or playing or not bindings.has(target_key) or bindings[target_key].type!="actor":return false
+	var file:=FileAccess.open(path,FileAccess.READ)
+	if file==null or file.get_length()>32000000:return false
+	var k:=target_key
+	var local:Array=host.agents[bindings[k].id].rig
+	var order:Array[int]=[]
+	var header:=_bvh_joint(local,order,0,0)
+	var text:=file.get_as_text().replace("\r","")
+	var prefix:="HIERARCHY\n"+header+"MOTION\n"
+	if not text.begins_with(prefix):return false
+	var lines:=text.substr(prefix.length()).split("\n",false)
+	if lines.size()<3:return false
+	var count:=lines[0].trim_prefix("Frames: ").to_int()
+	var dt:=lines[1].trim_prefix("Frame Time: ").to_float()
+	var finish:=playhead+count*dt
+	if count<1 or count!=lines.size()-2 or dt<.004 or not is_finite(dt) or finish>120.01+dt:return false
+	finish=minf(finish,120)
+	var keys:Array=tracks[k]["keys"]
+	for row in keys:
+		if float(row.t)<finish and (float(row.t)>=playhead or (_is_range(row) and _range_end(k,row)>playhead)):return false
+	var incoming:Array=[]
+	var basis:=Basis(Vector3.RIGHT,PI/2)
+	for frame in count:
+		var cols:=lines[frame+2].split(" ",false)
+		if cols.size()!=126:return false
+		var packet:=PackedFloat32Array();packet.resize(147)
+		var j:=0
+		for part_id in order:
+			var numbers:=PackedFloat32Array()
+			for n in 6:
+				if not cols[j].is_valid_float() or not is_finite(cols[j].to_float()) or absf(cols[j].to_float())>10000:return false
+				numbers.append(cols[j].to_float());j+=1
+			var pos:=basis*Vector3(numbers[0],numbers[1],numbers[2])
+			var e:=Vector3(numbers[4],numbers[5],numbers[3])*PI/180.0
+			var q:Quaternion=(basis*Basis.from_euler(e,EULER_ORDER_ZXY)*basis.inverse()).get_rotation_quaternion()
+			if part_id>0:
+				var parent:int=local[part_id].parent
+				var pq:Quaternion=host.recovery._q(packet,parent)
+				pos=host.recovery._p(packet,parent)+pq*pos;q=(pq*q).normalized()
+			host.recovery._write(packet,part_id,pos,q)
+		incoming.append({"t":playhead+frame*dt,"kind":"muscle" if muscles else "pose","value":packet,"parts":range(1 if muscles else 0,21),"hold":dt,"weight":muscle_weight.value,"muscle_mode":muscle_mode,"stepped":false})
+	remember()
+	if muscles:
+		physics_serial+=1
+		keys.append({"kind":"physics","t":playhead,"end":finish,"task":"full euphoria","value":_capture(k),"uid":physics_serial,"message":""})
+	keys.append_array(incoming);keys.sort_custom(func(a,b):return float(a.t)<float(b.t))
+	length=maxf(length,finish);timeline.max_value=length;duration_input.set_value_no_signal(length)
+	_changed(playhead);seek(playhead);_note("Imported %d frames"%count)
+	return true
 
 func publish_video(share:bool=false)->void:
 	if recording or export_result!="saved" or not FileAccess.file_exists(record_path):return
@@ -1670,7 +1769,7 @@ func _bvh_joint(rig:Array,indices:Array[int],i:int,depth:int)->String:
 		if int(rig[j]["parent"])==i:out+=_bvh_joint(rig,indices,j,depth+1);child_count+=1
 	if child_count==0:out+=indent+"  End Site\n"+indent+"  {\n"+indent+"    OFFSET 0 0.03 0\n"+indent+"  }\n"
 	return out+indent+"}\n"
-func export_bvh()->void:
+func export_bvh(show_dialog:bool=true)->void:
 	if recording or playing:_note("Stop playback before animation export");return
 	var cinematic_path:String=scene_lighting.export_camera()
 	if not bindings.has(target_key) or bindings[target_key]["type"]!="actor":
@@ -1698,4 +1797,4 @@ func export_bvh()->void:
 			for n in [pos.x,pos.y,pos.z,e.z,e.x,e.y]:values.append("%.6f"%n)
 		file.store_line(" ".join(values))
 	file.close();_note("BVH exported: "+ProjectSettings.globalize_path(path)+( " + cinematic glTF" if not cinematic_path.is_empty() else ""))
-
+	if show_dialog:_save_copy(path)

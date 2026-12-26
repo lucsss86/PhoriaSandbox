@@ -67,7 +67,13 @@ func tick(brain,dt:float)->void:
 				preload("res://scripts/revamp_penetration.gd").update(host,a,victim,part,point,v.normalized(),0.24,16.0)
 			if host.agents.has(victim) and attached.size()<48:
 				var parent:Node3D=host.agents[victim].nodes[part]
-				node.global_position=point;node.reparent(parent,true)
+				var direction:=v.normalized()
+				node.global_position=point-direction*.17
+				node.look_at(point,Vector3.RIGHT if absf(direction.y)>.98 else Vector3.UP)
+				var impact:=node.global_transform
+				node.reparent(parent,false)
+				node.top_level=false
+				node.global_transform=impact
 				attached.append({"node":node,"id":victim,"part":part});live.remove_at(i)
 			else:_retire(i)
 			continue
