@@ -1,4 +1,4 @@
-name: Publish V4 preview exports
+name: Publish Phoria v5.1
 on:
   push:
     branches: [v4-Linux]
@@ -10,17 +10,17 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Publish existing verified exports
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           mkdir -p out
           for platform in Android-ARM32 Android-ARM64 Windows-AVX Windows-NoAVX Linux-x64; do
-            gh api "repos/$GH_REPO/actions/runs/51881068181/artifacts" --jq ".artifacts[] | select(.name == \"Phoria-V4-$platform\") | .id" > id
-            test -s id
-            gh api "repos/$GH_REPO/actions/artifacts/$(cat id)/zip" > "out/Phoria-V4-$platform.zip"
-            unzip -tq "out/Phoria-V4-$platform.zip"
+            id=$(gh api "repos/$GH_REPO/actions/runs/51881068181/artifacts" --jq ".artifacts[] | select(.name == \"Phoria-V4-$platform\") | .id")
+            test -n "$id"
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "out/Phoria-v5.1-$platform.zip"
+            unzip -tq "out/Phoria-v5.1-$platform.zip"
           done
-          gh release create v4-preview out/*.zip --target 5e3f63629b9ea0d825273783dc445f0107c4e44c --title "Phoria:Sandbox V4 Preview" --prerelease --notes "Five verified exports from run 51881068181. Existing SDKs preserved. Modern Fred is selectable; Classic Fred remains default. iOS export unavailable due to template installation failure. Extract the ZIP before running or installing."
+          gh release create v5.1 out/*.zip --target 5e3f63629b9ea0d825273783dc445f0107c4e44c --title "Phoria:Sandbox v5.1" --notes "Adaptive get-up, Modern Fred collision improvements, accessories, tools and Animator updates. Five verified exports. Existing SDKs preserved. Classic Fred remains default. iOS unavailable. Extract ZIP before use."
+          if gh release view v4-preview >/dev/null 2>&1; then gh release delete v4-preview --yes --cleanup-tag; fi
