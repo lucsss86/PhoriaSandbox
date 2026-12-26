@@ -1,6 +1,5 @@
 extends RefCounted
-## Delirium getup.rs clip placement and OWN_BLEND, using the actual GTA IV
-## animation tracks retargeted offline to the No-Game 21-part body.
+## Actor-specific recovery and animation handoff for the 21-part rig.
 var runtime
 var player_view_owner
 var view_clip_headings:Dictionary={}
@@ -178,7 +177,24 @@ func _placed(f:PackedFloat32Array,root:Vector3,turn:Quaternion)->PackedFloat32Ar
 	var out:=PackedFloat32Array()
 	for i in range(N):_put(out,root+turn*_p(f,i),(turn*_q(f,i)).normalized())
 	return out
+# Predict collider centers for candidate frames without moving the live rig.
+func _primitive_pose(id:int,f:PackedFloat32Array)->PackedFloat32Array:
+	var defs:Array=actor_rigs.get(id,rig)
+	if f.size()!=147 or not defs[0].has("primitive_bind"):return f
+	var binding:Dictionary=defs[0].primitive_bind
+	var out:=f.duplicate()
+	var pivots:=PackedVector3Array();pivots.resize(N)
+	for i in N:
+		var parent:int=defs[i].parent if i>0 else 0
+		var origin:Vector3=pivots[parent] if i>0 else _p(f,0)
+		pivots[i]=origin+_q(f,parent)*binding.pivots[i]
+		if binding.support_lock and i in [1,2,3,4,5,6]:continue
+		var q:=_q(f,i)
+		_write(out,i,pivots[i]+q*binding.centers[i],q)
+	return out
+
 func _floor(f:PackedFloat32Array,id:int=-1)->float:
+	f=_primitive_pose(id,f)
 	var geometry:Array=actor_rigs.get(id,rig)
 	var low:=INF
 	for i in range(N):
@@ -269,6 +285,7 @@ func has_cuts(id:int)->bool:
 func recovery_clear(id:int,f:PackedFloat32Array)->bool:
 	if world==null or f.size()!=N*7:return false
 	var local_rig:Array=actor_rigs.get(id,rig)
+	f=_primitive_pose(id,f)
 	# Probe the interior of each attached body. Ignore superficial floor contact.
 	for i in range(N):
 		if i>0 and runtime.is_severed(id,i):continue
@@ -278,12 +295,11 @@ func recovery_clear(id:int,f:PackedFloat32Array)->bool:
 			var cached:=SphereShape3D.new();cached.radius=radius;clearance_shapes[radius]=cached
 		var shape:SphereShape3D=clearance_shapes[radius]
 		var query:PhysicsShapeQueryParameters3D=clearance_query;query.shape=shape;query.transform=Transform3D(Basis.IDENTITY,at);query.collision_mask=1;query.exclude=[]
-		if _fitted(id):
-			# The fitted collision hull may touch the floor even when the small interior probe
-			# overlaps its surface. Exclude only the supporting walkable collider, never walls.
-			var support:Dictionary=world.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*0.03,at-Vector3.UP*(shape.radius+0.05),1))
-			if not support.is_empty() and Vector3(support.normal).y>0.65 and at.y>=Vector3(support.position).y-0.015:
-				query.exclude=[support.rid]
+		if world.direct_space_state.intersect_shape(query,1).is_empty():continue
+		# Filter the supporting floor only after detecting a possible overlap.
+		var support:Dictionary=world.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*0.03,at-Vector3.UP*(shape.radius+0.05),1))
+		if not support.is_empty() and Vector3(support.normal).y>0.65 and at.y>=Vector3(support.position).y-0.015:
+			query.exclude=[support.rid]
 		if not world.direct_space_state.intersect_shape(query,1).is_empty():return false
 	return true
 func _fresh(id:int,f:PackedFloat32Array,prev:PackedFloat32Array,dt:float)->bool:
@@ -303,7 +319,7 @@ func _resume_motion(id:int,f:PackedFloat32Array)->bool:
 # mean touching a wall or another body.
 func _supported_part(id:int,f:PackedFloat32Array,part:int)->bool:
 	if not runtime.contact(id,part) or world==null:return false
-	var p:=_p(f,part)
+	var p:=_p(_primitive_pose(id,f),part)
 	var q:=_q(f,part)
 	var local_rig:Array=actor_rigs.get(id,rig)
 	var extent:float=float(local_rig[part]["radius"])+absf((q*Vector3.UP).z)*float(local_rig[part]["half"])
@@ -322,10 +338,47 @@ func _grounded_for_getup(id:int,f:PackedFloat32Array)->bool:
 	# A fallen flag on an upright body is not a reason to play a get-up clip.
 	if f.size()!=N*7:return false
 	var up:Vector3=(_p(f,12)-_p(f,0)).normalized()
-	if up.z>0.60:return false
-	for part in [0,7,8,9,10,12]:
+	if up.z>0.60:
+		# Broad builds can roll into a seated rest with the pelvis on the floor.
+		return actor_rigs.get(id,rig)[0].has("primitive_bind") and up.z<.92 and runtime.is_fallen(id) and _supported_part(id,f,0)
+	for part in [0,7,8,9,10,12,1,4,13,17,14,18]:
 		if _supported_part(id,f,part):return true
 	return false
+# Baked FBX rotations relative to the final upright frame. Rebuild positions
+# from the live joint anchors so one pair of clips covers every body size.
+var rise_data:Dictionary={}
+func _rise_sample(id:int,name:String,phase:float)->PackedFloat32Array:
+	if not rise_data.has(name):
+		var raw:=FileAccess.get_file_as_bytes("res://assets/animations/rise_"+name+".dat").to_float32_array()
+		if raw.size()!=81*87:return PackedFloat32Array()
+		rise_data[name]=raw
+	var data:PackedFloat32Array=rise_data[name]
+	var x:=clampf(phase,0,1)*80.0
+	var a:=floori(x)*87
+	var b:=mini(a+87,80*87)
+	var u:=x-floorf(x)
+	var local:Array=actor_rigs.get(id,rig)
+	var out:=PackedFloat32Array()
+	var ratio:=float(local[1].half+local[2].half)/maxf(.001,float(rig[1].half+rig[2].half))
+	var root:=Vector3(data[a],data[a+1],data[a+2])
+	root=root.lerp(Vector3(data[b],data[b+1],data[b+2]),u)*ratio
+	for i in N:
+		var j:=a+3+i*4
+		var k:=b+3+i*4
+		var q:=Quaternion(data[j],data[j+1],data[j+2],data[j+3]).normalized().slerp(Quaternion(data[k],data[k+1],data[k+2],data[k+3]).normalized(),u)
+		var v:Array=local[i].frame.rot
+		q=(q*Quaternion(v[0],v[1],v[2],v[3])).normalized()
+		var pos:=root
+		if i>0:
+			var parent:int=local[i].parent
+			pos=_p(out,parent)+_q(out,parent)*_vec(local[i].anchor_parent)-q*_vec(local[i].anchor)
+		_put(out,pos,q)
+	return out
+
+func _on_plane(f:PackedFloat32Array,origin:Vector3,tilt:Quaternion,id:int)->PackedFloat32Array:
+	var level:=_placed(f,tilt.inverse()*(-origin),tilt.inverse())
+	return _placed(_ground_clip(level,0,id),origin,tilt)
+
 func begin(id:int)->bool:
 	if shot_locked(id):return false
 	if action_states.has(id):interrupt_action(id)
@@ -342,20 +395,28 @@ func begin(id:int)->bool:
 	# Delirium Clips::start aligns each candidate chest orientation and picks the closer clip.
 	const CHEST:=7
 	for candidate in ["front","back"]:
-		var f:=_sample_actor(id,candidate,0.0)
+		var f:=_rise_sample(id,candidate,0.0)
+		if f.size()!=147:return false
 		var q:=Quaternion(Vector3(0,0,1),_yaw(_q(lay,CHEST))-_yaw(_q(f,CHEST)))
 		var cost:float=(q*_q(f,CHEST)).angle_to(_q(lay,CHEST))
 		if cost<best:
 			best=cost;name=candidate;turn=q;root=_p(lay,0)-q*_p(f,0)
 	var ground:=_ground(lay)
-	root.z=ground+1.0
-	var first:=_ground_clip(_placed(_sample_actor(id,name,0.0),root,turn),ground,id)
+	var origin:=_p(lay,0);origin.z=ground
+	var at:=Vector3(origin.x,ground,-origin.y)
+	var hit:=world.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.25,at-Vector3.UP*.25,1))
+	var normal:Vector3=hit.get("normal",Vector3.UP)
+	if normal.y<.68:return false
+	var tilt:=Quaternion(Vector3.BACK,Vector3(normal.x,-normal.z,normal.y).normalized())
+	root.z=ground
+	turn=tilt*turn
+	var first:=_on_plane(_placed(_rise_sample(id,name,0.0),root,turn),origin,tilt,id)
 	for i in range(5):
-		if not recovery_clear(id,_ground_clip(_placed(_sample_actor(id,name,float(i)/4.0),root,turn),ground,id)):return false
+		if not recovery_clear(id,_on_plane(_placed(_rise_sample(id,name,float(i)/4.0),root,turn),origin,tilt,id)):return false
 	runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
 	runtime.task(id,"stop")
 	runtime.animated(id,1)
-	states[id]={"kind":"rise","clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
+	states[id]={"kind":"rise","origin":origin,"tilt":tilt,"clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
 	return true
 func cancel(id:int)->void:
 	completed_rise.erase(id)
@@ -417,15 +478,24 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		var st:Dictionary=states[id]
 		st["t"]=float(st["t"])+dt
 		var t:float=st["t"]
-		var duration:float=clips[st["clip"]]["duration"]
-		var f:=_ground_clip(_placed(_sample_actor(id,st["clip"],t/duration),st["root"],st["turn"]),float(st["ground"]),id)
+		var duration:float=2.45 if st.clip=="front" else 3.1
+		var actual:PackedFloat32Array=runtime.part_frames(id)
+		if actual.size()!=147 or (t>.12 and _p(actual,0).distance_to(_p(st.prev,0))>maxf(.18,dt*8)):
+			cancel(id);return "Get-up interrupted"
+		var f:=_on_plane(_placed(_rise_sample(id,st.clip,t/duration),st.root,st.turn),st.origin,st.tilt,id)
 		var u:=clampf(t/0.6,0,1)
 		f=_blend_offset(f,st["first"],st["lay"],1.0-u*u*(3-2*u))
+		# Retain a small amount of measured joint motion. Use the authored
+		# root trajectory, fade feedback out before handing control back.
+		var feedback:=.14*smoothstep(0,.18,t)*(1.0-smoothstep(duration-.32,duration,t))
+		if feedback>0:
+			for i in range(1,N):
+				var rotation:=_q(f,i).slerp(_q(actual,i),feedback).normalized()
+				_write(f,i,_p(f,i),rotation)
 		# The lay-to-clip blend can sink a limb into the floor even when
 		# both source poses passed clearance. Correct that blended pose
 		# before querying obstacles; walls still cancel the animation.
-		var penetration:float=float(st["ground"])+0.012-_floor(f,id)
-		if penetration>0.0:f=_shift_z(f,penetration)
+		f=_on_plane(_connected_pose(id,f),st.origin,st.tilt,id)
 		if has_cuts(id) or not recovery_clear(id,f):cancel(id);return "Get-up paused: blocked or injured"
 		if not _apply(id,f,st["prev"],dt):cancel(id);return "Animation handoff failed"
 		st["prev"]=f
@@ -452,7 +522,7 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 			states.erase(id)
 			still[id]=0.0
 			cooldown[id]=0.35
-			return "Original get_up_fast complete — fresh native bodyBalance"
+			return "Adaptive get-up complete — fresh native bodyBalance"
 		return ""
 	if active(id) or not automatic or float(cooldown[id])>0.0:return ""
 	var frames:PackedFloat32Array=runtime.part_frames(id)
@@ -464,7 +534,7 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 	if v.length()<0.35:still[id]=float(still.get(id,0.0))+dt
 	else:still[id]=0.0
 	# Require a full stationary second ON the surface, never the SDK fallen bit alone.
-	if float(still[id])>=1.0 and begin(id):return "Original animated get_up_fast"
+	if float(still[id])>=1.0 and begin(id):return "Adaptive get-up"
 	return ""
 func _view_clip_heading(name:String)->float:
 	if view_clip_headings.has(name):return float(view_clip_headings[name])
