@@ -1,0 +1,174 @@
+name: Phoria V4 export (existing SDKs only)
+on:
+  push:
+    branches: [v4-Linux]
+    paths: ['.github/workflows/v4-export-only.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: 4.8-stable
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ref: fdbbe142468b8ec8697f0babd691b3836c553718, sdk: b87e022a896edb8a575b3fbfcdb882e03af2315a, label: Android-ARM32, preset: "Android ARM32", ext: "apk", bits: "32"}
+          - {ref: bafcf43258f45d55885af7e913289eabad26fde4, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Android-ARM64, preset: "Android", ext: "apk", bits: "64"}
+          - {ref: bafcf43258f45d55885af7e913289eabad26fde4, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Windows-AVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
+          - {ref: 486e0492fd8b7e3a7d214b2405707aab9a300e84, sdk: 20c56969fd09e7de22bff12a93c158bc43aa5013, label: Windows-NoAVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
+          - {ref: b8619b4be3c4e0e1554380afe43deda4da226742, sdk: c9fb62314f31e06cd881011fc218f2b08ade8775, label: Linux-x64, preset: "Linux x86_64", ext: "x86_64", bits: "0"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          lfs: true
+      - name: Verify unchanged SDK
+        run: |
+          test "$(git rev-parse HEAD:bin)" = "${{ matrix.sdk }}"
+          git diff --exit-code HEAD -- bin
+      - uses: actions/setup-java@v4
+        if: matrix.bits != '0'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android export tools
+        if: matrix.bits != '0'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0' 'platforms;android-36'
+          mkdir -p "$HOME/.config/godot" "$HOME/.cache/optiphoria-signing"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.8.tres"
+      - uses: actions/cache@v4
+        if: matrix.bits != '0'
+        with:
+          path: ~/.cache/optiphoria-signing
+          key: delirium-signing-${{ matrix.bits }}-v1
+      - name: Configure APK signing
+        if: matrix.bits != '0'
+        run: |
+          key="$HOME/.cache/optiphoria-signing/debug.keystore"
+          if [[ ! -s "$key" ]]; then keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Phoria Sandbox"; fi
+          echo "OPTI_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key" >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey' >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android' >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        id: godot-cache
+        with:
+          path: ~/.cache/phoria-export-4.8
+          key: phoria-export-4.8-${{ matrix.ext }}
+      - name: Install Godot and export template
+        run: |
+          set -euxo pipefail
+          cache="$HOME/.cache/phoria-export-4.8"
+          mkdir -p "$cache" /tmp/godot "$HOME/.local/share/godot/export_templates/4.8.stable"
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          test -s "$cache/editor.zip" || curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o "$cache/editor.zip"
+          unzip -qo "$cache/editor.zip" -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*'|head -1)" >> "$GITHUB_ENV"
+          case "${{ matrix.ext }}" in apk) template=android_release.apk;; exe) template=windows_release_x86_64.exe;; *) template=linux_release.x86_64;; esac
+          if [[ ! -s "$cache/$template" ]]; then
+            curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+            unzip -jo /tmp/templates.tpz "templates/$template" -d "$cache"
+          fi
+          cp "$cache/$template" "$HOME/.local/share/godot/export_templates/4.8.stable/"
+      - name: Import and export
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/phoria-out
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/import.log
+          if grep -E 'Parse Error:|Failed to load script' /tmp/import.log; then exit 1; fi
+          output="/tmp/phoria-out/Phoria.${{ matrix.ext }}"
+          "$GODOT_BIN" --headless --path . --export-release "${{ matrix.preset }}" "$output" 2>&1 | tee /tmp/export.log
+          test -s "$output"
+          git diff --exit-code HEAD -- bin
+          case "${{ matrix.ext }}" in
+            apk)
+              python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "$output"
+              python3 tools/verify_optiphoria.py "${{ matrix.bits }}" "$output"
+              python3 - "${{ matrix.bits }}" "$output" <<'PY'
+          import sys,zipfile
+          from pathlib import Path
+          bits,path=sys.argv[1:]
+          abi='armeabi-v7a' if bits=='32' else 'arm64-v8a'
+          root=Path('bin/arm32' if bits=='32' else 'bin')
+          with zipfile.ZipFile(path) as z:
+              for name in ['libdelirium_room.so','libdelirium_studio.so','libdelirium_skate.so']+(['libph_euphoria_runtime.so'] if bits=='64' else []):
+                  assert z.read('lib/'+abi+'/'+name)==(root/name).read_bytes(),name
+          PY
+              ;;
+            exe) cp bin/windows/*.dll /tmp/phoria-out/; for f in bin/windows/*.dll; do cmp "$f" "/tmp/phoria-out/$(basename "$f")"; done;;
+            x86_64) cp bin/linux/*.so /tmp/phoria-out/; for f in bin/linux/*.so; do cmp "$f" "/tmp/phoria-out/$(basename "$f")"; done; chmod +x "$output"; tar -czf /tmp/Phoria-Linux.tar.gz -C /tmp/phoria-out .; rm -rf /tmp/phoria-out/*; mv /tmp/Phoria-Linux.tar.gz /tmp/phoria-out/;;
+          esac
+          cd /tmp/phoria-out
+          sha256sum * > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-V4-${{ matrix.label }}
+          path: /tmp/phoria-out/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.label }}
+          path: /tmp/*.log
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 682f43b48fb38facb7fd6264d56382998d363dd9
+          lfs: true
+      - name: Verify and reuse approved iOS SDK
+        run: |
+          set -euxo pipefail
+          test "$(git rev-parse HEAD:bin)" = "7dfcfadfbb48cff695152c8e5460bd89389853f0"
+          mkdir ios-sdk
+          unzip -q tools/frozen-platform-sdks/iOS/Phoria-v34-iOS-native-sdk.zip -d ios-sdk
+          (cd ios-sdk && shasum -a 256 -c SHA256SUMS.txt && grep -q '2ff3653bf97b6edf44e1572fbdea45a8fd4b871c' PROVENANCE.txt)
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('bin/delirium_studio.gdextension')
+          p.write_text(p.read_text().replace('[libraries]','[libraries]\nios.arm64 = "res://ios-sdk/DeliriumStudio.xcframework"'))
+          PY
+      - name: Install Godot and iOS template
+        run: |
+          set -euxo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip
+          unzip -qo /tmp/godot.zip -d /tmp/godot
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          mkdir -p "$dest"
+          unzip -jo /tmp/templates.tpz 'templates/ios.zip' -d "$dest"
+      - name: Export and package unsigned iOS app
+        run: |
+          set -euxo pipefail
+          godot=/tmp/godot/Godot.app/Contents/MacOS/Godot
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('export_presets.cfg')
+          p.write_text(p.read_text().replace('application/app_store_team_id=""','application/app_store_team_id="0000000000"'))
+          PY
+          "$godot" --headless --editor --path . --import --quit
+          mkdir -p /tmp/ios-project /tmp/ios-out
+          "$godot" --headless --path . --export-release iOS /tmp/ios-project/Phoria.ipa
+          project="$(find /tmp/ios-project -name '*.xcodeproj' -print -quit)"
+          test -n "$project"
+          xcodebuild -project "$project" -configuration Release -sdk iphoneos -arch arm64 CONFIGURATION_BUILD_DIR=/tmp/ios-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir -p /tmp/ipa/Payload
+          cp -R /tmp/ios-build/*.app /tmp/ipa/Payload/
+          (cd /tmp/ipa && zip -qry /tmp/ios-out/Phoria-unsigned.ipa Payload)
+          git restore bin/delirium_studio.gdextension
+          git diff --exit-code HEAD -- bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-V4-iOS-unsigned
+          path: /tmp/ios-out/
+          if-no-files-found: error
