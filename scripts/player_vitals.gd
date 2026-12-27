@@ -71,7 +71,7 @@ func _process(dt:float)->void:
 	if host==null or not is_instance_valid(respawn_button):return
 	if not host.frontend_active and host.session_mode==4 and host.lan!=null and host.lan.skate_room:
 		actor=-1;death_active=false;respawn_button.hide();show();mouse_filter=Control.MOUSE_FILTER_IGNORE
-		lan_button.show();lan_button.size=Vector2(135,34);lan_button.position=Vector2(maxf(0.0,size.x-145),maxf(64.0,size.y*0.12));queue_redraw();return
+		lan_button.hide();queue_redraw();return
 	if host.frontend_active or host.session_mode!=5 or host.sandbox==null:
 		hide();respawn_button.hide();lan_button.hide();return
 	var id:int=host.sandbox.hero
@@ -90,7 +90,7 @@ func _process(dt:float)->void:
 	elif hp>0.0 and death_active:death_active=false;anim_age=0.0
 	if death_active:anim_age+=dt
 	visible=death_active or (not host.ui_hidden and not host._expanded_spawn_active())
-	lan_button.visible=host.lan!=null and host.lan.role!="offline"
+	lan_button.hide()
 	lan_button.size=Vector2(135,34);lan_button.position=Vector2(maxf(0.0,size.x-145),maxf(64.0,size.y*0.12))
 	mouse_filter=Control.MOUSE_FILTER_STOP if death_active else Control.MOUSE_FILTER_IGNORE
 	respawn_button.visible=death_active and anim_age>=RESPAWN_TIME

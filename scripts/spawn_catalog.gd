@@ -224,6 +224,10 @@ func _refresh_tools(query:String)->void:
 		for name in names:
 			var button:Button=host._button(tools_list,name,_choose_tool.bind(name));button.toggle_mode=true;button.set_pressed_no_signal(name==host.mechanisms.chosen)
 func _choose_tool(name:String)->void:
+	if host.lan!=null and host.lan.is_client():
+		var action:String={"Freeze":"Freeze","Unfreeze":"Unfreeze","Remove prop":"Remove"}.get(name,"")
+		if action.is_empty():host._set_status("This tool is not synchronized yet");return
+		host._set_tool(action);_return_to_world();return
 	if name=="Body part editor":host._open_named("Interact");return
 	if name not in Mechanisms.TOOLS:return
 	host.mechanisms.select_tool(name)
@@ -469,7 +473,7 @@ func _item(name:String,data:Dictionary)->void:
 	parent.add_child(b);items.append({"button":b,"data":data});_queue_icon(b,data,name)
 func _queue_click(data:Dictionary)->void:
 	if not expanded or host.runtime==null or host.cam==null or host.render_view==null:return
-	if host.lan!=null and host.lan.is_client():host._set_status("Click spawning is host-only in this build");return
+	if host.lan!=null and host.lan.is_client() and not host.lan.can_edit_world():host._set_status("This room does not allow sandbox tools");return
 	if pending_clicks.size()>=8:return
 	var center:=Vector2(host.render_view.size)*0.5
 	var item:=data.duplicate(true);item["team"]=team;item["custom"]=custom.duplicate()
@@ -488,6 +492,8 @@ func _aim_spawn_point(item:Dictionary,origin:Vector3,direction:Vector3)->Vector3
 	if not floor.is_empty() and floor["normal"].y>0.35:return floor["position"]
 	return at
 func _spawn_item(item:Dictionary,at:Vector3,orientation:Basis=Basis.IDENTITY)->void:
+	if host.lan!=null and host.lan.is_client():
+		host.lan.request_spawn(item,at,orientation);return
 	var before:int=host.props.size()
 	var old_model:String=host.selected_model
 	if item.has("model"):host.select_character_model(str(item.model))
