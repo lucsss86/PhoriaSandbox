@@ -1,0 +1,2 @@
+5d3b89f8b4ccf0ab7a7411cc809ee3c956c45eeba823a706a6f404296cc19b49  bin/linux/libdelirium_room.so
+3efef207dd2417c6dbe72f6bb801638a3bbcf66f799969ca9e2e5836cd53dfd1  bin/linux/libdelirium_studio.so
