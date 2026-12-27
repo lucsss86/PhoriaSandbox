@@ -1,4 +1,5 @@
 extends RefCounted
+static var authored_combat:Dictionary={}
 ## Team arena characters. Decisions and joint targets only: the existing native
 ## Euphoria actor owns balance, movement, hits, falling and recovery.
 const PROFILES={
@@ -360,6 +361,18 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 		hand=20 if is_instance_valid(weapon_body(host,id,20)) else 16
 	if start_attack(brain,id,enemy,role,hand,move):b.erase("fighter_counter_until")
 
+static func _authored()->Dictionary:
+	if authored_combat.is_empty():
+		var data:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://assets/animations/physical-combat-channels.json"))
+		if data is Dictionary:authored_combat=data
+	return authored_combat
+static func _authored_limb(name:String,phase:float,channel:int)->Vector3:
+	var clip:Dictionary=_authored().get(name,{})
+	if clip.is_empty():return Vector3.ZERO
+	var samples:Array=clip.samples;var x:float=clampf(phase,0,1)*(samples.size()-1)
+	var i:int=floori(x);var j:int=mini(i+1,samples.size()-1)
+	var a:Array=samples[i][channel];var b:Array=samples[j][channel]
+	return Vector3(a[0],a[1],a[2]).lerp(Vector3(b[0],b[1],b[2]),x-i)
 static func start_attack(brain,id:int,enemy:int,role:String,hand:int,move:String)->bool:
 	if brain.host.fighting_disabled:return false
 	var host=brain.host;var b:Dictionary=brain.sandbox.brains.get(id,{})
@@ -375,12 +388,18 @@ static func start_attack(brain,id:int,enemy:int,role:String,hand:int,move:String
 	var length:float=0.0 if move=="kick" or role=="Fighter" else float(profile.length)
 	var seg:=strike_segment(brain,id,f,hand,length);var palm:Vector3=seg[0];var tip:Vector3=seg[1]
 	var duration:float=(0.56 if move=="guard" else 0.72 if move=="kick" else float(profile.duration)*(0.78 if length>0.0 else 1.0)*(1.08 if move in ["reverse slash","spear sweep"] else 0.92 if move=="low slash" else 1.0))/fatigue
+	var source_clip:=""
+	if move=="kick":source_clip="Mma Kick"
+	elif move=="jab":source_clip="Lead Jab"
+	elif move=="hook":source_clip="Hook" if hand==20 else "Hook (1)"
+	elif move in ["cross","punch"]:source_clip="Jab Cross"
+	if _authored().has(source_clip):duration=float(_authored()[source_clip].duration)
 	var torso:Array[Quaternion]=[]
 	var rig:Array=host.agents[id].rig
 	for part in [7,8,9,10]:
 		var parent:int=int(rig[part].parent)
 		torso.append(host.recovery._q(f,parent).inverse()*host.recovery._q(f,part))
-	brain.actions[id]={"kind":"Team swing","target":enemy,"t":0.0,"duration":duration,"role":role,"hand":hand,"move":move,"length":length,"previous":tip,"previous_hand":palm,"hit":false,"torso_reference":torso}
+	brain.actions[id]={"kind":"Team swing","target":enemy,"t":0.0,"duration":duration,"role":role,"hand":hand,"move":move,"length":length,"previous":tip,"previous_hand":palm,"hit":false,"torso_reference":torso,"source_clip":source_clip}
 	b["next_attack"]=brain.time+duration+(0.06 if length>0.0 else 0.10)
 	b["fighter_attacks"]=int(b.get("fighter_attacks",0))+1
 	return true
@@ -563,6 +582,11 @@ static func swing(brain,id:int,dt:float)->void:
 			blade=(Vector3.UP.lerp(dir-Vector3.UP*0.25,strike)).normalized()
 		"kick":
 			goal=shoulder+dir*lerpf(0.12,0.72,strike)+Vector3.UP*lerpf(-0.40,-0.08,strike)
+			var v:Vector3=_authored_limb(str(a.get("source_clip","")),phase,1)
+			if v.length_squared()>.01:
+				if hand==3:v.x=-v.x
+				var leg:float=brain._p(f,hand-2).distance_to(brain._p(f,hand-1))+brain._p(f,hand-1).distance_to(brain._p(f,hand))
+				goal=shoulder+(Vector3.UP.cross(dir)*v.x+Vector3.UP*v.y+dir*v.z)*leg
 			blade=dir
 		"headbutt":
 			goal=brain._p(out,12)
@@ -582,6 +606,11 @@ static func swing(brain,id:int,dt:float)->void:
 		if enemy_frame.size()==147:
 			var close:float=1.0-smoothstep(0.45,1.15,own.distance_to(target_at))
 			goal=goal.lerp(brain._p(enemy_frame,10),close*strike*0.80)
+	if move in ["jab","hook","cross","punch"] and not str(a.get("source_clip","")).is_empty():
+		var v:Vector3=_authored_limb(a.source_clip,phase,2 if hand==16 else 3)
+		if v.length_squared()>.01:
+			var arm:float=brain._p(f,hand-2).distance_to(brain._p(f,hand-1))+brain._p(f,hand-1).distance_to(brain._p(f,hand))
+			goal=shoulder+(Vector3.UP.cross(dir)*v.x+Vector3.UP*v.y+dir*v.z)*arm
 	goal=brain._p(f,hand).lerp(goal,wind*(1.0-relax))
 	var base:PackedFloat32Array=out.duplicate()
 	if move=="kick":leg_pose(brain,out,base,hand,goal)
