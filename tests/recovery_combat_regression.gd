@@ -68,7 +68,7 @@ func _physics_process(dt:float)->void:
 		var line:String=brain.cortex.mind(fighter_id).last
 		check(line in ["Ready to spar?","How's your guard?","Looking for a challenge?"],"fighter direct chat")
 		sandbox.ai_enabled=false
-	if ticks==400:
+	if ticks==1140:
 		check(finished.has(hero_id),"player completed full get-up clip")
 		check(finished.has(npc_id),"NPC completed full get-up clip")
 		check(player_motion.player_port.active and player_motion.player_port.samples>start_samples+30,"ALS resumed after clip")

@@ -3,7 +3,7 @@ const Profiles=preload("res://scripts/profile_thumbnail.gd")
 const UI=preload("res://scripts/editor_theme.gd")
 ## Drag ownership lives here, ahead of camera/physgun input. Raycast only on physics ticks.
 const BODIES=["Average","Small","Large","Lanky","Fat","Stocky","Waddler","Guard","Brute","Brawler","Bruiser","Random","Custom"]
-const OBJECTS=["Ball","Block","Crate","Barrel","Wrecking ball","Heavy block","Ramp","Taxi","Police cruiser","Small ball","Large ball","Concrete slab","Wood plank","Steel beam","Pillar","Traffic barrel","Vehicle chassis","Robot chassis","Robot limb","Exoskeleton frame","Seat","Tire","Steering wheel prop","Turbine housing","Jet nozzle","Turret mount","Pressure plate","Servo housing","Battery pack","Solar panel"]
+const OBJECTS=["Ball","Block","Crate","Barrel","Wrecking ball","Heavy block","Ramp","Traffic cone","Small ball","Large ball","Concrete slab","Wood plank","Steel beam","Pillar","Traffic barrel","Vehicle chassis","Robot chassis","Robot limb","Exoskeleton frame","Seat","Tire","Steering wheel prop","Turbine housing","Jet nozzle","Turret mount","Pressure plate","Servo housing","Battery pack","Solar panel"]
 const TEAMS=["Neutral","Blue","Red","Green","Yellow","Purple","Orange","Cyan","White"]
 const COLORS=[Color(0.45,0.68,0.85),Color(0.12,0.40,0.97),Color(0.93,0.16,0.20),Color(0.18,0.75,0.32),Color(0.98,0.81,0.13),Color(0.65,0.25,0.91),Color(0.98,0.43,0.12),Color(0.10,0.84,0.85),Color(0.9,0.9,0.9)]
 var host
@@ -329,9 +329,12 @@ func _category(name:String)->void:
 					if n.to_lower() not in ["unarmed","fist","fists"]:_item(n,{"kind":"gun","weapon":i,"name":n})
 		"Objects":
 			var groups:=OptionButton.new()
-			for group in ["Objects","Geometry","Fun & Misc","Accessories"]:groups.add_item(group)
-			groups.select(["Objects","Geometry","Fun & Misc","Accessories"].find(object_group));listing.add_child(groups)
+			for group in ["Objects","Geometry","Fun & Misc","Accessories","Vehicles"]:groups.add_item(group)
+			groups.select(["Objects","Geometry","Fun & Misc","Accessories","Vehicles"].find(object_group));listing.add_child(groups)
 			groups.item_selected.connect(func(i):object_group=groups.get_item_text(i);_category("Objects"))
+			if object_group=="Vehicles":
+				for vehicle in ["Taxi","Police cruiser","Civic sedan","Utility wagon"]:_item(vehicle,{"kind":"prop","name":vehicle})
+				return
 			if object_group=="Accessories":
 				accessories.build(listing)
 				return
