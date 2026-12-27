@@ -9,6 +9,9 @@ var edge:int=0
 var touch_index:int=-1
 var resize_origin:Vector2
 var resizing:=false
+var trajectory_hold:=false
+var trajectory_timer:Timer
+var hold_origin:=Vector2.ZERO
 var frame_offset:=0
 var frame_scroll_active:=false
 var frame_scroll_origin:=0.0
@@ -17,6 +20,11 @@ const FRAME_CELL:=40.0
 const FRAME_HEADER:=38.0
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_STOP;custom_minimum_size.y=68
+	trajectory_timer=Timer.new();trajectory_timer.one_shot=true;trajectory_timer.wait_time=.45;add_child(trajectory_timer)
+	trajectory_timer.timeout.connect(func():
+		if trajectory_hold and animator.selected_key.get("event",{}).get("type","")=="phys_trajectory":
+			animator.workspace.trajectory_settings(animator.selected_key)
+			trajectory_hold=false)
 func _rows()->Array:
 	if animator==null:return []
 	return animator.bindings.keys()
@@ -126,7 +134,7 @@ func _draw()->void:
 			var reaction:bool=f.kind=="reaction"
 			var yy:float=y+11 if reaction else y+2
 			var hh:float=8 if reaction else 9
-			var fill:Color=Color("6ea8c4") if reaction else Color("dca04f")
+			var fill:Color=Color("#69d9bd") if f.get("event",{}).get("type","")=="phys_trajectory" else Color("6ea8c4") if reaction else Color("dca04f")
 			draw_rect(Rect2(x,yy,maxf(1,end-x),hh),fill)
 			if k==animator.selected_key_track and is_same(f,animator.selected_key):draw_rect(Rect2(x-2,yy-1,maxf(5,end-x+4),hh+2),Color.WHITE,false,2)
 			for handle in [x,end]:draw_rect(Rect2(handle-2,yy,4,hh),fill.lightened(.3))
@@ -135,6 +143,7 @@ func _draw()->void:
 			if not animator._is_pose(f):continue
 			var x:float=_x(float(f["t"]));var yy:float=_pose_y(y,f)
 			var color:Color=Color("8be5b4") if animator.tracks[k]["type"] in ["camera","light"] else (Color("ba96e5") if f.kind=="muscle" else Color("f2c16b"))
+			if f.kind=="joint_mode":color=Color("#d51c45") if f.get("physical",false) else Color("#ffc044")
 			var picked:bool=k==animator.selected_key_track and is_same(f,animator.selected_key)
 			if animator.frame_mode:
 				var rect:=Rect2(x,yy-4,_cell_width(),8);draw_rect(rect,color)
@@ -187,6 +196,7 @@ func _begin(p:Vector2)->void:
 		if minf(start,finish)<=5.0:resize_key=f;resize_track=k;edge=0 if start<=finish else 1;resize_origin=p
 	animator.seek(_time(p.x) if animator._is_range(f) else float(f.t));animator._refresh_keys()
 func _drag(p:Vector2)->void:
+	if trajectory_hold and p.distance_to(hold_origin)>5.0:trajectory_hold=false;trajectory_timer.stop()
 	if frame_scroll_active and animator.frame_mode:
 		frame_offset=clampi(frame_scroll_initial+roundi((frame_scroll_origin-p.x)/FRAME_CELL),0,maxi(0,animator.frame_count()-_visible_frames()))
 		queue_redraw();return
@@ -196,6 +206,7 @@ func _drag(p:Vector2)->void:
 		animator.remember();animator.stop();resizing=true
 	animator.resize_range(resize_track,resize_key,edge,_time(p.x))
 func _end()->void:
+	trajectory_hold=false;trajectory_timer.stop()
 	if resizing and not resize_key.is_empty():animator.seek(float(resize_key["t"]) if edge==0 else float(resize_key["end"]))
 	resize_key={};resize_track="";resizing=false;frame_scroll_active=false;touch_index=-1;queue_redraw()
 func _gui_input(event:InputEvent)->void:
@@ -206,13 +217,17 @@ func _gui_input(event:InputEvent)->void:
 		else:scroll_row+=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
 		queue_redraw();accept_event();return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if event.pressed:_begin(event.position)
+		if event.pressed:_begin(event.position);_arm_trajectory_hold(event.position)
 		else:_end()
 		accept_event()
-	elif event is InputEventMouseMotion and (not resize_key.is_empty() or frame_scroll_active):_drag(event.position);accept_event()
+	elif event is InputEventMouseMotion and (not resize_key.is_empty() or frame_scroll_active or trajectory_hold):_drag(event.position);accept_event()
 	elif event is InputEventScreenTouch:
-		if event.pressed and touch_index<0:touch_index=event.index;_begin(event.position)
+		if event.pressed and touch_index<0:touch_index=event.index;_begin(event.position);_arm_trajectory_hold(event.position)
 		elif event.index==touch_index:_end()
 		accept_event()
 	elif event is InputEventScreenDrag and event.index==touch_index:_drag(event.position);accept_event()
 	queue_redraw()
+
+func _arm_trajectory_hold(p:Vector2)->void:
+	if animator.selected_key.get("event",{}).get("type","")!="phys_trajectory" or not resize_key.is_empty():return
+	trajectory_hold=true;hold_origin=p;trajectory_timer.start()

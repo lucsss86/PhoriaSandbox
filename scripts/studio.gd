@@ -1016,15 +1016,16 @@ func _spawn_prop(kind:String,at:Vector3=Vector3.INF) -> void:
 	if not _can_add_prop(Construction.count_for(kind)):
 		_set_status("Prop limit reached")
 		return
-	if kind in ["Taxi","Police cruiser"]:
-		_spawn_taxi(at,kind=="Police cruiser")
+	if kind in ["Taxi","Police cruiser","Civic sedan","Utility wagon"]:
+		_spawn_taxi(at,kind=="Police cruiser",kind)
 		return
 	var size := Vector3(0.65,0.65,0.65)
 	var mass := 12.0
 	var color := Color(0.30,0.57,0.78)
 	match kind:
 		"Mine": size=Vector3(.38,.09,.38);mass=2.0;color=Color(.25,.32,.18)
-		"Banana peel": size=Vector3(.32,.05,.32);mass=.2;color=Color(.95,.8,.12)
+		"Banana peel": size=Vector3(.34,.035,.34);mass=.15;color=Color(.95,.8,.12)
+		"Traffic cone": size=Vector3(.47,.47,.47);mass=.8;color=Color("#ff6615")
 		"Ball": size = Vector3.ONE*0.5; mass = 2.0; color = Color(0.8,0.2,0.18)
 		"Crate": size = Vector3.ONE*0.65; mass = 16.0; color = Color(0.69,0.46,0.25)
 		"Barrel": size = Vector3(0.58,0.88,0.58); mass = 30.0; color = Color(0.24,0.4,0.65)
@@ -1081,6 +1082,20 @@ func _spawn_prop(kind:String,at:Vector3=Vector3.INF) -> void:
 	b.add_child(c)
 	mi.material_override = _material(color)
 	b.add_child(mi)
+	if kind=="Banana peel":
+		mi.mesh=preload("res://scripts/physical_props.gd").peel();mi.material_override=null;mi.position.y=-size.y*.5
+	if kind=="Traffic cone":
+		mi.mesh=preload("res://scripts/physical_props.gd").cone();mi.material_override=null
+		# Four tilted wall sections leave the base open for a character's head.
+		b.remove_child(c);c.queue_free()
+		var cone_sections:Array=[]
+		for side in range(4):
+			var turn:=Basis(Vector3.UP,side*PI*.5)
+			var local:=Transform3D(turn*Basis(Vector3.RIGHT,-.29),turn*Vector3(0,0,.105))
+			var wall:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=Vector3(.29,.46,.018)
+			wall.shape=shape;wall.transform=local;b.add_child(wall)
+			cone_sections.append([local,shape.size*.5])
+		b.set_meta("cone_sections",cone_sections)
 	if kind=="Steering wheel prop":
 		var rim:=TorusMesh.new();rim.inner_radius=0.145;rim.outer_radius=0.19;mi.mesh=rim
 		for angle in [0.0,TAU/3.0,TAU*2.0/3.0]:
@@ -1101,12 +1116,12 @@ func _spawn_prop(kind:String,at:Vector3=Vector3.INF) -> void:
 	if sandbox!=null:sandbox.undo_stack.append(["prop",b])
 	_set_status("Spawned "+kind)
 
-func _spawn_taxi(at:Vector3=Vector3.INF,police:bool=false) -> void:
+func _spawn_taxi(at:Vector3=Vector3.INF,police:bool=false,variant:String="Taxi") -> void:
 	if not _can_add_prop(5):
 		_set_status("Prop / native collider limit reached");return
 	var count:=0
 	for p in props:
-		if is_instance_valid(p) and p.get_meta("kind", "")=="Taxi":count+=1
+		if is_instance_valid(p) and p is TaxiVehicle:count+=1
 	if count>=4:
 		_set_status("Taxi limit: 4");return
 	var b:=TaxiVehicle.new()
@@ -1120,6 +1135,7 @@ func _spawn_taxi(at:Vector3=Vector3.INF,police:bool=false) -> void:
 	add_child(b)
 	b.setup(load(TAXI_MODEL) as PackedScene)
 	if police:b.make_police()
+	elif variant!="Taxi":b.make_variant(variant)
 	props.append(b)
 	_attach_prop_shadow(b)
 	if sandbox!=null:sandbox.undo_stack.append(["prop",b])
@@ -1383,6 +1399,10 @@ func _sync_boxes() -> void:
 		box_cache=data;box_cache_spins=spins;box_cache_kinds=kinds;box_cache_mass=masses;box_cache_count=data.size()
 
 func _prop_collision_parts(p:RigidBody3D)->Array:
+	if p.has_meta("cone_sections"):
+		var sections:Array=[]
+		for spec in p.get_meta("cone_sections"):sections.append([p.global_transform*spec[0],spec[1]])
+		return sections
 	if p.get_meta("kind", "")=="Spike":
 		var half:Vector3=p.get_meta("half")
 		var sections:Array=[]
@@ -1648,6 +1668,7 @@ func _physics_process(delta:float) -> void:
 		if session_mode==4 and skate!=null:skate.tick(1.0/60.0)
 		if not props.is_empty() or box_cache_count!=(0 if native_static_mesh else static_boxes.size()*13):_sync_boxes()
 		if fire_system!=null:fire_system.gameplay(1.0/60.0)
+		_slippery_props_tick(1.0/60.0)
 		if selected >= 0:
 			var keyboard := Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))
 			var move := Vector2.ZERO if (sandbox!=null and sandbox.brain.cortex.active()) or _expanded_spawn_active() or (is_instance_valid(mobile_hud) and mobile_hud.editing) or (is_instance_valid(gesture_wheel) and gesture_wheel.visible) else (keyboard+stick+touch_stick).limit_length(1.0)
@@ -5709,3 +5730,30 @@ func _actor_ray_pick(id:int,from:Vector3,to:Vector3)->PackedFloat32Array:
 func _sync_primitive_poses()->void:
 	for id in agents:
 		if agents[id].get("moving_primitives",false):_update_homer(id)
+
+# Godot friction is not shared by the native character solver. Detect an
+# actual foot entering the thin peel footprint and apply tangential slip.
+var peel_slip_until:Dictionary={}
+func _slippery_props_tick(_dt:float)->void:
+	if props.is_empty():return
+	var now:=Engine.get_physics_frames()
+	for id in agents:
+		if runtime.is_dead(id) or runtime.is_fallen(id) or drag_id==id:continue
+		var frames:PackedFloat32Array=runtime.part_frames(id)
+		if frames.size()!=147:continue
+		var v:Vector3=runtime.velocity(id);v.y=0
+		if v.length()<.12:continue
+		for p in props:
+			if not is_instance_valid(p) or p.get_meta("kind","")!="Banana peel":continue
+			for foot in [3,6]:
+				var key:=str(id,":",foot)
+				if int(peel_slip_until.get(key,0))>now:continue
+				var j:int=foot*7
+				var at:=Vector3(frames[j],frames[j+2],-frames[j+1])
+				var local:Vector3=p.to_local(at)
+				if absf(local.y)>.14 or Vector2(local.x,local.z).length()>.18:continue
+				if not runtime.contact(id,foot):continue
+				peel_slip_until[key]=now+45
+				runtime.impulse(id,foot,at,v.normalized()*22.0)
+				runtime.task(id,"fall")
+				break

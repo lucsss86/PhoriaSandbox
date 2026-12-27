@@ -415,12 +415,15 @@ func begin(id:int)->bool:
 		if not recovery_clear(id,_on_plane(_placed(_rise_sample(id,name,float(i)/4.0),root,turn),origin,tilt,id)):return false
 	runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
 	runtime.task(id,"stop")
-	runtime.animated(id,1)
-	states[id]={"kind":"rise","origin":origin,"tilt":tilt,"clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
+	runtime.animated(id,0)
+	runtime.native_hazard(id,0,0);runtime.network_enable(id,0);runtime.network_lock(id,0)
+	states[id]={"align":0.0,"aligned":false,"kind":"rise","origin":origin,"tilt":tilt,"clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
 	return true
 func cancel(id:int)->void:
 	completed_rise.erase(id)
 	if states.has(id):
+		if rising(id) and not states[id].get("aligned",true):
+			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array());runtime.network_lock(id,0);runtime.task(id,"balance");states.erase(id);still[id]=0.0;cooldown[id]=0.75;return
 		var pose:PackedFloat32Array=runtime.part_frames(id)
 		if runtime.is_dead(id) or pose.size()!=N*7 or not _resume_motion(id,pose):
 			runtime.animated(id,0)
@@ -476,14 +479,40 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		return ""
 	if rising(id):
 		var st:Dictionary=states[id]
+		if not st.get("aligned",true):
+			var actual_pose:PackedFloat32Array=runtime.part_frames(id)
+			if actual_pose.size()!=147 or has_cuts(id):cancel(id);return "Get-up alignment interrupted"
+			st.align=float(st.align)+dt
+			# Drive local joint rotations physically; no body placement while aligning.
+			var weight:=smoothstep(0.0,0.8,float(st.align))
+			var weights:=PackedFloat32Array();weights.resize(N)
+			for i in range(1,N):weights[i]=weight
+			var target:PackedFloat32Array=st.first
+			var error:=0.0
+			for i in range(1,N):
+				var parent:int=actor_rigs.get(id,rig)[i].parent
+				error+=(_q(actual_pose,parent).inverse()*_q(actual_pose,i)).angle_to(_q(target,parent).inverse()*_q(target,i))
+			if runtime.stable_animator(id,target,weights)<0:
+				cancel(id);return "Get-up alignment motor unavailable"
+			if float(st.align)>.8 and (error/float(N-1)<.42 or float(st.align)>2.0):
+				# Re-anchor the entire clip to the settled live pelvis. Preserve yaw
+				# and terrain alignment; only then enter the existing clip route.
+				var shift:Vector3=_p(actual_pose,0)-_p(target,0);shift.z=0.0
+				st.root+=shift;st.origin+=shift
+				st.first=_on_plane(_placed(_rise_sample(id,st.clip,0.0),st.root,st.turn),st.origin,st.tilt,id)
+				if not recovery_clear(id,st.first):cancel(id);return "Get-up alignment blocked"
+				runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array());runtime.network_lock(id,0)
+				runtime.animated(id,1);st.aligned=true;st.lay=actual_pose;st.prev=actual_pose
+
+			return ""
 		st["t"]=float(st["t"])+dt
 		var t:float=st["t"]
-		var duration:float=2.45 if st.clip=="front" else 3.1
+		var duration:float=4.63333333333333 if st.clip=="front" else 11.4666666666667
 		var actual:PackedFloat32Array=runtime.part_frames(id)
 		if actual.size()!=147 or (t>.12 and _p(actual,0).distance_to(_p(st.prev,0))>maxf(.18,dt*8)):
 			cancel(id);return "Get-up interrupted"
 		var f:=_on_plane(_placed(_rise_sample(id,st.clip,t/duration),st.root,st.turn),st.origin,st.tilt,id)
-		var u:=clampf(t/0.6,0,1)
+		var u:=clampf(t/0.85,0,1)
 		f=_blend_offset(f,st["first"],st["lay"],1.0-u*u*(3-2*u))
 		# Retain a small amount of measured joint motion. Use the authored
 		# root trajectory, fade feedback out before handing control back.

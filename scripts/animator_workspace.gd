@@ -31,6 +31,8 @@ var export_cancel:Button
 var export_save:Button
 var export_share:Button
 var export_close:Button
+var joint_tools:VBoxContainer
+var trajectory_panel:PopupPanel
 var rail:PanelContainer
 var tools:VBoxContainer
 var toggle:Button
@@ -172,6 +174,9 @@ func setup(anim,root:Control)->void:
 	scene.item_selected.connect(change_scene)
 	var space:=Control.new();space.size_flags_horizontal=Control.SIZE_EXPAND_FILL;h.add_child(space)
 	title_edit=LineEdit.new();title_edit.text=a.project_title;title_edit.custom_minimum_size.x=190;h.add_child(title_edit);title_edit.text_changed.connect(func(v:String):a.project_title=v;a.dirty=true)
+	joint_tools=VBoxContainer.new();add_child(joint_tools)
+	for label in ["POSE","PHYS","TRAJECTORY"]:
+		var cube:=button(joint_tools,label,a.set_joint_tool.bind(label));cube.custom_minimum_size=Vector2(76,47);UI.tool_style(cube)
 	button(h,"Sky",toggle_sky);button(h,"▣ Save",a.save);button(h,"MP4",a.start_export);button(h,"Animation",a.animation_menu)
 	rail=panel();rail.add_theme_stylebox_override("panel",StyleBoxEmpty.new());var v:=VBoxContainer.new();v.add_theme_constant_override("separation",8);rail.add_child(v);tools=VBoxContainer.new();tools.add_theme_constant_override("separation",8);v.add_child(tools)
 	for spec in [["Pose","res://assets/ui/polished/exact_Grab.png"],["Puppeteer","res://assets/ui/editor/tool_puppet.svg"],["Move","res://assets/ui/editor/tool_move.svg"],["Rotate","res://assets/ui/editor/tool_rotate.svg"],["Behavior","res://assets/ui/editor/tool_euphoria.png"],["Dismember","res://assets/ui/editor/tool_knife.svg"],["Camera","res://assets/ui/editor/tool_freecam.svg"],["Lamp","res://assets/ui/editor/tool_lamp.svg"],["Remove","res://assets/ui/editor/tool_delete.svg"]]:
@@ -191,7 +196,7 @@ func setup(anim,root:Control)->void:
 	spawn=panel();var row:=HBoxContainer.new();spawn.add_child(row)
 	button(row,"Spawnmenu ▲",toggle_shelf);preview_button=button(row,"Shot preview",toggle_camera_preview);preview_button.toggle_mode=true;button(row,"Properties",func():
 		if host.drawer.visible and host.drawer_tabs.current_tab==host.tab_index.get("Animator",-1):host.dock_visible=false;host._update_layout()
-		else:host._open_named("Animator"));button(row,"Physics Here",func():a._insert("physics","full euphoria"));workspace_delete_button=button(row,"Delete key",_delete_workspace_key);workspace_delete_button.disabled=true
+		else:host._open_named("Animator"));workspace_delete_button=button(row,"Delete key",_delete_workspace_key);workspace_delete_button.disabled=true
 	if a.has_method("register_delete_button"):a.register_delete_button(workspace_delete_button)
 	else:
 		legacy_delete_control=true
@@ -318,6 +323,7 @@ func layout()->void:
 	spawn.position=Vector2(maxf(80,w*.5-190),timeline_top-45);spawn.size=Vector2(0,36)
 	shelf.reset_size();shelf.size=Vector2(w-98,shelf.size.y);shelf.position=Vector2(82,timeline_top-51-shelf.size.y);shelf.visible=shelf_open
 	inspector.size=Vector2(225,0);inspector.position=Vector2(w-inspector.size.x-8,62)
+	joint_tools.position=Vector2(w-84,62);joint_tools.visible=not a.recording and not a.preview_camera and a.tool_name not in ["Behavior","Lamp"]
 	lamp_panel.size=Vector2(225,0);lamp_panel.position=Vector2(w-lamp_panel.size.x-8,62)
 	sky_panel.size=Vector2(225,0);sky_panel.position=Vector2(w-sky_panel.size.x-8,62)
 	export_panel.size=Vector2(244,0);export_panel.position=Vector2(w-export_panel.size.x-8,maxf(60,a.panel.position.y-export_panel.size.y-8))
@@ -345,7 +351,7 @@ func refresh_tools()->void:
 	if a.tool_name in ["Lamp","Behavior"] and sky_open:sky_open=false;sky_panel.hide()
 func covers(p:Vector2)->bool:
 	if not setup_complete or not visible:return false
-	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel,export_panel,action_toggle,action_toolbar]:
+	for n in [header,rail,spawn,inspector,shelf,lamp_panel,sky_panel,export_panel,action_toggle,action_toolbar,joint_tools]:
 		if n.is_visible_in_tree() and n.get_global_rect().has_point(p):return true
 	return false
 func pick_behavior(point:Vector3,dir:Vector3)->void:
@@ -397,13 +403,24 @@ func add_behavior()->void:
 	else:a._insert("reaction","full euphoria",chosen+" start=true "+behavior_params.text.strip_edges())
 func _process(_dt:float)->void:
 	if a.directed!=null:a.directed.ui_tick()
+	if visible and (not a.trajectory_drag.is_empty() or a.selected_key.get("event",{}).get("type","")=="phys_trajectory"):queue_redraw()
 	if not setup_complete or not visible:return
 	if legacy_delete_control:_refresh_legacy_delete_control()
 	if a.tool_name=="Lamp" and light_selection!=a.target_key:refresh_lamp()
 	preview_button.set_pressed_no_signal(a.preview_camera)
 	update_export_panel();queue_redraw()
 func _draw()->void:
-	if setup_complete and visible:a.directed.draw_guide(self)
+	if setup_complete and visible:
+		a.directed.draw_guide(self)
+		var path:Array=[]
+		if not a.trajectory_drag.is_empty() and not a.trajectory_drag.has("row"):path=[a.trajectory_drag.origin,a.trajectory_drag.tip]
+		elif a.selected_key.get("event",{}).get("type","")=="phys_trajectory":path=a.selected_key.event.points
+		if path.size()>1 and not a.playing:
+			var ratio:Vector2=host.render_image.size/Vector2(host.render_view.size)
+			for i in path.size():
+				var pt:Vector2=host.render_image.position+host.cam.unproject_position(path[i])*ratio
+				draw_circle(pt,5,Color("#69d9bd"))
+				if i>0:draw_line(host.render_image.position+host.cam.unproject_position(path[i-1])*ratio,pt,Color("#69d9bd"),2.0,true)
 	if not setup_complete or not visible or a.playing or a.preview_camera or a.tool_name not in ["Move","Rotate"] or not a.bindings.has(a.target_key):return
 	var b:Dictionary=a.bindings[a.target_key];var p:Vector3
 	if b.type=="actor":p=host.agents[b.id].nodes[a.part].global_position
@@ -569,3 +586,26 @@ func update_export_panel()->void:
 	export_cancel.visible=busy;export_save.visible=saved;export_share.visible=saved;export_close.visible=not busy
 	export_panel.reset_size();export_panel.position=Vector2(size.x-export_panel.size.x-8,maxf(60,a.panel.position.y-export_panel.size.y-8))
 
+
+func trajectory_settings(row:Dictionary)->void:
+	if is_instance_valid(trajectory_panel):trajectory_panel.queue_free()
+	trajectory_panel=PopupPanel.new();add_child(trajectory_panel)
+	var v:=VBoxContainer.new();trajectory_panel.add_child(v)
+	var ev:Dictionary=row.event
+	for spec in [["Sections",1.0,20.0,1.0,float(ev.points.size()-1)],["Speed",.1,4.0,.1,float(ev.speed)],["Force",1.0,2000.0,10.0,float(ev.force)]]:
+		var h:=HBoxContainer.new();v.add_child(h);var lab:=Label.new();lab.text=spec[0];h.add_child(lab)
+		var sp:=SpinBox.new();sp.min_value=spec[1];sp.max_value=spec[2];sp.step=spec[3];sp.value=spec[4];h.add_child(sp)
+		var key:String=spec[0]
+		sp.value_changed.connect(func(value:float):
+			a.remember()
+			if key=="Sections":
+				var old:Array=ev.points.duplicate();var points:Array=[]
+				for i in range(roundi(value)+1):
+					var t:float=float(i)/value*(old.size()-1);var j:int=mini(floori(t),old.size()-2)
+					points.append(Vector3(old[j]).lerp(old[j+1],t-j))
+				ev.points=points
+			elif key=="Speed":ev.speed=value
+			else:ev.force=value
+			a._changed(float(row.t)))
+	button(v,"Done",trajectory_panel.hide)
+	trajectory_panel.popup_centered(Vector2i(250,180))

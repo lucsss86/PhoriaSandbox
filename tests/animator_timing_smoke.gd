@@ -21,6 +21,7 @@ func begin()->void:
 	var id:int=selected
 	_set_session(3)
 	var a=animator;var k:String=a.target_key
+	a.tracks[k].joint_editor=false
 	a.set_frame_mode(true);a.set_edit_fps(5)
 	a.length=1.2;a.timeline.max_value=a.length;a.duration_input.set_value_no_signal(a.length)
 	check(a.edit_fps==5 and a.frame_count()==6,"5 FPS gives six frames in 1.2 seconds")

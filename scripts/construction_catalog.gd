@@ -46,7 +46,7 @@ static func sections(kind:String,dims:Vector3)->Array:
 	for spec in specs:out.append([Vector3(spec[0])*dims,Vector3(spec[1])*dims])
 	return out
 static func count_for(kind:String)->int:
-	return sections(kind,Vector3.ONE).size() if kind in FURNITURE or is_structure(kind) else (5 if kind in ["Taxi","Police cruiser"] else 1)
+	return sections(kind,Vector3.ONE).size() if kind in FURNITURE or is_structure(kind) else (4 if kind=="Traffic cone" else 5 if kind in ["Taxi","Police cruiser","Civic sedan","Utility wagon"] else 1)
 static func rebuild(body:RigidBody3D,kind:String,dims:Vector3,material:Material)->void:
 	for child in body.get_children():
 		if child is CollisionShape3D or (child is MeshInstance3D and not child.is_in_group("showcase_contact_ao")):
