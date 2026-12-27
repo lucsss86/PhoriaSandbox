@@ -1501,9 +1501,9 @@ func _platform_traction()->void:
 func _sync_native_network()->void:
 	# Always execute after all gameplay controllers and before native stepping.
 	# The SDK independently preempts its network for native tasks/leashes/shot.
-	var weak:bool=bool(presentation_settings.values.get("network_weak_brace",false)) and runtime.has_method("weak_brace_support") and runtime.weak_brace_support()
-	var enabled:bool=(weak or bool(awareness_options.get("native_network",true))) and _delirium_awareness_active()
-	if awareness_controller!=null:awareness_controller.native_network=weak or bool(awareness_options.get("native_network",true))
+	var weak:bool=false
+	var enabled:bool=true
+	if awareness_controller!=null:awareness_controller.native_network=true
 	for id in agents:
 		if float(agents[id]["health"])<=0.0 or runtime.is_dead(id):
 			var transitioning:bool=sandbox!=null and sandbox.brain.fatal_motion.has(id)
@@ -1533,8 +1533,8 @@ func _sync_native_network()->void:
 		# Temporarily disable autonomous decisions instead, leaving physical reactions intact.
 		var manual_pose:bool=(player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied) or (sandbox!=null and sandbox.brain.custom_rise.has(id))
 		var actor_network:bool=enabled and not ((fighter_animation and foreign) or manual_pose)
-		var automatic:bool=actor_network and sdk_native_hazards and auto_hazard and bool(awareness_options.get("awareness",true))
-		var brace_mode:int=int(hazard_brace and (extra_flags&128)!=0)
+		var automatic:bool=actor_network
+		var brace_mode:int=1
 		var character_packet:Dictionary=awareness_controller.character_packet(id) if automatic and not foreign and awareness_controller!=null else {}
 		if weak:
 			# Release the weak task (and its borrowed balance options) when
@@ -4108,6 +4108,7 @@ func _open_main_menu()->void:
 	frontend.show_menu()
 
 func _set_runtime_mode(mode:int)->void:
+	mode=0 # Single native Delirium runtime authority.
 	if runtime==null or morpheme==null:return
 	if awareness_controller!=null:
 		for id in agents:awareness_controller.interrupt(id)
@@ -5212,12 +5213,8 @@ func _awareness_busy(id:int)->bool:
 	return (player_motion!=null and player_motion.holds_physical_pose(id)) or _skate_owns(id) or (fire_system!=null and fire_system.active(id)) or gta_task_holds.has(id) or taxi_holds.has(id) or (_delirium_awareness_active() and awareness_controller.busy(id))
 
 func _effective_reaction_flags()->int:
-	# Native extras are independently enabled; enhanced controller uses bounded gaze/protection.
-	var flags:int=extra_flags
-	if _delirium_awareness_active() and auto_hazard:
-		if hazard_brace:flags &= ~128
-		if bool(awareness_options.get("hazard_avoidance",true)):flags &= ~64
-	return flags
+	# Autonomous SDK owns automatic reactions; explicit animator messages remain available.
+	return 0
 
 func _awareness_option(key:String,value:Variant)->void:
 	awareness_options[key]=value
