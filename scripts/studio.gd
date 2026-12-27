@@ -871,6 +871,7 @@ func _discard_actor_voxels(nodes:Array) -> void:
 
 func _remove_homer() -> void:
 	if runtime == null or not agents.has(selected): return
+	if map_maker!=null:map_maker.release_actor_pins(selected)
 	if skate!=null and skate.actor==selected:
 		skate.leave(false)
 		if session_mode==4:_set_session(0)
@@ -1004,7 +1005,7 @@ func _can_add_prop(extra:int=1)->bool:
 	if props.size()>=MAX_PROPS:return false
 	var count:int=0 if native_static_mesh else static_boxes.size()
 	for b in props:
-		if is_instance_valid(b):count+=_prop_collision_parts(b).size()
+		if is_instance_valid(b):count+=8 if b.get_meta("kind","")=="Spike" else _prop_collision_parts(b).size()
 	return count+extra<=64
 
 const Construction=preload("res://scripts/construction_catalog.gd")
@@ -1179,6 +1180,7 @@ func _prop_ao_tick(delta:float)->void:
 		_ao_supported(shade,true)
 
 func _clear_props() -> void:
+	if map_maker!=null:map_maker.release_pins()
 	revamp_tools.clear()
 	if body_parts_tool!=null:body_parts_tool.clear()
 	if taxi_drive and taxi_player_health>=0.0:
@@ -1354,8 +1356,9 @@ func _sync_boxes() -> void:
 		if not p.freeze and bool(p.get_meta("bounded_prop",false)):
 			velocity=velocity.limit_length(7.0);angular=angular.limit_length(6.0)
 		var cached:Dictionary=prop_box_packets.get(key,{})
+		var spike_mask:int=map_maker.spike_collision_mask(p) if map_maker!=null and p.get_meta("kind","")=="Spike" else 0
 		# Taxi collision sections can change, so always evaluate them.
-		if cached.is_empty() or p is TaxiVehicle or cached["transform"]!=body_transform or cached["velocity"]!=velocity or cached["angular"]!=angular or cached["half"]!=p.get_meta("half",Vector3.ZERO):
+		if cached.is_empty() or p is TaxiVehicle or cached.get("spike_mask",0)!=spike_mask or cached["transform"]!=body_transform or cached["velocity"]!=velocity or cached["angular"]!=angular or cached["half"]!=p.get_meta("half",Vector3.ZERO):
 			var pd:=PackedFloat32Array();var ps:=PackedFloat32Array();var pk:=PackedFloat32Array()
 			for section in _prop_collision_parts(p):
 				var t:Transform3D=section[0]
@@ -1363,7 +1366,7 @@ func _sync_boxes() -> void:
 				_append_box(pd,t,section[1],v)
 				ps.append_array(PackedFloat32Array([angular.x,-angular.z,angular.y]))
 				pk.append(0.0 if p.get_meta("kind", "")=="Taxi" else 1.0)
-			cached={"transform":body_transform,"velocity":velocity,"angular":angular,"half":p.get_meta("half",Vector3.ZERO),"data":pd,"spins":ps,"kinds":pk}
+			cached={"spike_mask":spike_mask,"transform":body_transform,"velocity":velocity,"angular":angular,"half":p.get_meta("half",Vector3.ZERO),"data":pd,"spins":ps,"kinds":pk}
 		if data.size()+cached["data"].size()>64*13:continue
 		live_packets[key]=cached
 		data.append_array(cached["data"]);spins.append_array(cached["spins"]);kinds.append_array(cached["kinds"])
@@ -1406,12 +1409,9 @@ func _prop_collision_parts(p:RigidBody3D)->Array:
 	if p.get_meta("kind", "")=="Spike":
 		var half:Vector3=p.get_meta("half")
 		var sections:Array=[]
-		var pinned:bool=false
-		if map_maker!=null:
-			for pin in map_maker.pins.values():
-				if pin.body==p:pinned=true;break
-		var count:int=3 if pinned else 8
-		for i in range(count):
+		var mask:int=map_maker.spike_collision_mask(p) if map_maker!=null else 0
+		for i in range(8):
+			if mask&(1<<i):continue
 			var fraction:float=(float(i)+.5)/8.0
 			var width:float=1.0-fraction
 			sections.append([p.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,-half.y+2.0*half.y*fraction,0)),Vector3(half.x*width,half.y/8.0,half.z*width)])
@@ -2636,7 +2636,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		drag_part = best_part
 		drag_depth = closest
 		drag_goal = point
-		drag_is_soft=grab_soft
+		drag_is_soft=grab_soft or (map_maker!=null and map_maker.actor_pinned(best_id))
 		grab_smoothed=point
 		var frames:PackedFloat32Array=runtime.part_frames(drag_id)
 		var j:int=drag_part*7
