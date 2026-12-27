@@ -1,0 +1,10 @@
+# One-time authorized V4 optimization SDK snapshot (ARM64 branch)
+Source commit: 606a62762683e171236eb8bcca1ed5a60b51a65d
+Source validation run: 52163021855
+ARM64 rebuild run: 52163430980
+Previous bin tree: d557397292ca5cbbdc5a1fbe4a70ad6635cd2ae4
+New bin tree: cb1a2a91d0c4841c11ff1a83ed88feaf3e4b2751
+ELF: AArch64, all LOAD segments 16 KiB aligned, Android API 26.
+Installed binary checksum:
+e89537628e3c66b83661ec88622e8120b35d879ba609517d1b53deb3e8a44fec  bin/libdelirium_room.so
+Existing bridge, Skate, Linux, Windows and ARM32 binaries unchanged.
