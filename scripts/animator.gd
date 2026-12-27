@@ -1904,17 +1904,45 @@ func _joint_tick(k:String,t:float,after:bool)->void:
 		if not joint_live.has(k):
 			host.runtime.handoff(id,host.recovery._handoff_state(id,current,PackedFloat32Array(),0.0))
 			host.runtime.native_hazard(id,0,0);host.runtime.network_enable(id,0);host.runtime.network_lock(id,0)
-			host.runtime.task(id,"stop");joint_live[k]=current
+			host.runtime.task(id,"relax");joint_live[k]=current
 		var range_row:=_active_range(k,t)
-		var task:String="stop" if range_row.is_empty() else str(range_row.get("task","stop"))
-		if range_row.get("event",{}).get("type","")=="phys_trajectory":task="stop"
+		var task:String="free physics" if range_row.is_empty() else str(range_row.get("task","stop"))
+		if range_row.get("event",{}).get("type","")=="phys_trajectory":task="free physics"
 		if active_task.get(k,"")!=task:_set_physics_task(k,task)
 		_reaction_tick(k,t)
 		_trajectory_tick(k,t,current,mask)
+	# When every joint is released, no hard-state writes are needed;
+	# the intact native constraint solver owns the entire ragdoll.
+	if not mask.has(1.0):
+		if after:joint_live[k]=current
+		return
 	var prev:PackedFloat32Array=joint_live.get(k,target)
-	var packet:PackedFloat32Array=host.recovery._state_array(target,prev,1.0/FRAME_RATE)
-	host.runtime.part_pose(id,packet,mask)
-	if after:joint_live[k]=target
+	# A native part_pose is a hard body-state write, not a joint constraint.
+	# Solve the intact skeleton before committing any fixed point. Released
+	# joints keep their simulated rotation and velocity; connected descendants
+	# follow their parent's joint anchor instead of being teleported apart.
+	var connected:PackedFloat32Array=current.duplicate()
+	var rig_data:Array=host.agents[id].rig
+	var correction:=mask.duplicate()
+	for i in range(21):
+		if host.runtime.is_severed(id,i):
+			correction[i]=0.0;continue
+		var rotation:Quaternion=host.recovery._q(target,i) if mask[i]>.5 else host.recovery._q(current,i)
+		var pos:Vector3=host.recovery._p(target,i) if mask[i]>.5 else host.recovery._p(current,i)
+		if i>0:
+			var parent:int=int(rig_data[i].parent)
+			var pa:Array=rig_data[i].anchor_parent;var ca:Array=rig_data[i].anchor
+			pos=host.recovery._p(connected,parent)+host.recovery._q(connected,parent)*Vector3(pa[0],pa[1],pa[2])-rotation*Vector3(ca[0],ca[1],ca[2])
+			if pos.distance_to(host.recovery._p(current,i))>.002:correction[i]=1.0
+		host.recovery._write(connected,i,pos,rotation)
+	var packet:PackedFloat32Array=host.recovery._state_array(connected,prev,1.0/FRAME_RATE)
+	var motion:PackedFloat32Array=host.runtime.part_motion(id)
+	if motion.size()==126:
+		for i in range(21):
+			if mask[i]<.5:
+				for j in range(6):packet[i*13+7+j]=motion[i*6+j]
+	host.runtime.part_pose(id,packet,correction)
+	if after:joint_live[k]=connected
 func _trajectory_tick(k:String,t:float,f:PackedFloat32Array,mask:PackedFloat32Array)->void:
 	var id:int=bindings[k].id
 	var motion:PackedFloat32Array=host.runtime.part_motion(id)

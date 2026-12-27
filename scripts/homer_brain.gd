@@ -1675,7 +1675,9 @@ func tick(dt:float,player_move:Vector2)->void:
 			living.motion.release(id,false)
 			queued_combat.erase(id);_release_manual(id);emotions.release(id)
 			if not host.recovery.rising(id):host.runtime.walk(id,0.0,0.0,host.yaw)
-			if actions.has(id):finish(id)
+			if actions.has(id):
+				if actions[id].get("move","")=="kick":Fighters.kick_contact(self,id,actions[id],host.runtime.part_frames(id),dt)
+				finish(id)
 			# Release stale learned-walk ownership after landing, never during a native reaction.
 			if sandbox._alive(id) and host.runtime.is_fallen(id) and not host.runtime.task_running(id) and not host.recovery.shot_locked(id) and not host.freefall_actors.has(id) and not host._awareness_busy(id):
 				_stop_learned(id)

@@ -507,11 +507,13 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 			return ""
 		st["t"]=float(st["t"])+dt
 		var t:float=st["t"]
-		var duration:float=4.63333333333333 if st.clip=="front" else 11.4666666666667
+		var source_duration:float=4.63333333333333 if st.clip=="front" else 11.4666666666667
+		# Keep the FBX sample clock untouched; cut only the standing/settling tail.
+		var duration:float=3.48 if st.clip=="front" else 9.18
 		var actual:PackedFloat32Array=runtime.part_frames(id)
 		if actual.size()!=147 or (t>.12 and _p(actual,0).distance_to(_p(st.prev,0))>maxf(.18,dt*8)):
 			cancel(id);return "Get-up interrupted"
-		var f:=_on_plane(_placed(_rise_sample(id,st.clip,t/duration),st.root,st.turn),st.origin,st.tilt,id)
+		var f:=_on_plane(_placed(_rise_sample(id,st.clip,minf(t,duration)/source_duration),st.root,st.turn),st.origin,st.tilt,id)
 		var u:=clampf(t/0.85,0,1)
 		f=_blend_offset(f,st["first"],st["lay"],1.0-u*u*(3-2*u))
 		# Retain a small amount of measured joint motion. Use the authored
@@ -527,10 +529,11 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		f=_on_plane(_connected_pose(id,f),st.origin,st.tilt,id)
 		if has_cuts(id) or not recovery_clear(id,f):cancel(id);return "Get-up paused: blocked or injured"
 		if not _apply(id,f,st["prev"],dt):cancel(id);return "Animation handoff failed"
+		var prior:PackedFloat32Array=st["prev"]
 		st["prev"]=f
 		if t>=duration:
 			# Return to native Euphoria on the final animated frame, as the Playroom does.
-			if not _fresh(id,f,PackedFloat32Array(),0.0):
+			if not _fresh(id,f,prior,dt):
 				cancel(id)
 				return "Get-up handoff failed"
 			# The completed clip owns no native task. Clear the old network lock
