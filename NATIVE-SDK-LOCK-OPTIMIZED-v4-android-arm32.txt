@@ -1,0 +1,4 @@
+Source commit: 606a62762683e171236eb8bcca1ed5a60b51a65d
+Source run: 52163021880
+Artifact: v4-android-arm32
+ad56839294d275633bab80ab60fae1deca7b62fedf6b7b4ba7066ee4ad803db0  bin/arm32/libdelirium_room.so
