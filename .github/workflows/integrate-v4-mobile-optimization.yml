@@ -1,0 +1,118 @@
+name: One-time V4 ARM64 optimization and integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/integrate-v4-mobile-optimization.yml']
+permissions:
+  contents: write
+concurrency:
+  group: phoria-v4-arm64-native-integration
+  cancel-in-progress: false
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SDK_REPO: lucsss86/Open-Delirium-PlusPlus
+      SDK_COMMIT: 606a62762683e171236eb8bcca1ed5a60b51a65d
+      VALIDATION_RUN: '52163021855'
+      EXPECTED_BIN: d557397292ca5cbbdc5a1fbe4a70ad6635cd2ae4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v4-ARM64
+          fetch-depth: 1
+      - name: Require the authorized pre-integration binary snapshot
+        run: test "$(git rev-parse HEAD:bin)" = "$EXPECTED_BIN"
+      - uses: actions/checkout@v4
+        with:
+          repository: lucsss86/Open-Delirium-PlusPlus
+          ref: 606a62762683e171236eb8bcca1ed5a60b51a65d
+          path: sdk-source
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Build ARM64 SDK with the existing 16 KiB Android page compatibility
+        working-directory: sdk-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SDK_COMMIT"
+          NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+          if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
+            NDK="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          fi
+          BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android26-clang"
+          export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
+          export AR_aarch64_linux_android="$BIN/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
+          cargo build --locked --release -p delirium-sdk --features hybrid --target aarch64-linux-android
+          rustc -Vv
+      - name: Verify upstream native tests, ELF compatibility, public API and integrate
+        env:
+          GH_TOKEN: ${{ secrets.SDK_ARTIFACT_TOKEN || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:bin)" = "$EXPECTED_BIN"
+          json=""
+          for i in $(seq 1 80); do
+            json="$(gh api "repos/$SDK_REPO/actions/runs/$VALIDATION_RUN")"
+            test "$(jq -r .head_sha <<<"$json")" = "$SDK_COMMIT"
+            if [ "$(jq -r .status <<<"$json")" = completed ]; then break; fi
+            sleep 15
+          done
+          test "$(jq -r .conclusion <<<"$json")" = success
+          candidate=sdk-source/target/aarch64-linux-android/release/libdelirium_physics.so
+          test -s "$candidate"
+          readelf -h "$candidate" | grep -F "Machine:" | grep -F AArch64
+          readelf -h "$candidate" | grep -F "Type:" | grep -F DYN
+          # All ELF LOAD segments must retain the old binaries' 16 KiB page alignment.
+          readelf -lW "$candidate" | awk '$1 == "LOAD" {n++; if ($NF != "0x4000") bad=1} END {exit(n==0 || bad)}'
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          nm -D --defined-only bin/libdelirium_room.so | awk '{print $NF}' | grep '^nm_' | sort -u > "$tmp/old"
+          nm -D --defined-only "$candidate" | awk '{print $NF}' | grep '^nm_' | sort -u > "$tmp/new"
+          test -s "$tmp/old"
+          comm -23 "$tmp/old" "$tmp/new" > "$tmp/missing"
+          if [ -s "$tmp/missing" ]; then cat "$tmp/missing"; exit 1; fi
+          for item in old new; do wc -l "$tmp/$item"; done
+          cp "$candidate" bin/libdelirium_room.so
+          python3 tools/check_native_abi.py
+          git add -- bin/libdelirium_room.so
+          tree="$(git write-tree)"
+          bin_tree="$(git rev-parse "$tree:bin")"
+          {
+            echo '# One-time authorized V4 optimization SDK snapshot (ARM64 branch)'
+            echo "Source commit: $SDK_COMMIT"
+            echo "Source validation run: $VALIDATION_RUN"
+            echo "ARM64 rebuild run: $GITHUB_RUN_ID"
+            echo "Previous bin tree: $EXPECTED_BIN"
+            echo "New bin tree: $bin_tree"
+            echo "ELF: AArch64, all LOAD segments 16 KiB aligned, Android API 26."
+            echo 'Installed binary checksum:'
+            sha256sum bin/libdelirium_room.so
+            echo 'Existing bridge, Skate, Linux, Windows and ARM32 binaries unchanged.'
+          } > NATIVE-SDK-LOCK-ARM64.txt
+          {
+            echo
+            echo '**One-time ARM64 optimization rebuild authorized by the owner (2026-12-27).**'
+            echo "Only the Android ARM64 runtime was superseded by the exact verified upstream source $SDK_COMMIT."
+            echo "The current branch bin tree after that approved integration is $bin_tree; see NATIVE-SDK-LOCK-ARM64.txt."
+            echo 'All other existing binary freeze instructions remain in effect. No further native rebuilds or replacements without fresh owner authorization.'
+          } >> AGENTS.md
+          git add NATIVE-SDK-LOCK-ARM64.txt AGENTS.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Integrate authorized 16 KiB-compatible V4 ARM64 optimization SDK'
+          git push origin HEAD:v4-ARM64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phoria-v4-arm64-16k-verified
+          path: |
+            bin/libdelirium_room.so
+            NATIVE-SDK-LOCK-ARM64.txt
+          if-no-files-found: error
