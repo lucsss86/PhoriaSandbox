@@ -1,0 +1,4 @@
+Source commit: 606a62762683e171236eb8bcca1ed5a60b51a65d
+Source run: 52163021880
+Artifact: v4-linux-no-avx
+a354f19c1897fcd569d89311eb10a26a4f591934219c551234e8c338503efe71  bin/linux/libdelirium_room.so
