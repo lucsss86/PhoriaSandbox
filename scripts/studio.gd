@@ -713,6 +713,7 @@ var wilma_eye_style:String="Homer"
 var wilma_character_text:String=""
 var wilma_rig:Array=[]
 func select_character_model(name:String)->void:
+	if name=="Modern Fred":name="Fred"
 	if name not in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"] and not creator_mods.entries.has(name):return
 	selected_model=name;fred_skin.set_enabled(name=="Fred")
 func _load_wilma()->bool:
@@ -739,6 +740,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	var pos:Vector3=_default_spawn_position(agents.size())
 	if at.is_finite(): pos = at + Vector3.UP*0.015
 	var model:String=selected_model
+	if model=="Modern Fred":model="Fred"
 	if role_internal in ["Mutated Homer","Distorted Homer"] and not (creator_mods.entries.has(model) and PhysicalBinding.enabled(creator_mods.entries[model])):model="Homer"
 	var id:int=-1
 	var custom_model:bool=model!="Endorphin" and creator_mods.entries.has(model) and creator_mods.entries[model].type=="character"
@@ -5194,49 +5196,12 @@ func _build_awareness_tab()->void:
 	var panel:=_tab("Awareness")
 	_button(panel,"Back to Reactions",_open_named.bind("Reactions"))
 	_heading(panel,"OPEN DELIRIUM++ • NATIVE NETWORK")
-	_check(panel,"SDK automatic native hazard perception",sdk_native_hazards,func(on):sdk_native_hazards=on)
-	_info(panel,"Native prediction and contact cushioning; switch off for the previous manual-packet path. No automatic dodge in the new SDK.")
-	_check(panel,"Native 0.9.3 behavioral network",bool(awareness_options.get("native_network",true)),func(on):_awareness_option("native_network",on))
-	_info(panel,"Default: native ArmPlacement, hazard requests and same-body balance recovery. Legacy compact wall and automatic dodge controls apply only with the native network disabled. Existing gaze, airborne preparation, ledge and get-up hosts remain available.")
-	_heading(panel,"DELIRIUM • OBJECT AWARENESS")
-	_info(panel,"Full Delirium is the default. Extended native wall-style protection predicts nearby surfaces and uses justbrace contacts, rather than full-body braceForImpact. Native gaze resumes after attention. Original brace tasks remain available manually.")
-	_check(panel,"Predict objects / coordinated protection",true,func(on):_awareness_option("awareness",on))
-	_check(panel,"Close head threat: cover with both arms",true,func(on):_awareness_option("protect_head",on))
-	_slider(panel,"Prediction time (s)",0.2,1.3,0.75,func(v):_awareness_option("prediction",v))
-	_slider(panel,"Brace activation range (m)",0.35,1.4,0.65,func(v):_awareness_option("brace_range",v))
-	_slider(panel,"Compact hand reach (m)",0.18,0.43,0.34,func(v):_awareness_option("compact_reach",v))
-	_slider(panel,"Brace half-spacing (m)",0.045,0.15,0.085,func(v):_awareness_option("compact_spacing",v))
-	_slider(panel,"Low-object spine curl",0.0,0.50,0.30,func(v):_awareness_option("low_curl",v))
-	_slider(panel,"Protect time to impact (s)",0.08,0.40,0.18,func(v):_awareness_option("protect_time",v))
-	_slider(panel,"Observe time to impact (s)",0.20,1.20,0.55,func(v):_awareness_option("observe_time",v))
-	_slider(panel,"Protect minimum closing speed",0.4,4.0,1.2,func(v):_awareness_option("protect_speed",v))
-	_slider(panel,"Look hold after motion (s)",0.0,1.5,0.75,func(v):_awareness_option("look_hold",v))
-	_slider(panel,"Object glance time (s)",0.3,2.5,1.05,func(v):_awareness_option("attention_duration",v))
-	_slider(panel,"Object reinterest cooldown (s)",1.0,10.0,4.0,func(v):_awareness_option("attention_cooldown",v))
-	_slider(panel,"Protective arm blend",0.15,0.85,0.58,func(v):_awareness_option("arm_response_weight",v))
-	_slider(panel,"Protective torso blend",0.0,0.55,0.36,func(v):_awareness_option("torso_response_weight",v))
-	_slider(panel,"Arm response blend time (s)",0.05,0.5,0.18,func(v):_awareness_option("arm_response_blend",v))
-	_slider(panel,"Arm release blend time (s)",0.1,0.6,0.26,func(v):_awareness_option("arm_release_time",v))
-	_slider(panel,"Look downward offset (m)",0.0,0.7,0.20,func(v):_awareness_option("look_down",v))
-	_slider(panel,"Support margin (m)",0.1,0.5,0.22,func(v):_awareness_option("support_margin",v))
+	_info(panel,"Autonomous network manages prediction, protection and balance.")
 	_button(panel,"Inspect selected awareness state",func():
 		if awareness_controller!=null and selected>=0:
 			var st:Dictionary=awareness_controller.state(selected)
 			_set_status("Awareness: %s | upright %.2fs | supported %.2fs | ledge attempts %d"%[st["phase"],float(st.get("upright_time",0.0)),st["support"],st["attempts"]]))
-	_heading(panel,"BALANCE RE-ENGAGEMENT")
-	_info(panel,"Native network: instant catch on real foot contact with a viable posture. No upright timer; native fall decisions retain priority. Timed controls below apply only to the legacy network.")
-	_check(panel,"Recover native idle balance (upright / held)",true,func(on):_awareness_option("balance_restore",on))
-	_slider(panel,"Legacy only: upright confirmation (s)",1.0,8.0,1.0,func(v):_awareness_option("restore_delay",v))
-	_slider(panel,"Legacy only: airborne confirmation (s)",1.0,5.0,1.0,func(v):_awareness_option("airborne_balance_delay",v))
-	_check(panel,"Return to native BodyBalance head look",true,func(on):_awareness_option("balance_look",on))
-	_slider(panel,"Look activation speed (m/s)",0.1,1.5,0.35,func(v):_awareness_option("look_speed",v))
-	_heading(panel,"NATIVE LEDGE GRAB / LEG PEDAL")
-	_check(panel,"Automatic ledge grabbing",true,func(on):_awareness_option("ledge_enabled",on))
-	_slider(panel,"Ledge reach (m)",0.4,1.1,0.85,func(v):_awareness_option("grab_reach",v))
-	_slider(panel,"Ledge grip strength",80,1000,600,func(v):_awareness_option("grab_strength",v))
-	_slider(panel,"Pedal radius (m)",0.08,0.5,0.30,func(v):_awareness_option("pedal_radius",v))
-	_slider(panel,"Pedal angular speed",1,12,8,func(v):_awareness_option("pedal_speed",v))
-	_slider(panel,"Pedal stiffness",3,16,10,func(v):_awareness_option("pedal_stiffness",v))
+	_heading(panel,"NETWORK TEST TOOLS")
 	_button(panel,"Release ledge / stop assistance",func():
 		if awareness_controller!=null and selected>=0:awareness_controller.interrupt(selected))
 	_button(panel,"Load high ledge scene",_set_stage.bind("High ledge"))
