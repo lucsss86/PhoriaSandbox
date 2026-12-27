@@ -213,6 +213,7 @@ func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary,
 	for entry in hazard_sources:
 		if characters_only and not entry.has("actor"):continue
 		if entry.has("actor") and (id<0 or _interaction_pair(id,int(entry.actor))):continue
+		if entry.has("actor") and int(host.agents.get(id,{}).get("team",0))>0 and int(host.agents.get(id,{}).get("team",0))!=int(host.agents.get(int(entry.actor),{}).get("team",0)):continue
 		if not is_instance_valid(entry["node"]):continue
 		var node:Node3D=entry["node"]
 		var t:Transform3D=entry["transform"]

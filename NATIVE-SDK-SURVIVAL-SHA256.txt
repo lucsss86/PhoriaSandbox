@@ -1,0 +1,2 @@
+17f14a996e53387258581e5ca6d291e89adb24e64810071b9678a7613bdadb0f  bin/arm32/libdelirium_room.so
+5c1b8d3f468c1edce5622460410626eb1f543c1b348fefbaa11c62eb1b89096a  bin/arm32/libdelirium_studio.so
