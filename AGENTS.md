@@ -7,3 +7,5 @@ The owner authorized a single iOS-only build from exact upstream commit 2ff3653b
 Owner authorized one-time optimized runtime installation from run 52163021880, source 606a62762683e171236eb8bcca1ed5a60b51a65d. See NATIVE-SDK-LOCK-OPTIMIZED-v4-linux-no-avx.txt. Other binaries remain frozen.
 
 Owner explicitly authorized the adaptive survival SDK and matching bridges from 7e764e40940d00394d49716b4b91bb06fbc207cc; see NATIVE-SDK-SURVIVAL-SHA256.txt. Other binaries remain frozen.
+
+Owner-authorized compatible Linux survival build from 7e764e40940d00394d49716b4b91bb06fbc207cc (Ubuntu 22.04).
