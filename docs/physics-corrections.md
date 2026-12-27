@@ -1,0 +1,11 @@
+# Phoria 5.3 corrective source update
+
+Owner requested rollback of the Modern Fred fit, a trimmed get-up handoff, connected hybrid animator joints, physical fighter moves and working collision damage. The original V4 binaries are unchanged.
+
+- Modern Fred script restored byte-for-byte from the pre-5.3 V4 source (blob 878f52a6257550e4c1cce21bfbf88f896b477114). Shared Modern Wilma code is likewise reverted to that checkpoint; no new mesh or collision bind was introduced.
+- Get-up source sampling remains 4.633333 s (front) / 11.466667 s (back). The standing tails are cut at 3.48 / 9.18 s; native balance takes over with the last clip velocities. Physical pre-alignment and source speed are retained.
+- Hybrid timeline solves intact parent/child anchors before committing fixed position/pose states. Released parts keep simulated rotations and velocities. A posed descendant of a released joint follows its parent's anchor rather than becoming detached. A fully physical actor is still driven by the native solver. No new skeleton or save format.
+- Existing reach punches remain the normal team-dummy combat. Authored kick, Lead Jab, both Hook clips and Jab Cross are scheduled between strikes. Swing leg uses real native motor targets and bounded physical impulses; actual moving foot geometry determines impact. The kick can still knock the striker off balance. Full physical retraction/balance polishing is not complete.
+- Vehicle damage responds to actual collision closing speed/impulse in chassis-local coordinates. Visible mesh, collision zones and main chassis deform, with engine/maximum speed reduced as damage accumulates. No claim of a BeamNG-scale beam/soft-body solver.
+- Linux headless regression: actual wall collision at 18 m/s through a simulated VehicleBody deformed 12 mesh resources and accumulated 0.6375 damage; no damage while resting. Mixed pose/physics test measured maximum joint-anchor gap of approximately 0.00000014 m. Player and NPC get-up regression completed and restored native balance. All five supplied fighter clip IDs selected native motion; controlled kick made physical contact and removed 11.25 health. See tests/physics_fixes_regression.gd.
+- Platform-specific rendering, Windows/Android exports and extended autonomous fighter match playtesting are not covered by these local checks.
