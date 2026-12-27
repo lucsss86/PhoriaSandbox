@@ -303,29 +303,33 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 		var preferred:float=5.5 if role=="Archer" else 4.0
 		b["move"]=Vector2(0.22 if id%2==0 else -0.22,clampf((best-preferred)*0.25,-0.60,0.35))
 	if role=="Fighter":
-		# Keep the existing live punches as the default. Occasional alternative
-		# actions use the same contact-based swing controller as other fighters.
+		# Keep the original reach punches and mix in authored physical strikes
+		# at natural attack boundaries rather than interrupting an active punch.
 		var punch:Dictionary=b.get("fighter_reach_attack",{})
-		if brain.actions.has(id) or (not punch.is_empty() and float(punch.get("t",0.0))<0.40) or brain.time<float(b.get("next_special",0.0)):return
-		var incoming_attack:Dictionary=brain.actions.get(enemy,{})
+		if not b.has("next_special"):b["next_special"]=brain.time+.65
+		if brain.actions.has(id) or brain.time<float(b.get("next_special",0.0)):return
+		if not punch.is_empty() and float(punch.get("t",0.0))<0.56:return
+		var incoming:Dictionary=brain.actions.get(enemy,{})
 		var special:String=""
-		var enemy_punch:Dictionary=sandbox.brains.get(enemy,{}).get("fighter_reach_attack",{})
-		if (incoming_attack.get("kind","") in ["Punch","Team swing"] and incoming_attack.get("move","")!="guard" or (not enemy_punch.is_empty() and float(enemy_punch.get("t",0.0))<0.45)) and brain.rng.randf()<0.65:
+		var count:int=int(b.get("authored_strikes",0))
+		if incoming.get("kind","") in ["Punch","Team swing"] and incoming.get("move","")!="guard" and brain.rng.randf()<.25:
 			special="guard"
-		elif best<0.90 and enemy!=sandbox.hero and brain.rng.randf()<0.18 and not brain.restrained.has(enemy):
+		elif best<.78 and count>0 and count%8==0 and enemy!=sandbox.hero and not brain.restrained.has(enemy):
 			brain.gesture(id,"Suplex",enemy)
 			if brain.actions.has(id):
-				b.erase("fighter_reach_attack");host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
-				b["next_special"]=brain.time+4.0;return
-		elif brain.rng.randf()<0.53:
-			special="headbutt" if best<0.75 and brain.rng.randf()<0.30 else "kick"
-		if not special.is_empty():
-			var striking_part:int=12 if special=="headbutt" else (6 if brain.rng.randf()<0.5 else 3) if special=="kick" else 20
-			if start_attack(brain,id,enemy,role,striking_part,special):
-				b.erase("fighter_reach_attack")
-				host.runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
-				b["next_special"]=brain.time+1.15
-				brain.voice.speak(id,"effort",1)
+				b.erase("fighter_reach_attack");b["next_special"]=brain.time+4.0;return
+			special="headbutt"
+		elif best<1.25:
+			# Deterministic rotation guarantees a kick and all four supplied
+			# striking clips get a chance instead of almost always jabbing.
+			special=["kick","jab","hook","cross","hook"][count%5]
+		if special.is_empty():return
+		var striking_part:int=12 if special=="headbutt" else 6 if special=="kick" else 16 if (special=="jab" or (special=="hook" and count%5==2)) else 20
+		if start_attack(brain,id,enemy,role,striking_part,special):
+			b.erase("fighter_reach_attack")
+			b["authored_strikes"]=count+1 if special!="guard" else count
+			b["next_special"]=brain.time+float(brain.actions[id].duration)+.38
+			brain.voice.speak(id,"effort",1)
 		return
 	var f:PackedFloat32Array=host.runtime.part_frames(id)
 	if f.size()!=147 or brain.time<float(b.get("next_attack",0.0)):return
@@ -380,6 +384,9 @@ static func start_attack(brain,id:int,enemy:int,role:String,hand:int,move:String
 	if brain.blocked(id) or brain.actions.has(id) or host.runtime.is_fallen(id) or not host.runtime.is_balancing(id) or host.runtime.is_severed(id,hand) or not host.recovery.feet_supported(id):return false
 	var f:PackedFloat32Array=host.runtime.part_frames(id)
 	if f.size()!=147:return false
+	if move=="kick" and not host.recovery._supported_part(id,f,3 if hand==6 else 6):
+		if host.recovery._supported_part(id,f,hand):hand=3 if hand==6 else 6
+		else:return false
 	var profile:Dictionary=PROFILES[role]
 	if role not in ["Fighter","Sheriff"] and move!="kick" and not is_instance_valid(weapon_body(host,id,hand)):return false
 	var fatigue:float=brain.strike_pace(id)
@@ -487,27 +494,78 @@ static func combat_pose(brain,id:int,out:PackedFloat32Array,f:PackedFloat32Array
 	var share:float=0.60 if move=="kick" else 0.68
 	# Only the swinging leg may receive a voluntary kick target. Stance leg
 	# stays entirely native; a lost stance drops back to Adaptive mode.
-	if mode==2 and move=="kick":
+	if move=="kick":
 		for i in range(hand-2,hand+1):weights[i]=weight
-	if rt.stable_combat(id,out,weights,mode,share)<0:
-		rt.stable_pose(id,f,0.0,0.0,0.0)
+	if move=="kick" and weight<.005:
+		rt.stable_animator(id,PackedFloat32Array(),PackedFloat32Array());return
+	if move=="kick":
+		# Leave the posture and stance recovery to Euphoria. A full torso
+		# override while the swing leg is lifting fights the balancer.
+		for i in range(7,13):weights[i]=0.0
+		for i in range(13,21):weights[i]*=.22
+		# The normal balanced combat layer can suppress leg weights; selected
+		# swing-leg motors need the explicit physical animator layer.
+		rt.stable_animator(id,out,weights)
+	elif rt.stable_combat(id,out,weights,mode,share)<0:
+		rt.stable_animator(id,out,weights)
+
+# Sample the actual foot capsule/box, not a zero-width centre ray. A
+# solver contact can stop the centre from ever entering the target capsule.
+static func kick_contact(brain,id:int,a:Dictionary,f:PackedFloat32Array,dt:float)->void:
+	if a.get("move","")!="kick" or a.get("hit",false) or f.size()!=147:return
+	var phase:float=float(a.t)/float(a.duration)
+	if phase<.20 or phase>.88:return
+	var host=brain.host;var target:int=a.target;var foot:int=a.hand
+	if not brain.sandbox._alive(target) or not enemies(host,id,target):return
+	var center:Vector3=brain._p(f,foot);var old:Vector3=a.previous
+	var velocity:Vector3=(center-old)/maxf(dt,.001)
+	if velocity.length()<.35:return
+	var def:Dictionary=host.agents[id].rig[foot]
+	var radius:float=clampf(float(def.radius),.04,.13)
+	var half:float=float(def.half)
+	var axis:Vector3=(host.ZUP*host.recovery._q(f,foot))*Vector3.UP
+	if def.get("boxed")!=null:
+		var dims:Array=def.boxed
+		radius=clampf(minf(float(dims[0]),float(dims[2])),.045,.13)
+		half=float(dims[1])
+	for offset in [Vector3.ZERO,axis*half,-axis*half]:
+		for t in [0.0,.5,1.0]:
+			var at:Vector3=old.lerp(center,t)+offset
+			var pick:PackedFloat32Array=brain._fist_overlap(target,at,radius+.025)
+			if pick.size()!=4:continue
+			var hit:=Vector3(pick[1],pick[2],pick[3]);var power:float=float(PROFILES[a.role].power)
+			var impulse:Vector3=velocity.normalized()*clampf(velocity.length()*5.5*power,4.0,65.0)
+			a.hit=true;a["kick_hit_phase"]=phase
+			brain._melee_contact(target,int(pick[0]),hit,impulse,velocity.length(),float(PROFILES[a.role].damage)*1.25,id,power,"kick")
+			host.runtime.impulse(id,foot,center,-impulse*.32)
+			return
 
 static func swing(brain,id:int,dt:float)->void:
 	if brain.host.fighting_disabled:brain.finish(id);return
 	var host=brain.host;var sandbox=brain.sandbox;var a:Dictionary=brain.actions[id];var target:int=a.target
-	if brain.blocked(id) or (id!=sandbox.hero and (not sandbox._alive(target) or not enemies(host,id,target))):brain.finish(id);return
 	var f:PackedFloat32Array=host.runtime.part_frames(id)
+	kick_contact(brain,id,a,f,dt)
+	if brain.blocked(id) or (id!=sandbox.hero and (not sandbox._alive(target) or not enemies(host,id,target))):brain.finish(id);return
 	if f.size()!=147:brain.finish(id);return
 	a.t=float(a.t)+dt
 	var phase:float=float(a.t)/float(a.duration)
 	if phase>=1.0:brain.finish(id);return
 	var role:String=a.role;var profile:Dictionary=PROFILES[role];var hand:int=a.hand;var move:String=a.move
+	if a.get("source_clip","")=="Jab Cross":
+		var new_hand:int=16 if phase<.26 else 20
+		if hand!=new_hand:
+			hand=new_hand;a.hand=hand;a.hit=false;a.previous=brain._p(f,hand);a.previous_hand=a.previous
 	if host.runtime.is_severed(id,hand):brain.finish(id);return
 	var own:Vector3=sandbox.sense_center(id);var target_at:Vector3=sandbox.sense_center(target) if sandbox._alive(target) else own+Vector3(-sin(host.yaw),0,-cos(host.yaw))*2.0
 	var dir:Vector3=(target_at-own);dir.y=0.0;dir=dir.normalized()
 	if dir.length_squared()<0.01:
 		var heading:float=host.recovery._body_heading(f)
 		dir=Vector3(-sin(heading),0,-cos(heading))
+	# The original reach controller already has a multi-ray physical
+	# fist sweep. Use it for FBX punches too (especially a switching-hand
+	# jab-cross), without inventing hits at the authored target.
+	if role=="Fighter" and move in ["jab","hook","cross","punch"] and phase>.12 and phase<.88 and not a.hit and brain._p(f,hand).distance_to(Vector3(a.previous))>.005:
+		brain._physical_hit(id,a,f)
 	var side:Vector3=dir.cross(Vector3.UP)*(1.0 if hand in [20,6] else -1.0)
 	var supported:bool=host.recovery.feet_supported(id,f)
 	if id!=sandbox.hero and supported and phase<0.25:brain._face_target(id,f,target_at)
@@ -584,9 +642,21 @@ static func swing(brain,id:int,dt:float)->void:
 			goal=shoulder+dir*lerpf(0.12,0.72,strike)+Vector3.UP*lerpf(-0.40,-0.08,strike)
 			var v:Vector3=_authored_limb(str(a.get("source_clip","")),phase,1)
 			if v.length_squared()>.01:
-				if hand==3:v.x=-v.x
 				var leg:float=brain._p(f,hand-2).distance_to(brain._p(f,hand-1))+brain._p(f,hand-1).distance_to(brain._p(f,hand))
-				goal=shoulder+(Vector3.UP.cross(dir)*v.x+Vector3.UP*v.y+dir*v.z)*leg
+				# The authored MMA kick extends laterally in source space.
+				# Rotate that extension towards the opponent; retain the lift,
+				# chamber, extension and retract timing from the FBX.
+				var extension:float=Vector2(v.x,v.z).length()
+				goal=shoulder+dir*clampf(extension,.06,.98)*leg+Vector3.UP*clampf(v.y,-.95,.45)*leg+side*.045
+				# Aim the authored swing at the actual near knee/shin, not the
+				# empty gap between the opponent's legs. Clamp to leg length.
+				if sandbox._alive(target):
+					var foe:PackedFloat32Array=host.runtime.part_frames(target)
+					if foe.size()==147:
+						var left:Vector3=brain._p(foe,2);var right:Vector3=brain._p(foe,5)
+						var contact:Vector3=left if left.distance_to(shoulder)<right.distance_to(shoulder) else right
+						var aim_weight:float=smoothstep(.23,.44,phase)*(1.0-smoothstep(.62,.82,phase))
+						goal=goal.lerp(shoulder+(contact-shoulder).limit_length(leg*.99),aim_weight*.85)
 			blade=dir
 		"headbutt":
 			goal=brain._p(out,12)
@@ -607,10 +677,16 @@ static func swing(brain,id:int,dt:float)->void:
 			var close:float=1.0-smoothstep(0.45,1.15,own.distance_to(target_at))
 			goal=goal.lerp(brain._p(enemy_frame,10),close*strike*0.80)
 	if move in ["jab","hook","cross","punch"] and not str(a.get("source_clip","")).is_empty():
-		var v:Vector3=_authored_limb(a.source_clip,phase,2 if hand==16 else 3)
+		var channel:int=2 if hand==16 else 3
+		var v:Vector3=_authored_limb(a.source_clip,phase,channel)
 		if v.length_squared()>.01:
 			var arm:float=brain._p(f,hand-2).distance_to(brain._p(f,hand-1))+brain._p(f,hand-1).distance_to(brain._p(f,hand))
 			goal=shoulder+(Vector3.UP.cross(dir)*v.x+Vector3.UP*v.y+dir*v.z)*arm
+			if sandbox._alive(target):
+				var foe:PackedFloat32Array=host.runtime.part_frames(target)
+				if foe.size()==147:
+					var contact:Vector3=brain._p(foe,10)
+					goal=goal.lerp(shoulder+(contact-shoulder).limit_length(arm),smoothstep(.10,.35,phase)*(1.0-smoothstep(.62,.85,phase))*(.78 if move=="cross" else .48))
 	goal=brain._p(f,hand).lerp(goal,wind*(1.0-relax))
 	var base:PackedFloat32Array=out.duplicate()
 	if move=="kick":leg_pose(brain,out,base,hand,goal)
@@ -631,14 +707,44 @@ static func swing(brain,id:int,dt:float)->void:
 		brain._arm_pose(out,base,14,support,-side-Vector3.UP)
 		align_hand(brain,out,16,blade,role)
 	# Native upper-body motor targets and natural contact/reaction ownership.
-	combat_pose(brain,id,out,f,hand,move,wind*(1.0-relax),supported,one_handed)
+	var motor_weight:float=wind*(1.0-relax)
+	if move=="kick" and a.hit:
+		motor_weight*=1.0-smoothstep(float(a.get("kick_hit_phase",phase)),float(a.get("kick_hit_phase",phase))+.10,phase)
+	combat_pose(brain,id,out,f,hand,move,motor_weight,supported,one_handed)
 	if float(a.length)>0.0 and not is_instance_valid(weapon_body(host,id,hand)):brain.finish(id);return
 	# Live reach drive, as in the distorted-Homer controller. The blade's
 	# own swept geometry still decides contact; no target-directed fake hit.
-	if (one_handed or role=="Lancer") and move!="guard" and phase>0.20 and phase<0.70 and supported:
+	if (one_handed or role=="Lancer" or (role=="Fighter" and move in ["jab","hook","cross","punch"])) and move!="guard" and phase>(.10 if move=="cross" else .20) and phase<0.70 and supported:
 		var palm_now:Vector3=brain._p(f,hand)
-		var reach_drive:Vector3=(goal-palm_now).limit_length(0.32)*12.0*wind
+		var reach_drive:Vector3=(goal-palm_now).limit_length(0.32)*(18.0 if move=="cross" else 12.0)*wind
 		host.runtime.impulse(id,hand,palm_now,reach_drive*clampf(dt*60.0,0.0,1.0))
+	# A kick is a real swing leg, not a punch translated to a foot.
+	# Native balance strongly resists lifting a planted foot. Shift weight
+	# towards the stance leg and apply bounded, damped physical impulses
+	# to the swing foot until the authored retraction, never teleporting it.
+	if move=="kick" and phase>.10 and phase<.77 and not a.hit:
+		var stance:int=3 if hand==6 else 6
+		var now:Vector3=brain._p(f,hand)
+		var motion:PackedFloat32Array=host.runtime.part_motion(id)
+		var vel:=Vector3.ZERO
+		if motion.size()==126:vel=Vector3(motion[hand*6],motion[hand*6+2],-motion[hand*6+1])
+		var lift:float=smoothstep(.10,.30,phase)*(1.0-smoothstep(.60,.77,phase))
+		var live_goal:Vector3=goal
+		live_goal.y=maxf(live_goal.y,brain._p(f,stance).y+.58*lift)
+		var error:Vector3=live_goal-now
+		var horizontal:Vector3=(error*36.0-vel*3.0);horizontal.y=0.0
+		var impulse:Vector3=horizontal.limit_length(13.0*smoothstep(.18,.44,phase))+Vector3.UP*clampf(error.y*70.0-vel.y*4.0,-10.0,20.0)
+		impulse*=clampf(dt*60.0,0.0,1.0)
+		host.runtime.impulse(id,hand,now,impulse)
+		# Equal/opposite internal leg drive reduces whole-body launch. The
+		# stance foot transmits its share into the ground, allowing balance.
+		var pelvis_now:Vector3=brain._p(f,0)
+		host.runtime.impulse(id,0,pelvis_now,Vector3(-impulse.x*.12,-maxf(0.0,impulse.y)*.20,-impulse.z*.12))
+		if host.recovery._supported_part(id,f,stance):
+			host.runtime.impulse(id,stance,brain._p(f,stance),Vector3(0,-maxf(0.0,impulse.y)*.50,0))
+		if supported and phase<.4:
+			var pelvis:Vector3=brain._p(f,0);var shift:Vector3=brain._p(f,stance)-pelvis;shift.y=0
+			host.runtime.impulse(id,0,pelvis,shift.limit_length(.12)*3.0*clampf(dt*60.0,0.0,1.0))
 	var seg:=strike_segment(brain,id,f,hand,float(a.length));var palm:Vector3=seg[0];var tip:Vector3=seg[1]
 	var previous:Vector3=a.previous;var old_palm:Vector3=a.previous_hand
 	var velocity:Vector3=(tip-previous)/maxf(dt,0.001)
@@ -689,6 +795,7 @@ static func swing(brain,id:int,dt:float)->void:
 				if velocity.length()<0.35:a.previous=tip;a.previous_hand=palm;return
 			if velocity.length()<0.40:velocity=dir*0.40
 			a.hit=true
+			if move=="kick":a["kick_hit_phase"]=phase
 			var impulse:Vector3=velocity.normalized()*clampf(velocity.length()*4.5*float(profile.power)*(1.12 if move=="chop" else 1.0),5.0,65.0)
 			if float(a.length)>0.0:
 				var along:float=(impact-palm).dot((tip-palm).normalized())

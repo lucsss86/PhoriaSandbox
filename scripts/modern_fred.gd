@@ -97,7 +97,7 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 			center=Vector3.ZERO
 		elif body!="Average" or i in [1,2,4,5]:
 			center=center.limit_length(minf(.015,size.length()*.04))
-		if not wilma and i not in [3,6]:center=bounds.get_center().limit_length(minf(.04,size.length()*.12))
+		if host.runtime.has_method("collider_transform"):center=Vector3.ZERO
 		centers.append(center)
 		edits.append_array(PackedFloat32Array([center.x,center.y,center.z,radial,axial]))
 	var id:int=host.runtime.spawn_bound(at,body,seed,custom,PackedFloat32Array(),77.0,edits)
@@ -113,13 +113,6 @@ func spawn_native(at:Vector3,body:String,custom:PackedFloat32Array,ref:Dictionar
 # Each pivot is expressed in the parent body frame, preserving each source limb length.
 func pose(a:Dictionary,id:int)->void:
 	var nodes:Array=a.nodes
-	# Native and rendered bodies share a stable bind; do not move colliders
-	# independently of the rigid bodies on each simulation frame.
-	if not wilma:
-		for i in 21:
-			if not host.runtime.is_severed(id,i) and a.has("modern_centers"):
-				nodes[i].position-=nodes[i].basis*a.modern_centers[i]
-		return
 	var offsets:Array=a.modern_offsets
 	var native_frames:Array=[]
 	if a.get("moving_primitives",false):
@@ -214,7 +207,7 @@ func fit(a:Dictionary)->void:
 		if i in [13,17]:offset*=settings["Shoulder width"]*.01
 		offsets.append(offset)
 	a.modern_offsets=offsets
-	a.moving_primitives=false
+	a.moving_primitives=not wilma and host.runtime.has_method("collider_transform")
 	a.primitive_centers=[]
 	a.primitive_offsets=[]
 	for node in a.nodes:
