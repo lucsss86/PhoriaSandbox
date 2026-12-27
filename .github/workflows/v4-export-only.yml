@@ -1,4 +1,4 @@
-name: Phoria V4 export (existing SDKs only)
+name: Phoria 5.3 export (existing V4 SDKs only)
 on:
   push:
     branches: [v4-Linux]
@@ -16,11 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ref: fdbbe142468b8ec8697f0babd691b3836c553718, sdk: b87e022a896edb8a575b3fbfcdb882e03af2315a, label: Android-ARM32, preset: "Android ARM32", ext: "apk", bits: "32"}
-          - {ref: bafcf43258f45d55885af7e913289eabad26fde4, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Android-ARM64, preset: "Android", ext: "apk", bits: "64"}
-          - {ref: bafcf43258f45d55885af7e913289eabad26fde4, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Windows-AVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
-          - {ref: 486e0492fd8b7e3a7d214b2405707aab9a300e84, sdk: 20c56969fd09e7de22bff12a93c158bc43aa5013, label: Windows-NoAVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
-          - {ref: b8619b4be3c4e0e1554380afe43deda4da226742, sdk: c9fb62314f31e06cd881011fc218f2b08ade8775, label: Linux-x64, preset: "Linux x86_64", ext: "x86_64", bits: "0"}
+          - {ref: 13a011fa5c1b82d355e51e77a3efb465fa619b08, sdk: b87e022a896edb8a575b3fbfcdb882e03af2315a, label: Android-ARM32, preset: "Android ARM32", ext: "apk", bits: "32"}
+          - {ref: 789b8913b815beb7572814b8dc01b669d5e549fe, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Android-ARM64, preset: "Android", ext: "apk", bits: "64"}
+          - {ref: 789b8913b815beb7572814b8dc01b669d5e549fe, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Windows-AVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
+          - {ref: f840688149634d22be701f41a24ecd4cc7e341d1, sdk: 20c56969fd09e7de22bff12a93c158bc43aa5013, label: Windows-NoAVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
+          - {ref: 39799aa67104b8853b37167e6c462d232f998f16, sdk: c9fb62314f31e06cd881011fc218f2b08ade8775, label: Linux-x64, preset: "Linux x86_64", ext: "x86_64", bits: "0"}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +30,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD:bin)" = "${{ matrix.sdk }}"
           git diff --exit-code HEAD -- bin
+          grep -Fx 'config/version="5.3"' project.godot
       - uses: actions/setup-java@v4
         if: matrix.bits != '0'
         with:
@@ -83,7 +84,7 @@ jobs:
           mkdir -p /tmp/phoria-out
           "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/import.log
           if grep -E 'Parse Error:|Failed to load script' /tmp/import.log; then exit 1; fi
-          output="/tmp/phoria-out/Phoria.${{ matrix.ext }}"
+          output="/tmp/phoria-out/Phoria-5.3-${{ matrix.label }}.${{ matrix.ext }}"
           "$GODOT_BIN" --headless --path . --export-release "${{ matrix.preset }}" "$output" 2>&1 | tee /tmp/export.log
           test -s "$output"
           git diff --exit-code HEAD -- bin
@@ -91,6 +92,9 @@ jobs:
             apk)
               python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "$output"
               python3 tools/verify_optiphoria.py "${{ matrix.bits }}" "$output"
+              "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$output" | tee /tmp/apk-badging.log
+              grep -F "versionName='5.3'" /tmp/apk-badging.log
+              grep -F "versionCode='103'" /tmp/apk-badging.log
               python3 - "${{ matrix.bits }}" "$output" <<'PY'
           import sys,zipfile
           from pathlib import Path
@@ -103,13 +107,13 @@ jobs:
           PY
               ;;
             exe) cp bin/windows/*.dll /tmp/phoria-out/; for f in bin/windows/*.dll; do cmp "$f" "/tmp/phoria-out/$(basename "$f")"; done;;
-            x86_64) cp bin/linux/*.so /tmp/phoria-out/; for f in bin/linux/*.so; do cmp "$f" "/tmp/phoria-out/$(basename "$f")"; done; chmod +x "$output"; tar -czf /tmp/Phoria-Linux.tar.gz -C /tmp/phoria-out .; rm -rf /tmp/phoria-out/*; mv /tmp/Phoria-Linux.tar.gz /tmp/phoria-out/;;
+            x86_64) cp bin/linux/*.so /tmp/phoria-out/; for f in bin/linux/*.so; do cmp "$f" "/tmp/phoria-out/$(basename "$f")"; done; chmod +x "$output"; tar -czf /tmp/Phoria-5.3-Linux-x64.tar.gz -C /tmp/phoria-out .; rm -rf /tmp/phoria-out/*; mv /tmp/Phoria-5.3-Linux-x64.tar.gz /tmp/phoria-out/;;
           esac
           cd /tmp/phoria-out
           sha256sum * > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Phoria-V4-${{ matrix.label }}
+          name: Phoria-5.3-${{ matrix.label }}
           path: /tmp/phoria-out/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -123,7 +127,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 682f43b48fb38facb7fd6264d56382998d363dd9
+          ref: 2eb73f25617b07f111209650d10aa54d5af065c6
           lfs: true
       - name: Verify and reuse approved iOS SDK
         run: |
@@ -141,7 +145,9 @@ jobs:
         run: |
           set -euxo pipefail
           base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
-          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip || \
+            curl -fL --retry 3 "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip || \
+            curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.zip" -o /tmp/godot.zip
           unzip -qo /tmp/godot.zip -d /tmp/godot
           curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
           dest="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
@@ -162,13 +168,14 @@ jobs:
           project="$(find /tmp/ios-project -name '*.xcodeproj' -print -quit)"
           test -n "$project"
           xcodebuild -project "$project" -configuration Release -sdk iphoneos -arch arm64 CONFIGURATION_BUILD_DIR=/tmp/ios-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /tmp/ios-build/*.app/Info.plist | grep -Ex '5\.3(\.0)?'
           mkdir -p /tmp/ipa/Payload
           cp -R /tmp/ios-build/*.app /tmp/ipa/Payload/
-          (cd /tmp/ipa && zip -qry /tmp/ios-out/Phoria-unsigned.ipa Payload)
+          (cd /tmp/ipa && zip -qry /tmp/ios-out/Phoria-5.3-iOS-unsigned.ipa Payload)
           git restore bin/delirium_studio.gdextension
           git diff --exit-code HEAD -- bin
       - uses: actions/upload-artifact@v4
         with:
-          name: Phoria-V4-iOS-unsigned
+          name: Phoria-5.3-iOS-unsigned
           path: /tmp/ios-out/
           if-no-files-found: error
