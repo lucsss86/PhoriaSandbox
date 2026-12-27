@@ -245,6 +245,27 @@ func _action(kind:String)->void:
 	if not host.sandbox._alive(id) or host.recovery.shot_locked(id) or host.recovery.rising(id):return
 	if kind=="getup":host.recovery.begin(id);return
 	match kind:
+		"attack":
+			var origin:Vector3=host.runtime.center(id);var h:float=row.yaw;var forward:=Vector3(-sin(h),0,-cos(h))
+			var armed:bool=host.sandbox.brain._firearm(id)
+			var target:=-1;var distance:float=18.0 if armed else 2.2
+			for other in host.agents:
+				if other==id or not host.sandbox._alive(other):continue
+				var at:Vector3=host.runtime.center(other);var offset:Vector3=at-origin
+				if offset.length()<distance and offset.normalized().dot(forward)>.35 and host.sandbox._visible(origin,at):target=other;distance=offset.length()
+			if armed:
+				if target>=0:host.sandbox._attack(id,target,true)
+			else:host.sandbox.brain.attack(id,target,"Punch","",.7)
+		"pickup":
+			var origin:Vector3=host.runtime.center(id);var best:RigidBody3D;var distance:=2.2
+			for body in host.props:
+				if not is_instance_valid(body) or not body.has_meta("weapon_index") or body.freeze:continue
+				var d:float=origin.distance_to(body.global_position)
+				if d>=distance:continue
+				var query:=PhysicsRayQueryParameters3D.create(origin,body.global_position,1,[body.get_rid()])
+				if host.get_world_3d().direct_space_state.intersect_ray(query).is_empty():best=body;distance=d
+			if is_instance_valid(best):host.sandbox.equip_pickup(id,best)
+		"drop":host.sandbox.drop_held_weapons(id)
 		"jump":
 			if host.recovery.feet_supported(id):host.runtime.task(id,"jump")
 		"active", "limp", "dive":
@@ -280,7 +301,7 @@ func drive_guests()->void:
 		var row:Dictionary=remote_inputs.get(sender,{})
 		if row.is_empty():continue
 		var move:Vector2=row["move"] if guest_modes.get(sender)=="Character" and now-int(row["at"])<500 else Vector2.ZERO
-		if host.gta_task_holds.has(id) or host.recovery.rising(id) or host.recovery.shot_locked(id) or host.runtime.is_fallen(id):continue
+		if host.sandbox.brain.actions.has(id) or host.gta_task_holds.has(id) or host.recovery.rising(id) or host.recovery.shot_locked(id) or host.runtime.is_fallen(id):continue
 		if not host.runtime.is_balancing(id) or not host.recovery.feet_supported(id):continue
 		host._walk_actor(id,move,float(row["yaw"]),1.0/float(Engine.physics_ticks_per_second),false,bool(row.get("run",false)))
 func _make_snapshot()->Dictionary:
@@ -288,7 +309,11 @@ func _make_snapshot()->Dictionary:
 	for id in host.agents:
 		var f:PackedFloat32Array=host.runtime.part_frames(id)
 		if f.size()!=147:continue
-		actors.append([id,f,float(host.agents[id]["health"]),str(host.agents[id].get("body","Average")),str(host.agents[id].get("character_model","Homer"))])
+		var actor:Dictionary=host.agents[id]
+		var weapon:int=int(actor.get("held_weapon_index",-1))
+		var visual:Variant=actor.get("held_weapon_visual")
+		var weapon_pose:Variant=visual.global_transform if is_instance_valid(visual) else null
+		actors.append([id,f,float(actor["health"]),str(actor.get("body","Average")),str(actor.get("character_model","Homer")),int(actor.get("team",0)),weapon,weapon_pose])
 	for body in host.props:
 		if not is_instance_valid(body):continue
 		var row:Dictionary=host.map_maker.describe(body)
@@ -297,20 +322,26 @@ func _make_snapshot()->Dictionary:
 	return {"actors":actors,"objects":objects,"paused":not host.running or host.frontend_active,"views":player_views,"held":held_props}
 func _send_snapshot(to:int=0)->void:
 	if not ready_for_clients:return
-	serial+=1;var packet:=_make_snapshot()
-	if to>0:_snapshot.rpc_id(to,serial,packet)
+	serial+=1;var raw:=var_to_bytes(_make_snapshot())
+	var packed:=raw.compress(FileAccess.COMPRESSION_ZSTD)
+	if to>0:_snapshot.rpc_id(to,serial,packed,raw.size())
 	else:
-		for receiver in guests:_snapshot.rpc_id(receiver,serial,packet)
+		for receiver in guests:_snapshot.rpc_id(receiver,serial,packed,raw.size())
 @rpc("authority","call_remote","unreliable_ordered",1)
-func _snapshot(sequence:int,packet:Dictionary)->void:
-	if not is_client() or not world_ready or sequence<=last_snapshot:return
+func _snapshot(sequence:int,packed:PackedByteArray,raw_size:int)->void:
+	if not is_client() or not world_ready or sequence<=last_snapshot or raw_size<1 or raw_size>1048576 or packed.size()>1048576:return
+	var raw:=packed.decompress(raw_size,FileAccess.COMPRESSION_ZSTD)
+	if raw.size()!=raw_size:return
+	var decoded:Variant=bytes_to_var(raw)
+	if not decoded is Dictionary:return
+	var packet:Dictionary=decoded
 	last_snapshot=sequence;join_clock=0.0
 	player_views=packet.get("views",{});held_props=packet.get("held",{})
 	var actors:Variant=packet.get("actors",[]);var objects:Variant=packet.get("objects",[])
 	if not actors is Array or actors.size()>host.MAX_AGENTS or not objects is Array or objects.size()>host.MAX_PROPS:return
 	var present:Dictionary={};var new_poses:Dictionary={}
 	for row in actors:
-		if not row is Array or row.size()!=5 or not row[1] is PackedFloat32Array or row[1].size()!=147:continue
+		if not row is Array or row.size()!=8 or not row[1] is PackedFloat32Array or row[1].size()!=147:continue
 		var remote:int=int(row[0]);var f:PackedFloat32Array=row[1];var finite:=true
 		for v in f:
 			if not is_finite(v) or absf(v)>10000:finite=false;break
@@ -321,12 +352,16 @@ func _snapshot(sequence:int,packet:Dictionary)->void:
 			var model:String=str(row[4])
 			if model in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"]:host.select_character_model(model)
 			var body:String=str(row[3]) if str(row[3]) in preload("res://scripts/spawn_catalog.gd").BODIES else "Average"
-			var id:int=host.sandbox.spawn("Homer",Vector3(f[0],f[2],-f[1]),body)
+			var id:int=host.sandbox.spawn("Homer",Vector3(f[0],f[2],-f[1]),body,clampi(int(row[5]),0,8))
 			host.select_character_model(old_model)
 			if id<0:continue
 			remote_actors[remote]=id;host.runtime.animated(id,1)
 		var local:int=remote_actors[remote];host.agents[local]["health"]=clampf(float(row[2]),0,200)
 		if remote==own_remote_id:host.sandbox.hero=local;host.selected=local
+		var weapon:int=int(row[6])
+		if weapon>=host.runtime.weapon_count():weapon=-1
+		host.agents[local]["lan_weapon"]=weapon
+		host.agents[local]["lan_weapon_pose"]=row[7]
 		pose_from[local]=host.runtime.part_frames(local);new_poses[local]=f
 	for remote in remote_actors.keys():
 		if not present.has(remote):
@@ -377,13 +412,13 @@ func client_tick(dt:float)->void:
 			var a:=Vector3(old[j],old[j+1],old[j+2]);var b:=Vector3(f[j],f[j+1],f[j+2]);var p:Vector3=a.lerp(b,interpolation)
 			var q0:=Quaternion(old[j+3],old[j+4],old[j+5],old[j+6]).normalized();var q1:=Quaternion(f[j+3],f[j+4],f[j+5],f[j+6]).normalized();var q:Quaternion=q0.slerp(q1,interpolation)
 			state.append_array(PackedFloat32Array([p.x,p.y,p.z,q.x,q.y,q.z,q.w,0,0,0,0,0,0]))
-		host.runtime.animation_pose(local,state);host._update_homer(local)
+		host.runtime.animation_pose(local,state);host._update_homer(local);_update_replica_weapon(local)
 func _process(dt:float)->void:
 	if host==null:return
 	if is_instance_valid(mode_layer):
 		var strip:Control=mode_layer.get_child(0)
 		strip.reset_size()
-		strip.position=Vector2(maxf(8.0,host.ui_root.size.x-strip.size.x-12.0),96.0)
+		strip.position=Vector2(maxf(8.0,host.ui_root.size.x-strip.size.x-12.0),overlay_top()+44.0)
 		mode_layer.visible=overlay_available(strip.get_global_rect()) and (social==null or not is_instance_valid(social.panel) or not social.panel.visible)
 	var now:=Time.get_ticks_msec()
 	if listener!=null:
@@ -445,11 +480,14 @@ func client_event(event:InputEvent)->bool:
 				"dive":request_action("dive")
 				"jump":request_action("jump")
 				"getup":request_action("getup")
-				"attack","aim_fire":request_action("push")
+				"attack","aim_fire":request_action("attack")
+				"ride":request_action("pickup")
+				"release":request_action("drop")
+				"undo":request_undo()
 		return true
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_RIGHT:right_drag=event.pressed
-		elif event.pressed and event.button_index==MOUSE_BUTTON_LEFT and host._inside_view(event.position):request_action("push")
+		elif event.pressed and event.button_index==MOUSE_BUTTON_LEFT and host._inside_view(event.position):request_action("attack")
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:host.distance=maxf(1.2,host.distance*0.9)
 		elif event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_DOWN:host.distance=minf(25.0,host.distance*1.1)
 		return true
@@ -464,8 +502,8 @@ func client_event(event:InputEvent)->bool:
 			if action=="Move" and movement_finger<0:
 				movement_finger=i;host.touch_stick=host.mobile_hud.movement(event.position)
 			elif action=="Spawn" and can_edit_world():open_catalog()
-			elif action in ["Ragdoll","ActiveRagdoll","Dive","Jump","Attack","PhysFire","Push"]:
-				request_action({"Ragdoll":"limp","ActiveRagdoll":"active","Dive":"dive","Jump":"jump"}.get(action,"push"))
+			elif action in ["Ragdoll","ActiveRagdoll","Dive","Jump","Attack","PhysFire","Push","Ride","GetUp","Release"]:
+				request_action({"Ragdoll":"limp","ActiveRagdoll":"active","Dive":"dive","Jump":"jump","Attack":"attack","PhysFire":"attack","Ride":"pickup","GetUp":"getup","Release":"drop"}.get(action,"push"))
 			elif action.is_empty():camera_fingers[i]=event.position
 		else:
 			if i==movement_finger:
@@ -877,6 +915,12 @@ const ConstructionCatalog=preload("res://scripts/construction_catalog.gd")
 const ACTOR_ROLES=["Homer","Homer AI","Civilian","Cop","Bandit","Smart Civilian","Smart Bandit","Smart Cop","Smart SWAT","Smart Criminal","Smart Stealth Criminal","Smart Terrorist","Smart Bomber","Fighter","Lancer","Swordsman","Sheriff","Archer","Berserk","Ninja"]
 const MODELS=["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"]
 const MELEE_ROLES=["Fighter","Lancer","Swordsman","Sheriff","Archer","Berserk","Ninja"]
+func overlay_top()->float:
+	var y:=8.0
+	for control in [host.top_panel,host.mobile_top]:
+		if is_instance_valid(control) and control.visible:y=maxf(y,control.get_global_rect().end.y+8.0)
+	if host.drawn_ui!=null and host.drawn_ui.enabled():y=maxf(y,float(host.drawn_ui.header_height)+8.0)
+	return y
 func overlay_available(rect:Rect2)->bool:
 	if host.frontend_active or host.ui_hidden or host._expanded_spawn_active() or host.dock_visible:return false
 	if host.drawer.visible and host.drawer.get_global_rect().intersects(rect):return false
@@ -1029,3 +1073,16 @@ func _execute_world_tool(command:Dictionary)->void:
 			if not ConstructionCatalog.anchored(body):body.global_basis=(Basis(Vector3.UP,PI/12.0)*body.global_basis).orthonormalized()
 		"Remove":
 			if not ConstructionCatalog.anchored(body):host.props.erase(body);body.queue_free();host.box_cache_count=-1
+
+func _update_replica_weapon(id:int)->void:
+	var actor:Dictionary=host.agents[id];var index:int=actor.get("lan_weapon",-1)
+	if int(actor.get("lan_visual_weapon",-2))!=index:
+		if is_instance_valid(actor.get("lan_gun")):actor.lan_gun.queue_free()
+		actor.erase("lan_gun");actor["lan_visual_weapon"]=index
+		if index>=0:
+			var gun=preload("res://scripts/floating_weapon.gd").new()
+			gun.set_model(str(host.runtime.weapon_name(index)));actor.root.add_child(gun);actor["lan_gun"]=gun
+	if is_instance_valid(actor.get("lan_gun")):
+		var pose:Variant=actor.get("lan_weapon_pose")
+		actor.lan_gun.visible=pose is Transform3D and pose.is_finite()
+		if actor.lan_gun.visible:actor.lan_gun.global_transform=pose
