@@ -1,26 +1,57 @@
-name: Publish Phoria v5.1
+name: Publish Phoria v5.3
 on:
   push:
     branches: [v4-Linux]
     paths: ['.github/workflows/v4-publish.yml']
+  workflow_dispatch:
 permissions:
   contents: write
   actions: read
+concurrency:
+  group: phoria-release-v5.3
+  cancel-in-progress: false
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - env:
+      - uses: actions/checkout@v4
+      - name: Collect and verify the five completed 5.3 exports
+        env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mkdir -p out
+          mkdir -p out staging
           for platform in Android-ARM32 Android-ARM64 Windows-AVX Windows-NoAVX Linux-x64; do
-            id=$(gh api "repos/$GH_REPO/actions/runs/51881068181/artifacts" --jq ".artifacts[] | select(.name == \"Phoria-V4-$platform\") | .id")
+            name="Phoria-5.3-$platform"
+            id=$(gh api "repos/$GH_REPO/actions/runs/52114584429/artifacts" --jq ".artifacts[] | select(.name == \"$name\" and .expired == false) | .id")
             test -n "$id"
-            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "out/Phoria-v5.1-$platform.zip"
-            unzip -tq "out/Phoria-v5.1-$platform.zip"
+            zipfile="$PWD/staging/$name.zip"
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$zipfile"
+            unzip -tq "$zipfile"
+            mkdir -p "staging/$platform"
+            unzip -q "$zipfile" -d "staging/$platform"
+            (cd "staging/$platform" && sha256sum -c SHA256SUMS)
+            case "$platform" in
+              Android-*) cp "staging/$platform/$name.apk" "out/$name.apk";;
+              Windows-*) cp "$zipfile" "out/$name.zip";;
+              Linux-*) cp "staging/$platform/$name.tar.gz" "out/$name.tar.gz";;
+            esac
           done
-          gh release create v5.1 out/*.zip --target 5e3f63629b9ea0d825273783dc445f0107c4e44c --title "Phoria:Sandbox v5.1" --notes "Adaptive get-up, Modern Fred collision improvements, accessories, tools and Animator updates. Five verified exports. Existing SDKs preserved. Classic Fred remains default. iOS unavailable. Extract ZIP before use."
-          if gh release view v4-preview >/dev/null 2>&1; then gh release delete v4-preview --yes --cleanup-tag; fi
+          test "$(find out -type f | wc -l)" -eq 5
+          (cd out && sha256sum * > SHA256SUMS.txt)
+      - name: Publish completed builds together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v5.3 >/dev/null 2>&1; then
+            test "$(gh release view v5.3 --json isDraft --jq .isDraft)" = "true"
+            gh release upload v5.3 out/* --clobber
+          else
+            gh release create v5.3 out/* --draft --target f0d5c1f703d04d0ba604952aa9a58b08a02e5b36 --title "Phoria:Sandbox 5.3 - Advanced Physics Update" --notes-file RELEASE-5.3.md
+          fi
+          gh release edit v5.3 --draft=false --latest --notes-file RELEASE-5.3.md
+          gh release view v5.3 --json url,isDraft,assets
