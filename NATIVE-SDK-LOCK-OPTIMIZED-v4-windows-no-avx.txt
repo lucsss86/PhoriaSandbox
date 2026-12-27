@@ -1,0 +1,4 @@
+Source commit: 606a62762683e171236eb8bcca1ed5a60b51a65d
+Source run: 52163021880
+Artifact: v4-windows-no-avx
+d116d49091b92169e430c573fbab51f8a4269812721c405ae9550f552d78708e  bin/windows/delirium_physics.dll
