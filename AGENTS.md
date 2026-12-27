@@ -8,3 +8,5 @@ The owner authorized a single iOS-only build from exact upstream commit 2ff3653b
 Only the Android ARM64 runtime was superseded by the exact verified upstream source 606a62762683e171236eb8bcca1ed5a60b51a65d.
 The current branch bin tree after that approved integration is cb1a2a91d0c4841c11ff1a83ed88feaf3e4b2751; see NATIVE-SDK-LOCK-ARM64.txt.
 All other existing binary freeze instructions remain in effect. No further native rebuilds or replacements without fresh owner authorization.
+
+Owner authorized one-time optimized runtime installation from run 52163021880, source 606a62762683e171236eb8bcca1ed5a60b51a65d. See NATIVE-SDK-LOCK-OPTIMIZED-v4-windows-avx2.txt. Other binaries remain frozen.
