@@ -1503,7 +1503,7 @@ func _platform_traction()->void:
 func _sync_native_network()->void:
 	# Always execute after all gameplay controllers and before native stepping.
 	# The SDK independently preempts its network for native tasks/leashes/shot.
-	var weak:bool=false
+	var weak:bool=runtime.has_method("weak_brace_support") and runtime.weak_brace_support()
 	var enabled:bool=true
 	if awareness_controller!=null:awareness_controller.native_network=true
 	for id in agents:
@@ -1539,9 +1539,8 @@ func _sync_native_network()->void:
 		var brace_mode:int=1
 		var character_packet:Dictionary=awareness_controller.character_packet(id) if automatic and not foreign and awareness_controller!=null else {}
 		if weak:
-			# Release the weak task (and its borrowed balance options) when
-			# the short live-hazard grace ends, without disabling other layers.
-			brace_mode=2 if brace_mode!=0 and automatic and not foreign and awareness_controller!=null and (not character_packet.is_empty() or awareness_controller.weak_brace_allowed(id)) else 0
+			# Native GTA IV WEAK brace; the SDK owns hazard timing and release.
+			brace_mode=2
 		runtime.native_hazard(id,int(automatic),brace_mode)
 		runtime.network_enable(id,int(actor_network))
 		runtime.network_lock(id,0 if fighter_animation or manual_pose else int(foreign or not enabled))
