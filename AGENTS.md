@@ -10,3 +10,5 @@ The current branch bin tree after that approved integration is cb1a2a91d0c4841c1
 All other existing binary freeze instructions remain in effect. No further native rebuilds or replacements without fresh owner authorization.
 
 Owner authorized one-time optimized runtime installation from run 52163021880, source 606a62762683e171236eb8bcca1ed5a60b51a65d. See NATIVE-SDK-LOCK-OPTIMIZED-v4-windows-avx2.txt. Other binaries remain frozen.
+
+Owner explicitly authorized the adaptive survival SDK and matching bridges from 7e764e40940d00394d49716b4b91bb06fbc207cc; see NATIVE-SDK-SURVIVAL-SHA256.txt. Other binaries remain frozen.
