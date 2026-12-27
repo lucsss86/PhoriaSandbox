@@ -5,3 +5,5 @@
 The owner authorized a single iOS-only build from exact upstream commit 2ff3653bf97b6edf44e1572fbdea45a8fd4b871c. The verified XCFramework was archived in GitHub Actions run 50706652846, artifact 17398851376 (Phoria-v34-iOS-native-sdk), and is intended for the v3.8.0 release as Phoria-v34-iOS-native-sdk.zip. Reuse that archive for any future iOS exports; verify its internal SHA256SUMS.txt and provenance. Never rerun the one-time native build or compile any SDK, including iOS, without fresh explicit owner authorization.
 
 Owner authorized one-time optimized runtime installation from run 52163021880, source 606a62762683e171236eb8bcca1ed5a60b51a65d. See NATIVE-SDK-LOCK-OPTIMIZED-v4-windows-no-avx.txt. Other binaries remain frozen.
+
+Owner explicitly authorized the adaptive survival SDK and matching bridges from 7e764e40940d00394d49716b4b91bb06fbc207cc; see NATIVE-SDK-SURVIVAL-SHA256.txt. Other binaries remain frozen.

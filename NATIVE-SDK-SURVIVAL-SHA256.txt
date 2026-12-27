@@ -1,0 +1,2 @@
+581c6d105b95ec2d67dc45e155e9231b63d7e74d0f7b5759664b213940950a5a  bin/windows/delirium_physics.dll
+f231cd963d6c37e6e7f525a118ee8e8ef512c47105e4a6f75b2fe805fbc1b3b6  bin/windows/delirium_studio.dll
