@@ -4,6 +4,7 @@ const ITEMS = {
 	"Loose pants":[0,"pants",Color("33456c")],
 	"Sneakers":[3,"shoe",Color("23428c")],
 	"Santa hat": [12, "hat", Color.RED],
+	"Traffic cone": [12, "hat", Color("#ff650d")],
 	"Elf hat": [12, "hat", Color.GREEN],
 	"Beanie": [12, "cap", Color.DARK_BLUE],
 	"Top hat": [12, "cap", Color.BLACK],
@@ -95,6 +96,7 @@ func equip(title:String)->void:
 		if group=="headwear":
 			var crown:Array=[[.35,1.06,1.05],[.47,1.09,1.08],[.55,1.04,1.05],[.91,.96,.97],[1.18,.67,.68],[1.31,.3,.31],[1.33,0,0]]
 			match title:
+				"Traffic cone":crown=[[.06,1.12,1.12],[.06,1.7,1.7],[.18,1.7,1.7],[.18,1.22,1.22],[.30,1.20,1.20],[2.9,.26,.26],[2.95,.20,.20],[2.95,0,0]]
 				"Top hat":crown=[[.42,1.55,1.48],[.5,1.56,1.49],[.52,1,1],[1.58,1.07,1.07],[1.64,1.02,1.02],[1.65,0,0]]
 				"Bucket hat":crown=[[.25,1.44,1.42],[.32,1.46,1.44],[.68,1.05,1.04],[1.21,.93,.92],[1.26,.86,.85],[1.27,0,0]]
 				"Helmet":crown=[[.12,1.12,1.14],[.3,1.19,1.23],[.45,1.13,1.15],[.9,1,1.01],[1.21,.64,.65],[1.34,0,0]]
@@ -104,6 +106,8 @@ func equip(title:String)->void:
 					crown=[[.39,brim,brim],[.47,brim,brim],[.49,1.04,1.04],[1.1,.74,.74],[2.4 if title=="Wizard hat" else 1.95,.01,.01]]
 			n=_piece(parent,crown,color)
 			_piece(n,[[.39,1.09,1.09],[.43,1.14,1.14],[.61,1.13,1.13],[.66,1.05,1.05]],white if spec[1]=="hat" else color.lightened(.18))
+			if title=="Traffic cone":
+				_piece(n,[[.92,1.0,1.0],[1.43,.82,.82]],white)
 			if title in ["Santa hat","Elf hat","Beanie","Clown hat"]:
 				var pom:=_piece(n,[[-.23,0,0],[-.15,.2,.2],[0,.26,.26],[.15,.2,.2],[.23,0,0]],white)
 				pom.position=Vector3(0,1.31,1.42) if title in ["Santa hat","Elf hat"] else Vector3.UP*(1.95 if title=="Clown hat" else 1.36)

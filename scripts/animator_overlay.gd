@@ -13,10 +13,13 @@ var last_signature:Array=[]
 var blue:=_material(Color(0.12,0.45,1.0,0.27))
 var red:=_material(Color(1.0,0.15,0.18,0.27))
 var gold:=_material(Color(1.0,0.74,0.10,1.0),false)
+var phys_mat:=_material(Color("#d51c45"),false)
 var joint_mat:=_material(Color(0.07,0.85,0.55,1.0),false)
 func _init(studio)->void:
 	host=studio
 	joint_mat.no_depth_test=true;joint_mat.render_priority=5
+	phys_mat.no_depth_test=true;phys_mat.render_priority=5
+	gold.no_depth_test=true;gold.render_priority=5
 func _material(c:Color,ghost:bool=true)->StandardMaterial3D:
 	var m:=StandardMaterial3D.new();m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;m.albedo_color=c
 	if ghost:m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;m.depth_draw_mode=BaseMaterial3D.DEPTH_DRAW_DISABLED;m.cull_mode=BaseMaterial3D.CULL_BACK
@@ -47,10 +50,10 @@ func _ghost(nodes:Array[MeshInstance3D],f:PackedFloat32Array,current:Array)->voi
 		# Coincident ghosts add no timing information and can tint the live body.
 		n.visible=current[i].visible and (pose.origin.distance_to(live_pose.origin)>0.004 or pose.basis.get_rotation_quaternion().angle_to(live_pose.basis.get_rotation_quaternion())>0.025)
 		if n.visible:n.global_transform=pose
-func update(id:int,part:int,prev:PackedFloat32Array,next:PackedFloat32Array)->void:
+func update(id:int,part:int,prev:PackedFloat32Array,next:PackedFloat32Array,mask:PackedFloat32Array=PackedFloat32Array())->void:
 	_ensure(id);root.show()
 	var actor:Dictionary=host.agents[id];var nodes:Array=actor["nodes"];var rig:Array=actor["rig"]
-	var sig:Array=[part,prev,next,actor.get("rendered_frames",PackedFloat32Array())]
+	var sig:Array=[part,prev,next,mask,actor.get("rendered_frames",PackedFloat32Array())]
 	if sig==last_signature:return
 	last_signature=sig
 	_ghost(previous,prev,nodes);_ghost(following,next,nodes)
@@ -58,12 +61,20 @@ func update(id:int,part:int,prev:PackedFloat32Array,next:PackedFloat32Array)->vo
 	var source:MeshInstance3D=nodes[part];outline.mesh=source.mesh;outline.global_transform=source.global_transform.scaled_local(Vector3.ONE*1.065);outline.visible=source.visible
 	var mesh:=links.mesh as ImmediateMesh;mesh.clear_surfaces()
 	for p in points:p.hide()
+	if mask.size()==21:
+		outline.hide()
+		for i in range(21):
+			var anchor:Array=rig[i].get("anchor",[0,0,0])
+			points[i].global_position=nodes[i].to_global(Vector3(anchor[0],anchor[1],anchor[2])) if i>0 else nodes[i].global_position
+			points[i].material_override=gold if mask[i]>.5 else phys_mat
+			points[i].visible=not host.runtime.is_severed(id,i)
+		return
 	var chain:Array[Vector3]=[];var k:int=part
 	while k>0 and chain.size()<21:
 		var a:Array=rig[k].get("anchor",[0,0,0]);var tr:Transform3D=nodes[k].global_transform
 		chain.append(tr*Vector3(a[0],a[1],a[2]));k=int(rig[k].get("parent",-1))
 	if k==0:chain.append(nodes[0].global_position)
-	for i in range(chain.size()):points[i].global_position=chain[i];points[i].show()
+	for i in range(chain.size()):points[i].global_position=chain[i];points[i].material_override=joint_mat;points[i].show()
 	if chain.size()>0:
 		mesh.surface_begin(Mesh.PRIMITIVE_LINES,joint_mat)
 		mesh.surface_add_vertex(root.to_local(source.global_position));mesh.surface_add_vertex(root.to_local(chain[0]))

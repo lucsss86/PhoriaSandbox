@@ -15,13 +15,19 @@ const COLLISION_PARTS := [
  [Vector3(0,0.285,0.59),Vector3(1.36,0.24,0.83),0.52]
 ]
 var drive_steer:=0.0
+var sections:Array=COLLISION_PARTS.duplicate(true)
+var section_nodes:Array[CollisionShape3D]=[]
+var damage_cooldown:=0.0
+var body_model:Node3D
+var total_damage:=0.0
 func collision_parts()->Array:
-	return COLLISION_PARTS
+	return sections
 
 var wheels:Array[VehicleWheel3D]=[]
 
 func setup(packed:PackedScene)->void:
 	mass=1450.0
+	contact_monitor=true;max_contacts_reported=8
 	continuous_cd=true
 	linear_damp=0.08
 	angular_damp=0.6
@@ -33,17 +39,17 @@ func setup(packed:PackedScene)->void:
 	var material:=PhysicsMaterial.new()
 	material.friction=0.35
 	physics_material_override=material
-	for spec in COLLISION_PARTS:
+	for spec in sections:
 		var collision:=CollisionShape3D.new()
 		var shape:=BoxShape3D.new();shape.size=spec[1]
 		collision.shape=shape;collision.position=spec[0];collision.rotation.x=float(spec[2])
-		add_child(collision)
+		add_child(collision);section_nodes.append(collision)
 	var model:Node3D=null
 	var model_basis:=Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-PI/2.0)
 	if packed!=null:
 		model=packed.instantiate() as Node3D
 		add_child(model)
-		model.transform=Transform3D(model_basis,MODEL_OFFSET)
+		model.transform=Transform3D(model_basis,MODEL_OFFSET);body_model=model
 	else:
 		var visual:=MeshInstance3D.new()
 		var box:=BoxMesh.new();box.size=Vector3(1.74,0.53,4.78)
@@ -115,7 +121,7 @@ func drive(input_vector:Vector2,top_speed:float,delta:float,handbrake:bool)->voi
 
 ## Police variant of the existing physical cruiser; same wheels, mass and collision sections.
 func make_police()->void:
-	set_meta("police_cruiser",true)
+	set_meta("police_cruiser",true);set_meta("vehicle_variant","Police cruiser")
 	var paint:=StandardMaterial3D.new();paint.albedo_color=Color(0.09,0.15,0.28);paint.metallic=0.5;paint.roughness=0.35
 	for name in ["body002_Bodymat_0","Hood002_Bodymat_0","trunk_door002_Bodymat_0"]:
 		var part:MeshInstance3D=find_child(name,true,false) as MeshInstance3D
@@ -128,3 +134,80 @@ func make_police()->void:
 		var m:=StandardMaterial3D.new();m.albedo_color=Color(0.90,0.12,0.15) if side<0 else Color(0.12,0.48,1.0);m.emission_enabled=true;m.emission=m.albedo_color;m.emission_energy_multiplier=0.8;light.material_override=m;add_child(light)
 		var plate:=MeshInstance3D.new();var stripe:=BoxMesh.new();stripe.size=Vector3(0.025,0.29,1.25);plate.mesh=stripe;plate.position=Vector3(side*0.90,0.02,-0.1);var white:=StandardMaterial3D.new();white.albedo_color=Color(0.87,0.89,0.92);plate.material_override=white;add_child(plate)
 		var label:=Label3D.new();label.text="POLICE";label.font_size=36;label.pixel_size=0.005;label.modulate=Color(0.06,0.12,0.24);label.position=plate.position+Vector3(side*0.022,0,0);label.rotation.y=side*PI/2.0;add_child(label)
+
+func make_variant(kind:String)->void:
+	set_meta("vehicle_variant",kind)
+	if not is_instance_valid(body_model):return
+	var beacon:=body_model.find_child("TaxiBeacon",true,false) as Node3D
+	if beacon!=null:beacon.hide()
+	# Shape original variants from the supplied sedan body without changing
+	# wheel hubs or suspension. Mesh and collision cabin stay in agreement.
+	var wagon:=kind=="Utility wagon"
+	for n in body_model.find_children("*","MeshInstance3D",true,false):
+		var mi:=n as MeshInstance3D
+		if not mi.mesh is ArrayMesh:continue
+		var old:=mi.mesh as ArrayMesh;var mesh:=ArrayMesh.new()
+		for i in old.get_surface_count():
+			var arrays:=old.surface_get_arrays(i);var verts:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+			for j in verts.size():
+				var local:Vector3=to_local(mi.to_global(verts[j]))
+				var crown:=smoothstep(.08,.55,local.y)
+				if wagon:local.y+=crown*.12*smoothstep(.1,1.4,-local.z)
+				else:local.y-=crown*.065
+				verts[j]=mi.to_local(to_global(local))
+			arrays[Mesh.ARRAY_VERTEX]=verts;mesh.add_surface_from_arrays(old.surface_get_primitive_type(i),arrays);mesh.surface_set_material(i,old.surface_get_material(i))
+		mi.mesh=mesh
+	var cabin:Array=sections[3];var dims:Vector3=cabin[1];dims.y+=.10 if wagon else -.06;cabin[1]=dims
+	(section_nodes[3].shape as BoxShape3D).size=dims
+	var paint:=StandardMaterial3D.new();paint.albedo_color=Color("#426d82") if kind=="Civic sedan" else Color("#6b7551");paint.metallic=.55;paint.roughness=.32
+	for label in ["body002_Bodymat_0","Hood002_Bodymat_0","trunk_door002_Bodymat_0"]:
+		var n:=body_model.find_child(label,true,false) as MeshInstance3D
+		if n!=null:n.material_override=paint
+	# Wagon roof rails differentiate the utility body from the sedan.
+	if kind=="Utility wagon":
+		for x in [-.49,.49]:
+			var rail:=MeshInstance3D.new();var mesh:=BoxMesh.new();mesh.size=Vector3(.055,.065,1.35)
+			rail.mesh=mesh;rail.position=Vector3(x,.70,-.45);rail.material_override=paint;add_child(rail)
+func _integrate_forces(state:PhysicsDirectBodyState3D)->void:
+	damage_cooldown=maxf(0.0,damage_cooldown-state.step)
+	if damage_cooldown>0 or not is_instance_valid(body_model):return
+	var peak:=0.0;var hit:=Vector3.ZERO
+	for i in state.get_contact_count():
+		var impulse:float=state.get_contact_impulse(i).length()
+		if impulse>peak:peak=impulse;hit=state.get_contact_local_position(i)
+	if peak<2500.0:return
+	damage_cooldown=.16
+	_crumple.call_deferred(hit,clampf((peak-1800.0)/22000.0,.06,.38))
+func _crumple(hit:Vector3,depth:float)->void:
+	if not is_instance_valid(body_model):return
+	var direction:=(-hit).normalized()
+	if direction.length_squared()<.1:return
+	total_damage=minf(1.0,total_damage+depth*.65)
+	for n in body_model.find_children("*","MeshInstance3D",true,false):
+		var mi:=n as MeshInstance3D
+		if not mi.mesh is ArrayMesh:continue
+		var local_hit:Vector3=mi.to_local(to_global(hit))
+		var local_dir:Vector3=(mi.global_basis.inverse()*global_basis*direction).normalized()
+		var old:=mi.mesh as ArrayMesh;var replacement:=ArrayMesh.new();var changed:=false
+		for i in old.get_surface_count():
+			var arrays:=old.surface_get_arrays(i);var verts:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+			for j in verts.size():
+				var distance:float=verts[j].distance_to(local_hit)
+				if distance>.95:continue
+				verts[j]+=local_dir*depth*pow(1.0-distance/.95,2);changed=true
+			arrays[Mesh.ARRAY_VERTEX]=verts
+			replacement.add_surface_from_arrays(old.surface_get_primitive_type(i),arrays)
+			replacement.surface_set_material(i,old.surface_get_material(i))
+		if changed:mi.mesh=replacement
+	# Shrink the nearest actual collision section; never alter wheel suspension.
+	var nearest:=0;var best:=INF
+	for i in range(1,sections.size()):
+		var d:float=hit.distance_squared_to(sections[i][0])
+		if d<best:best=d;nearest=i
+	if best<2.0 and nearest>0:
+		var row:Array=sections[nearest];var size:Vector3=row[1]
+		var axis:int=2 if absf(direction.z)>absf(direction.x) else 0
+		size[axis]=maxf(float(COLLISION_PARTS[nearest][1][axis])*.55,size[axis]-depth*.6)
+		row[1]=size;row[0]=Vector3(row[0])+direction*depth*.18
+		section_nodes[nearest].position=row[0]
+		(section_nodes[nearest].shape as BoxShape3D).size=size
