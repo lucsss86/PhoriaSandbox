@@ -1,11 +1,12 @@
-name: Phoria 5.3 export (existing V4 SDKs only)
+name: Phoria 5.3 hotfix exports and release replacement
 on:
   push:
     branches: [v4-Linux]
     paths: ['.github/workflows/v4-export-only.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  actions: read
 env:
   GODOT_VERSION: 4.8-stable
 jobs:
@@ -16,11 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ref: 13a011fa5c1b82d355e51e77a3efb465fa619b08, sdk: b87e022a896edb8a575b3fbfcdb882e03af2315a, label: Android-ARM32, preset: "Android ARM32", ext: "apk", bits: "32"}
-          - {ref: 789b8913b815beb7572814b8dc01b669d5e549fe, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Android-ARM64, preset: "Android", ext: "apk", bits: "64"}
-          - {ref: 789b8913b815beb7572814b8dc01b669d5e549fe, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Windows-AVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
-          - {ref: f840688149634d22be701f41a24ecd4cc7e341d1, sdk: 20c56969fd09e7de22bff12a93c158bc43aa5013, label: Windows-NoAVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
-          - {ref: 39799aa67104b8853b37167e6c462d232f998f16, sdk: c9fb62314f31e06cd881011fc218f2b08ade8775, label: Linux-x64, preset: "Linux x86_64", ext: "x86_64", bits: "0"}
+          - {ref: 3e88d948c8e82fd6cff4ced8485a8eaa04fa66de, sdk: b87e022a896edb8a575b3fbfcdb882e03af2315a, label: Android-ARM32, preset: "Android ARM32", ext: "apk", bits: "32"}
+          - {ref: fc71146368d3a2ced55ed17da446a30d09c7abe7, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Android-ARM64, preset: "Android", ext: "apk", bits: "64"}
+          - {ref: fc71146368d3a2ced55ed17da446a30d09c7abe7, sdk: 1fe49c0fbdffaf357dcb599a133844e60b27beeb, label: Windows-AVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
+          - {ref: c70eeb52e46d0f2a13b355ecfa4a36d258f1fdfc, sdk: 20c56969fd09e7de22bff12a93c158bc43aa5013, label: Windows-NoAVX, preset: "Windows Desktop x64", ext: "exe", bits: "0"}
+          - {ref: 4c383a35ba4892164a2418172a7346c9e357cb29, sdk: c9fb62314f31e06cd881011fc218f2b08ade8775, label: Linux-x64, preset: "Linux x86_64", ext: "x86_64", bits: "0"}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,61 +122,39 @@ jobs:
         with:
           name: logs-${{ matrix.label }}
           path: /tmp/*.log
-  ios:
-    runs-on: macos-15
-    timeout-minutes: 45
+  publish:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          ref: 2eb73f25617b07f111209650d10aa54d5af065c6
-          lfs: true
-      - name: Verify and reuse approved iOS SDK
+          pattern: Phoria-5.3-*
+          path: staging
+      - name: Verify all five builds before replacing published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          set -euxo pipefail
-          test "$(git rev-parse HEAD:bin)" = "7dfcfadfbb48cff695152c8e5460bd89389853f0"
-          mkdir ios-sdk
-          unzip -q tools/frozen-platform-sdks/iOS/Phoria-v34-iOS-native-sdk.zip -d ios-sdk
-          (cd ios-sdk && shasum -a 256 -c SHA256SUMS.txt && grep -q '2ff3653bf97b6edf44e1572fbdea45a8fd4b871c' PROVENANCE.txt)
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('bin/delirium_studio.gdextension')
-          p.write_text(p.read_text().replace('[libraries]','[libraries]\nios.arm64 = "res://ios-sdk/DeliriumStudio.xcframework"'))
-          PY
-      - name: Install Godot and iOS template
-        run: |
-          set -euxo pipefail
-          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
-          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip || \
-            curl -fL --retry 3 "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/Godot_v${GODOT_VERSION}_macos.universal.zip" -o /tmp/godot.zip || \
-            curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.zip" -o /tmp/godot.zip
-          unzip -qo /tmp/godot.zip -d /tmp/godot
-          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
-          dest="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
-          mkdir -p "$dest"
-          unzip -jo /tmp/templates.tpz 'templates/ios.zip' -d "$dest"
-      - name: Export and package unsigned iOS app
-        run: |
-          set -euxo pipefail
-          godot=/tmp/godot/Godot.app/Contents/MacOS/Godot
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('export_presets.cfg')
-          p.write_text(p.read_text().replace('application/app_store_team_id=""','application/app_store_team_id="0000000000"'))
-          PY
-          "$godot" --headless --editor --path . --import --quit
-          mkdir -p /tmp/ios-project /tmp/ios-out
-          "$godot" --headless --path . --export-release iOS /tmp/ios-project/Phoria.ipa
-          project="$(find /tmp/ios-project -name '*.xcodeproj' -print -quit)"
-          test -n "$project"
-          xcodebuild -project "$project" -configuration Release -sdk iphoneos -arch arm64 CONFIGURATION_BUILD_DIR=/tmp/ios-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /tmp/ios-build/*.app/Info.plist | grep -Ex '5\.3(\.0)?'
-          mkdir -p /tmp/ipa/Payload
-          cp -R /tmp/ios-build/*.app /tmp/ipa/Payload/
-          (cd /tmp/ipa && zip -qry /tmp/ios-out/Phoria-5.3-iOS-unsigned.ipa Payload)
-          git restore bin/delirium_studio.gdextension
-          git diff --exit-code HEAD -- bin
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Phoria-5.3-iOS-unsigned
-          path: /tmp/ios-out/
-          if-no-files-found: error
+          set -euo pipefail
+          mkdir out
+          for platform in Android-ARM32 Android-ARM64 Windows-AVX Windows-NoAVX Linux-x64; do
+            name="Phoria-5.3-$platform"
+            (cd "staging/$name" && sha256sum -c SHA256SUMS)
+            case "$platform" in
+              Android-*) cp "staging/$name/$name.apk" "out/$name.apk";;
+              Windows-*) (cd "staging/$name" && zip -qr "../../out/$name.zip" .);;
+              Linux-*) cp "staging/$name/$name.tar.gz" "out/$name.tar.gz";;
+            esac
+          done
+          test "$(find out -type f | wc -l)" -eq 5
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          gh release view v5.3 --json isDraft,tagName --jq '.tagName' | grep -Fx v5.3
+          gh release view v5.3 --json body --jq .body > /tmp/notes.md
+          # Retain the existing release rather than creating a new version.
+          if ! grep -Fq '5.3 hotfix' /tmp/notes.md; then
+            printf '\n## 5.3 hotfix\n\n- spikes now latch on contact, slide down and release when pulled upward.\n- restored Modern Fred and fixed connected physics joints, get-up handoff, fighter moves, vehicle damage and multiplayer tools.\n' >> /tmp/notes.md
+          fi
+          gh release upload v5.3 out/* --clobber
+          gh release edit v5.3 --notes-file /tmp/notes.md
+          gh release view v5.3 --json url,assets
