@@ -3478,24 +3478,12 @@ func _build_ui() -> void:
 	_heading(react,"AUTONOMOUS REACTIONS")
 	_button(react,"Enhanced Delirium awareness / recovery",_open_named.bind("Awareness"))
 	_check(react,"Automatic animated get-up",true,func(on):auto_recovery=on)
-	_check(react,"Moving hazard awareness",true,func(on):
-		auto_hazard=on
-		for id in agents:runtime.reaction_flags(id,_effective_reaction_flags()))
-	_check(react,"Predictive hazard detection / avoidance",true,func(on):_awareness_option("hazard_avoidance",on))
-	_check(react,"Sustained upright midair: native balance",true,func(on):_awareness_option("airborne_balance",on))
-	_check(react,"Look toward hazard",hazard_look,func(on):hazard_look=on)
-	_check(react,"Extended wall protection",hazard_brace,func(on):
-		hazard_brace=on
-		for id in agents:runtime.reaction_flags(id,_effective_reaction_flags()))
-	_check(react,"Legacy dodge (only outside enhanced Delirium)",hazard_dodge,func(on):hazard_dodge=on)
+	_info(react,"Autonomous protection, awareness and bracing are managed by the native network.")
 	_heading(react,"MORE ORIGINAL NATIVE MESSAGES")
 	_button(react,"Stop all behaviors",_send_quick_message.bind("stopAllBehaviours"))
 	_button(react,"Reset balance configuration",_send_quick_message.bind("configureBalanceReset"))
 	_button(react,"Start native shot behavior (message)",_send_quick_message.bind("shot start=true"))
 	_button(react,"All SDK messages / parameters",_open_named.bind("Parameters"))
-	for i in range(9):
-		var labels := ["Adaptive windmill","Curl after fall","Curl reaction","Look at impact","Ledge grab","Smart fall","Dodge","Wall response","Arms out brace"]
-		_check(react,labels[i],(extra_flags & (1<<i))!=0,_reaction_toggle.bind(i))
 	var params := _tab("Parameters")
 	_button(params,"Morpheme native behavior editor",_open_named.bind("Morpheme Tuning"))
 	_heading(params,"FULL NATIVE MESSAGE CATALOG")
@@ -3725,27 +3713,7 @@ func _build_ui() -> void:
 			for id in agents: runtime.muscle_strength(id,v))
 	_slider(phys,"Time scale",0.0625,4.0,1.0,func(v):speed=v)
 	_info(phys,"Original get-up is clip playback, followed by native Euphoria balance; no learned network.")
-	_heading(phys,"MORPHEME EUPHORIA SUPPLEMENT")
-	var native_desc := Label.new(); native_desc.text = "Runtime ownership presets. Delirium retains physical contacts and ShotTask. Morpheme contributes native balance, hazard and recovery outputs; Full Morpheme runs the native proxy as pose/physics authority (experimental); Delirium handles protected interactions. The worlds are separate."; native_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; phys.add_child(native_desc)
-	morpheme_mode_picker=OptionButton.new()
-	for name in ["Full Delirium","Hybrid Delirium → Morpheme","Hybrid Morpheme → Delirium","Full Morpheme (native proxy)"]:morpheme_mode_picker.add_item(name)
-	morpheme_mode_picker.select(morpheme_mode)
-	phys.add_child(morpheme_mode_picker)
-	morpheme_mode_picker.item_selected.connect(_set_runtime_mode)
-	_button(phys,"Retry selected native mode",func():_set_runtime_mode(morpheme_mode))
-	_button(phys,"Native Morpheme parameter editor",_open_named.bind("Morpheme Tuning"))
-	_info(phys,"Morpheme does not replace original get-up clips.")
-	_check(phys,"Native balance / fall feedback",true,func(on):
-		native_balance_assist=on
-		if not on:_restore_all_steps())
-	_check(phys,"Native hazard pose assistance",true,func(on):native_hazard_assist=on)
-	_check(phys,"Native object gaze / head look",true,func(on):morpheme_gaze=on)
-	_check(phys,"Native support / held-release recovery",true,func(on):native_recovery_assist=on)
-	_check(phys,"Morpheme hazards only (no Delirium substitute)",false,func(on):native_hazard_only=on)
-	_slider(phys,"Morpheme actor budget (restart advisor)",1.0,8.0,4.0,func(v):
-		if morpheme!=null:morpheme.budget=int(v))
-	_slider(phys,"Morpheme upper body blend",0.0,1.0,morpheme_weight,func(v):morpheme_weight=v)
-	_slider(phys,"Morpheme balance leg blend",0.0,1.0,morpheme_leg_weight,func(v):morpheme_leg_weight=v)
+	_info(phys,"Native Delirium autonomous network is active.")
 	native_assist_status = Label.new(); native_assist_status.text = "Advisor off • Delirium only"; native_assist_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; phys.add_child(native_assist_status)
 	_button(phys,"Reset selected Homer (explicit)",_reset_selected)
 	_build_sandbox_tab()
