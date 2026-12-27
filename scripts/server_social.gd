@@ -278,7 +278,10 @@ func _process(dt:float)->void:
 		return
 	if not is_instance_valid(layer):_build_ui()
 	layer.show()
-	var obstructed:bool=lan.host._expanded_spawn_active() or (lan.host.drawer.visible and lan.host.drawer.get_global_rect().end.x>bar.get_global_rect().position.x)
+	bar.reset_size()
+	bar.position=Vector2(maxf(8.0,lan.host.ui_root.size.x-bar.size.x-12.0),52.0)
+	panel.position=Vector2(maxf(8.0,lan.host.ui_root.size.x-panel.size.x-12.0),140.0)
+	var obstructed:bool=not lan.overlay_available(bar.get_global_rect())
 	bar.visible=not obstructed
 	panel.visible=not obstructed and not active_page.is_empty()
 	_update_markers()
@@ -291,12 +294,19 @@ func _process(dt:float)->void:
 			if stamp!=room_stamp:room_stamp=stamp;_refresh_page()
 func _build_ui()->void:
 	layer=CanvasLayer.new();layer.layer=95;add_child(layer)
-	bar=HBoxContainer.new();layer.add_child(bar);bar.position=Vector2(12,52);bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);bar.grow_horizontal=Control.GROW_DIRECTION_BEGIN;bar.offset_top=52;bar.offset_right=-12
-	for page in ["Chat","Servers","Host panel","Creator panel"]:
-		var b:=_button(bar,page,_open.bind(page))
-		if page=="Host panel":b.visible=lan.is_host()
-		if page=="Creator panel":b.name="CreatorPanel";b.visible=is_creator(multiplayer.get_unique_id())
-	panel=PanelContainer.new();layer.add_child(panel);panel.position=Vector2(12,95);panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);panel.grow_horizontal=Control.GROW_DIRECTION_BEGIN;panel.offset_top=140;panel.offset_right=-12;panel.custom_minimum_size=Vector2(380,0);panel.hide()
+	bar=HBoxContainer.new();layer.add_child(bar)
+	var menu:=MenuButton.new();menu.text="Multiplayer";bar.add_child(menu)
+	menu.get_popup().about_to_popup.connect(func():
+		var popup:=menu.get_popup();popup.clear()
+		for page in ["Chat","Servers","Host panel","Creator panel","Main menu"]:
+			if page=="Host panel" and not lan.is_host():continue
+			if page=="Creator panel" and not is_creator(multiplayer.get_unique_id()):continue
+			popup.add_item(page))
+	menu.get_popup().id_pressed.connect(func(id):
+		var page:String=menu.get_popup().get_item_text(menu.get_popup().get_item_index(id))
+		if page=="Main menu":lan.host._open_main_menu()
+		else:_open(page))
+	panel=PanelContainer.new();layer.add_child(panel);panel.position=Vector2(12,95);panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);panel.grow_horizontal=Control.GROW_DIRECTION_BEGIN;panel.offset_top=140;panel.offset_right=-12;panel.custom_minimum_size=Vector2(300,0);panel.hide()
 	content=VBoxContainer.new();panel.add_child(content)
 func _open(page:String)->void:
 	if active_page==page:active_page="";panel.hide();return
@@ -311,7 +321,7 @@ func _refresh_page()->void:
 	_label(content,active_page)
 	if active_page=="Chat":
 		_label(content,"Server chat • "+LEVELS[restriction])
-		chat_log=RichTextLabel.new();chat_log.bbcode_enabled=false;chat_log.custom_minimum_size=Vector2(380,180);chat_log.scroll_following=true;chat_log.text="\n".join(history);content.add_child(chat_log)
+		chat_log=RichTextLabel.new();chat_log.bbcode_enabled=false;chat_log.custom_minimum_size=Vector2(280,180);chat_log.scroll_following=true;chat_log.text="\n".join(history);content.add_child(chat_log)
 		chat_text=LineEdit.new();chat_text.placeholder_text="Message";chat_text.max_length=240;content.add_child(chat_text);chat_text.text_submitted.connect(func(_value):_send_text())
 		_button(content,"Send",_send_text)
 	elif active_page=="Servers":

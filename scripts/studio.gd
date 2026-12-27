@@ -1610,8 +1610,11 @@ func _sync_native_network()->void:
 
 func _physics_process(delta:float) -> void:
 	if is_instance_valid(creator_studio):return
-	if lan!=null and lan.is_client() and not lan.skate_room:lan.client_tick(delta);return
+	if lan!=null and lan.is_client() and not lan.skate_room:
+		if catalog!=null:catalog.tick()
+		lan.client_tick(delta);return
 	if frontend_active:return
+	if lan!=null:lan.process_world_commands()
 	if catalog!=null:
 		catalog.tick()
 		catalog.accessories.tick(delta)
@@ -1770,7 +1773,7 @@ func _update_actor_lod()->void:
 	if cam==null or now<lod_next:return
 	lod_next=now+0.18
 	var mobile:=OS.has_feature("mobile")
-	var crowded:=agents.size()>=(4 if mobile else 8)
+	var crowded:=agents.size()>=(4 if mobile else (2 if presentation_settings.pc_performance_enabled() else 8))
 	var eye:Vector3=cam.global_position
 	var forward:Vector3=-cam.global_basis.z
 	for id in agents:
@@ -2272,7 +2275,9 @@ func _input(event:InputEvent)->void:
 		_open_main_menu();get_viewport().set_input_as_handled();return
 	if is_instance_valid(player_vitals) and is_instance_valid(player_vitals.lan_button) and player_vitals.lan_button.is_visible_in_tree() and (event is InputEventMouseButton or event is InputEventScreenTouch) and player_vitals.lan_button.get_global_rect().has_point(event.position):return
 	if is_instance_valid(player_vitals) and player_vitals.death_active:return
-	if lan!=null and lan.is_client() and not lan.skate_room and lan.client_event(event):get_viewport().set_input_as_handled();return
+	if lan!=null and lan.is_client() and not lan.skate_room:
+		if catalog!=null and catalog.input(event):get_viewport().set_input_as_handled();return
+		if lan.client_event(event):get_viewport().set_input_as_handled();return
 	# Release a held pose even if a modal menu intercepts the input.
 	if session_mode==5 and player_motion!=null and event is InputEventKey and not event.pressed and PCBindings._base(PCBindings.event_code(event))==PCBindings._base(PCBindings.bindings["pose_hold"]):
 		player_motion.set_pose_held(false)
@@ -4522,6 +4527,7 @@ func _phys_distance(delta:float)->void:
 	drag_depth=clampf(drag_depth+delta,0.8,24.0)
 	if cam!=null and _holding():_refresh_grab_target()
 func _undo_spawn()->void:
+	if lan!=null and lan.is_client():lan.request_undo();return
 	if sandbox!=null:sandbox.undo()
 func _sprint_toggle()->void:
 	if player_mode and sandbox!=null:sandbox.sprint=not sandbox.sprint

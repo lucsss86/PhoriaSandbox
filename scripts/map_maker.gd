@@ -511,6 +511,8 @@ func describe(b:RigidBody3D)->Dictionary:
 	var row:Dictionary=_transform(b);var mesh:MeshInstance3D=_mesh(b);var color:Color=Color(0.5,0.5,0.5)
 	if mesh!=null and mesh.material_override is StandardMaterial3D:color=mesh.material_override.albedo_color
 	row.merge({"id":_id(b),"kind":str(b.get_meta("kind","Box")),"geometry":bool(b.get_meta("map_geometry",false)),"size":_v(b.get_meta("half",Vector3.ONE*0.5)*2.0),"mass":b.mass,"frozen":Construction.anchored(b) or bool(b.get_meta("editor_frozen",b.freeze)),"gravity":b.gravity_scale,"color":[color.r,color.g,color.b,color.a],"motion":b.get_meta("map_motion",{}).duplicate(true),"power":float(b.get_meta("map_power",10.0)),"weapon":int(b.get_meta("weapon_index",-1))},true)
+	if b.has_meta("vehicle_variant"):row["vehicle_variant"]=str(b.get_meta("vehicle_variant"))
+	if b.has_meta("fighter_role"):row["fighter_role"]=str(b.get_meta("fighter_role"))
 	return row
 func restore(row:Dictionary)->RigidBody3D:
 	var kind:String=str(row.get("kind","Box"));var at:Vector3=_vec(row.get("position",[])).clamp(Vector3(-99,-10,-99),Vector3(99,99,99));var b:RigidBody3D
@@ -519,15 +521,17 @@ func restore(row:Dictionary)->RigidBody3D:
 	else:
 		var count:int=host.props.size()
 		if kind=="Gun":host._spawn_weapon(int(row.get("weapon",-1)),at)
+		elif kind=="Melee weapon" and str(row.get("fighter_role","")) in ["Fighter","Lancer","Swordsman","Sheriff","Archer","Berserk","Ninja"]:host.sandbox.spawn_melee_pickup(str(row.fighter_role),at)
+		elif kind=="Taxi" and str(row.get("vehicle_variant","")) in ["Police cruiser","Civic sedan","Utility wagon"]:host._spawn_prop(str(row.vehicle_variant),at)
 		else:host._spawn_prop(kind,at)
 		if host.props.size()>count:b=host.props.back()
 	if not is_instance_valid(b):return null
 	b.global_transform=_decode(row);b.global_position=at;b.freeze=Construction.anchored(b) or bool(row.get("frozen",true));b.gravity_scale=clampf(float(row.get("gravity",1.0)),0.0,2.0);b.mass=clampf(float(row.get("mass",12.0)),0.5,45.0) if bool(b.get_meta("bounded_prop",false)) else clampf(float(row.get("mass",12.0)),0.1,3000.0)
-	if kind not in ["Taxi","Gun"]:_resize(b,_vec(row.get("size",[]),Vector3.ONE))
+	if kind not in ["Taxi","Gun","Melee weapon","Banana peel","Traffic cone"]:_resize(b,_vec(row.get("size",[]),Vector3.ONE))
 	if Construction.anchored(b):b.set_meta("editor_frozen",true);b.freeze=true
 	if bool(b.get_meta("bounded_prop",false)):b.mass=clampf(float(row.get("mass",b.mass)),0.5,45.0)
 	var rgba:Variant=row.get("color",[]);var mesh:MeshInstance3D=_mesh(b)
-	if rgba is Array and rgba.size()==4 and mesh!=null and kind!="Taxi":
+	if rgba is Array and rgba.size()==4 and mesh!=null and kind not in ["Taxi","Gun","Melee weapon","Banana peel","Traffic cone"]:
 		var material:=StandardMaterial3D.new();material.albedo_color=Color(float(rgba[0]),float(rgba[1]),float(rgba[2]),float(rgba[3]));mesh.material_override=material
 		if b.has_meta("construction_parts"):
 			for child in b.get_children():
