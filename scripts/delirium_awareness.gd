@@ -36,6 +36,9 @@ var arm_response_weight:=0.58
 var arm_response_blend:=0.18
 var torso_response_weight:=0.36
 var hazard_sources:Array=[]
+var character_sources:Array=[]
+var character_source_counts:Dictionary={}
+const THREAT_PARTS := [8,9,12,2,5]
 var arm_release_time:=0.42
 var hazard_time:=0.0
 var look_down:=0.20
@@ -82,13 +85,13 @@ func owns_gaze(id:int)->bool:
 	return states.has(id) and bool(states[id].get("look",false))
 func _look(id:int,s:Dictionary,p:Vector3,velocity:Vector3,dt:float)->void:
 	var old:Vector3=s["gaze"]
-	var target:Vector3=old.lerp(p,1.0-exp(-dt*9.0)) if s["look"] else p
+	var target:Vector3=old.lerp(p,1.0-exp(-dt*20.0)) if s["look"] else p
 	s["gaze_hold"]=look_hold
 	# Native BodyBalance normally owns gaze; suppress only its look component,
 	# not stepping or turning. No bodyBalance start/stop on attention.
 	if runtime.is_balancing(id):_msg(id,"bodyBalance useHeadLook=false")
 	var prefix:String="headLook " if s["look"] else "headLook start=true "
-	if _msg(id,prefix+"pos="+_v(target)+" vel="+_v(velocity)+" alwaysLook=true alwaysEyesHorizontal=true stiffness=5 damping=1"):
+	if _msg(id,prefix+"pos="+_v(target)+" vel="+_v(velocity)+" alwaysLook=true alwaysEyesHorizontal=true stiffness=9 damping=1"):
 		s["look"]=true;s["gaze"]=target
 # Release the stale target as well as HeadLook. Neutral neck motors follow the body
 # even on older SDK binaries; do not restart the balance behavior.
@@ -139,7 +142,9 @@ func _foot_support(id:int,f:PackedFloat32Array,part:int)->bool:
 	# Use the actual actor's rotated collision extent, not a fixed 24cm ray.
 	return host.recovery._supported_part(id,f,part)
 func _surface(p:Vector3,t:Transform3D,h:Vector3)->Vector3:
-	var local:Vector3=t.affine_inverse()*p
+	return _surface_cached(p,t,h,t.affine_inverse())
+func _surface_cached(p:Vector3,t:Transform3D,h:Vector3,inv:Transform3D)->Vector3:
+	var local:Vector3=inv*p
 	var clamped:Vector3=Vector3(clampf(local.x,-h.x,h.x),clampf(local.y,-h.y,h.y),clampf(local.z,-h.z,h.z))
 	if local.is_equal_approx(clamped):
 		var gap:Vector3=h-local.abs()
@@ -164,6 +169,8 @@ func _part_velocity(m:PackedFloat32Array,part:int,fallback:Vector3)->Vector3:
 	return Vector3(m[part*6],m[part*6+2],-m[part*6+1])
 func _scan_sources()->void:
 	hazard_sources.clear()
+	character_sources.clear()
+	character_source_counts.clear()
 	var box_index:int=0
 	for entry in host.static_boxes:
 		if is_instance_valid(entry["node"]):hazard_sources.append({"node":entry["node"],"half":entry["half"],"vel":Vector3.ZERO,"spin":Vector3.ZERO,"mass":0.0,"moving":false,"index":-1 if host.native_static_mesh else box_index})
@@ -178,6 +185,8 @@ func _scan_sources()->void:
 				hazard_sources.append({"node":prop,"local_transform":local,"half":section[1],"vel":linear+angular.cross(Vector3(section[0].origin)-prop.global_position),"spin":angular,"mass":prop.mass,"moving":true,"index":box_index})
 				box_index+=1
 	for other in host.agents:
+		# An actor can never be its own threat. Avoid all pose/motion FFI for solo play.
+		if host.agents.size()<2:break
 		var actor:Dictionary=host.agents[other]
 		var root:Node3D=actor["root"]
 		if not is_instance_valid(root):continue
@@ -195,6 +204,16 @@ func _scan_sources()->void:
 		var node:Node3D=entry["node"]
 		entry["transform"]=node.global_transform*entry.get("local_transform",Transform3D.IDENTITY)
 		entry["radius"]=Vector3(entry["half"]).length()
+		var transform:Transform3D=entry["transform"]
+		entry["inverse"]=transform.affine_inverse()
+		entry["basis_inverse"]=transform.basis.inverse()
+		entry["speed"]=Vector3(entry["vel"]).length()
+		entry["spin_speed"]=Vector3(entry["spin"]).length()
+		entry["mass_factor"]=clampf(sqrt(maxf(float(entry["mass"]),1.0)/30.0),0.60,2.4) if entry["moving"] else 1.0
+		if entry.has("actor"):
+			character_sources.append(entry)
+			var other:int=entry["actor"]
+			character_source_counts[other]=int(character_source_counts.get(other,0))+1
 func _interaction_pair(id:int,other:int)->bool:
 	if id==other:return true
 	if host.sandbox==null:return false
@@ -210,8 +229,15 @@ func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary,
 	# HazardAwareness / ImpactPredictor / BraceChooser: choose by time, closing speed,
 	# body region and continuity; sample the surface rather than aiming at the COM.
 	var best:Dictionary={};var best_score:float=0.0
-	for entry in hazard_sources:
-		if characters_only and not entry.has("actor"):continue
+	var chest:Vector3=_p(f,9)
+	var speed:float=vel.length()
+	var positions:Array[Vector3]=[]
+	var velocities:Array[Vector3]=[]
+	for part in THREAT_PARTS:
+		positions.append(_p(f,part))
+		velocities.append(_part_velocity(m,part,vel))
+	var sources:Array=character_sources if characters_only else hazard_sources
+	for entry in sources:
 		if entry.has("actor") and (id<0 or _interaction_pair(id,int(entry.actor))):continue
 		if not is_instance_valid(entry["node"]):continue
 		var node:Node3D=entry["node"]
@@ -221,28 +247,40 @@ func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary,
 		var spin:Vector3=entry["spin"]
 		# Cheap conservative sphere broadphase before OBB sweeps.
 		var radius_bound:float=float(entry["radius"])
-		var reach:float=radius_bound+1.8+prediction*(ov.length()+vel.length()+spin.length()*radius_bound)
-		if t.origin.distance_squared_to(_p(f,9))>reach*reach:continue
-		for part in [8,9,12,2,5]:
-			var p:Vector3=_p(f,part)
-			var pv:Vector3=_part_velocity(m,part,vel)
-			var near:Vector3=_surface(p,t,h)
+		var reach:float=radius_bound+1.8+prediction*(float(entry["speed"])+speed+float(entry["spin_speed"])*radius_bound)
+		if t.origin.distance_squared_to(chest)>reach*reach:continue
+		var inv:Transform3D=entry["inverse"]
+		var basis_inv:Basis=entry["basis_inverse"]
+		var spin_speed:float=entry["spin_speed"]
+		var mass_factor:float=entry["mass_factor"]
+		for i in range(THREAT_PARTS.size()):
+			var part:int=THREAT_PARTS[i]
+			var p:Vector3=positions[i]
+			var pv:Vector3=velocities[i]
+			var local_p:Vector3=inv*p
+			var clamped:Vector3=Vector3(clampf(local_p.x,-h.x,h.x),clampf(local_p.y,-h.y,h.y),clampf(local_p.z,-h.z,h.z))
+			if local_p.is_equal_approx(clamped):
+				var axis_gap:Vector3=h-local_p.abs()
+				var axis:int=0 if axis_gap.x<=axis_gap.y and axis_gap.x<=axis_gap.z else (1 if axis_gap.y<=axis_gap.z else 2)
+				clamped[axis]=h[axis] if local_p[axis]>=0.0 else -h[axis]
+			var near:Vector3=t*clamped
 			var surface_vel:Vector3=ov+spin.cross(near-t.origin)
 			var rel:Vector3=surface_vel-pv
 			var gap:float=p.distance_to(near)
 			var closing:float=(p-near).normalized().dot(rel)
 			if closing<0.35 or gap>prediction*rel.length()+1.0:continue
 			var radius:float=0.20 if part==12 else (0.17 if part in [2,5] else 0.29)
-			var sec:float=_impact_time(t.affine_inverse()*p,t.basis.inverse()*(-rel),h+Vector3.ONE*radius)
+			var sec:float=_impact_time(local_p,basis_inv*(-rel),h+Vector3.ONE*radius)
 			if not is_finite(sec):continue
-			var moved:Transform3D=t;moved.origin+=ov*sec
-			if spin.length()>0.001:moved.basis=Basis(spin.normalized(),spin.length()*sec)*t.basis
-			var surface:Vector3=_surface(p+pv*sec,moved,h)
-			var local:Vector3=moved.affine_inverse()*surface
-			var mass_factor:float=clampf(sqrt(maxf(float(entry["mass"]),1.0)/30.0),0.60,2.4) if entry["moving"] else 1.0
 			var importance:float=maxf(0.06,1.0-sec/maxf(prediction,0.01))*clampf(closing/3.0,0.12,2.0)*(1.35 if part==12 else (0.68 if part in [2,5] else 1.0))*mass_factor
 			if is_instance_valid(s["hazard_node"]) and node==s["hazard_node"]:importance*=1.20
 			if importance>best_score:
+				# Only a new winning threat needs a predicted impact surface.
+				var moved:Transform3D=t;moved.origin+=ov*sec
+				if spin_speed>0.001:moved.basis=Basis(spin.normalized(),spin_speed*sec)*t.basis
+				var moved_inv:Transform3D=moved.affine_inverse()
+				var surface:Vector3=_surface_cached(p+pv*sec,moved,h,moved_inv)
+				var local:Vector3=moved_inv*surface
 				best_score=importance;best={"point":surface,"local":local,"index":entry["index"],"node":node,"look":near,"velocity":surface_vel,"time":sec,"gap":gap,"head":part==12,"closing":closing,"score":importance,"mass":entry["mass"],"moving":entry["moving"],"speed":surface_vel.length(),"part":part,"half":h,"source_center":t.origin}
 	return best
 func _edge(id:int,f:PackedFloat32Array)->Dictionary:
@@ -934,6 +972,8 @@ func character_packet(id:int)->Dictionary:
 		return s.get("character_packet",{})
 	s["character_check"]=hazard_time+0.08
 	s["character_packet"]={}
+	# Same snapshot/cadence, no expensive native reads when no other moving actor exists.
+	if character_sources.size()<=int(character_source_counts.get(id,0)):return {}
 	var f:PackedFloat32Array=runtime.part_frames(id)
 	if f.size()!=147:return {}
 	var threat:Dictionary=_threat(f,runtime.part_motion(id),runtime.velocity(id),s,id,true)
