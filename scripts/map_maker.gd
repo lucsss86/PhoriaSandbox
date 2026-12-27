@@ -20,6 +20,7 @@ var drag_dims:Vector3=Vector3.ONE
 var drag_picker:OptionButton
 var spin_axis:OptionButton
 var pins:Dictionary={}
+var pin_cooldown:Dictionary={}
 var turret_times:Dictionary={}
 
 var outline:MeshInstance3D
@@ -163,7 +164,7 @@ func _mesh(b:RigidBody3D)->MeshInstance3D:
 func _box_budget(extra:int)->bool:
 	var count:int=0 if host.native_static_mesh else host.static_boxes.size()
 	for b in host.props:
-		if is_instance_valid(b):count+=host._prop_collision_parts(b).size()
+		if is_instance_valid(b):count+=8 if b.get_meta("kind","")=="Spike" else host._prop_collision_parts(b).size()
 	return host.props.size()<host.MAX_PROPS and count+extra<=64
 func spawn_selected()->void:
 	if host.runtime==null or (host.animator!=null and host.animator.recording):return
@@ -326,7 +327,7 @@ func unweld_selected()->void:
 			welds.remove_at(i)
 func delete_selected()->void:
 	if not _valid():return
-	unweld_selected();host._release_all_taxi_holds()
+	unweld_selected();host._release_all_taxi_holds();release_spike_pins(selected)
 	if host.taxi==selected:host.taxi=null;host.taxi_drive=false
 	host.props.erase(selected);selected.queue_free();selected=null;refresh();_edited()
 func duplicate_selected()->void:
@@ -463,22 +464,15 @@ func _hazard(b:RigidBody3D)->void:
 				if host.runtime.is_severed(id,part):continue
 				var p:=Vector3(frames[part*7],frames[part*7+2],-frames[part*7+1]);local=b.to_local(p)
 				if absf(local.x)<=half.x+0.12 and absf(local.y)<=half.y+0.12 and absf(local.z)<=half.z+0.12:
-					if kind=="Spike":
-						if pins.has(id):continue
-						var tip:Vector3=b.to_global(Vector3(0,half.y,0))
-						var axis:Vector3=b.global_basis.y.normalized()
-						var contact:PackedFloat32Array=host.runtime.ray_pick(id,tip+axis*.16,tip-axis*.22)
-						if contact.size()!=4 or int(contact[0])!=part:continue
-						p=Vector3(contact[1],contact[2],contact[3]);local=b.to_local(p)
 					host.injuries.hit(id,part,p,power);last_hit[key]=action_clock+0.75
-					if kind=="Spike" and not host.runtime.is_severed(id,part) and not pins.has(id) and host.drag_id!=id and not host.taxi_holds.has(id):
-						# A fictional contact latch: the native solver keeps all joints live.
-						var local_radius:float=half.x*clampf((half.y-local.y)/maxf(0.2,2.0*half.y),0.0,1.0)
-						if Vector2(local.x,local.z).length()<=local_radius+0.12 and host.runtime.velocity(id).length()>0.5:
-							if host.runtime.grab(id,part,p,p)>=0:
-								pins[id]={"body":b,"part":part,"anchor":Vector3(0,local.y,0),"until":action_clock+120.0}
-								preload("res://scripts/revamp_penetration.gd").update(host,pins[id],id,part,p,b.global_basis.y.normalized(),.025,power)
 					break
+
+func _pin_key(id:int,part:int)->String:return "%d:%d"%[id,part]
+func actor_pinned(id:int)->bool:
+	for pin in pins.values():
+		if pin.id==id:return true
+	return false
+
 func _spike_contact(b:RigidBody3D)->void:
 	var half:Vector3=b.get_meta("half",Vector3.ONE*.5)
 	var tip:Vector3=b.to_global(Vector3(0,half.y,0))
@@ -487,25 +481,73 @@ func _spike_contact(b:RigidBody3D)->void:
 	b.set_meta("last_tip",tip)
 	if previous.distance_to(tip)>half.y*2.0:previous=tip
 	for id in host.agents:
-		if pins.has(id) or host.drag_id==id or host.taxi_holds.has(id) or host._skate_owns(id):continue
-		if host.runtime.center(id).distance_to(tip)>2.5+previous.distance_to(tip):continue
-		var travel:Vector3=tip-previous
-		var hit:PackedFloat32Array=host.runtime.ray_pick(id,previous-axis*minf(.18,half.y*.5),tip+axis*.015)
-		if hit.size()!=4:continue
-		var part:=int(hit[0])
-		if host.runtime.is_severed(id,part):continue
-		var point:=Vector3(hit[1],hit[2],hit[3])
-		var motion:PackedFloat32Array=host.runtime.part_motion(id)
-		if motion.size()!=126:continue
-		var v:=Vector3(motion[part*6],motion[part*6+2],-motion[part*6+1])
-		var closing:float=(b.linear_velocity+b.angular_velocity.cross(tip-b.global_position)-v).dot(axis)
-		if closing<.32 and travel.dot(axis)<.015:continue
-		var anchor:=Vector3(0,clampf(b.to_local(point).y,0,half.y),0)
-		if host.runtime.grab(id,part,point,b.to_global(anchor))<0:continue
+		if host.taxi_holds.has(id) or host._skate_owns(id):continue
+		if host.runtime.center(id).distance_to(b.global_position)>half.y+2.0+previous.distance_to(tip):continue
+		var frames:PackedFloat32Array=host.runtime.part_frames(id)
+		if frames.size()!=147:continue
+		var body_rig:Array=host.agents[id].rig
+		var best:Dictionary={};var best_gap:float=INF
+		# Continuous tip sweep, plus contact along the full tapered shaft.
+		var sweep:PackedFloat32Array=host.runtime.ray_pick(id,previous-axis*minf(.18,half.y*.5),tip+axis*.035)
+		for part in range(21):
+			var key:String=_pin_key(id,part)
+			if pins.has(key) or host.runtime.is_severed(id,part):continue
+			var cooldown:String=key+":"+str(b.get_instance_id())
+			if action_clock<float(pin_cooldown.get(cooldown,0.0)):continue
+			var j:int=part*7
+			var center:=Vector3(frames[j],frames[j+2],-frames[j+1])
+			var q:Quaternion=host.ZUP*Quaternion(frames[j+3],frames[j+4],frames[j+5],frames[j+6])
+			var radius:float=float(body_rig[part].get("radius",.08))
+			var length:float=float(body_rig[part].get("half",0.0))
+			if body_rig[part].get("boxed")!=null:
+				var box:Array=body_rig[part].boxed
+				radius=minf(float(box[0]),float(box[2]));length=maxf(0.0,float(box[1])-radius)
+			if sweep.size()==4 and int(sweep[0])==part:
+				var point:=Vector3(sweep[1],sweep[2],sweep[3])
+				best={"part":part,"point":point,"center":center,"q":q,"y":b.to_local(point).y,"extent":radius+length*absf((q*Vector3.UP).dot(axis))}
+				best_gap=-100.0;break
+			for sample in [-1.0,-.5,0.0,.5,1.0]:
+				var at:Vector3=center+q*Vector3(0,length*sample,0)
+				var local:Vector3=b.to_local(at)
+				var radial:=Vector2(local.x,local.z)
+				var r:float=maxf(half.x,half.z)
+				var a:=Vector2(0,half.y);var base:=Vector2(r,-half.y)
+				var v:=Vector2(radial.length(),local.y)
+				var closest:Vector2=a+(base-a)*clampf((v-a).dot(base-a)/(base-a).length_squared(),0.0,1.0)
+				var inside:bool=local.y>=-half.y and local.y<=half.y and radial.length()<=r*(half.y-local.y)/(2.0*half.y)
+				var gap:float=0.0 if inside else v.distance_to(closest)
+				if gap>radius+.035 or gap>=best_gap:continue
+				var direction:Vector2=radial.normalized() if radial.length_squared()>0.000001 else Vector2.RIGHT
+				var surface:Vector3=b.to_global(Vector3(direction.x*closest.x,closest.y,direction.y*closest.x))
+				var point:Vector3=at+(surface-at).limit_length(radius)
+				best={"part":part,"point":point,"center":center,"q":q,"y":closest.y,"extent":radius+length*absf((q*Vector3.UP).dot(axis))}
+				best_gap=gap
+		if best.is_empty():continue
+		var part:int=best.part
+		var key:String=_pin_key(id,part)
+		var anchor:=Vector3(0,clampf(float(best.y),-half.y+.035,half.y),0)
+		# Do not let a pointer leash replace this attachment.
+		if host.drag_id==id and not host.drag_is_soft:
+			host.runtime.release(id,host.drag_part);host.drag_is_soft=true
+		if host.runtime.grab(id,part,best.point,b.to_global(anchor))<0:continue
 		var power:float=float(b.get_meta("map_power",10.0))
-		pins[id]={"body":b,"part":part,"anchor":anchor,"until":action_clock+120.0}
-		host.injuries.hit(id,part,point,power)
-		preload("res://scripts/revamp_penetration.gd").update(host,pins[id],id,part,point,axis,maxf(.015,half.y-anchor.y),power)
+		pins[key]={"id":id,"body":b,"part":part,"anchor":anchor,"local_contact":best.q.inverse()*(best.point-best.center),"extent":best.extent,"slide":0.0}
+		if host.injuries!=null:host.injuries.hit(id,part,best.point,power)
+		preload("res://scripts/revamp_penetration.gd").update(host,pins[key],id,part,best.point,axis,maxf(.015,half.y-anchor.y),power)
+
+# The locked V4 SDK exposes shared world boxes, not actor/part collision masks.
+# Suppress only shaft sections intersecting a latched part; all other native
+# colliders and the Godot prop collision remain untouched.
+func spike_collision_mask(b:RigidBody3D)->int:
+	var half:Vector3=b.get_meta("half",Vector3.ONE*.5)
+	var mask:int=0
+	for pin in pins.values():
+		if pin.body!=b:continue
+		var extent:float=maxf(.06,float(pin.extent))+.04
+		for i in range(8):
+			var y:float=-half.y+2.0*half.y*(float(i)+.5)/8.0
+			if absf(y-float(pin.anchor.y))<extent+half.y/8.0:mask|=1<<i
+	return mask
 
 func describe(b:RigidBody3D)->Dictionary:
 	var row:Dictionary=_transform(b);var mesh:MeshInstance3D=_mesh(b);var color:Color=Color(0.5,0.5,0.5)
@@ -675,39 +717,69 @@ func range_hit(b:Variant)->void:
 			if is_instance_valid(mat):mat.emission_enabled=false)
 	_note("Range target hits: %d"%hits)
 
+func _drop_pin(key:String,cooldown:bool=true)->void:
+	if not pins.has(key):return
+	var pin:Dictionary=pins[key]
+	if host.runtime!=null and host.agents.has(pin.id):host.runtime.release(pin.id,pin.part)
+	if cooldown and is_instance_valid(pin.body):
+		pin_cooldown[key+":"+str(pin.body.get_instance_id())]=action_clock+.65
+	pins.erase(key)
+
 func _tick_pins(dt:float)->void:
 	if host.runtime==null:return
-	for id in pins.keys():
-		var pin:Dictionary=pins[id];var b:Variant=pin["body"];var part:int=pin["part"]
-		if not host.agents.has(id):pins.erase(id);continue
-		if not is_instance_valid(b) or not host.props.has(b) or host.runtime.is_severed(id,part) or host.drag_id==id or action_clock>=float(pin["until"]):
-			host.runtime.release(id,part);pins.erase(id);continue
+	for key in pin_cooldown.keys():
+		if action_clock>=float(pin_cooldown[key]):pin_cooldown.erase(key)
+	for key in pins.keys():
+		var pin:Dictionary=pins[key];var b:Variant=pin.body;var id:int=pin.id;var part:int=pin.part
+		if not host.agents.has(id) or not is_instance_valid(b) or not host.props.has(b) or host.runtime.is_severed(id,part):
+			_drop_pin(key,false);continue
 		var f:PackedFloat32Array=host.runtime.part_frames(id)
-		if f.size()!=147:continue
-		var p:=Vector3(f[part*7],f[part*7+2],-f[part*7+1]);var local:Vector3=b.to_local(p);var half:Vector3=b.get_meta("half",Vector3.ONE*.5)
-		var anchor:Vector3=pin.anchor
 		var motion:PackedFloat32Array=host.runtime.part_motion(id)
-		var axial_speed:float=0.0
-		if motion.size()>=part*6+3:
-			axial_speed=(Vector3(motion[part*6],motion[part*6+2],-motion[part*6+1])-b.linear_velocity-b.angular_velocity.cross(p-b.global_position)).dot(b.global_basis.y.normalized())
-		var resistance:float=maxf(.1,float(b.get_meta("map_power",10.0))*.035)
-		var slide:float=signf(axial_speed)*maxf(0.0,absf(axial_speed)-resistance)*dt
-		anchor.y=clampf(anchor.y+clampf(slide,-.045,.045),-half.y*.8,half.y+.09)
-		anchor.x=0.0;anchor.z=0.0
-		if anchor.y>half.y+.08 or anchor.y< -half.y-.08 or absf(local.y-anchor.y)>.7:
-			host.runtime.release(id,part);pins.erase(id);continue
-		pin.anchor=anchor;host.runtime.move_grab(id,part,b.to_global(anchor))
+		if f.size()!=147 or motion.size()!=126:continue
+		var j:int=part*7;var k:int=part*6
+		var q:Quaternion=host.ZUP*Quaternion(f[j+3],f[j+4],f[j+5],f[j+6])
+		var p:=Vector3(f[j],f[j+2],-f[j+1])+q*Vector3(pin.local_contact)
+		var half:Vector3=b.get_meta("half",Vector3.ONE*.5)
 		var axis:Vector3=b.global_basis.y.normalized()
+		var anchor:Vector3=pin.anchor
+		var local:Vector3=b.to_local(p)
+		var axial_speed:float=(Vector3(motion[k],motion[k+2],-motion[k+1])-b.linear_velocity-b.angular_velocity.cross(p-b.global_position)).dot(axis)
+		var pull:float=0.0
+		if host.drag_id==id:
+			# Pulling any connected part upward transmits drag tension to the grip.
+			var dj:int=host.drag_part*7
+			if dj>=0 and dj+2<f.size():
+				var grabbed:=Vector3(f[dj],f[dj+2],-f[dj+1])
+				pull=(host.drag_goal-grabbed).dot(axis)
+		var slide:float=float(pin.slide)
+		if pull>.07:
+			slide=clampf(pull*6.0,.35,3.5)
+		elif axial_speed>.8:
+			slide=clampf(axial_speed-.6,0.0,3.5)
+		else:
+			slide=clampf(slide+(-3.5*axis.y-slide*3.0)*dt,-1.5,.6)
+			if axial_speed<-.2:slide=minf(slide,maxf(-1.5,axial_speed*.8))
+		anchor.y=clampf(anchor.y+slide*dt,-half.y+.035,half.y+.06)
+		pin.slide=slide;pin.anchor=anchor
+		if anchor.y>=half.y+.04 and (pull>.07 or axial_speed>.8) and local.y>=half.y-.09:
+			_drop_pin(key);continue
+		host.runtime.move_grab(id,part,b.to_global(anchor))
+		if local.distance_to(anchor)>1.1:
+			_drop_pin(key);continue
 		var tip:Vector3=b.to_global(Vector3(0,half.y,0))
-		var hit:PackedFloat32Array=host.runtime.ray_pick(id,p-axis*0.6,p+axis*0.6)
-		if hit.size()==4 and int(hit[0])==part:
-			var entry:=Vector3(hit[1],hit[2],hit[3])
-			preload("res://scripts/revamp_penetration.gd").update(host,pin,id,part,entry,axis,maxf(0.0,(tip-entry).dot(axis)),float(b.get_meta("map_power",10.0)))
+		preload("res://scripts/revamp_penetration.gd").update(host,pin,id,part,p,axis,maxf(0.0,(tip-p).dot(axis)),float(b.get_meta("map_power",10.0)))
+
+func release_actor_pins(id:int)->void:
+	for key in pins.keys():
+		if pins[key].id==id:_drop_pin(key,false)
+
+func release_spike_pins(b:RigidBody3D)->void:
+	for key in pins.keys():
+		if pins[key].body==b:_drop_pin(key,false)
+
 func release_pins()->void:
-	if host.runtime!=null:
-		for id in pins.keys():
-			if host.agents.has(id):host.runtime.release(id,int(pins[id]["part"]))
-	pins.clear()
+	for key in pins.keys():_drop_pin(key,false)
+	pin_cooldown.clear()
 func reset_scores()->void:
 	for b in host.props:
 		if is_instance_valid(b) and b.get_meta("kind","")=="Range target":b.set_meta("range_hits",0)
