@@ -279,8 +279,8 @@ func _process(dt:float)->void:
 	if not is_instance_valid(layer):_build_ui()
 	layer.show()
 	bar.reset_size()
-	bar.position=Vector2(maxf(8.0,lan.host.ui_root.size.x-bar.size.x-12.0),52.0)
-	panel.position=Vector2(maxf(8.0,lan.host.ui_root.size.x-panel.size.x-12.0),140.0)
+	bar.position=Vector2(maxf(8.0,lan.host.ui_root.size.x-bar.size.x-12.0),lan.overlay_top())
+	panel.position=Vector2(maxf(8.0,lan.host.ui_root.size.x-panel.size.x-12.0),lan.overlay_top()+44.0)
 	var obstructed:bool=not lan.overlay_available(bar.get_global_rect())
 	bar.visible=not obstructed
 	panel.visible=not obstructed and not active_page.is_empty()
