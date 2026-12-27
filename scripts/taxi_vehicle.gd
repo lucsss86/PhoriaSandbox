@@ -20,6 +20,7 @@ var section_nodes:Array[CollisionShape3D]=[]
 var damage_cooldown:=0.0
 var body_model:Node3D
 var total_damage:=0.0
+var last_impact_velocity:=Vector3.ZERO
 func collision_parts()->Array:
 	return sections
 
@@ -27,7 +28,7 @@ var wheels:Array[VehicleWheel3D]=[]
 
 func setup(packed:PackedScene)->void:
 	mass=1450.0
-	contact_monitor=true;max_contacts_reported=8
+	contact_monitor=true;max_contacts_reported=24
 	continuous_cd=true
 	linear_damp=0.08
 	angular_damp=0.6
@@ -100,7 +101,8 @@ func drive(input_vector:Vector2,top_speed:float,delta:float,handbrake:bool)->voi
 	var move:=input_vector.limit_length(1.0)
 	var throttle:float=move.y if absf(move.y)>0.08 else 0.0
 	var forward_speed:float=linear_velocity.dot(global_basis.z.normalized())
-	var cap:float=top_speed if throttle>=0.0 else top_speed*0.40
+	var condition:float=1.0-total_damage*.72
+	var cap:float=(top_speed if throttle>=0.0 else top_speed*0.40)*condition
 	var target_speed:float=throttle*cap
 	var max_steer:float=lerpf(0.48,0.15,clampf(absf(forward_speed)/maxf(top_speed,1.0),0.0,1.0))
 	# Positive right joystick corresponds to -X for a +Z facing model.
@@ -116,7 +118,7 @@ func drive(input_vector:Vector2,top_speed:float,delta:float,handbrake:bool)->voi
 		brake=0.0
 		var power:float=clampf((target_speed-forward_speed)*1250.0,-4200.0,4200.0)
 		# Never apply reverse engine force just to enforce the forward speed limit.
-		engine_force=maxf(0.0,power) if throttle>0.0 else minf(0.0,power)
+		engine_force=(maxf(0.0,power) if throttle>0.0 else minf(0.0,power))*condition
 	sleeping=false
 
 ## Police variant of the existing physical cruiser; same wheels, mass and collision sections.
@@ -170,19 +172,36 @@ func make_variant(kind:String)->void:
 			rail.mesh=mesh;rail.position=Vector3(x,.70,-.45);rail.material_override=paint;add_child(rail)
 func _integrate_forces(state:PhysicsDirectBodyState3D)->void:
 	damage_cooldown=maxf(0.0,damage_cooldown-state.step)
+	var previous:Vector3=last_impact_velocity
+	last_impact_velocity=state.linear_velocity
 	if damage_cooldown>0 or not is_instance_valid(body_model):return
 	var peak:=0.0;var hit:=Vector3.ZERO
 	for i in state.get_contact_count():
+		# Godot's "local" means contact on this body, but position is
+		# reported in world space. Deform in vehicle-local coordinates.
+		var world_hit:Vector3=state.get_contact_local_position(i)
+		var local:Vector3=state.transform.affine_inverse()*world_hit
+		var normal:Vector3=state.get_contact_local_normal(i)
+		var local_normal:Vector3=state.transform.basis.inverse()*normal
+		if local.y<-.30 and absf(local_normal.y)>.65:continue # road/suspension
+		var relative:Vector3=previous-state.get_contact_collider_velocity_at_position(i)
+		var approach:float=maxf(absf(relative.dot(normal)),absf((previous-state.linear_velocity).dot(normal)))
 		var impulse:float=state.get_contact_impulse(i).length()
-		if impulse>peak:peak=impulse;hit=state.get_contact_local_position(i)
-	if peak<2500.0:return
-	damage_cooldown=.16
-	_crumple.call_deferred(hit,clampf((peak-1800.0)/22000.0,.06,.38))
+		# GodotPhysics may report a zero contact impulse for VehicleBody.
+		# Actual closing speed and velocity loss provide an independent signal.
+		var strength:float=maxf(impulse/350.0,approach)
+		if strength>peak:peak=strength;hit=local
+	if peak<3.0:return
+	damage_cooldown=.20
+	_crumple.call_deferred(hit,clampf((peak-2.0)*.065,.10,.85))
 func _crumple(hit:Vector3,depth:float)->void:
 	if not is_instance_valid(body_model):return
-	var direction:=(-hit).normalized()
+	var direction:Vector3
+	if absf(hit.z)/2.5>=absf(hit.x)/.9:direction=Vector3(0,0,-signf(hit.z))
+	else:direction=Vector3(-signf(hit.x),0,0)
+	if hit.y>.60:direction=Vector3.DOWN
 	if direction.length_squared()<.1:return
-	total_damage=minf(1.0,total_damage+depth*.65)
+	total_damage=minf(1.0,total_damage+depth*.75)
 	for n in body_model.find_children("*","MeshInstance3D",true,false):
 		var mi:=n as MeshInstance3D
 		if not mi.mesh is ArrayMesh:continue
@@ -193,8 +212,8 @@ func _crumple(hit:Vector3,depth:float)->void:
 			var arrays:=old.surface_get_arrays(i);var verts:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 			for j in verts.size():
 				var distance:float=verts[j].distance_to(local_hit)
-				if distance>.95:continue
-				verts[j]+=local_dir*depth*pow(1.0-distance/.95,2);changed=true
+				if distance>1.65:continue
+				verts[j]+=local_dir*depth*pow(1.0-distance/1.65,1.2);changed=true
 			arrays[Mesh.ARRAY_VERTEX]=verts
 			replacement.add_surface_from_arrays(old.surface_get_primitive_type(i),arrays)
 			replacement.surface_set_material(i,old.surface_get_material(i))
@@ -206,8 +225,18 @@ func _crumple(hit:Vector3,depth:float)->void:
 		if d<best:best=d;nearest=i
 	if best<2.0 and nearest>0:
 		var row:Array=sections[nearest];var size:Vector3=row[1]
-		var axis:int=2 if absf(direction.z)>absf(direction.x) else 0
-		size[axis]=maxf(float(COLLISION_PARTS[nearest][1][axis])*.55,size[axis]-depth*.6)
+		var axis:int=1 if absf(direction.y)>.5 else 2 if absf(direction.z)>absf(direction.x) else 0
+		size[axis]=maxf(float(COLLISION_PARTS[nearest][1][axis])*.40,size[axis]-depth*.85)
 		row[1]=size;row[0]=Vector3(row[0])+direction*depth*.18
 		section_nodes[nearest].position=row[0]
 		(section_nodes[nearest].shape as BoxShape3D).size=size
+	# Move and shorten the main chassis in the damaged direction too.
+	# Otherwise its original invisible bumper would block the crushed car.
+	if absf(direction.y)<.5:
+		var axis:int=2 if absf(direction.z)>.5 else 0
+		var main:Array=sections[0];var size:Vector3=main[1]
+		var shrink:float=minf(depth*.50,size[axis]-float(COLLISION_PARTS[0][1][axis])*.58)
+		if shrink>0:
+			size[axis]-=shrink;main[1]=size;main[0]=Vector3(main[0])+direction*shrink*.5
+			section_nodes[0].position=main[0]
+			(section_nodes[0].shape as BoxShape3D).size=size
