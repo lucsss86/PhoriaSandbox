@@ -30,7 +30,7 @@ jobs:
           cp skate_native/src/lib.rs web-sdk/crates/godot-skate/src/
           cp web-sdk/crates/delirium-room/src/skate_rails.rs web-sdk/crates/godot-skate/src/
           sed -i 's/crate-type = .*/crate-type = ["staticlib"]/' web-sdk/crates/godot-skate/Cargo.toml
-          sed -i '/^members = \[/a\  "crates/godot-skate",' web-sdk/Cargo.toml
+          python3 -c 'from pathlib import Path; p=Path("web-sdk/Cargo.toml"); s=p.read_text(); i=s.index("[",s.index("members =")); p.write_text(s[:i+1]+"\"crates/godot-skate\", "+s[i+1:])'
           cd web-sdk
           RUSTFLAGS='-C panic=abort -C relocation-model=pic' cargo +stable build --release -p godot-skate --target wasm32-unknown-emscripten
       - name: Link Godot extension side module
