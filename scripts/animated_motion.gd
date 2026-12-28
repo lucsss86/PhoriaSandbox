@@ -33,7 +33,7 @@ var last_states:Dictionary = {}
 var native_reaction_hold:Dictionary={}
 var clearance_shapes:Dictionary={}
 var clearance_query:=PhysicsShapeQueryParameters3D.new()
-var assistance := 1.35 # retained for older UI; clip mode is not a muscle rise
+var assistance := 1.80 # finite body-weight assistance, never a position override
 const N := 21
 func _init(engine, definition:Array, gta1040:bool=false) -> void:
 	runtime=engine
@@ -552,14 +552,22 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		var supported:bool=feet_supported(id,actual)
 		var pelvis:Vector3=_p(actual,0)
 		var foot_z:float=minf(_p(actual,3).z,_p(actual,6).z)
-		var stable:bool=supported and up.z>0.76 and pelvis.z-foot_z>0.32 and runtime.velocity(id).length()<0.85
-		st["stable"]=float(st.get("stable",0.0))+dt if stable else 0.0
+		var stable:bool=supported and up.z>0.76 and pelvis.z-foot_z>0.20 and runtime.velocity(id).length()<0.85
+		st["stable"]=minf(0.25,float(st.get("stable",0.0))+dt) if stable else maxf(0.0,float(st.get("stable",0.0))-dt*0.25)
+		if OS.has_feature("editor") and DisplayServer.get_name()=="headless" and int(t*60.0)%60==0:
+			print("PHYSICAL RISE ",id," t=",t," up=",up.z," root_height=",pelvis.z-foot_z," target_z=",_p(f,0).z," actual_z=",pelvis.z," supported=",supported," stable=",st.stable)
 		# Immediately hand back the actual colliding body when the clip has
 		# regained stance, rather than playing the original standing tail.
-		if t>=duration*0.30 and float(st.stable)>=0.15:
+		if t>=duration*0.24 and float(st.stable)>=0.08:
 			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 			runtime.pose_target(id,PackedFloat32Array());runtime.recover(id,0.0)
 			runtime.network_lock(id,0);runtime.task(id,"restore balance");runtime.network_enable(id,1)
+			if runtime.is_fallen(id) or not runtime.is_balancing(id):
+				# Legacy DBM may retain its fallen latch. Rearm from the measured
+				# physical body only, never the animated target.
+				var neutral:PackedFloat32Array=_sample_actor(id,"idle",0.0)
+				var yaw:float=_body_heading(actual)-_body_heading(neutral) if neutral.size()==N*7 else 0.0
+				runtime.rearm_idle(id,_handoff_state(id,actual,PackedFloat32Array(),0.0),yaw)
 			completed_rise[id]=0.30;states.erase(id);still[id]=0.0;cooldown[id]=0.35
 			return "Adaptive physical get-up complete — native bodyBalance"
 		if t>duration+1.20:
