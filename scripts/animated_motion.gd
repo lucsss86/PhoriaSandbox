@@ -422,8 +422,17 @@ func begin(id:int)->bool:
 func cancel(id:int)->void:
 	completed_rise.erase(id)
 	if states.has(id):
-		if rising(id) and not states[id].get("aligned",true):
-			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array());runtime.network_lock(id,0);runtime.task(id,"balance");states.erase(id);still[id]=0.0;cooldown[id]=0.75;return
+		if rising(id):
+			# Rise never leaves the native solver. Drop only its motor targets;
+			# never teleport or rebuild the actor during interruption.
+			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
+			runtime.pose_target(id,PackedFloat32Array())
+			runtime.recover(id,0.0);runtime.animated(id,0);runtime.network_lock(id,0)
+			if not runtime.is_dead(id):
+				var actual:PackedFloat32Array=runtime.part_frames(id)
+				if actual.size()==N*7 and feet_supported(id,actual) and (_p(actual,12)-_p(actual,0)).normalized().z>0.72:runtime.task(id,"restore balance")
+				else:runtime.task(id,"relax")
+			states.erase(id);still[id]=0.0;cooldown[id]=0.75;return
 		var pose:PackedFloat32Array=runtime.part_frames(id)
 		if runtime.is_dead(id) or pose.size()!=N*7 or not _resume_motion(id,pose):
 			runtime.animated(id,0)
@@ -502,7 +511,10 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 				st.first=_on_plane(_placed(_rise_sample(id,st.clip,0.0),st.root,st.turn),st.origin,st.tilt,id)
 				if not recovery_clear(id,st.first):cancel(id);return "Get-up alignment blocked"
 				runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array());runtime.network_lock(id,0)
-				runtime.animated(id,1);st.aligned=true;st.lay=actual_pose;st.prev=actual_pose
+				# Keep the original clip and timing, but use finite muscle/root assistance
+				# instead of kinematic placement. Fred remains a colliding native actor.
+				if runtime.recover(id,assistance)<0:cancel(id);return "Get-up muscle motor unavailable"
+				st.aligned=true;st.lay=actual_pose;st.prev=actual_pose;st["stable"]=0.0
 
 			return ""
 		st["t"]=float(st["t"])+dt
@@ -511,7 +523,7 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		# Keep the FBX sample clock untouched; cut only the standing/settling tail.
 		var duration:float=3.48 if st.clip=="front" else 9.18
 		var actual:PackedFloat32Array=runtime.part_frames(id)
-		if actual.size()!=147 or (t>.12 and _p(actual,0).distance_to(_p(st.prev,0))>maxf(.18,dt*8)):
+		if actual.size()!=147 or (t>.65 and _p(actual,0).distance_to(_p(st.prev,0))>0.85):
 			cancel(id);return "Get-up interrupted"
 		var f:=_on_plane(_placed(_rise_sample(id,st.clip,minf(t,duration)/source_duration),st.root,st.turn),st.origin,st.tilt,id)
 		var u:=clampf(t/0.85,0,1)
@@ -528,33 +540,28 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		# before querying obstacles; walls still cancel the animation.
 		f=_on_plane(_connected_pose(id,f),st.origin,st.tilt,id)
 		if has_cuts(id) or not recovery_clear(id,f):cancel(id);return "Get-up paused: blocked or injured"
-		if not _apply(id,f,st["prev"],dt):cancel(id);return "Animation handoff failed"
-		var prior:PackedFloat32Array=st["prev"]
+		# Relative-joint motion follows the same authored pose at full fidelity.
+		# Root assistance is force limited by the SDK, so other Freds and props
+		# can impede, push or topple the rising actor naturally.
+		var weights:=PackedFloat32Array();weights.resize(N)
+		for i in range(1,N):weights[i]=1.0
+		if runtime.stable_animator(id,f,weights)<0 or runtime.pose_target(id,f)<0:
+			cancel(id);return "Get-up physical motor failed"
 		st["prev"]=f
-		if t>=duration:
-			# Return to native Euphoria on the final animated frame, as the Playroom does.
-			if not _fresh(id,f,prior,dt):
-				cancel(id)
-				return "Get-up handoff failed"
-			# The completed clip owns no native task. Clear the old network lock
-			# and rebuild the actual balancer, not only its bodyBalance message.
-			runtime.native_hazard(id,0,0)
-			runtime.network_lock(id,0)
-			var balance_result:int=runtime.task(id,"restore balance")
-			if balance_result<0 or runtime.is_fallen(id) or not runtime.is_balancing(id):
-				# A native fallen latch can survive a valid animated handoff.
-				# Use the SDK's existing intact-actor balance rearm, retaining
-				# the logical actor, fitted build, pose, flags and strength.
-				# It is never used for a cut or dead body.
-				var neutral:PackedFloat32Array=_sample_actor(id,"idle",0.0)
-				var yaw:float=_body_heading(f)-_body_heading(neutral) if neutral.size()==N*7 else 0.0
-				if has_cuts(id) or runtime.rearm_idle(id,_handoff_state(id,f,PackedFloat32Array(),0.0),yaw)<0:
-					runtime.task(id,"balance")
-			completed_rise[id]=0.30
-			states.erase(id)
-			still[id]=0.0
-			cooldown[id]=0.35
-			return "Adaptive get-up complete — fresh native bodyBalance"
+		var up:Vector3=(_p(actual,12)-_p(actual,0)).normalized()
+		var supported:bool=feet_supported(id,actual)
+		var stable:bool=supported and up.z>0.83 and _p(actual,0).z>float(st.ground)+0.64 and runtime.velocity(id).length()<0.85
+		st["stable"]=float(st.get("stable",0.0))+dt if stable else 0.0
+		# Immediately hand back the actual colliding body when the clip has
+		# regained stance, rather than playing the original standing tail.
+		if t>=duration and float(st.stable)>=0.10:
+			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
+			runtime.pose_target(id,PackedFloat32Array());runtime.recover(id,0.0)
+			runtime.network_lock(id,0);runtime.task(id,"restore balance")
+			completed_rise[id]=0.30;states.erase(id);still[id]=0.0;cooldown[id]=0.35
+			return "Adaptive physical get-up complete — native bodyBalance"
+		if t>duration+1.20:
+			cancel(id);return "Get-up interrupted: physical stance blocked"
 		return ""
 	if active(id) or not automatic or float(cooldown[id])>0.0:return ""
 	var frames:PackedFloat32Array=runtime.part_frames(id)
