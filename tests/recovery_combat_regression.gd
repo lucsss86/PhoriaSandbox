@@ -29,7 +29,7 @@ func place_fallen(id:int)->void:
 		player_motion.interrupt(id);player_motion.physical_actor=id;player_motion.physical_elapsed=0.0
 	runtime.task(id,"stop");runtime.native_hazard(id,0,0);runtime.network_lock(id,0)
 	var center:Vector3=runtime.center(id)
-	var f:PackedFloat32Array=recovery._ground_clip(recovery._placed(recovery._sample_actor(id,"back",0.0),Vector3(center.x,-center.z,0.0),Quaternion.IDENTITY),-0.008,id)
+	var f:PackedFloat32Array=recovery._ground_clip(recovery._placed(recovery._sample_actor(id,"front" if id==hero_id else "back",0.0),Vector3(center.x,-center.z,0.0),Quaternion.IDENTITY),-0.008,id)
 	runtime.handoff(id,recovery._handoff_state(id,f,PackedFloat32Array(),0.0))
 	runtime.task(id,"relax")
 func _physics_process(dt:float)->void:
@@ -45,7 +45,9 @@ func _physics_process(dt:float)->void:
 			var f:PackedFloat32Array=runtime.part_frames(id)
 			if not recovery._grounded_for_getup(id,f):continue
 			var started:bool=player_motion.request_getup() if id==hero_id else recovery.begin(id)
-			if started:requested[id]=ticks;print("RISE START ",id," ",ticks)
+			if started:
+				requested[id]=ticks;print("RISE START ",id," ",ticks)
+				check(recovery.states[id].clip=="back","back clip used for both orientations")
 	for id in [hero_id,npc_id]:
 		if recovery.completed_rise.has(id) and not finished.has(id):finished[id]=ticks;print("RISE COMPLETE ",id," ",ticks)
 		if requested.has(id) and not recovery.rising(id) and not finished.has(id) and not failed_rises.has(id):failed_rises[id]=ticks;print("RISE ABORT ",id," ",ticks)
