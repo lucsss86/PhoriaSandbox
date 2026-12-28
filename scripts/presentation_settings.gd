@@ -98,6 +98,8 @@ func select_style(index:int)->void:
 	values.shader_style_id=shader_styles.entries[style_index()-STYLE_NAMES.size()].id if style_index()>=STYLE_NAMES.size() else ""
 func graphics_value(key:String)->Variant:
 	var value:Variant=_graphics_value_base(key)
+	if OS.has_feature("web") and key in ["ssao","msaa","contact","ui_blur"]:
+		return bool(values.get(key,false))
 	if pc_performance_enabled():
 		match key:
 			"ssao","msaa","ui_blur","contact":return false
@@ -238,6 +240,9 @@ func reset()->void:
 	if mobile_profile:
 		values.fps=30.0;values.render_scale=0.65;values.ui_blur=false;values.shadow_distance=14.0;values.fire_smoke=false;values.contact_foot=1.0;values.ssao=true
 		values.ambient=0.36;values.sun=0.60;values.fill=0.14;values.shadow_bias=0.09;values.normal_bias=0.65
+	if OS.has_feature("web"):
+		values.ssao=false;values.msaa=false;values.ui_blur=false;values.contact=false;values.fire_smoke=false
+		values.render_scale=0.75;values.shadow_atlas=1.0;values.shadow_distance=16.0;values.quality_mesh_lod=2.0;values.quality_anisotropy=1.0
 func save()->void:
 	var cfg:=ConfigFile.new()
 	for key in values:cfg.set_value("preferences",key,values[key])
