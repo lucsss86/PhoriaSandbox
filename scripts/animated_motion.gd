@@ -388,19 +388,13 @@ func begin(id:int)->bool:
 	if not _grounded_for_getup(id,lay) or not recovery_clear(id,lay):return false
 	if has_cuts(id):return runtime.recover(id,1.0)>=0
 	if active(id):cancel(id)
-	var best:=INF
-	var name:="front"
-	var root:=Vector3.ZERO
-	var turn:=Quaternion.IDENTITY
-	# Delirium Clips::start aligns each candidate chest orientation and picks the closer clip.
+	# Always use the reliable supine clip; rotate the live body into it with motors.
+	var name:="back"
 	const CHEST:=7
-	for candidate in ["front","back"]:
-		var f:=_rise_sample(id,candidate,0.0)
-		if f.size()!=147:return false
-		var q:=Quaternion(Vector3(0,0,1),_yaw(_q(lay,CHEST))-_yaw(_q(f,CHEST)))
-		var cost:float=(q*_q(f,CHEST)).angle_to(_q(lay,CHEST))
-		if cost<best:
-			best=cost;name=candidate;turn=q;root=_p(lay,0)-q*_p(f,0)
+	var sample:=_rise_sample(id,name,0.0)
+	if sample.size()!=147:return false
+	var turn:=Quaternion(Vector3(0,0,1),_yaw(_q(lay,CHEST))-_yaw(_q(sample,CHEST)))
+	var root:=_p(lay,0)-turn*_p(sample,0)
 	var ground:=_ground(lay)
 	var origin:=_p(lay,0);origin.z=ground
 	var at:=Vector3(origin.x,ground,-origin.y)
@@ -417,6 +411,7 @@ func begin(id:int)->bool:
 	runtime.task(id,"stop")
 	runtime.animated(id,0)
 	runtime.native_hazard(id,0,0);runtime.network_enable(id,0);runtime.network_lock(id,0)
+	if runtime.recover(id,assistance)<0:return false
 	states[id]={"align":0.0,"aligned":false,"kind":"rise","origin":origin,"tilt":tilt,"clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
 	return true
 func cancel(id:int)->void:
@@ -479,25 +474,25 @@ func settle_shot(id:int,dt:float)->void:
 # The clip has an absolute pelvis orientation while PSAnimate drives
 # relative joints only. A bounded, balanced impulse couple supplies the
 # missing root torque without pinning anything or disabling contacts.
-func _rise_root_turn(id:int,actual:PackedFloat32Array,target:PackedFloat32Array,dt:float)->void:
-	var error:Quaternion=(_q(target,0)*_q(actual,0).inverse()).normalized()
+func _rise_root_turn(id:int,actual:PackedFloat32Array,target:PackedFloat32Array,dt:float,rolling:bool=false,part:int=0)->void:
+	var error:Quaternion=(_q(target,part)*_q(actual,part).inverse()).normalized()
 	if error.w<0.0:error=Quaternion(-error.x,-error.y,-error.z,-error.w)
 	var angle:float=error.get_angle()
 	var angular:=Vector3.ZERO
 	var motion:PackedFloat32Array=runtime.part_motion(id)
-	if motion.size()>=6:angular=Vector3(motion[3],motion[4],motion[5])
+	if motion.size()>part*6+5:angular=Vector3(motion[part*6+3],motion[part*6+4],motion[part*6+5])
 	var torque:Vector3=-angular*18.0
-	if angle>0.001:torque+=error.get_axis()*angle*110.0
-	torque=torque.limit_length(130.0)
+	if angle>0.001:torque+=error.get_axis()*angle*(220.0 if rolling else 110.0)
+	torque=torque.limit_length(260.0 if rolling else 130.0)
 	if torque.length_squared()<0.01:return
 	var axis:Vector3=torque.normalized()
 	var lever:Vector3=axis.cross(Vector3.UP if absf(axis.y)<0.85 else Vector3.RIGHT).normalized()*0.18
 	var impulse:Vector3=torque.cross(lever)*(dt/(2.0*lever.length_squared()))
-	var p:Vector3=_p(actual,0)
+	var p:Vector3=_p(actual,part)
 	var a:Vector3=p+lever;var b:Vector3=p-lever
 	var j:=Vector3(impulse.x,impulse.z,-impulse.y)
-	runtime.impulse(id,0,Vector3(a.x,a.z,-a.y),j)
-	runtime.impulse(id,0,Vector3(b.x,b.z,-b.y),-j)
+	runtime.impulse(id,part,Vector3(a.x,a.z,-a.y),j)
+	runtime.impulse(id,part,Vector3(b.x,b.z,-b.y),-j)
 
 func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)->String:
 	if completed_rise.has(id):
@@ -516,7 +511,7 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 			if actual_pose.size()!=147 or has_cuts(id):cancel(id);return "Get-up alignment interrupted"
 			st.align=float(st.align)+dt
 			# Drive local joint rotations physically; no body placement while aligning.
-			var weight:=smoothstep(0.0,0.8,float(st.align))
+			var weight:=smoothstep(0.0,0.64,float(st.align))
 			var weights:=PackedFloat32Array();weights.resize(N)
 			for i in range(1,N):weights[i]=weight
 			var target:PackedFloat32Array=st.first
@@ -526,7 +521,33 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 				error+=(_q(actual_pose,parent).inverse()*_q(actual_pose,i)).angle_to(_q(target,parent).inverse()*_q(target,i))
 			if runtime.stable_animator(id,target,weights)<0:
 				cancel(id);return "Get-up alignment motor unavailable"
-			if float(st.align)>.8 and (error/float(N-1)<.42 or float(st.align)>2.0):
+			# A prone body must actually roll onto its back before advancing.
+			var root_error:float=_q(actual_pose,0).angle_to(_q(target,0))
+			# Run the existing finite native recovery root assist during the roll,
+			# not only after the alignment. Track live XY and give rolling hips
+			# a small gap from the ground without disabling collisions.
+			# Select a continuous hemisphere from the original body pose and
+			# follow a fixed rolling path. This avoids torque direction flipping
+			# at the quaternion half-turn singularity.
+			var start_q:Quaternion=_q(st.lay,0)
+			var end_q:Quaternion=_q(target,0)
+			var path_q:Quaternion=start_q.slerp(end_q,smoothstep(0.0,1.6,float(st.align))).normalized()
+			var delta_q:Quaternion=(path_q*end_q.inverse()).normalized()
+			var pivot:Vector3=_p(target,0)
+			var roll_shift:Vector3=_p(actual_pose,0)-delta_q*pivot
+			roll_shift.z=0.0
+			var roll_target:PackedFloat32Array=_on_plane(_placed(target,roll_shift,delta_q),st.origin,st.tilt,id)
+			var dip:float=0.12*clampf(root_error/PI,0.0,1.0)
+			roll_target=_placed(roll_target,Vector3(0,0,dip),Quaternion.IDENTITY)
+			if runtime.pose_target(id,roll_target)<0:cancel(id);return "Get-up roll target unavailable"
+			_rise_root_turn(id,actual_pose,roll_target,dt*weight,root_error>0.65)
+			if root_error>0.65:
+				_rise_root_turn(id,actual_pose,roll_target,dt*weight*0.65,true,7)
+			if OS.has_feature("editor") and DisplayServer.get_name()=="headless" and int(float(st.align)*60.0)%60==0:
+				print("ROLL ALIGN ",id," error=",root_error," t=",st.align)
+			if float(st.align)>5.0 and root_error>0.65:
+				cancel(id);return "Get-up alignment blocked"
+			if float(st.align)>.64 and root_error<0.65 and (error/float(N-1)<.42 or float(st.align)>2.0):
 				# Re-anchor the entire clip to the settled live pelvis. Preserve yaw
 				# and terrain alignment; only then enter the existing clip route.
 				var shift:Vector3=_p(actual_pose,0)-_p(target,0);shift.z=0.0
@@ -536,15 +557,15 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 				runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array());runtime.network_lock(id,0)
 				# Keep the original clip and timing, but use finite muscle/root assistance
 				# instead of kinematic placement. Fred remains a colliding native actor.
-				if runtime.recover(id,assistance)<0:cancel(id);return "Get-up muscle motor unavailable"
+				if runtime.pose_target(id,st.first)<0:cancel(id);return "Get-up muscle motor unavailable"
 				st.aligned=true;st.lay=actual_pose;st.prev=actual_pose;st["stable"]=0.0
 
 			return ""
-		st["t"]=float(st["t"])+dt
+		st["t"]=float(st["t"])+dt*1.25
 		var t:float=st["t"]
-		var source_duration:float=4.63333333333333 if st.clip=="front" else 11.4666666666667
+		var source_duration:float=11.4666666666667
 		# Keep the FBX sample clock untouched; cut only the standing/settling tail.
-		var duration:float=3.48 if st.clip=="front" else 9.18
+		var duration:float=9.18
 		var actual:PackedFloat32Array=runtime.part_frames(id)
 		if actual.size()!=147 or (t>.65 and _p(actual,0).distance_to(_p(st.prev,0))>0.85):
 			cancel(id);return "Get-up interrupted"
