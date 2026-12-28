@@ -44,3 +44,29 @@ jobs:
           name: web-godot-extension-probe
           path: bin/web/libdelirium_studio.wasm
           if-no-files-found: error
+      - name: Install Godot Web export tools
+        run: |
+          version=4.7.2-stable
+          base="https://github.com/godotengine/godot-builds/releases/download/$version"
+          curl -fL --retry 3 "$base/Godot_v${version}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+          curl -fL --retry 3 "$base/Godot_v${version}_export_templates.tpz" -o /tmp/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          unzip -jo /tmp/templates.tpz 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          touch web-sdk/.gdignore
+      - name: Export Web game
+        run: |
+          mkdir -p /tmp/phoria-web
+          "$GODOT_BIN" --headless --editor --path . --import --quit
+          "$GODOT_BIN" --headless --path . --export-release Web /tmp/phoria-web/index.html
+          test -s /tmp/phoria-web/index.html
+          test -s /tmp/phoria-web/index.wasm
+          test -s /tmp/phoria-web/index.pck
+          find /tmp/phoria-web -type f -printf '%s %p\n'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phoria-web
+          path: /tmp/phoria-web/
+          if-no-files-found: error
