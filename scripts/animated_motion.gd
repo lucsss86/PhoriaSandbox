@@ -476,6 +476,29 @@ func settle_shot(id:int,dt:float)->void:
 	if float(shot_reactions[id])>0.0:return
 	shot_reactions.erase(id);blunt_reactions.erase(id);cooldown[id]=0.0
 	if not runtime.is_dead(id) and not runtime.is_fallen(id) and not runtime.is_balancing(id):runtime.task(id,"balance")
+# The clip has an absolute pelvis orientation while PSAnimate drives
+# relative joints only. A bounded, balanced impulse couple supplies the
+# missing root torque without pinning anything or disabling contacts.
+func _rise_root_turn(id:int,actual:PackedFloat32Array,target:PackedFloat32Array,dt:float)->void:
+	var error:Quaternion=(_q(target,0)*_q(actual,0).inverse()).normalized()
+	if error.w<0.0:error=Quaternion(-error.x,-error.y,-error.z,-error.w)
+	var angle:float=error.get_angle()
+	var angular:=Vector3.ZERO
+	var motion:PackedFloat32Array=runtime.part_motion(id)
+	if motion.size()>=6:angular=Vector3(motion[3],motion[4],motion[5])
+	var torque:Vector3=-angular*18.0
+	if angle>0.001:torque+=error.get_axis()*angle*110.0
+	torque=torque.limit_length(130.0)
+	if torque.length_squared()<0.01:return
+	var axis:Vector3=torque.normalized()
+	var lever:Vector3=axis.cross(Vector3.UP if absf(axis.y)<0.85 else Vector3.RIGHT).normalized()*0.18
+	var impulse:Vector3=torque.cross(lever)*(dt/(2.0*lever.length_squared()))
+	var p:Vector3=_p(actual,0)
+	var a:Vector3=p+lever;var b:Vector3=p-lever
+	var j:=Vector3(impulse.x,impulse.z,-impulse.y)
+	runtime.impulse(id,0,Vector3(a.x,a.z,-a.y),j)
+	runtime.impulse(id,0,Vector3(b.x,b.z,-b.y),-j)
+
 func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)->String:
 	if completed_rise.has(id):
 		completed_rise[id]=maxf(0.0,float(completed_rise[id])-dt)
@@ -547,18 +570,19 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		for i in range(1,N):weights[i]=1.0
 		if runtime.stable_animator(id,f,weights)<0 or runtime.pose_target(id,f)<0:
 			cancel(id);return "Get-up physical motor failed"
+		_rise_root_turn(id,actual,f,dt)
 		st["prev"]=f
 		var up:Vector3=(_p(actual,12)-_p(actual,0)).normalized()
 		var supported:bool=feet_supported(id,actual)
 		var pelvis:Vector3=_p(actual,0)
 		var foot_z:float=minf(_p(actual,3).z,_p(actual,6).z)
-		var stable:bool=supported and up.z>0.76 and pelvis.z-foot_z>0.20 and runtime.velocity(id).length()<0.85
+		var stable:bool=supported and up.z>0.80 and pelvis.z-foot_z>0.40 and runtime.velocity(id).length()<0.85
 		st["stable"]=minf(0.25,float(st.get("stable",0.0))+dt) if stable else maxf(0.0,float(st.get("stable",0.0))-dt*0.25)
 		if OS.has_feature("editor") and DisplayServer.get_name()=="headless" and int(t*60.0)%60==0:
 			print("PHYSICAL RISE ",id," t=",t," up=",up.z," root_height=",pelvis.z-foot_z," target_z=",_p(f,0).z," actual_z=",pelvis.z," supported=",supported," stable=",st.stable)
 		# Immediately hand back the actual colliding body when the clip has
 		# regained stance, rather than playing the original standing tail.
-		if t>=duration*0.24 and float(st.stable)>=0.08:
+		if t>=duration*0.50 and float(st.stable)>=0.10:
 			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 			runtime.pose_target(id,PackedFloat32Array());runtime.recover(id,0.0)
 			runtime.network_lock(id,0);runtime.task(id,"restore balance");runtime.network_enable(id,1)
