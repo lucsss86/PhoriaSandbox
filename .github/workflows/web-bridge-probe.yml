@@ -56,6 +56,33 @@ jobs:
           mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           unzip -jo /tmp/templates.tpz 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           touch web-sdk/.gdignore
+      - name: Compress Web soundtrack without removing tracks
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, zipfile, subprocess, hashlib, tempfile
+          root=pathlib.Path("assets/ost")
+          manifest=root/"default.ost"
+          data=json.loads(manifest.read_text())
+          before=sum(p.stat().st_size for p in root.glob("*.ostpack"))
+          with tempfile.TemporaryDirectory() as tmp:
+              src=pathlib.Path(tmp)/"source.mp3"
+              dst=pathlib.Path(tmp)/"compressed.mp3"
+              for row in data["tracks"]:
+                  pieces=row.get("pieces",[row["pack"]])
+                  src.write_bytes(b"".join(zipfile.ZipFile(root/p).read(row["entry"]) for p in pieces))
+                  subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(src),"-c:a","libmp3lame","-b:a","64k",str(dst)],check=True)
+                  payload=dst.read_bytes()
+                  with zipfile.ZipFile(root/row["pack"],"w",zipfile.ZIP_DEFLATED) as z:
+                      z.writestr(row["entry"],payload)
+                  for p in pieces:
+                      if p!=row["pack"]: (root/p).unlink()
+                  row.pop("pieces",None)
+                  row["size"]=len(payload)
+                  row["sha256"]=hashlib.sha256(payload).hexdigest()
+          data["encoding"]="Web MP3 64 kbps"
+          manifest.write_text(json.dumps(data,indent=2))
+          print("OST bytes before:",before,"after:",sum(p.stat().st_size for p in root.glob("*.ostpack")))
+          PY
       - name: Export Web game
         run: |
           mkdir -p /tmp/phoria-web
@@ -64,6 +91,7 @@ jobs:
           test -s /tmp/phoria-web/index.html
           test -s /tmp/phoria-web/index.wasm
           test -s /tmp/phoria-web/index.pck
+          python3 -c 'from pathlib import Path; files=list(Path("/tmp/phoria-web").rglob("*")); oversized=[str(p) for p in files if p.is_file() and p.stat().st_size>190000000]; assert not oversized, oversized'
           find /tmp/phoria-web -type f -printf '%s %p\n'
       - uses: actions/upload-artifact@v4
         with:
