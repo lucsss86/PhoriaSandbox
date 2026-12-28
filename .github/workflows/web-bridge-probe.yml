@@ -23,11 +23,21 @@ jobs:
           rustup target add wasm32-unknown-emscripten --toolchain stable
           sed -i 's/crate-type = .*/crate-type = ["staticlib"]/' crates/delirium-sdk/Cargo.toml
           RUSTFLAGS='-C panic=abort -C relocation-model=pic' cargo +stable build --release -p delirium-sdk --features hybrid --target wasm32-unknown-emscripten
+      - name: Build static Skate SDK
+        run: |
+          mkdir -p web-sdk/crates/godot-skate/src
+          cp skate_native/Cargo.toml web-sdk/crates/godot-skate/
+          cp skate_native/src/lib.rs web-sdk/crates/godot-skate/src/
+          cp web-sdk/crates/delirium-room/src/skate_rails.rs web-sdk/crates/godot-skate/src/
+          sed -i 's/crate-type = .*/crate-type = ["staticlib"]/' web-sdk/crates/godot-skate/Cargo.toml
+          sed -i '/^members = \[/a\  "crates/godot-skate",' web-sdk/Cargo.toml
+          cd web-sdk
+          RUSTFLAGS='-C panic=abort -C relocation-model=pic' cargo +stable build --release -p godot-skate --target wasm32-unknown-emscripten
       - name: Link Godot extension side module
         run: |
           mkdir -p bin/web
           emcc -O2 -fPIC -fvisibility=hidden -c bridge/bridge.c -o /tmp/bridge.o
-          emcc -O2 -sSIDE_MODULE=1 /tmp/bridge.o web-sdk/target/wasm32-unknown-emscripten/release/libdelirium_physics.a -o bin/web/libdelirium_studio.wasm
+          emcc -O2 -sSIDE_MODULE=1 /tmp/bridge.o web-sdk/target/wasm32-unknown-emscripten/release/libdelirium_physics.a web-sdk/target/wasm32-unknown-emscripten/release/libdelirium_skate.a -Wl,--allow-multiple-definition -o bin/web/libdelirium_studio.wasm
           test -s bin/web/libdelirium_studio.wasm
       - uses: actions/upload-artifact@v4
         with:
