@@ -11,3 +11,5 @@ Owner explicitly authorized the adaptive survival SDK and matching bridges from 
 Owner-authorized compatible Linux survival build from 7e764e40940d00394d49716b4b91bb06fbc207cc (Ubuntu 22.04).
 
 Owner explicitly authorized the social grip, Weak Brace, physical get-up SDK and matching bridges from 09dfc08d06be1809d6e14b708103448846c16810; see NATIVE-SDK-SURVIVAL-SHA256.txt. Other binaries remain frozen.
+
+Owner authorized the V6.0 sustained Weak Brace SDK and matching bridges from bb0ed737b125016fe7a2d7cfc5cde4dfe9df8822; see NATIVE-SDK-SURVIVAL-SHA256.txt. Other binaries remain frozen.
