@@ -187,6 +187,8 @@ func _scan_sources()->void:
 	for other in host.agents:
 		# An actor can never be its own threat. Avoid all pose/motion FFI for solo play.
 		if host.agents.size()<2:break
+		var group:int=host._survival_group(other)
+		if group<=0:continue
 		var actor:Dictionary=host.agents[other]
 		var root:Node3D=actor["root"]
 		if not is_instance_valid(root):continue
@@ -196,10 +198,10 @@ func _scan_sources()->void:
 		var vel:Vector3=runtime.velocity(other)
 		for part in [0,9,12]:
 			var v:Vector3=_part_velocity(motion,part,vel)
-			if v.length()<0.30:continue
+			# Stationary allies are hazards when Fred himself is falling toward them.
 			var at:Vector3=_p(f,part)
 			var half:Vector3=Vector3(0.26,0.30,0.22) if part!=12 else Vector3(0.18,0.22,0.18)
-			hazard_sources.append({"node":root,"actor":other,"local_transform":root.global_transform.affine_inverse()*Transform3D(Basis.IDENTITY,at),"half":half,"vel":v,"spin":Vector3.ZERO,"mass":60.0,"moving":true,"index":-1})
+			hazard_sources.append({"node":root,"actor":other,"group":group,"local_transform":root.global_transform.affine_inverse()*Transform3D(Basis.IDENTITY,at),"half":half,"vel":v,"spin":Vector3.ZERO,"mass":60.0,"moving":true,"index":-1})
 	for entry in hazard_sources:
 		var node:Node3D=entry["node"]
 		entry["transform"]=node.global_transform*entry.get("local_transform",Transform3D.IDENTITY)
@@ -237,9 +239,14 @@ func _threat(f:PackedFloat32Array,m:PackedFloat32Array,vel:Vector3,s:Dictionary,
 		positions.append(_p(f,part))
 		velocities.append(_part_velocity(m,part,vel))
 	var sources:Array=character_sources if characters_only else hazard_sources
+	var group:int=host._survival_group(id)
+	var allowed_pairs:Dictionary={}
 	for entry in sources:
-		if entry.has("actor") and (id<0 or _interaction_pair(id,int(entry.actor))):continue
-		if entry.has("actor") and int(host.agents.get(id,{}).get("team",0))>0 and int(host.agents.get(id,{}).get("team",0))!=int(host.agents.get(int(entry.actor),{}).get("team",0)):continue
+		if entry.has("actor"):
+			var other:int=entry.actor
+			if group<=0 or int(entry.group)!=group or id==other:continue
+			if not allowed_pairs.has(other):allowed_pairs[other]=not _interaction_pair(id,other)
+			if not allowed_pairs[other]:continue
 		if not is_instance_valid(entry["node"]):continue
 		var node:Node3D=entry["node"]
 		var t:Transform3D=entry["transform"]
@@ -970,7 +977,8 @@ func weak_brace_allowed(id:int)->bool:
 func character_packet(id:int)->Dictionary:
 	var s:Dictionary=state(id)
 	if hazard_time<float(s.get("character_check",0.0)):
-		return s.get("character_packet",{})
+		var cached:Dictionary=s.get("character_packet",{})
+		return cached if is_instance_valid(cached.get("node")) else {}
 	s["character_check"]=hazard_time+0.08
 	s["character_packet"]={}
 	# Same snapshot/cadence, no expensive native reads when no other moving actor exists.
@@ -984,7 +992,7 @@ func character_packet(id:int)->Dictionary:
 	var v:Vector3=threat.velocity
 	var danger:float=clampf(float(threat.score),0.08,1.0)
 	var node:Node3D=threat.node
-	var packet:Dictionary={"id":int(node.get_instance_id()&0x7fffffff),"data":PackedFloat32Array([point.x,-point.z,point.y,normal.x,-normal.z,normal.y,v.x,-v.z,v.y,60.0,float(threat.time),danger,1.0,0.0])}
+	var packet:Dictionary={"id":int(node.get_instance_id()&0x7fffffff),"node":node,"data":PackedFloat32Array([point.x,-point.z,point.y,normal.x,-normal.z,normal.y,v.x,-v.z,v.y,60.0,float(threat.time),danger,1.0,0.0])}
 	s["character_packet"]=packet
 	s["weak_until"]=hazard_time+0.22
 	return packet

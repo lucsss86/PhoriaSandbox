@@ -1500,6 +1500,13 @@ func _platform_traction()->void:
 			runtime.impulse(id,part,at,impulse)
 			if body!=null and not body.freeze:body.apply_impulse(-impulse,point-body.global_position)
 
+func _survival_group(id:int)->int:
+	if not agents.has(id) or float(agents[id].get("health",0.0))<=0.0:return 0
+	var team:int=int(agents[id].get("team",0))
+	if team>0:return team+1
+	var role:String=str(sandbox.roles.get(id,"Homer")) if sandbox!=null else "Homer"
+	return 1 if role in ["Homer","Fred","Wilma","Civilian","Neutral"] else 0
+
 func _sync_native_network()->void:
 	# Always execute after all gameplay controllers and before native stepping.
 	# The SDK independently preempts its network for native tasks/leashes/shot.
@@ -1508,6 +1515,7 @@ func _sync_native_network()->void:
 	if awareness_controller!=null:awareness_controller.native_network=true
 	for id in agents:
 		if float(agents[id]["health"])<=0.0 or runtime.is_dead(id):
+			if runtime.has_method("social_policy"):runtime.social_policy(id,0)
 			var transitioning:bool=sandbox!=null and sandbox.brain.fatal_motion.has(id)
 			runtime.native_hazard(id,0,0);runtime.network_enable(id,0)
 			runtime.network_lock(id,0 if transitioning else 1)
@@ -1533,9 +1541,10 @@ func _sync_native_network()->void:
 		# Repeated enable is avoided in the bridge: only change when required.
 		# PSAnimateStable treats the native network's external lock as a hard lock.
 		# Temporarily disable autonomous decisions instead, leaving physical reactions intact.
-		var manual_pose:bool=(player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied) or (sandbox!=null and sandbox.brain.custom_rise.has(id))
+		var manual_pose:bool=(player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied) or (sandbox!=null and sandbox.brain.custom_rise.has(id)) or (recovery!=null and recovery.rising(id))
 		var actor_network:bool=enabled and not ((fighter_animation and foreign) or manual_pose)
 		var automatic:bool=actor_network
+		if runtime.has_method("social_policy"):runtime.social_policy(id,_survival_group(id) if automatic and not foreign and not manual_pose and drag_id!=id else 0)
 		var brace_mode:int=1
 		var character_packet:Dictionary=awareness_controller.character_packet(id) if automatic and not foreign and awareness_controller!=null else {}
 		if weak:
