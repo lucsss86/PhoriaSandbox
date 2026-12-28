@@ -550,14 +550,16 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		st["prev"]=f
 		var up:Vector3=(_p(actual,12)-_p(actual,0)).normalized()
 		var supported:bool=feet_supported(id,actual)
-		var stable:bool=supported and up.z>0.83 and _p(actual,0).z>float(st.ground)+0.64 and runtime.velocity(id).length()<0.85
+		var pelvis:Vector3=_p(actual,0)
+		var foot_z:float=minf(_p(actual,3).z,_p(actual,6).z)
+		var stable:bool=supported and up.z>0.76 and pelvis.z-foot_z>0.32 and runtime.velocity(id).length()<0.85
 		st["stable"]=float(st.get("stable",0.0))+dt if stable else 0.0
 		# Immediately hand back the actual colliding body when the clip has
 		# regained stance, rather than playing the original standing tail.
-		if t>=duration and float(st.stable)>=0.10:
+		if t>=duration*0.30 and float(st.stable)>=0.15:
 			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 			runtime.pose_target(id,PackedFloat32Array());runtime.recover(id,0.0)
-			runtime.network_lock(id,0);runtime.task(id,"restore balance")
+			runtime.network_lock(id,0);runtime.task(id,"restore balance");runtime.network_enable(id,1)
 			completed_rise[id]=0.30;states.erase(id);still[id]=0.0;cooldown[id]=0.35
 			return "Adaptive physical get-up complete — native bodyBalance"
 		if t>duration+1.20:
