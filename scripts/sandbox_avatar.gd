@@ -154,10 +154,12 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 	animate(dt,sprint,walk)
 func hold_type()->String:
 	if not armed:return "free"
-	if equipment in ["Physgun","Toolgun"]:return "phys"
+	if equipment=="Physgun":return "phys"
+	if equipment=="Toolgun":return "gun"
 	match WEAPON.resolve_model(weapon_name):
 		"smg":return "smg"
-		"ak47","sniper":return "rifle"
+		"ak47","sniper","flamethrower":return "rifle"
+		"rpg":return "rpg"
 		"shotgun":return "shotgun"
 		"revolver":return "revolver"
 		_:return "gun"

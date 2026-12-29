@@ -37,10 +37,23 @@ for d in directions:
  for gait,stem in [('walk','Walk'),('run','run'),('crouch','crouch_walk')]:clips[gait+'_'+d]='base_m/'+stem+d+'.smd'
 sources={k:load(v) for k,v in clips.items()}
 # The supplied player QC defines these hold centers, not generic running poses.
-stance_sources={'free':('GMod/fists_idle.smd',0),'phys':('aimlayers/aimlayer_physgun.smd',4),'gun':('9way_central/pist_base_m.smd',4),'rifle':('combine_soldier_xsi/hold_ar2.smd',0),'shotgun':('9way_central/shotgun.smd',0),'smg':('combine_soldier_xsi/hold_smg1.smd',0),'revolver':('9way_central/revo_base_m.smd',4)}
+stance_sources={'free':('GMod/fists_idle.smd',0),'phys':('aimlayers/aimlayer_physgun.smd',4),'gun':('9way_central/pist_base_m.smd',4),'rifle':('combine_soldier_xsi/hold_ar2.smd',0),'shotgun':('9way_central/shotgun.smd',0),'smg':('combine_soldier_xsi/hold_smg1.smd',0),'revolver':('9way_central/revo_base_m.smd',4),'rpg':('humans_sdk/Male_animations/WeaponAnims_Shared/Aim_RPG_9_directions.smd',4)}
 holds={k:load(v[0]) for k,v in stance_sources.items()}
 stances={k:frames[min(stance_sources[k][1],len(frames)-1)] for k,frames in holds.items()}
-shoot_sources={'gun':'GMod/attack_pistol.smd','revolver':'GMod/attack_revolver.smd','rifle':'combine_soldier_xsi/Shoot_AR2.smd','smg':'combine_soldier_xsi/Shoot_SMG1.smd','shotgun':'combine_soldier_xsi/Shoot_SG.smd','phys':'Player/HL2DM_Fire_Gravgun.smd'}
+# QC stance-specific arms for movement and airborne activities.
+variant_sources={
+ 'phys':{'run':('aimlayers/aimlayer_physgun_run.smd',4),'walk':('aimlayers/aimlayer_physgun_run.smd',4),'crouch':('aimlayers/aimlayer_physgun_crouch.smd',4),'jump':('aimlayers/aimlayer_physgun_crouch.smd',4)},
+ 'gun':{'run':('aimlayers/aimlayer_pistol_run.smd',4),'crouch':('aimlayers/aimlayer_pistol_crouch.smd',4),'jump':('9way_central/revo_crouch.smd',4)},
+ 'smg':{'run':('9way_central/smg1_crouch.smd',0),'walk':('9way_central/smg1_crouch.smd',0),'crouch':('9way_central/smg1_crouch.smd',0),'jump':('9way_central/smg1_crouch.smd',0)},
+ 'rifle':{'crouch':('combine_soldier_xsi/shoot_ar2_crouch.smd',0),'jump':('combine_soldier_xsi/shoot_ar2_crouch.smd',0)},
+ 'shotgun':{'run':('combine_soldier_xsi/runn_aim_sg.smd',0),'crouch':('combine_soldier_xsi/shoot_sg_crouch.smd',0)},
+ 'revolver':{'run':('aimlayers/aimlayer_revolver_run.smd',4),'crouch':('9way_central/revo_crouch.smd',0),'jump':('9way_central/revo_crouch.smd',4)},
+ 'rpg':{'crouch':('aimlayers/aimlayer_rpg_crouch.smd',4),'jump':('aimlayers/aimlayer_rpg.smd',4)}
+}
+def load_center(src):
+ frames=load(src[0]);return frames[min(src[1],len(frames)-1)]
+variants={k:{g:load_center(src) for g,src in choices.items()} for k,choices in variant_sources.items()}
+shoot_sources={'gun':'GMod/attack_pistol.smd','revolver':'GMod/attack_revolver.smd','rifle':'combine_soldier_xsi/Shoot_AR2.smd','smg':'combine_soldier_xsi/Shoot_SMG1.smd','shotgun':'combine_soldier_xsi/Shoot_SG.smd','phys':'Player/HL2DM_Fire_Gravgun.smd','rpg':'humans_sdk/Male_animations/WeaponAnims_Shared/ShootRPG.smd'}
 reload_sources={'gun':'Police_XSI/Pistol_reload.smd','revolver':'GMod/reload_revolver.smd','rifle':'combine_soldier_xsi/Reload_standing.smd','smg':'combine_soldier_xsi/Reload_standing.smd','shotgun':'GMod/reload_shotgun.smd'}
 extra={}
 for src in set(shoot_sources.values()) | set(reload_sources.values()):extra[src]=load(src)
@@ -86,7 +99,7 @@ for profile in ['gta1040','gtaiv','original']:
     for i,n in enumerate(mapping):
      if hold and i>=13 and name not in ('idle','punch','punch_left','reload','shoot'):
       # Bake stance into each complete 21-body motion (not an overlay).
-      _,hr=hold
+      _,hr=variants.get(stance,{}).get(name.split('_')[0],hold)
       r=sr['Spine4']*hr['Spine4'].inv()*hr[n]
      else:r=sr[n]
      q.append(r*refr[n].inv()*calibrated[i])
