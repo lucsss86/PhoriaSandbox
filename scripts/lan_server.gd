@@ -2,7 +2,7 @@ extends Node
 ## LAN first release. One host owns the real physics world, guests send bounded
 ## movement/action requests and receive native pose + prop snapshots. No central
 ## services, UPnP, public relay, or client-authoritative physics.
-const PROTOCOL:=10
+const PROTOCOL:=11
 var direct_room
 var world_commands:Array=[]
 var guest_undo:Dictionary={}
@@ -414,7 +414,7 @@ func client_tick(dt:float)->void:
 		if room_mode==6:
 			var g=host.direct_sandbox
 			move=g.network_move()
-			_direct_input.rpc_id(1,move,g.yaw,g.pitch,g.touch_run or PCBindings.down("sprint"),g.jump_held or PCBindings.down("jump"),g.touch_crouch or PCBindings.down("crouch"),g.equipped)
+			_direct_input.rpc_id(1,move,g.yaw,g.pitch,g.touch_run or PCBindings.down("sprint"),g.jump_held or PCBindings.down("jump"),g.touch_crouch or PCBindings.down("crouch"),g.equipped,g.gun_index)
 		else:_input_packet.rpc_id(1,move.limit_length(1.0),host.yaw,PCBindings.down("sprint"))
 		if not skate_room and is_instance_valid(host.cam):
 			var vp:Vector2=Vector2(host.render_view.size)*.5 if room_mode==6 else host._view_point(held_point)
@@ -866,13 +866,13 @@ func _drive_held(now:int)->void:
 			var previous:Vector3=held_actor_positions.get(sender,position)
 			held_actor_positions[sender]=position
 			var rate:float=float(Engine.physics_ticks_per_second)
-			var force:Vector3=((Vector3(remote_goals[sender])-position)*90.0-(position-previous)*rate*12.0).limit_length(220.0)
+			var force:Vector3=((Vector3(remote_goals[sender])-position)*90.0-(position-previous)*rate*12.0).limit_length(1600.0 if room_mode==6 else 220.0)
 			host.runtime.impulse(id,part,position,force/rate)
 			continue
 		for body in host.props:
 			if not is_instance_valid(body) or body.freeze or body==host.drag_prop or str(body.get_meta("map_id",""))!=held_props[sender]:continue
 			var goal:Vector3=remote_goals[sender]
-			body.apply_central_force(((goal-body.global_position)*30.0-body.linear_velocity*8.0).limit_length(25.0)*body.mass)
+			body.apply_central_force((((goal-body.global_position)*30.0-body.linear_velocity*8.0)*body.mass).limit_length(1600.0 if room_mode==6 else 25.0*body.mass))
 			break
 
 func _pick_remote_prop(point:Vector2)->void:
@@ -1122,10 +1122,10 @@ func _direct_map_graphics(config:Dictionary)->void:
 	if is_client() and room_mode==6 and host.map_graphics.valid_config(config):
 		host.map_graphics.config=config.duplicate(true);host.map_graphics.apply()
 @rpc("any_peer","call_remote","unreliable_ordered",2)
-func _direct_input(move:Vector2,yaw:float,pitch:float,run:bool,jump:bool,crouch:bool,item:String)->void:
+func _direct_input(move:Vector2,yaw:float,pitch:float,run:bool,jump:bool,crouch:bool,item:String,gun:int=-1)->void:
 	if is_host() and ready_for_clients and room_mode==6:
 		var sender:=multiplayer.get_remote_sender_id()
-		if guests.has(sender):direct_room.input(sender,move,yaw,pitch,run,jump,crouch,item)
+		if guests.has(sender):direct_room.input(sender,move,yaw,pitch,run,jump,crouch,item,gun)
 @rpc("any_peer","call_remote","reliable")
 func _direct_action(kind:String)->void:
 	if not is_host() or room_mode!=6 or not ready_for_clients or host.frontend_active:return
