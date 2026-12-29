@@ -258,7 +258,15 @@ func _safe_handoff_state(state:PackedFloat32Array)->PackedFloat32Array:
 	return out
 func _apply(id:int,f:PackedFloat32Array,previous:PackedFloat32Array,dt:float)->bool:
 	var connected:PackedFloat32Array=_connected_pose(id,f)
-	var state:=_state_array(connected,_connected_pose(id,previous),dt)
+	var before:PackedFloat32Array
+	var owner:Dictionary=states.get(id,{})
+	# Reuse the exact connected packet already accepted on the last ALS tick.
+	# This saves a second fitted-rig traversal (and native cut queries) without
+	# caching across different actors, pose owners or a changed previous frame.
+	if owner.get("kind","")=="offboard" and owner.get("prev",PackedFloat32Array())==previous and owner.has("als_render_pose"):
+		before=owner.als_render_pose
+	else:before=_connected_pose(id,previous)
+	var state:=_state_array(connected,before,dt)
 	var ok:bool=runtime.animation_pose(id,state)>=0
 	if ok:
 		last_states[id]=state
@@ -388,13 +396,20 @@ func begin(id:int)->bool:
 	if not _grounded_for_getup(id,lay) or not recovery_clear(id,lay):return false
 	if has_cuts(id):return runtime.recover(id,1.0)>=0
 	if active(id):cancel(id)
-	# Always use the reliable supine clip; rotate the live body into it with motors.
-	var name:="back"
-	const CHEST:=7
-	var sample:=_rise_sample(id,name,0.0)
-	if sample.size()!=147:return false
-	var turn:=Quaternion(Vector3(0,0,1),_yaw(_q(lay,CHEST))-_yaw(_q(sample,CHEST)))
-	var root:=_p(lay,0)-turn*_p(sample,0)
+	# Choose the nearest authored start pose, including side-lying bodies.
+	var name:="front"
+	var best:=INF
+	var turn:=Quaternion.IDENTITY
+	var root:=Vector3.ZERO
+	for candidate in ["front","back"]:
+		var sample:=_rise_sample(id,candidate,0.0)
+		if sample.size()!=147:continue
+		var yaw:=_body_heading(lay)-_body_heading(sample)
+		var q:=Quaternion(Vector3(0,0,1),yaw)
+		var cost:=(_q(lay,0)).angle_to(q*_q(sample,0))+(_q(lay,10)).angle_to(q*_q(sample,10))
+		if cost<best:
+			best=cost;name=candidate;turn=q;root=_p(lay,0)-q*_p(sample,0)
+	if best==INF:return false
 	var ground:=_ground(lay)
 	var origin:=_p(lay,0);origin.z=ground
 	var at:=Vector3(origin.x,ground,-origin.y)
@@ -411,7 +426,8 @@ func begin(id:int)->bool:
 	runtime.task(id,"stop")
 	runtime.animated(id,0)
 	runtime.native_hazard(id,0,0);runtime.network_enable(id,0);runtime.network_lock(id,0)
-	if runtime.recover(id,assistance)<0:return false
+	if runtime.recover(id,assistance)<0:
+		runtime.network_enable(id,1);return false
 	states[id]={"align":0.0,"aligned":false,"kind":"rise","origin":origin,"tilt":tilt,"clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
 	return true
 func cancel(id:int)->void:
@@ -422,7 +438,7 @@ func cancel(id:int)->void:
 			# never teleport or rebuild the actor during interruption.
 			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 			runtime.pose_target(id,PackedFloat32Array())
-			runtime.recover(id,0.0);runtime.animated(id,0);runtime.network_lock(id,0)
+			runtime.recover(id,0.0);runtime.animated(id,0);runtime.network_lock(id,0);runtime.network_enable(id,1)
 			if not runtime.is_dead(id):
 				var actual:PackedFloat32Array=runtime.part_frames(id)
 				if actual.size()==N*7 and feet_supported(id,actual) and (_p(actual,12)-_p(actual,0)).normalized().z>0.72:runtime.task(id,"restore balance")
@@ -521,33 +537,17 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 				error+=(_q(actual_pose,parent).inverse()*_q(actual_pose,i)).angle_to(_q(target,parent).inverse()*_q(target,i))
 			if runtime.stable_animator(id,target,weights)<0:
 				cancel(id);return "Get-up alignment motor unavailable"
-			# A prone body must actually roll onto its back before advancing.
+			# Softly align toward the selected FBX first frame. No forced back roll,
+			# no lifted pelvis or frozen animation frame pretending to be a roll.
 			var root_error:float=_q(actual_pose,0).angle_to(_q(target,0))
-			# Run the existing finite native recovery root assist during the roll,
-			# not only after the alignment. Track live XY and give rolling hips
-			# a small gap from the ground without disabling collisions.
-			# Select a continuous hemisphere from the original body pose and
-			# follow a fixed rolling path. This avoids torque direction flipping
-			# at the quaternion half-turn singularity.
-			var start_q:Quaternion=_q(st.lay,0)
-			var end_q:Quaternion=_q(target,0)
-			var path_q:Quaternion=start_q.slerp(end_q,smoothstep(0.0,1.6,float(st.align))).normalized()
-			var delta_q:Quaternion=(path_q*end_q.inverse()).normalized()
-			var pivot:Vector3=_p(target,0)
-			var roll_shift:Vector3=_p(actual_pose,0)-delta_q*pivot
-			roll_shift.z=0.0
-			var roll_target:PackedFloat32Array=_on_plane(_placed(target,roll_shift,delta_q),st.origin,st.tilt,id)
-			var dip:float=0.12*clampf(root_error/PI,0.0,1.0)
-			roll_target=_placed(roll_target,Vector3(0,0,dip),Quaternion.IDENTITY)
-			if runtime.pose_target(id,roll_target)<0:cancel(id);return "Get-up roll target unavailable"
-			_rise_root_turn(id,actual_pose,roll_target,dt*weight,root_error>0.65)
-			if root_error>0.65:
-				_rise_root_turn(id,actual_pose,roll_target,dt*weight*0.65,true,7)
-			if OS.has_feature("editor") and DisplayServer.get_name()=="headless" and int(float(st.align)*60.0)%60==0:
-				print("ROLL ALIGN ",id," error=",root_error," t=",st.align)
-			if float(st.align)>5.0 and root_error>0.65:
+			if not recovery_clear(id,target) or runtime.velocity(id).length()>3.0:
+				cancel(id);return "Get-up alignment interrupted"
+			if runtime.pose_target(id,target)<0:cancel(id);return "Get-up alignment target unavailable"
+			_rise_root_turn(id,actual_pose,target,dt*weight)
+			if float(st.align)>3.5:
 				cancel(id);return "Get-up alignment blocked"
-			if float(st.align)>.64 and root_error<0.65 and (error/float(N-1)<.42 or float(st.align)>2.0):
+
+			if float(st.align)>.64 and root_error<0.65 and error/float(N-1)<.55:
 				# Re-anchor the entire clip to the settled live pelvis. Preserve yaw
 				# and terrain alignment; only then enter the existing clip route.
 				var shift:Vector3=_p(actual_pose,0)-_p(target,0);shift.z=0.0
@@ -561,28 +561,17 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 				st.aligned=true;st.lay=actual_pose;st.prev=actual_pose;st["stable"]=0.0
 
 			return ""
-		st["t"]=float(st["t"])+dt*1.25
+		st["t"]=float(st["t"])+dt
 		var t:float=st["t"]
-		var source_duration:float=11.4666666666667
+		var source_duration:float=4.63333333333333 if st.clip=="front" else 11.4666666666667
 		# Keep the FBX sample clock untouched; cut only the standing/settling tail.
-		var duration:float=9.18
+		var duration:float=3.48 if st.clip=="front" else 9.75
 		var actual:PackedFloat32Array=runtime.part_frames(id)
-		if actual.size()!=147 or (t>.65 and _p(actual,0).distance_to(_p(st.prev,0))>0.85):
+		if actual.size()!=147 or (t>.65 and (_p(actual,0).distance_to(_p(st.prev,0))>0.85 or runtime.velocity(id).length()>4.0)):
 			cancel(id);return "Get-up interrupted"
 		var f:=_on_plane(_placed(_rise_sample(id,st.clip,minf(t,duration)/source_duration),st.root,st.turn),st.origin,st.tilt,id)
-		var u:=clampf(t/0.85,0,1)
-		f=_blend_offset(f,st["first"],st["lay"],1.0-u*u*(3-2*u))
-		# Retain a small amount of measured joint motion. Use the authored
-		# root trajectory, fade feedback out before handing control back.
-		var feedback:=.14*smoothstep(0,.18,t)*(1.0-smoothstep(duration-.32,duration,t))
-		if feedback>0:
-			for i in range(1,N):
-				var rotation:=_q(f,i).slerp(_q(actual,i),feedback).normalized()
-				_write(f,i,_p(f,i),rotation)
-		# The lay-to-clip blend can sink a limb into the floor even when
-		# both source poses passed clearance. Correct that blended pose
-		# before querying obstacles; walls still cancel the animation.
-		f=_on_plane(_connected_pose(id,f),st.origin,st.tilt,id)
+		# Playback uses the original baked FBX time and joint targets without
+		# procedural stance blending. Keep the native solver enabled for contacts.
 		if has_cuts(id) or not recovery_clear(id,f):cancel(id);return "Get-up paused: blocked or injured"
 		# Relative-joint motion follows the same authored pose at full fidelity.
 		# Root assistance is force limited by the SDK, so other Freds and props
@@ -591,7 +580,9 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 		for i in range(1,N):weights[i]=1.0
 		if runtime.stable_animator(id,f,weights)<0 or runtime.pose_target(id,f)<0:
 			cancel(id);return "Get-up physical motor failed"
-		_rise_root_turn(id,actual,f,dt)
+		_rise_root_turn(id,actual,f,dt*(1.65 if st.clip=="front" else 1.0))
+		# A finite chest assist follows the authored torso heading, especially during the prone push-up.
+		if t>duration*.45:_rise_root_turn(id,actual,f,dt*(1.65 if st.clip=="front" else 0.75),false,10)
 		st["prev"]=f
 		var up:Vector3=(_p(actual,12)-_p(actual,0)).normalized()
 		var supported:bool=feet_supported(id,actual)
@@ -603,7 +594,7 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 			print("PHYSICAL RISE ",id," t=",t," up=",up.z," root_height=",pelvis.z-foot_z," target_z=",_p(f,0).z," actual_z=",pelvis.z," supported=",supported," stable=",st.stable)
 		# Immediately hand back the actual colliding body when the clip has
 		# regained stance, rather than playing the original standing tail.
-		if t>=duration*0.50 and float(st.stable)>=0.10:
+		if t>=duration and float(st.stable)>=0.10:
 			runtime.stable_animator(id,PackedFloat32Array(),PackedFloat32Array())
 			runtime.pose_target(id,PackedFloat32Array());runtime.recover(id,0.0)
 			runtime.network_lock(id,0);runtime.task(id,"restore balance");runtime.network_enable(id,1)
@@ -614,8 +605,8 @@ func tick(id:int,dt:float,automatic:bool,held:bool,_override:PackedFloat32Array)
 				var yaw:float=_body_heading(actual)-_body_heading(neutral) if neutral.size()==N*7 else 0.0
 				runtime.rearm_idle(id,_handoff_state(id,actual,PackedFloat32Array(),0.0),yaw)
 			completed_rise[id]=0.30;states.erase(id);still[id]=0.0;cooldown[id]=0.35
-			return "Adaptive physical get-up complete — native bodyBalance"
-		if t>duration+1.20:
+			return "Original FBX get-up complete — native bodyBalance"
+		if t>duration+1.50:
 			cancel(id);return "Get-up interrupted: physical stance blocked"
 		return ""
 	if active(id) or not automatic or float(cooldown[id])>0.0:return ""
