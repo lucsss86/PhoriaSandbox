@@ -537,7 +537,7 @@ func _show_host_room()->void:
 	_label(v,"Server name",16)
 	lan_name=LineEdit.new();lan_name.text="Phoria:Sandbox";lan_name.max_length=40;v.add_child(lan_name)
 	_label(v,"Game mode",16)
-	var game_mode:=OptionButton.new();game_mode.custom_minimum_size.y=44;game_mode.add_item("Sandbox Player Mode",5);game_mode.add_item("Playroom",0);game_mode.add_item("Physical Homer",2);game_mode.add_item("Skate 3",4);v.add_child(game_mode)
+	var game_mode:=OptionButton.new();game_mode.custom_minimum_size.y=44;game_mode.add_item("Sandbox",6);game_mode.add_item("Sandbox Player Mode",5);game_mode.add_item("Playroom",0);game_mode.add_item("Physical Homer",2);game_mode.add_item("Skate 3",4);v.add_child(game_mode)
 	_label(v,"Map",16)
 	var map_picker:=OptionButton.new();map_picker.custom_minimum_size.y=44;v.add_child(map_picker)
 	for map_name in MAPS:
@@ -601,7 +601,7 @@ func _refresh_lan_list()->void:
 		var d:Dictionary=host.lan.discovered[key]
 		var address:String=d["address"];var p:int=d["port"]
 		var row:=HBoxContainer.new();lan_results.add_child(row)
-		var label:=_label(row,"%s · %s · %d/4"%[d["name"],host.SESSION_NAMES[clampi(int(d.get("mode",5)),0,5)],d["players"]],14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var label:=_label(row,"%s · %s · %d/4"%[d["name"],host.SESSION_NAMES[clampi(int(d.get("mode",5)),0,6)],d["players"]],14);label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var b:=_button(row,"Join",func():lan_address.text=address;lan_port.value=p;host.lan.join_room(address,p));b.disabled=int(d["players"])>=4
 func _host_lan(mode:int=5)->void:
 	if busy or host.lan==null:return
