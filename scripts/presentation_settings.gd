@@ -162,7 +162,7 @@ func apply_filter(image:TextureRect)->void:
 func _apply_style_mesh(node:Node)->void:
 	if not is_instance_valid(node):return
 	if is_instance_valid(_style_root) and _style_root.map_graphics!=null and bool(_style_root.map_graphics.config.get("enabled",false)):return
-	if node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.is_in_group("shadow19_internal") or node.name=="ScreenSpaceAO":return
+	if node.is_in_group("vehicle_color") or node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.is_in_group("shadow19_internal") or node.name=="ScreenSpaceAO":return
 	if not node is GeometryInstance3D or node.material_overlay!=null:return
 	var base:Material
 	if node is MeshInstance3D and node.mesh!=null:base=node.get_active_material(0)

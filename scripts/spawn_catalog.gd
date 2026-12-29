@@ -1,5 +1,6 @@
 extends RefCounted
 const Profiles=preload("res://scripts/profile_thumbnail.gd")
+const DARK=preload("res://scripts/sandbox_catalog_theme.gd")
 const UI=preload("res://scripts/editor_theme.gd")
 ## Drag ownership lives here, ahead of camera/physgun input. Raycast only on physics ticks.
 const BODIES=["Average","Small","Large","Lanky","Fat","Stocky","Waddler","Guard","Brute","Brawler","Bruiser","Random","Custom"]
@@ -46,6 +47,12 @@ var tool_search:LineEdit
 var active_tool:Label
 var last_tool:=""
 var solid_theme:Theme
+var side_column:VBoxContainer
+var search:LineEdit
+var tool_options:VBoxContainer
+var popup_tween:Tween
+var prior_drawer_style:StyleBox
+var dark_mode:=false
 var catalog_skin:=false
 var primary_strip:ScrollContainer
 var secondary_strip:ScrollContainer
@@ -94,6 +101,7 @@ func build(v:VBoxContainer)->void:
 	primary_strip.hide();secondary_strip.hide()
 	layout=HBoxContainer.new();layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL;layout.add_theme_constant_override("separation",12);v.add_child(layout)
 	main_column=VBoxContainer.new();main_column.size_flags_horizontal=Control.SIZE_EXPAND_FILL;layout.add_child(main_column)
+	search=LineEdit.new();search.placeholder_text="Search items…";main_column.add_child(search);search.text_changed.connect(_filter_items);search.hide()
 	listing=VBoxContainer.new();listing.size_flags_horizontal=Control.SIZE_EXPAND_FILL;main_column.add_child(listing)
 	_category("Homers")
 func _make_strip(parent:Control,title:String)->ScrollContainer:
@@ -105,7 +113,7 @@ func _strip_tab(row:HBoxContainer,title:String,callback:Callable,key:String)->vo
 	b.toggle_mode=true;b.mouse_filter=Control.MOUSE_FILTER_IGNORE;b.set_meta("category",key);b.set_meta("spawn_tab",true)
 	b.custom_minimum_size=Vector2(maxf(62,title.length()*8+18),32)
 func set_catalog_skin(on:bool)->void:
-	if panel==null or catalog_skin==on:return
+	if panel==null or dark_mode or catalog_skin==on:return
 	catalog_skin=on;catalog_title.text="SPAWN CATALOG" if expanded or not on else "Categories";strip_id=-2;strip_owner=null;strip_button=null
 	category_bar.visible=not on;npc_bar.visible=not on and NPC_TABS.has(category)
 	primary_strip.visible=on;secondary_strip.visible=on and NPC_TABS.has(category)
@@ -153,7 +161,20 @@ func set_expanded(on:bool)->void:
 		host._cancel_physical_controls();host._end_pointer();host._cancel_click_walk()
 		host.mouse_down=false;host.orbit_mouse=false;host.control_touches.clear();host.view_touches.clear();host.move_touch=-1;host.touch_stick=Vector2.ZERO;host.stick=Vector2.ZERO
 		if host.mobile_hud!=null:host.mobile_hud.reset_controls()
-	panel.theme=solid_theme if on else UI.theme()
+	dark_mode=on and host.session_mode==6
+	panel.theme=DARK.theme() if dark_mode else solid_theme if on else UI.theme()
+	if dark_mode:
+		prior_drawer_style=host.drawer.get_theme_stylebox("panel")
+		host.drawer.add_theme_stylebox_override("panel",DARK.panel())
+		if not is_instance_valid(side_column):
+			side_column=VBoxContainer.new();side_column.custom_minimum_size.x=138;layout.add_child(side_column);layout.move_child(side_column,0)
+		category_bar.reparent(side_column,false);npc_bar.reparent(side_column,false);side_column.show();category_bar.show();primary_strip.hide();secondary_strip.hide()
+		category_bar.columns=1;npc_bar.columns=1;search.show();label.hide()
+	elif is_instance_valid(side_column):
+		category_bar.reparent(panel,false);panel.move_child(category_bar,2)
+		npc_bar.reparent(panel,false);panel.move_child(npc_bar,3)
+		side_column.hide();search.hide();label.show()
+		if prior_drawer_style!=null:host.drawer.add_theme_stylebox_override("panel",prior_drawer_style)
 	if is_instance_valid(compact_extras):compact_extras.visible=not on
 	if on:
 		if not is_instance_valid(item_scroll):
@@ -164,31 +185,47 @@ func set_expanded(on:bool)->void:
 	expand_button.text="▣" if on else "□"
 	expand_button.tooltip_text="Restore compact spawn menu" if on else "Expand spawn menu"
 	label.text="Click a thumbnail to spawn at the center of your aim. Tools are on the right." if on else "Drag an item into the world and release. Blue = spawn preview."
-	category_bar.columns=4 if on else 2
+	category_bar.columns=1 if dark_mode else 4 if on else 2
 	if on and not is_instance_valid(tools_panel):_build_tools()
 	if is_instance_valid(tools_panel):
 		tools_panel.visible=on
 		if on:_sync_tool()
 	_category(category)
+	if dark_mode:DARK.restyle(panel)
 	host._update_layout()
+func pop_open()->void:
+	if not expanded:return
+	if is_instance_valid(popup_tween):popup_tween.kill()
+	host.drawer.pivot_offset=host.drawer.size*.5
+	host.drawer.scale=Vector2.ONE*.94;host.drawer.modulate.a=0.0
+	popup_tween=host.drawer.create_tween().set_parallel(true)
+	popup_tween.tween_property(host.drawer,"scale",Vector2.ONE,.19).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	popup_tween.tween_property(host.drawer,"modulate:a",1.0,.13)
+func _filter_items(query:String)->void:
+	for item in items:
+		if is_instance_valid(item.button):item.button.visible=query.is_empty() or item.button.text.to_lower().contains(query.to_lower())
 func _return_to_world()->void:
 	if is_instance_valid(tool_search):tool_search.release_focus()
+	if is_instance_valid(search):search.release_focus()
 	cancel();host.dock_visible=false
+	if is_instance_valid(popup_tween):popup_tween.kill()
+	host.drawer.scale=Vector2.ONE;host.drawer.modulate.a=1.0
 	if host.drawn_ui!=null and host.drawn_ui.embedded():host.drawn_ui._close_menu()
 	host._update_layout()
 func update_layout()->void:
 	if not expanded or not is_instance_valid(tools_scroll):return
 	_sync_tool()
 	var available:float=host.drawer.size.x
-	category_bar.columns=6 if available>=1050 else 3
-	npc_bar.columns=5 if available>=1050 else 2
-	if is_instance_valid(item_grid):item_grid.columns=3 if available>=1050 else 2
-	tools_panel.custom_minimum_size.x=clampf(available*0.23,170.0,290.0)
+	category_bar.columns=1 if dark_mode else 6 if available>=1050 else 3
+	npc_bar.columns=1 if dark_mode else 5 if available>=1050 else 2
+	if is_instance_valid(item_grid):item_grid.columns=(4 if available>=1300 else 3 if available>=980 else 2) if dark_mode else 3 if available>=1050 else 2
+	tools_panel.custom_minimum_size.x=clampf(available*0.28,165.0,340.0) if dark_mode else clampf(available*0.23,170.0,290.0)
+	if dark_mode:side_column.custom_minimum_size.x=clampf(available*.16,116,200)
 	# The outer drawer remains unchanged in compact mode. In expanded mode
 	# each pane scrolls separately, with the header and tabs kept in place.
 	var pane_height:float=maxf(150.0,host.drawer.size.y-(150.0 if catalog_skin else (195.0 if category_bar.columns==6 else 270.0)))
 	item_scroll.custom_minimum_size.y=pane_height
-	tools_scroll.custom_minimum_size.y=maxf(72.0,pane_height-162.0)
+	tools_scroll.custom_minimum_size.y=maxf(72.0,pane_height-(245.0 if dark_mode else 162.0))
 func _build_tools()->void:
 	tools_panel=VBoxContainer.new();tools_panel.custom_minimum_size.x=230;layout.add_child(tools_panel)
 	host._heading(tools_panel,"TOOLS")
@@ -199,6 +236,11 @@ func _build_tools()->void:
 	tool_search=LineEdit.new();tool_search.placeholder_text="Find a tool…";tool_search.add_theme_color_override("font_placeholder_color",Color(0.34,0.42,0.50));tools_panel.add_child(tool_search);tool_search.text_changed.connect(_refresh_tools)
 	tools_scroll=ScrollContainer.new();tools_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;tools_scroll.custom_minimum_size.y=320;tools_panel.add_child(tools_scroll)
 	tools_list=VBoxContainer.new();tools_list.size_flags_horizontal=Control.SIZE_EXPAND_FILL;tools_scroll.add_child(tools_list)
+	tool_options=VBoxContainer.new();tools_panel.add_child(tool_options)
+	host._heading(tool_options,"TOOL SETTINGS")
+	host._slider(tool_options,"Strength / value",0,1600,host.mechanisms.strength,func(v):host.mechanisms.strength=v)
+	host._slider(tool_options,"Damping / ratio",0,100,host.mechanisms.secondary,func(v):host.mechanisms.secondary=v)
+	host._button(tool_options,"Equip selected tool",func():_choose_tool(host.mechanisms.chosen))
 	_refresh_tools("")
 func _sync_tool()->void:
 	if not is_instance_valid(active_tool):return
@@ -232,7 +274,7 @@ func _choose_tool(name:String)->void:
 	if name=="Body part editor":host._open_named("Interact");return
 	if name not in Mechanisms.TOOLS:return
 	host.mechanisms.select_tool(name)
-	if host.session_mode==6:host.direct_sandbox.equip("Toolgun");_sync_tool();_return_to_world();return
+	if host.session_mode==6:host.direct_sandbox.equip("Toolgun");_sync_tool();return
 	if host.player_mode:host._sandbox_tool("Complex Mechanisms")
 	else:host._set_tool("Complex Mechanisms")
 	_sync_tool()
@@ -253,11 +295,12 @@ func _primary(name:String)->void:
 	_category("Homers" if name=="NPCs" else name)
 func _category(name:String)->void:
 	cancel();category=name;model_preview_queue.clear()
+	if dark_mode:_finish_dark.call_deferred()
 	for child in listing.get_children():listing.remove_child(child);child.queue_free()
 	items.clear();item_grid=null;host._heading(listing,str(NPC_TABS.get(name,name)).to_upper())
 	if expanded and is_instance_valid(item_scroll):item_scroll.scroll_vertical=0
-	npc_bar.visible=not catalog_skin and NPC_TABS.has(name)
-	if is_instance_valid(secondary_strip):secondary_strip.visible=catalog_skin and NPC_TABS.has(name)
+	npc_bar.visible=(dark_mode or not catalog_skin) and NPC_TABS.has(name)
+	if is_instance_valid(secondary_strip):secondary_strip.visible=not dark_mode and catalog_skin and NPC_TABS.has(name)
 	if is_instance_valid(primary_row):
 		for tab in primary_row.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==("NPCs" if NPC_TABS.has(name) else name))
 		for tab in secondary_row.get_children():tab.set_pressed_no_signal(tab.get_meta("category")==name)
@@ -382,6 +425,10 @@ func _category(name:String)->void:
 				button.add_theme_color_override("font_color",COLORS[i])
 			host._button(listing,"Assign selected Homer",_assign)
 			host._info(listing,"New Homers inherit this team. Different teams can become rivals or friends; cops pursue bandits.")
+func _finish_dark()->void:
+	if not dark_mode or not is_instance_valid(panel):return
+	DARK.restyle(panel)
+	_filter_items(search.text)
 func _model_card(parent:Control,key:String,title:String,texture:Texture2D)->Button:
 	var button:=Button.new();button.text=title;button.tooltip_text=title;button.toggle_mode=true;button.button_pressed=host.selected_model==key
 	button.icon=texture if texture!=null else load("res://assets/ui/editor/homer.svg")
@@ -460,7 +507,7 @@ func _item(name:String,data:Dictionary)->void:
 		if not is_instance_valid(item_grid):
 			item_grid=GridContainer.new();item_grid.columns=(3 if host.ui_root.size.x>=1050 else 2) if expanded else 2;item_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL;listing.add_child(item_grid)
 		parent=item_grid
-	var b:=Button.new();b.text=name;b.set_meta("spawn_preview",true);b.custom_minimum_size.y=80 if expanded else (74 if catalog_skin else 58)
+	var b:=Button.new();b.text=name;b.set_meta("spawn_preview",true);b.custom_minimum_size.y=(100 if dark_mode else 80) if expanded else (74 if catalog_skin else 58)
 	var art:String="homer" if data["kind"] in ["actor","monster"] else ("gun" if data["kind"]=="gun" else ("sphere" if "ball" in name.to_lower() else ("ramp" if name=="Ramp" else "box")))
 	if data["kind"]=="prop":
 		if name in ["Crate","Barrel","Taxi","Police cruiser"]:art={"Crate":"crate","Barrel":"barrel","Taxi":"taxi","Police cruiser":"taxi"}[name]
@@ -470,7 +517,7 @@ func _item(name:String,data:Dictionary)->void:
 	b.icon=load("res://assets/ui/editor/"+art+".svg");b.expand_icon=true;b.focus_mode=Control.FOCUS_NONE
 	if expanded or catalog_skin:
 		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER;b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP;b.alignment=HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_constant_override("icon_max_width",48);b.custom_minimum_size.x=104;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;b.tooltip_text=name
+		b.add_theme_constant_override("icon_max_width",70 if dark_mode else 48);b.custom_minimum_size.x=104;b.size_flags_horizontal=Control.SIZE_EXPAND_FILL;b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;b.tooltip_text=name
 		if expanded:b.pressed.connect(_queue_click.bind(data))
 	parent.add_child(b);items.append({"button":b,"data":data});_queue_icon(b,data,name)
 func _queue_click(data:Dictionary)->void:
@@ -666,7 +713,7 @@ func cancel()->void:
 
 func _queue_icon(button:Button,data:Dictionary,label_text:String)->void:
 	if data.kind=="actor":
-		var path:String="res://assets/skins/preview_"+host.selected_model.to_lower()+".png"
+		var path:String="res://assets/skins/preview_"+("fred" if dark_mode else host.selected_model.to_lower())+".png"
 		if ResourceLoader.exists(path):button.icon=Profiles.texture(path);return
 	var key:String=JSON.stringify(data)
 	if icon_cache.has(key):button.icon=icon_cache[key];return
@@ -681,7 +728,7 @@ func _render_icons()->void:
 		var b:Button=entry[0].get_ref()
 		if not is_instance_valid(b):continue
 		var item:Dictionary=entry[1];var key:String=entry[2]
-		var path:String="user://catalog_thumbnails_v36/"+key.sha256_text()+".png"
+		var path:String="user://catalog_thumbnails_v65/"+key.sha256_text()+".png"
 		if FileAccess.file_exists(path):
 			var cached:=Image.load_from_file(path)
 			if not cached.is_empty():icon_cache[key]=ImageTexture.create_from_image(cached);b.icon=icon_cache[key];continue
@@ -692,6 +739,14 @@ func _render_icons()->void:
 		var size:=Vector3.ONE
 		if item.kind=="gun":
 			var gun:=preload("res://scripts/floating_weapon.gd").new();root.add_child(gun);gun.set_model(str(item.name));size=Vector3.ONE*0.9
+		elif item.kind=="prop" and str(item.name) in ["Road sedan","Sport coupe","Off-road SUV","Utility wagon","Police cruiser","Taxi"]:
+			var model:Node3D=preload("res://assets/taxi.glb").instantiate();root.add_child(model);model.transform=Transform3D(Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-PI/2.0),Vector3(0,-.72,0))
+			var paint:=StandardMaterial3D.new();paint.albedo_color=Color("#427cab") if str(item.name)=="Road sedan" else Color("#a83829") if str(item.name)=="Sport coupe" else Color("#546d40");paint.metallic=.45;paint.roughness=.32
+			for n in model.find_children("*","MeshInstance3D",true,false):
+				var nm:String=str(n.name).to_lower()
+				if "taxibeacon" in nm or "numberplate" in nm or "badge" in nm:n.hide()
+				if "bodymat" in nm:n.material_override=paint
+			size=Vector3(1.85,1.5,5)
 		elif item.kind=="prop" and host.creator_mods.entries.has(str(item.name)):
 			var res:Dictionary=host.creator_mods.resources(str(item.name))
 			if not res.is_empty():
@@ -713,7 +768,7 @@ func _render_icons()->void:
 		if not is_instance_valid(vp):break
 		var img:=vp.get_texture().get_image();vp.queue_free()
 		if img.is_empty():continue
-		img.convert(Image.FORMAT_RGBA8);DirAccess.make_dir_recursive_absolute("user://catalog_thumbnails_v36");img.save_png(path)
+		img.convert(Image.FORMAT_RGBA8);DirAccess.make_dir_recursive_absolute("user://catalog_thumbnails_v65");img.save_png(path)
 		icon_cache[key]=ImageTexture.create_from_image(img)
 		if is_instance_valid(b):b.icon=icon_cache[key]
 	icon_busy=false

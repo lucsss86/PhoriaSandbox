@@ -50,24 +50,21 @@ func setup(in_world:bool=false)->void:
 	# Asymmetric two-panel housing, open orange reactor, three hinged jaws.
 	_cylinder(phys,Vector3(0,0,-.035),.088,.36,black)
 	_cylinder(phys,Vector3(0,0,-.29),.064,.21,black,.074)
-	for side in [-1,1]:
-		_box(phys,Vector3(side*.102,-.006,.015),Vector3(.065,.18,.24),white,Vector3(0,0,side*.18))
-		_box(phys,Vector3(side*.082,-.058,.13),Vector3(.085,.06,.14),white,Vector3(.15,0,side*.15))
-		_box(phys,Vector3(side*.14,-.002,.015),Vector3(.014,.028,.13),steel)
+	var housing:Node3D=preload("res://assets/sandbox/physgun_housing.glb").instantiate();phys.add_child(housing)
+	for n in housing.find_children("*","MeshInstance3D",true,false):
+		n.layers=1 if world_visual else VM.VIEW_LAYER;n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;n.add_to_group("placement_preview")
 	charge_material=orange.duplicate() as StandardMaterial3D
 	core=_ball(phys,Vector3(0,.045,-.13),.079,charge_material)
 	var glow_mat:=ShaderMaterial.new();glow_mat.shader=preload("res://assets/ui/physgun_glow.gdshader")
 	var glow_plane:=QuadMesh.new();glow_plane.size=Vector2(.37,.37)
 	halo=_mesh(phys,glow_plane,core.position,glow_mat);halo.visible=false
 	_cylinder(phys,Vector3(0,.126,-.13),.056,.031,black,.072,Vector3.ZERO)
-	_box(phys,Vector3(0,.114,-.035),Vector3(.092,.045,.12),black)
 	for i in 3:
 		var pivot:=Node3D.new();phys.add_child(pivot);pivot.rotation.z=TAU*i/3.0;pivot.position.z=-.35
 		var jaw:=Node3D.new();pivot.add_child(jaw);jaw.position.y=.075;jaws.append(jaw)
 		_box(jaw,Vector3(0,.035,-.03),Vector3(.036,.085,.12),black,Vector3(-.36,0,0))
 		_box(jaw,Vector3(0,.052,-.114),Vector3(.034,.055,.09),black,Vector3(.45,0,0))
 		_ball(jaw,Vector3(0,.035,.018),.026,steel)
-	_grip(phys,Vector3(0,-.14,.09),rubber)
 	var tool:=Node3D.new();add_child(tool);items.Toolgun=tool
 	_box(tool,Vector3(0,0,0),Vector3(.152,.16,.29),white)
 	_box(tool,Vector3(0,.04,-.16),Vector3(.125,.12,.20),steel)
@@ -81,7 +78,7 @@ func setup(in_world:bool=false)->void:
 		_box(tool,Vector3(side*.08,-.01,-.035),Vector3(.018,.07,.125),black)
 		for j in 4:_box(tool,Vector3(side*.09,.01-j*.014,-.04),Vector3(.01,.006,.085),orange)
 	# Stylized hands/arms are independent of the world avatar and native bodies.
-	for root in ([] if world_visual else [phys,tool]):
+	for root in ([] if world_visual else [phys]):
 		_box(root,Vector3(.035,-.19,.15),Vector3(.087,.10,.095),rubber,Vector3(-.25,0,.2))
 		_cylinder(root,Vector3(.078,-.25,.36),.054,.36,white,.066,Vector3(1.35,0,-.24))
 		_box(root,Vector3(-.08,-.07,-.08),Vector3(.073,.08,.09),rubber,Vector3(.2,0,-.4))
