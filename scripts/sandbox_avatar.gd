@@ -47,6 +47,19 @@ var hop_grace:=0.0
 var blend_pose:=PackedFloat32Array()
 var gait_clock:=0.0
 var clip_age:=0.0
+var action_name:=""
+var action_age:=0.0
+var action_length:=0.0
+var action_serial:=0
+var left_punch:=false
+var action_stance:=""
+var aim_offset:=0.0
+var aim_pitch:=0.0
+var move_blend:=Vector2.ZERO
+var turn_step:=0.0
+var takeoff_pending:=false
+var last_stance:=""
+var last_gait:=""
 const WORLD_TOOLS=preload("res://scripts/sandbox_tools_visual.gd")
 const WEAPON=preload("res://scripts/floating_weapon.gd")
 func setup()->bool:
@@ -110,7 +123,7 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 		var accel:float=27.0 if wish.length_squared()>.001 else 34.0
 		horizontal=horizontal.move_toward(target,dt*accel)
 		velocity.x=horizontal.x;velocity.z=horizontal.z
-		if jump and not crouched:velocity.y=5.35;air_time=0;hop_grace=0
+		if jump and not crouched:velocity.y=5.35;air_time=0;hop_grace=0;takeoff_pending=true;landing=0
 		else:velocity.y=-.7
 	else:
 		velocity.y=maxf(-48.0,velocity.y-18.0*dt)
@@ -139,49 +152,105 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 	lean=lean.lerp((v0-velocity).limit_length(1.0)*.10,1.0-exp(-dt*10.0));reaction=reaction.move_toward(Vector3.ZERO,dt*1.8)
 	previous_velocity=v0
 	animate(dt,sprint,walk)
+func hold_type()->String:
+	if not armed:return "free"
+	if equipment in ["Physgun","Toolgun"]:return "phys"
+	match WEAPON.resolve_model(weapon_name):
+		"smg":return "smg"
+		"ak47","sniper":return "rifle"
+		"shotgun":return "shotgun"
+		"revolver":return "revolver"
+		_:return "gun"
+func trigger_attack(melee:bool)->void:
+	left_punch=not left_punch if melee else left_punch
+	action_name=("punch_left" if left_punch else "punch") if melee else "shoot"
+	action_age=0.0;action_length=.36 if melee else .24
+	action_stance=hold_type();action_serial+=1;recoil=1.0
+func trigger_reload()->void:
+	action_name="reload";action_age=0.0;action_length=1.05;action_stance=hold_type();action_serial+=1;reload=1
+func movement_pose(stance:String,gait:String,phase:float,xy:Vector2,age:float)->PackedFloat32Array:
+	var idle:PackedFloat32Array=fred.sample(stance+("/crouch_idle" if gait=="crouch" else "/idle"),age)
+	# Blend in a nine-point Cartesian movement space, not elapsed seconds on clips
+	# of different lengths. The center is the hold-specific idle.
+	var x:=clampf(xy.x,-1,1);var y:=clampf(xy.y,-1,1)
+	var h:="E" if x>=0 else "W";var v:="N" if y>=0 else "S"
+	var a:PackedFloat32Array=fred.sample_phase(stance+"/"+gait+"_"+h,phase)
+	var b:PackedFloat32Array=fred.sample_phase(stance+"/"+gait+"_"+v,phase)
+	var c:PackedFloat32Array=fred.sample_phase(stance+"/"+gait+"_"+v+h,phase)
+	return Motion.blend(Motion.blend(idle,a,absf(x)),Motion.blend(b,c,absf(x)),absf(y))
 func animate(dt:float,sprint:bool,walk:bool)->void:
 	landing=maxf(0,landing-dt);turn_clock=maxf(0,turn_clock-dt)
 	var speed:=Vector2(velocity.x,velocity.z).length()
-	var offset:=wrapf(view_yaw-heading,-PI,PI);var limit:=deg_to_rad(62 if armed else 76)
+	var offset:=wrapf(view_yaw-heading,-PI,PI)
+	var limit:=deg_to_rad(55 if armed else 65)
+	var old_heading:=heading
 	if speed>.22:
-		heading=rotate_toward(heading,view_yaw,dt*11.0);turn_clock=0
+		heading=rotate_toward(heading,view_yaw,dt*8.0);turn_clock=0
 	elif absf(offset)>limit:
-		turn_clock=.28
-		heading=rotate_toward(heading,view_yaw,dt*5.0)
-	elif turn_clock>0:heading=rotate_toward(heading,view_yaw,dt*4.0)
+		turn_clock=.32
+		heading=rotate_toward(heading,view_yaw-signf(offset)*deg_to_rad(14),dt*5.4)
+	elif turn_clock>0:
+		heading=rotate_toward(heading,view_yaw,dt*4.5)
+	var angular_step:=wrapf(heading-old_heading,-PI,PI)
+	turn_step=lerpf(turn_step,clampf(angular_step/maxf(dt,.001)/5.4,-1,1),1.0-exp(-dt*12))
 	avatar.rotation.y=heading+PI
 	var local:Vector3=Basis(Vector3.UP,-heading)*Vector3(velocity.x,0,velocity.z)
-	var stance:="free" if not armed else "phys" if equipment in ["Physgun","Toolgun"] else "gun"
-	if stance=="gun":
-		var model:String=WEAPON.resolve_model(weapon_name)
-		if model in ["smg","ak47","sniper"]:stance="rifle"
-		elif model=="shotgun":stance="shotgun"
+	var stance:=hold_type()
 	var gait:="crouch" if crouched else "walk" if walk or speed<2.5 else "run"
+	var nominal:=1.65 if crouched else 2.4 if gait=="walk" else 5.3
+	var move_xy:=Vector2(local.x,-local.z)
+	if move_xy.length()>.001:
+		move_xy/=maxf(absf(move_xy.x),absf(move_xy.y))
+		move_xy*=clampf(speed/nominal,0,1)
+	else:move_xy=Vector2.ZERO
+	if speed<.16 and turn_clock>0:move_xy=Vector2(turn_step*.30,0)
+	move_blend=move_blend.lerp(move_xy,1.0-exp(-dt*14))
 	var next:="move" if speed>.16 or turn_clock>0 else "crouch_idle" if crouched else "idle"
-	if not grounded:next="jump" if velocity.y>1.2 and air_time<.35 else "fall"
-	elif landing>0:next="land"
-	elif speed<.5 and reload>0 and armed:next="reload"
-	elif speed<1.5 and recoil>.08:next="shoot" if armed else "punch"
+	if not grounded:
+		next="jump" if velocity.y>-.6 and air_time<.38 else "fall"
+	elif landing>0 and not takeoff_pending:next="land"
+	if takeoff_pending and not grounded:takeoff_pending=false
 	if next!=state:state=next;clip_age=0
 	clip_age+=dt
-	gait_clock+=dt*clampf(speed/(1.65 if crouched else 2.4 if gait=="walk" else 5.3),.55,1.8)
+	if speed>.12 or turn_clock>0:
+		gait_clock=fposmod(gait_clock+dt*clampf(speed/nominal,.32,1.8)/(0.66 if gait=="run" else 1.0),1.0)
 	var target:PackedFloat32Array
 	if next=="move":
-		var directions:=["N","NE","E","SE","S","SW","W","NW"]
-		var angle:float=fposmod(atan2(local.x,-local.z) if speed>.16 else signf(offset)*PI*.5,TAU)/(PI*.25)
-		var n:=floori(angle)%8
-		var f:float=angle-floorf(angle)
-		target=Motion.blend(fred.sample(stance+"/"+gait+"_"+directions[n],gait_clock),fred.sample(stance+"/"+gait+"_"+directions[(n+1)%8],gait_clock),f)
-		if speed<.3:target=Motion.blend(fred.sample(stance+"/idle",clip_age),target,.58)
+		target=movement_pose(stance,gait,gait_clock,move_blend,clip_age)
+	elif next=="jump" or next=="fall" or next=="land":
+		var time:=clip_age
+		if next=="jump":time=minf(clip_age,fred.duration(stance+"/jump"))
+		if next=="land":
+			time=clampf(1.0-landing/(.48 if landing_heavy else .22),0,1)*fred.duration(stance+"/land")
+		target=fred.sample(stance+"/"+next,time)
+		# A short hop preserves the gait phase and fades into the next takeoff.
+		if next=="land" and speed>.2:
+			target=Motion.blend(movement_pose(stance,gait,gait_clock,move_blend,clip_age),target,clampf(landing/.19,0,1)*.65)
 	else:target=fred.sample(stance+"/"+next,clip_age)
-	blend_pose=Motion.blend(blend_pose,target,1.0-exp(-dt*19))
+	if stance!=last_stance:
+		if action_stance!=stance:action_name=""
+		last_stance=stance
+	if not action_name.is_empty() and action_length>0:
+		var progress:=clampf(action_age/action_length,0,1)
+		var key:=action_stance+"/"+action_name
+		var gesture:PackedFloat32Array=fred.sample(key,progress*fred.duration(key))
+		var weight:=minf(1.0,minf((action_age+dt)/.045,(action_length-action_age)/.075))
+		target=fred.action_pose(target,gesture,clampf(weight,0,1))
+		action_age+=dt
+		if action_age>=action_length:action_name=""
+	var response:=22.0 if not action_name.is_empty() else 14.0
+	blend_pose=Motion.blend(blend_pose,target,1.0-exp(-dt*response))
 	fred.apply(blend_pose)
-	# Turn neck/head about their own joints, not Euler axes of an unrelated rig.
+	# Aim is a bounded hierarchy of rotations about actual Fred joints.
 	offset=wrapf(view_yaw-heading,-PI,PI)
-	var torso:float=clampf(offset,-limit,limit)*(.65 if armed else .28)
-	fred.turn_part(9,Basis(Vector3.UP,torso)*Basis(Vector3.RIGHT,-view_pitch*.35 if armed else 0.0))
-	fred.turn_part(11,Basis(Vector3.UP,clampf(offset-torso,-.9,.9))*Basis(Vector3.RIGHT,-view_pitch*.45))
-	fred.turn_part(12,Basis(Vector3.RIGHT,-view_pitch*.30))
+	aim_offset=lerpf(aim_offset,clampf(offset,-limit,limit),1.0-exp(-dt*18))
+	aim_pitch=lerpf(aim_pitch,clampf(view_pitch,deg_to_rad(-60),deg_to_rad(60)),1.0-exp(-dt*18))
+	var torso_yaw:=aim_offset*(.82 if armed else .42)
+	var torso_pitch:=aim_pitch*(.85 if armed else .20)
+	for i in [7,8,9,10]:
+		fred.turn_part(i,Basis(Vector3.UP,torso_yaw*.25)*Basis(Vector3.RIGHT,-torso_pitch*.25))
+	fred.turn_part(11,Basis(Vector3.UP,aim_offset-torso_yaw)*Basis(Vector3.RIGHT,-(aim_pitch-torso_pitch)*.65))
+	fred.turn_part(12,Basis(Vector3.RIGHT,-(aim_pitch-torso_pitch)*.35))
 	recoil=move_toward(recoil,0,dt*5);reload=maxf(0,reload-dt)
 func pose_for_native(_rig:Array)->PackedFloat32Array:
 	return fred.frames_world()

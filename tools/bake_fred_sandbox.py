@@ -36,7 +36,16 @@ clips={'idle':'base_m/Idle_unarmed.smd','crouch_idle':'base_m/crouch_idle.smd','
 for d in directions:
  for gait,stem in [('walk','Walk'),('run','run'),('crouch','crouch_walk')]:clips[gait+'_'+d]='base_m/'+stem+d+'.smd'
 sources={k:load(v) for k,v in clips.items()}
-stances={'free':None,'phys':load('Player/HL2DM_Idle_Gravgun.smd')[0],'gun':load('Police_XSI/runn_aim_pistol.smd')[0],'rifle':load('base_m/Idle_Angry.smd')[0],'shotgun':load('Player/Idle_Relaxed_Shotgun_4.smd')[0]}
+# The supplied player QC defines these hold centers, not generic running poses.
+stance_sources={'free':('GMod/fists_idle.smd',0),'phys':('aimlayers/aimlayer_physgun.smd',4),'gun':('9way_central/pist_base_m.smd',4),'rifle':('combine_soldier_xsi/hold_ar2.smd',0),'shotgun':('9way_central/shotgun.smd',0),'smg':('combine_soldier_xsi/hold_smg1.smd',0),'revolver':('9way_central/revo_base_m.smd',4)}
+holds={k:load(v[0]) for k,v in stance_sources.items()}
+stances={k:frames[min(stance_sources[k][1],len(frames)-1)] for k,frames in holds.items()}
+shoot_sources={'gun':'GMod/attack_pistol.smd','revolver':'GMod/attack_revolver.smd','rifle':'combine_soldier_xsi/Shoot_AR2.smd','smg':'combine_soldier_xsi/Shoot_SMG1.smd','shotgun':'combine_soldier_xsi/Shoot_SG.smd','phys':'Player/HL2DM_Fire_Gravgun.smd'}
+reload_sources={'gun':'Police_XSI/Pistol_reload.smd','revolver':'GMod/reload_revolver.smd','rifle':'combine_soldier_xsi/Reload_standing.smd','smg':'combine_soldier_xsi/Reload_standing.smd','shotgun':'GMod/reload_shotgun.smd'}
+extra={}
+for src in set(shoot_sources.values()) | set(reload_sources.values()):extra[src]=load(src)
+sources['punch_left']=load('GMod/FightPose_PunchB.smd')
+sources['punch']=load('GMod/FightPose_PunchA.smd')
 def align(a,b):
  a=a/np.linalg.norm(a);b=b/np.linalg.norm(b);cross=np.cross(a,b);s=np.linalg.norm(cross);dot=np.clip(a@b,-1,1)
  if s<1e-7:return R.identity() if dot>0 else R.from_rotvec(np.array([0,0,math.pi]))
@@ -58,25 +67,30 @@ for profile in ['gta1040','gtaiv','original']:
  index={}; data=[]
  for stance,hold in stances.items():
   for name,frames in sources.items():
-   if name=='idle': frames=frames[:120]
+   if name=='idle':frames=holds[stance][:128] if stance=='free' else [hold]*30
+   if name=='shoot' and stance in shoot_sources:frames=extra[shoot_sources[stance]]
+   if name=='reload' and stance in reload_sources:frames=extra[reload_sources[stance]]
    if name=='fall':frames=frames[13:28] if len(frames)>28 else frames
    if name=='jump':frames=frames[:18]
    if name=='land':frames=frames[:24]
-   if name=='reload' and stance=='shotgun':frames=load('GMod/reload_shotgun.smd')
-   if name in ['punch','shoot']:frames=frames[:24]
+   if name in ['punch','punch_left','shoot']:frames=frames[:60]
    stride=2; frames=frames[::stride]
    if len(frames)<2:frames=frames*2
    offset=len(data)
-   for sp,sr in frames:
+   start=frames[0][0]['Pelvis']; end=frames[-1][0]['Pelvis']
+   for frame_number,(sp,sr) in enumerate(frames):
+    # Remove authored linear root displacement, retaining small cyclic hip motion.
+    progress=frame_number/max(1,len(frames)-1)
+    drift=sp['Pelvis']-(start+(end-start)*progress)
     q=[]
     for i,n in enumerate(mapping):
-     if hold and i>=13 and name not in ('punch','reload','shoot'):
+     if hold and i>=13 and name not in ('idle','punch','punch_left','reload','shoot'):
       # Bake stance into each complete 21-body motion (not an overlay).
       _,hr=hold
       r=sr['Spine4']*hr['Spine4'].inv()*hr[n]
      else:r=sr[n]
      q.append(r*refr[n].inv()*calibrated[i])
-    centers=[np.array([sp['Pelvis'][0]*.006,0,pos[0,2]+(sp['Pelvis'][2]-refp['Pelvis'][2])*.0254])]
+    centers=[np.array([np.clip(drift[0]*.0254,-.055,.055),np.clip(drift[1]*.0254,-.055,.055),pos[0,2]+(sp['Pelvis'][2]-refp['Pelvis'][2])*.0254])]
     for i in range(1,21):
      p=int(rig[i]['parent']);centers.append(centers[p]+q[p].apply(rig[i]['anchor_parent'])-q[i].apply(rig[i]['anchor']))
     # Motor owns root movement; normalize sole height in grounded clips.
@@ -90,7 +104,7 @@ for profile in ['gta1040','gtaiv','original']:
      lift=min(feet);centers=[v-np.array([0,0,lift]) for v in centers]
     f=np.concatenate([np.r_[centers[i],q[i].as_quat()] for i in range(21)])
     data.extend(f)
-   index[stance+'/'+name]={'offset':offset,'count':len(frames),'fps':15,'loop':name not in ['jump','land','punch','reload','shoot']}
+   index[stance+'/'+name]={'offset':offset,'count':len(frames),'fps':15,'loop':name not in ['jump','land','punch','punch_left','reload','shoot']}
  quantized=np.rint(np.array(data).reshape(-1,7)*np.array([4096]*3+[32767]*4)).clip(-32767,32767).astype('<i2')
  (out/(profile+'.bin')).write_bytes(zlib.compress(quantized.tobytes(),9))
  (out/(profile+'.json')).write_text(json.dumps(index,separators=(',',':')))
