@@ -350,7 +350,7 @@ func _snapshot(sequence:int,packed:PackedByteArray,raw_size:int)->void:
 		if not remote_actors.has(remote) or not host.agents.has(remote_actors[remote]):
 			var old_model:String=host.selected_model
 			var model:String=str(row[4])
-			if model in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"]:host.select_character_model(model)
+			if model in MODELS or host.Pauly.is_pauly(model):host.select_character_model(model)
 			var body:String=str(row[3]) if str(row[3]) in preload("res://scripts/spawn_catalog.gd").BODIES else "Average"
 			var id:int=host.sandbox.spawn("Homer",Vector3(f[0],f[2],-f[1]),body,clampi(int(row[5]),0,8))
 			host.select_character_model(old_model)
@@ -961,7 +961,7 @@ func _clean_spawn(item:Dictionary)->Dictionary:
 	match kind:
 		"actor":
 			var role_name:String=str(item.get("role",""));var model:String=str(item.get("model","Fred"));var body:String=str(item.get("body","Average"))
-			if not role_name in ACTOR_ROLES or not model in MODELS or not body in Catalog.BODIES:return {}
+			if not role_name in ACTOR_ROLES or (not model in MODELS and not host.Pauly.is_pauly(model)) or not body in Catalog.BODIES:return {}
 			var team:Variant=item.get("team",0)
 			if not team is int:return {}
 			data.merge({"role":role_name,"model":model,"body":"Average" if body=="Custom" else body,"team":clampi(team,0,8),"custom":PackedFloat32Array()})
