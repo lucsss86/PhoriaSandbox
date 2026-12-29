@@ -112,7 +112,7 @@ func _list_done(result: int, code: int, _headers: PackedStringArray, body: Packe
 		var addr := str(item.get("address", ""))
 		var p := int(item.get("port", 0))
 		var game_mode := int(item.get("mode", 0))
-		if not addr.is_valid_ip_address() or p < 1024 or p > 65535 or game_mode not in [0, 2, 4, 5] or int(item.get("protocol", 0)) != lan.PROTOCOL: continue
+		if not addr.is_valid_ip_address() or p < 1024 or p > 65535 or game_mode not in [0, 2, 4, 5, 6] or int(item.get("protocol", 0)) != lan.PROTOCOL: continue
 		if str(item.get("id", "")) == room_id: continue
 		rooms[addr + ":" + str(p)] = {"address": addr, "port": p, "name": str(item.get("name", "Delirium")).left(40), "mode": game_mode, "players": clampi(int(item.get("players", 1)), 1, 4), "region": str(item.get("region", "Unknown")).left(24), "country": str(item.get("country", "XX")).left(2), "map": str(item.get("map", "Room")).left(64)}
 		if rooms.size() >= 200: break

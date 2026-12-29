@@ -2,7 +2,8 @@ extends Node
 ## LAN first release. One host owns the real physics world, guests send bounded
 ## movement/action requests and receive native pose + prop snapshots. No central
 ## services, UPnP, public relay, or client-authoritative physics.
-const PROTOCOL:=9
+const PROTOCOL:=10
+var direct_room
 var world_commands:Array=[]
 var guest_undo:Dictionary={}
 var room_mode:=5
@@ -73,6 +74,7 @@ var pose_from:Dictionary={}
 var interpolation:=0.0
 func setup(studio)->void:
 	host=studio
+	direct_room=preload("res://scripts/direct_sandbox_lan.gd").new(self)
 	social=preload("res://scripts/server_social.gd").new();social.name="ServerSocial";add_child(social);social.setup(self)
 	internet=InternetDirectory.new();add_child(internet);internet.setup(self)
 	multiplayer.peer_disconnected.connect(_peer_disconnected)
@@ -104,7 +106,7 @@ func host_room(title:String,listen_port:int,mode:int=5)->bool:
 	announcer=PacketPeerUDP.new();announcer.set_broadcast_enabled(true);announcer.set_dest_address("255.255.255.255",DISCOVERY_PORT)
 	return true
 func start_world()->void:
-	ready_for_clients=is_host() and not host.frontend_active and ((skate_room and host.session_mode==4 and host.skate.active) or (not skate_room and host.session_mode==room_mode and (room_mode==0 or host.agents.has(host.sandbox.hero))))
+	ready_for_clients=is_host() and not host.frontend_active and ((skate_room and host.session_mode==4 and host.skate.active) or (not skate_room and host.session_mode==room_mode and (room_mode==0 or (room_mode==6 and host.direct_sandbox.enabled) or host.agents.has(host.sandbox.hero))))
 	status="Hosting %s · UDP %d · %s"%[room_name,port,local_addresses()] if ready_for_clients else "Could not start selected mode"
 	if not ready_for_clients:stop(false);status="Could not start selected mode"
 	else:
@@ -131,6 +133,9 @@ func stop(return_to_menu:bool=true)->void:
 	if social!=null:social.reset()
 	if is_instance_valid(internet):internet.end_public()
 	var previous:String=role
+	var was_direct:bool=room_mode==6
+	if direct_room!=null:direct_room.clear()
+	if was_direct and previous=="client" and host.direct_sandbox.enabled:host.direct_sandbox.leave();host.session_mode=0;host.player_mode=false
 	var was_skate:bool=skate_room
 	world_commands.clear();guest_undo.clear();held_actor_positions.clear();player_views.clear();held_props.clear();remote_goals.clear();view_times.clear();local_held="";room_mode=5
 	_clear_skate_visuals();skate_room=false;skate_spawn_offset=0.0;skate_sequence=0;skate_frames.clear();skate_seen.clear();skate_last_sequence.clear()
@@ -162,6 +167,7 @@ func stop(return_to_menu:bool=true)->void:
 		host.frontend.show_menu();host.frontend._switch_tab("Multiplayer")
 func _peer_disconnected(peer_id:int)->void:
 	if not is_host():return
+	if direct_room!=null:direct_room.remove(peer_id)
 	guest_undo.erase(peer_id);player_views.erase(peer_id);held_props.erase(peer_id);remote_goals.erase(peer_id);view_times.erase(peer_id)
 	if skate_room:
 		guests.erase(peer_id);skate_rules.remove(peer_id);skate_frames.erase(peer_id);skate_seen.erase(peer_id);skate_last_sequence.erase(peer_id);_remove_skate_visual(peer_id);social.remove_guest(peer_id);return
@@ -182,7 +188,7 @@ func _request_join(version:int,username:String,avatar:int,install_id:String)->vo
 	if not is_host():return
 	var sender:=multiplayer.get_remote_sender_id()
 	if sender<=1 or guests.has(sender):return
-	if version!=PROTOCOL or not ready_for_clients or host.frontend_active or guests.size()>=MAX_CLIENTS or (not skate_room and room_mode!=0 and host.agents.size()>=host.MAX_AGENTS):
+	if version!=PROTOCOL or not ready_for_clients or host.frontend_active or guests.size()>=MAX_CLIENTS or (not skate_room and room_mode not in [0,6] and host.agents.size()>=host.MAX_AGENTS):
 		_rejected.rpc_id(sender,"Server is busy, full or uses a different version");return
 	var denied:String=social.admission(username,avatar,install_id)
 	if not denied.is_empty():_rejected.rpc_id(sender,denied);return
@@ -193,10 +199,12 @@ func _request_join(version:int,username:String,avatar:int,install_id:String)->vo
 		_send_skate_map.rpc_id(sender,str(host.stage),room_name,slot)
 		social.add_guest(sender,username,avatar,install_id)
 		return
-	var id:int=-sender if room_mode==0 else _spawn_guest(sender)
-	if id<0 and room_mode!=0:_rejected.rpc_id(sender,"No free Homer slot");return
-	guests[sender]=id;guest_modes[sender]=allowed_modes[0];remote_inputs[sender]={"move":Vector2.ZERO,"yaw":0.0,"run":false,"at":Time.get_ticks_msec(),"last_action":0,"respawn_at":0}
+	var id:int=-sender if room_mode in [0,6] else _spawn_guest(sender)
+	if room_mode==6 and not direct_room.add(sender):_rejected.rpc_id(sender,"No free animated player slot");return
+	if id<0 and room_mode not in [0,6]:_rejected.rpc_id(sender,"No free Homer slot");return
+	guests[sender]=id;guest_modes[sender]="Character" if room_mode==6 else allowed_modes[0];remote_inputs[sender]={"move":Vector2.ZERO,"yaw":0.0,"run":false,"at":Time.get_ticks_msec(),"last_action":0,"respawn_at":0}
 	_send_map.rpc_id(sender,str(host.stage),id,room_name,allowed_modes,guest_modes[sender],room_mode)
+	if room_mode==6:_direct_map_graphics.rpc_id(sender,host.map_graphics.config)
 	_send_snapshot(sender)
 	social.add_guest(sender,username,avatar,install_id)
 @rpc("authority","call_remote","reliable")
@@ -211,15 +219,21 @@ func _send_map(stage:String,id:int,title:String,rules:Array,mode:String,game_mod
 	host._set_session(0);host._set_stage(stage)
 	for a in host.agents.keys():host.selected=a;host._remove_homer()
 	host._clear_props()
-	room_mode=game_mode if game_mode in [0,2,5] else 5
-	host.session_mode=room_mode;host.player_mode=room_mode!=0;host.infinite_health=room_mode==0;host.follow=room_mode!=0;host.free_move=room_mode==0;host.dock_visible=false
-	host._refresh_mode_picker();host._set_tool("Grab" if room_mode==0 else "Camera");host._update_layout()
+	room_mode=game_mode if game_mode in [0,2,5,6] else 5
+	host.session_mode=room_mode;host.player_mode=room_mode in [2,5];host.infinite_health=room_mode==0;host.follow=room_mode in [2,5];host.free_move=room_mode==0;host.dock_visible=false
+	if room_mode==6:host.direct_sandbox.enter()
+	host._refresh_mode_picker();host._set_tool("Grab" if room_mode in [0,6] else "Camera");host._update_layout()
 	own_remote_id=id;room_name=title.left(40);world_ready=true
 	host.frontend.launched=true;host.frontend.previous_running=false;host.frontend._enter_game();host.frontend.root.hide()
-	host.running=false;status="Joined "+room_name;allowed_modes=rules;local_mode=mode;if_not_playroom_panel()
+	if room_mode==6:
+		host.frontend_input_blocked=false;host.dock_visible=false
+		if host.drawn_ui!=null and host.drawn_ui.menu_open:host.drawn_ui._close_menu()
+		host._update_layout()
+	host.running=false;status="Joined "+room_name;allowed_modes=rules;local_mode=mode
+	if room_mode!=6:if_not_playroom_panel()
 @rpc("any_peer","call_remote","unreliable_ordered",2)
 func _input_packet(move:Vector2,heading:float,run:bool)->void:
-	if not is_host() or skate_room:return
+	if not is_host() or skate_room or room_mode==6:return
 	var sender:=multiplayer.get_remote_sender_id()
 	if guest_modes.get(sender)!="Character" or not guests.has(sender) or not move.is_finite() or not is_finite(heading):return
 	var row:Dictionary=remote_inputs[sender]
@@ -228,7 +242,7 @@ func _input_packet(move:Vector2,heading:float,run:bool)->void:
 	row["move"]=move.limit_length(1.0);row["yaw"]=wrapf(heading,-PI,PI);row["run"]=run;row["at"]=now
 @rpc("any_peer","call_remote","reliable")
 func _action(kind:String)->void:
-	if not is_host() or skate_room or host.frontend_active:return
+	if not is_host() or skate_room or room_mode==6 or host.frontend_active:return
 	var sender:=multiplayer.get_remote_sender_id()
 	if not guests.has(sender) or guest_modes.get(sender)!="Character":return
 	var row:Dictionary=remote_inputs[sender];var now:int=Time.get_ticks_msec()
@@ -293,7 +307,7 @@ func ask_respawn()->void:
 func request_action(kind:String)->void:
 	if is_client() and world_ready:_action.rpc_id(1,kind)
 func drive_guests()->void:
-	if not is_host() or not ready_for_clients or skate_room:return
+	if not is_host() or not ready_for_clients or skate_room or room_mode==6:return
 	var now:=Time.get_ticks_msec()
 	for sender in guests.keys():
 		var id:int=guests[sender]
@@ -319,7 +333,7 @@ func _make_snapshot()->Dictionary:
 		var row:Dictionary=host.map_maker.describe(body)
 		# No client-supplied map edits, script strings or physics parameters.
 		objects.append(row)
-	return {"actors":actors,"objects":objects,"paused":not host.running or host.frontend_active,"views":player_views,"held":held_props}
+	return {"actors":actors,"objects":objects,"paused":not host.running or host.frontend_active,"views":player_views,"held":held_props,"direct":direct_room.states() if room_mode==6 else {}}
 func _send_snapshot(to:int=0)->void:
 	if not ready_for_clients:return
 	serial+=1;var raw:=var_to_bytes(_make_snapshot())
@@ -389,6 +403,7 @@ func _snapshot(sequence:int,packed:PackedByteArray,raw_size:int)->void:
 			var body:RigidBody3D=remote_props[key]
 			if is_instance_valid(body):host.props.erase(body);body.queue_free()
 			remote_props.erase(key)
+	if room_mode==6 and packet.get("direct") is Dictionary:direct_room.accept(packet.direct)
 func client_tick(dt:float)->void:
 	if not is_client() or not world_ready:return
 	input_clock+=dt
@@ -396,11 +411,16 @@ func client_tick(dt:float)->void:
 		input_clock=0.0
 		var move:Vector2=Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))+host.touch_stick+host.stick
 		if local_mode!="Character" or host.frontend_active or host._expanded_spawn_active() or host.drawer.visible or (is_instance_valid(host.player_vitals) and host.player_vitals.death_active):move=Vector2.ZERO
-		_input_packet.rpc_id(1,move.limit_length(1.0),host.yaw,PCBindings.down("sprint"))
+		if room_mode==6:
+			var g=host.direct_sandbox
+			move=g.network_move()
+			_direct_input.rpc_id(1,move,g.yaw,g.pitch,g.touch_run or PCBindings.down("sprint"),g.jump_held or PCBindings.down("jump"),g.touch_crouch or PCBindings.down("crouch"),g.equipped)
+		else:_input_packet.rpc_id(1,move.limit_length(1.0),host.yaw,PCBindings.down("sprint"))
 		if not skate_room and is_instance_valid(host.cam):
-			var vp:Vector2=host._view_point(held_point)
+			var vp:Vector2=Vector2(host.render_view.size)*.5 if room_mode==6 else host._view_point(held_point)
 			var goal:Vector3=host.cam.project_ray_origin(vp)+host.cam.project_ray_normal(vp)*held_depth
 			_view_packet.rpc_id(1,host.cam.global_transform,"" if host._expanded_spawn_active() or host.drawer.visible else local_held,goal)
+	if room_mode==6:direct_room.client_tick(dt)
 	interpolation=minf(1.0,interpolation+dt/SNAPSHOT_INTERVAL)
 	for local in latest_pose:
 		if not host.agents.has(local):continue
@@ -435,7 +455,7 @@ func _process(dt:float)->void:
 			if now-int(discovered[key]["at"])>5000:discovered.erase(key)
 	if is_host() and ready_for_clients:
 		broadcast_clock+=dt;clock+=dt
-		if room_mode==0 and is_instance_valid(host.cam):player_views[1]=host.cam.global_transform
+		if room_mode in [0,6] and is_instance_valid(host.cam):player_views[1]=host.cam.global_transform
 		if not skate_room:
 			if is_instance_valid(host.drag_prop):held_props[1]=str(host.map_maker.describe(host.drag_prop).id)
 			else:held_props.erase(1)
@@ -743,10 +763,11 @@ func set_allowed_modes(rules:Array)->void:
 	for mode in MODES:
 		if mode in rules:allowed_modes.append(mode)
 	if allowed_modes.is_empty():allowed_modes=["Character"]
+	if room_mode==6 and "Character" not in allowed_modes:allowed_modes.push_front("Character")
 @rpc("any_peer","call_remote","reliable")
 func _choose_guest_mode(mode:String)->void:
 	var sender:=multiplayer.get_remote_sender_id()
-	if not is_host() or skate_room or not guests.has(sender) or not mode in allowed_modes:return
+	if not is_host() or skate_room or room_mode==6 or not guests.has(sender) or not mode in allowed_modes:return
 	guest_modes[sender]=mode
 	held_props.erase(sender);remote_goals.erase(sender)
 	remote_inputs[sender]["move"]=Vector2.ZERO
@@ -816,7 +837,7 @@ func _view_packet(view:Transform3D,held:String,goal:Vector3)->void:
 		var pair:=held.split(":")
 		if pair.size()!=3 or not pair[1].is_valid_int() or not pair[2].is_valid_int():return
 		var id:=int(pair[1]);var part:=int(pair[2])
-		if not host.agents.has(id) or id in guests.values() or id==host.sandbox.hero or id==host.drag_id or part<0 or part>=21:return
+		if not host.agents.has(id) or id in guests.values() or (room_mode==6 and host.agents[id].has("lan_guest")) or id==host.sandbox.hero or id==host.drag_id or part<0 or part>=21:return
 		var nodes:Array=host.agents[id].nodes
 		if part>=nodes.size() or nodes[part].global_position.distance_to(clean.origin)>15.0:return
 		for other in held_props:
@@ -825,6 +846,9 @@ func _view_packet(view:Transform3D,held:String,goal:Vector3)->void:
 	for body in host.props:
 		if not is_instance_valid(body) or body.freeze or body==host.drag_prop or str(body.get_meta("map_id",""))!=held:continue
 		if body.global_position.distance_to(clean.origin)>15.0:break
+		if room_mode==6 and held_props.get(sender,"")!=held:
+			var query:=PhysicsRayQueryParameters3D.create(clean.origin,body.global_position,1,[body.get_rid()])
+			if not host.get_world_3d().direct_space_state.intersect_ray(query).is_empty():break
 		held_props[sender]=held;remote_goals[sender]=goal;return
 	held_props.erase(sender);remote_goals.erase(sender)
 
@@ -933,6 +957,7 @@ func _can_edit(sender:int)->bool:
 func _valid_view(sender:int,view:Transform3D)->bool:
 	if not view.is_finite() or view.origin.length()>1000.0:return false
 	if absf(view.basis.determinant()-1.0)>0.1:return false
+	if room_mode==6:return direct_room.valid_view(sender,view)
 	if room_mode!=0:
 		var id:int=guests.get(sender,-1)
 		if not host.agents.has(id) or host.runtime.center(id).distance_to(view.origin)>26.0:return false
@@ -972,7 +997,7 @@ func _clean_spawn(item:Dictionary)->Dictionary:
 			var scale:Variant=item.get("scale_factor",1.0)
 			if (scale is float or scale is int) and is_finite(float(scale)):data["scale_factor"]=clampf(float(scale),.25,3.0)
 		"prop":
-			if not name in Catalog.OBJECTS and not name in ConstructionCatalog.FURNITURE and not name in ["Taxi","Police cruiser","Civic sedan","Utility wagon","Mine","Banana peel"]:return {}
+			if not name in Catalog.OBJECTS and not name in ConstructionCatalog.FURNITURE and not name in ["Taxi","Police cruiser","Civic sedan","Utility wagon","Road sedan","Sport coupe","Off-road SUV","Mine","Banana peel"]:return {}
 		"gun":
 			var weapon:Variant=item.get("weapon",-1)
 			if not weapon is int or weapon<0 or weapon>=host.runtime.weapon_count():return {}
@@ -1010,10 +1035,14 @@ func _undo_request()->void:
 	if _can_edit(sender) and _budget(sender,"last_tool",180):world_commands.append({"sender":sender,"undo":true})
 func process_world_commands()->void:
 	if not is_host() or skate_room:return
+	if room_mode==6:direct_room.server_tick(1.0/float(Engine.physics_ticks_per_second))
 	_drive_held(Time.get_ticks_msec())
 	for i in range(mini(world_commands.size(),4)):
 		var command:Dictionary=world_commands.pop_front()
 		var sender:int=command.sender
+		if command.has("direct_action"):
+			if room_mode==6 and guests.has(sender):direct_room.action(sender,command.direct_action)
+			continue
 		if not _can_edit(sender):continue
 		if command.has("undo"):
 			var stack:Array=guest_undo.get(sender,[])
@@ -1053,7 +1082,7 @@ func _execute_world_tool(command:Dictionary)->void:
 	var action:String=command.tool
 	if actor>=0:
 		if action=="Push":host.runtime.impulse(actor,part,point,direction*30.0)
-		elif actor not in guests.values() and actor!=host.sandbox.hero:
+		elif actor not in guests.values() and actor!=host.sandbox.hero and not (room_mode==6 and host.agents[actor].has("lan_guest")):
 			if action=="Freeze":host.recovery.freeze(actor,true)
 			elif action=="Unfreeze":host.recovery.freeze(actor,false)
 			elif action=="Remove":
@@ -1086,3 +1115,25 @@ func _update_replica_weapon(id:int)->void:
 		var pose:Variant=actor.get("lan_weapon_pose")
 		actor.lan_gun.visible=pose is Transform3D and pose.is_finite()
 		if actor.lan_gun.visible:actor.lan_gun.global_transform=pose
+
+
+@rpc("authority","call_remote","reliable")
+func _direct_map_graphics(config:Dictionary)->void:
+	if is_client() and room_mode==6 and host.map_graphics.valid_config(config):
+		host.map_graphics.config=config.duplicate(true);host.map_graphics.apply()
+@rpc("any_peer","call_remote","unreliable_ordered",2)
+func _direct_input(move:Vector2,yaw:float,pitch:float,run:bool,jump:bool,crouch:bool,item:String)->void:
+	if is_host() and ready_for_clients and room_mode==6:
+		var sender:=multiplayer.get_remote_sender_id()
+		if guests.has(sender):direct_room.input(sender,move,yaw,pitch,run,jump,crouch,item)
+@rpc("any_peer","call_remote","reliable")
+func _direct_action(kind:String)->void:
+	if not is_host() or room_mode!=6 or not ready_for_clients or host.frontend_active:return
+	var sender:=multiplayer.get_remote_sender_id()
+	if guests.has(sender) and kind in ["fire_gun","fire_melee","reload","physical","use"] and _budget(sender,"direct_action",65):
+		world_commands.append({"sender":sender,"direct_action":kind})
+func direct_action(kind:String)->void:
+	if is_client() and world_ready and room_mode==6:_direct_action.rpc_id(1,kind)
+func direct_tool(kind:String)->void:
+	if is_client() and can_edit_world() and room_mode==6:
+		_tool_request.rpc_id(1,kind,host.cam.global_transform,-host.cam.global_basis.z)
