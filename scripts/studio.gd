@@ -1625,6 +1625,7 @@ func _physics_process(delta:float) -> void:
 	if is_instance_valid(creator_studio):return
 	if lan!=null and lan.is_client() and not lan.skate_room:
 		if catalog!=null:catalog.tick()
+		if session_mode==6 and lan.world_ready and not frontend_active:direct_sandbox.physics(delta)
 		lan.client_tick(delta);return
 	if frontend_active:return
 	if session_mode==6 and running:direct_sandbox.physics(delta)
@@ -1915,7 +1916,7 @@ func _process(delta:float) -> void:
 		dock_state.text = "%s %d · %s" % [str(agents[selected].get("role","Homer")),selected, "getting up" if recovery != null and recovery.rising(selected) else ("animated movement" if recovery != null and recovery.active(selected) else ("fallen" if runtime.is_fallen(selected) else ("balancing" if runtime.is_balancing(selected) else "active")))]
 	if pause_button != null and refresh_stats: pause_button.text = "Pause" if running else "Resume"
 	if mobile_pause_button!=null and refresh_stats:mobile_pause_button.text="Ⅱ" if running else "▶"
-	if mobile_hud!=null and mobile_hud.visible:
+	if mobile_hud!=null and mobile_hud.visible and session_mode!=6:
 		var melee:bool=sandbox!=null and sandbox.equipped=="Fists" and sandbox.fighter_loadout not in ["Fighter","Sheriff"]
 		var label:String=sandbox.fighter_loadout.to_upper() if melee else (str(runtime.weapon_name(weapon_idx)).to_upper().trim_prefix("WEAPON_").left(10) if sandbox!=null and sandbox.equipped=="Gun" and weapon_idx>=0 else str(sandbox.equipped).to_upper() if sandbox!=null else "WEAPONS")
 		var remaining:float=player_motion.getup_remaining() if session_mode==5 else 0.0
@@ -2172,6 +2173,7 @@ func _open_weapon_wheel()->void:
 		if weapon_name.to_upper().trim_prefix("WEAPON_") in SandboxWeaponFX.SUPPORTED:guns.append([weapon_name.trim_prefix("WEAPON_").capitalize(),"Gun:"+str(i)])
 	gesture_wheel.open_weapons({"Guns":guns})
 func _select_wheel_weapon(key:String)->void:
+	if session_mode==6:direct_sandbox.select_weapon(key);return
 	if not player_mode or not sandbox._alive(sandbox.hero):return
 	if key.begins_with("Gun:"):
 		var index:int=int(key.trim_prefix("Gun:"))
@@ -2183,7 +2185,7 @@ func _select_wheel_weapon(key:String)->void:
 	sandbox.brain.finish(sandbox.hero);sandbox.holster_player_weapons();sandbox.fighter_loadout="Fighter"
 	_sandbox_tool("Hero melee" if key=="Fists" else "Grab" if key=="Physgun" else "Complex Mechanisms")
 func _open_sandbox_touch_editor()->void:
-	if not player_mode or not is_instance_valid(mobile_hud):return
+	if (not player_mode and session_mode!=6) or not is_instance_valid(mobile_hud):return
 	_cancel_physical_controls();_end_pointer();mouse_down=false;orbit_mouse=false
 	control_touches.clear();view_touches.clear();move_touch=-1;touch_stick=Vector2.ZERO
 	mobile_controls_enabled=true;touch_seen=true;dock_visible=false;_update_layout();mobile_hud.show();mobile_hud.begin_edit()
@@ -2261,7 +2263,9 @@ func _input(event:InputEvent)->void:
 	if is_instance_valid(creator_studio):return
 	if frontend_active or frontend_input_blocked:return
 	if lan!=null and lan.mode_panel_contains(event):return
-	if session_mode==6 and direct_sandbox.input(event):get_viewport().set_input_as_handled();return
+	if session_mode==6:
+		if direct_sandbox.input(event):get_viewport().set_input_as_handled();return
+		if (event is InputEventScreenTouch or event is InputEventScreenDrag) and not direct_sandbox.menu_open():return
 	if catalog!=null and catalog.strip_input(event):get_viewport().set_input_as_handled();return
 	if drawn_ui!=null and drawn_ui.strip_input(event):get_viewport().set_input_as_handled();return
 	if is_instance_valid(rotation_pad) and rotation_pad.consume(event):get_viewport().set_input_as_handled();return
@@ -2933,14 +2937,15 @@ func _update_layout() -> void:
 		mobile_hud.offset_top=top_h
 		mobile_hud.offset_right=0
 		mobile_hud.offset_bottom=-maxf(bottom_h,255.0) if anim_cam else -bottom_h
-		mobile_hud.visible=(session_mode!=4 or free_move) and touch_hud and (free_move or taxi_drive or (player_mode and not ui_hidden and not drawer.visible))
+		mobile_hud.visible=(session_mode!=4 or free_move) and touch_hud and (free_move or taxi_drive or ((player_mode or session_mode==6) and not ui_hidden and not drawer.visible))
 		if wide_spawn and drawn_ui!=null and drawn_ui.enabled():mobile_hud.hide()
 		if session_mode==3:mobile_hud.visible=anim_cam and not ui_hidden and not drawer.visible
 		mobile_hud.freecam_mode=free_move
-		mobile_hud.taxi_mode=taxi_drive
+		mobile_hud.taxi_mode=taxi_drive or (session_mode==6 and is_instance_valid(direct_sandbox.vehicle))
 		mobile_hud.physical_mode=session_mode==2
-		mobile_hud.offboard_mode=session_mode==5
-		mobile_hud.configure(player_mode and not free_move)
+		mobile_hud.offboard_mode=session_mode==5 or session_mode==6
+		mobile_hud.direct_mode=session_mode==6
+		mobile_hud.configure((player_mode or session_mode==6) and not free_move)
 	if toggle_dock_button != null: toggle_dock_button.text = "Compact" if dock_visible else "Controls"
 	if mobile_menu_button!=null:mobile_menu_button.text="Close" if dock_visible else "Menu"
 	if mobile_mode_button!=null:mobile_mode_button.text="Mode: "+SESSION_NAMES[session_mode]
@@ -4100,6 +4105,7 @@ func _open_main_menu()->void:
 	if catalog!=null:catalog.cancel()
 	_end_pointer();mouse_down=false;orbit_mouse=false;animator_mouse_stick=false;control_touches.clear();view_touches.clear();move_touch=-1;touch_stick=Vector2.ZERO;stick=Vector2.ZERO
 	if mobile_hud!=null:mobile_hud.reset_controls()
+	if session_mode==6:direct_sandbox.reset_touch()
 	frontend.show_menu()
 
 func _set_runtime_mode(mode:int)->void:
@@ -4638,12 +4644,12 @@ func _build_sandbox_tab()->void:
 		mobile_controls_enabled=on;_update_layout())
 	_slider(tab,"Touch button size (%)",1.0,100.0,float(presentation_settings.values.touch_size),func(v):
 		presentation_settings.values.touch_size=v;presentation_settings.save()
-		if mobile_hud!=null:mobile_hud.button_size=v/50.0;mobile_hud.configure(player_mode)
+		if mobile_hud!=null:mobile_hud.button_size=v/50.0;mobile_hud.configure(player_mode or session_mode==6)
 		_update_layout(),1.0)
 	_slider(tab,"Touch button opacity",0.35,1.0,0.72,func(v):
 		if mobile_hud!=null:mobile_hud.opacity=v;mobile_hud.queue_redraw())
 	_check(tab,"Left-handed controls",false,func(on):
-		if mobile_hud!=null:mobile_hud.left_handed=on;mobile_hud.configure(player_mode))
+		if mobile_hud!=null:mobile_hud.left_handed=on;mobile_hud.configure(player_mode or session_mode==6))
 	_info(tab,"Drag empty view to orbit. Hold a prop or Homer with one finger and orbit with another. Tap to use tools while a second thumb moves the camera. Pinch with two moving free fingers to zoom. Joystick stays independent.")
 	_heading(tab,"PHYSICAL COMBAT")
 	_info(tab,"Physical Homer + fists: swipe the large fist pad in four directions. Faster swipes give faster, stronger game strikes. Return to center or change direction to enter combos. Down → Up → Right queues a native tackle. Drag L/R hand pads independently to reach and grip nearby surfaces, props or other Homers. Keep the pads held to retain a grip; raise the stick to pull upward. Crouch toggles leg flexion. Shield holds a physical guard. The white bar is stamina.")

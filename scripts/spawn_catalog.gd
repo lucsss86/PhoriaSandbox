@@ -227,6 +227,7 @@ func _choose_tool(name:String)->void:
 	if host.lan!=null and host.lan.is_client():
 		var action:String={"Freeze":"Freeze","Unfreeze":"Unfreeze","Remove prop":"Remove"}.get(name,"")
 		if action.is_empty():host._set_status("This tool is not synchronized yet");return
+		if host.session_mode==6:host.direct_sandbox.equip("Toolgun")
 		host._set_tool(action);_return_to_world();return
 	if name=="Body part editor":host._open_named("Interact");return
 	if name not in Mechanisms.TOOLS:return

@@ -7,6 +7,7 @@ var experimental_art:Dictionary={}
 var pressed_actions: Dictionary = {}
 var sandbox_mode := false
 var offboard_mode := false
+var direct_mode:=false
 var physical_mode:=false
 var stamina:=100.0
 var getup_cooldown:float=0.0
@@ -32,7 +33,7 @@ var edit_selected:=""
 var edit_pointer:=-999
 var edit_buttons:Dictionary={}
 func _profile()->String:
-	return ("offboard" if offboard_mode else "physical")+":"+("Melee" if melee_weapon else equipped)+(":left" if left_handed else ":right")+(":experimental" if experimental_outline else "")
+	return ("direct" if direct_mode else "offboard" if offboard_mode else "physical")+":"+("Melee" if melee_weapon else equipped)+(":left" if left_handed else ":right")+(":experimental" if experimental_outline else "")
 func load_layout()->void:
 	var cfg:=ConfigFile.new()
 	if cfg.load(LAYOUT_CONFIG)==OK:layouts=cfg.get_value("touch","profiles",{})
@@ -178,6 +179,8 @@ func _layout()->void:
 		radius=clampf(65*k,30,86)
 		center=Vector2(minf(118*k,size.x*.40),size.y-108*k)
 	if left_handed:center.x=size.x-center.x
+	if direct_mode and not left_handed and not taxi_mode and not freecam_mode:
+		center.y=maxf(radius+margin,center.y-clampf(size.y*.145,55,112))
 	actions.clear()
 	if joystick_only:
 		_scale_touch_sets();queue_redraw();return
@@ -274,6 +277,14 @@ func _layout()->void:
 		_add("Flight",quick_center+Vector2(quick_gap,quick_gap),quick_r)
 		_add("Layout",quick_center+Vector2(quick_gap*2.0,quick_gap),quick_r)
 		_add("GetUp",quick_center+Vector2(-quick_gap*2.0,quick_gap),quick_r)
+	if direct_mode and sandbox_mode and not freecam_mode and not taxi_mode:
+		for action in ["Gestures","Climb","Release","ActiveRagdoll","Dive","PoseWheel","HoldPose","Flight","GetUp","TaxiGrab","Taxi"]:actions.erase(action)
+		var quick_r:=minf(r*.72,size.x/23.0)
+		var quick_gap:=quick_r*2.6
+		var mid:=Vector2(size.x*.5,margin+quick_r)
+		for i in 4:_add(["Spawn","Crouch","Layout","Ride"][i],mid+Vector2((float(i)-1.5)*quick_gap,0),quick_r)
+		if equipped=="Physgun" and not actions.has("Undo"):_add("Undo",mid+Vector2(-2.5*quick_gap,0),quick_r)
+	if direct_mode and taxi_mode:actions.erase("TaxiGrab")
 	if experimental_outline and sandbox_mode and not freecam_mode and not taxi_mode:
 		_ergonomic_layout()
 	_apply_saved_layout()
@@ -294,6 +305,7 @@ func _ergonomic_layout()->void:
 	radius=65*k
 	center=Vector2(118*k,h-108*k)
 	if left_handed:center.x=w-center.x
+	if direct_mode and not left_handed:center.y=maxf(radius+12,center.y-clampf(size.y*.145,55,112))
 	var right:Dictionary={
 		"Attack":[105,180,46],"PhysFire":[105,180,46],"PunchStick":[105,180,49],
 		"Jump":[110,72,39],"Crouch":[213,94,30],"Equip":[215,248,32],
@@ -309,11 +321,13 @@ func _ergonomic_layout()->void:
 	var utility:Dictionary={"Camera":[112,43,25],"Taxi":[184,43,25],"TaxiGrab":[254,43,25],"Gestures":[112,110,26],"PoseWheel":[184,112,27],"HoldPose":[256,112,25],"Flight":[328,112,25],"Layout":[398,43,24],"Ride":[326,43,25],"Ragdoll":[112,178,28],"ActiveRagdoll":[184,185,28],"GetUp":[256,178,27],"Undo":[398,112,24]}
 	# On narrow panels put the utility cluster in the available width instead of squeezing icons.
 	for name in actions.keys():
+		if direct_mode and name in ["Spawn","Layout","Ride","Undo"]:continue
 		var spec:Array=[];var at:=Vector2.ZERO
 		if right.has(name):
 			spec=right[name];at=Vector2(w-float(spec[0])*k,h-float(spec[1])*k)
 		elif left.has(name):
 			spec=left[name];at=Vector2(float(spec[0])*k,h-float(spec[1])*k)
+			if direct_mode and not left_handed:at.y-=clampf(size.y*.145,55,112)
 		elif utility.has(name):
 			spec=utility[name];at=Vector2(float(spec[0])*k,float(spec[1])*k)
 		else:continue

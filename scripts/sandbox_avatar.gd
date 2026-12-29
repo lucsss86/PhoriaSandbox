@@ -50,6 +50,27 @@ var spines:PackedInt32Array=[]
 const AIM=preload("res://addons/godot_als/character/overlays/PistolTwoHanded.res")
 var arm_tracks:Array[Vector2i]=[]
 var arm_weight:=0.0
+var world_equipment:Node3D
+var right_hand_index:=-1
+const WORLD_TOOLS=preload("res://scripts/sandbox_tools_visual.gd")
+const WEAPON=preload("res://scripts/floating_weapon.gd")
+func show_equipment(item:String)->void:
+	if not third_person or item=="Unarmed" or not visible:
+		if is_instance_valid(world_equipment):world_equipment.hide()
+		return
+	if not is_instance_valid(world_equipment):
+		world_equipment=WORLD_TOOLS.new();add_child(world_equipment);world_equipment.setup(true)
+	if item=="Gun" and not world_equipment.items.has("Gun"):
+		var gun:=WEAPON.new();gun.set_model("pistol");world_equipment.set_firearm(gun)
+	world_equipment.equip(item);world_equipment.show()
+	if right_hand_index>=0:
+		skeleton.force_update_all_bone_transforms()
+		var hand:Vector3=skeleton.global_transform*skeleton.get_bone_global_pose(right_hand_index).origin
+		var dir:Vector3=-(Basis(Vector3.UP,view_yaw)*Basis(Vector3.RIGHT,view_pitch)).z
+		var b:=WEAPON.aim_basis(dir)
+		var grip:Vector3=Vector3(0,-.14,.09) if item in ["Physgun","Toolgun"] else WEAPON.grip_points("pistol")[0]
+		world_equipment.global_transform=Transform3D(b,hand-b*grip)
+
 func setup()->bool:
 	collision_layer=1<<7;collision_mask=1
 	floor_snap_length=.24;floor_max_angle=deg_to_rad(47);floor_stop_on_slope=true
@@ -58,7 +79,7 @@ func setup()->bool:
 	skeleton=avatar.find_children("*","Skeleton3D",true,false)[0]
 	anim=avatar.find_children("*","AnimationPlayer",true,false)[0]
 	for m in avatar.find_children("*","MeshInstance3D",true,false):mesh_nodes.append(m)
-	head=skeleton.find_bone("head");l_arm=skeleton.find_bone("upperarm_l");r_arm=skeleton.find_bone("upperarm_r")
+	right_hand_index=skeleton.find_bone("hand_r");head=skeleton.find_bone("head");l_arm=skeleton.find_bone("upperarm_l");r_arm=skeleton.find_bone("upperarm_r")
 	for k in ["spine_01","spine_02","spine_03"]:spines.append(skeleton.find_bone(k))
 	var aim_clip:Animation=AIM.get_animation("aim_stand")
 	for i in aim_clip.get_track_count():
@@ -120,6 +141,7 @@ func _build_tree()->void:
 	playback=tree.get("parameters/playback");playback.start("walk");state="walk";tree.advance(0)
 func set_third_person(on:bool)->void:
 	third_person=on
+	if not on and is_instance_valid(world_equipment):world_equipment.hide()
 	for m in mesh_nodes:m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 func _can_stand()->bool:
 	var q:=PhysicsShapeQueryParameters3D.new();var full:=CapsuleShape3D.new();full.radius=RADIUS*.97;full.height=HEIGHT-.025
