@@ -530,8 +530,7 @@ func tick(dt:float,move:Vector2)->void:
 	player_tools.limit_camera_input()
 	if studio.session_mode==5 and equipped=="Gun" and _alive(hero) and not studio.free_move and not studio.taxi_drive and studio.weapon_idx>=0 and (not brain.blocked(hero) or studio.recovery.shot_locked(hero)):
 		var held:bool=studio.mouse_down or "Attack" in studio.control_touches.values()
-		var model:String=FloatingWeapon.resolve_model(str(studio.runtime.weapon_name(studio.weapon_idx)))
-		if held and model in ["smg","ak47"] and simulation_time>=held_fire_at and not brain.player_fire_pending:
+		if held and simulation_time>=held_fire_at and not brain.player_fire_pending and FloatingWeapon.resolve_model(str(studio.runtime.weapon_name(studio.weapon_idx))) in ["smg","ak47"]:
 			held_fire_at=simulation_time+weapon_interval(studio.weapon_idx);brain.request_player_fire(Vector2.INF)
 	brain.tick(dt,move)
 	if studio.session_mode!=5:
@@ -543,10 +542,10 @@ func tick(dt:float,move:Vector2)->void:
 	player_tools.rotate_tick(dt)
 	var reevaluate:=ai_clock>=0.16
 	if reevaluate:ai_clock=0.0
-	for id in studio.agents.keys():
-		if studio._skate_owns(id) or brain.custom_rise.has(id):continue
-		if studio.click_walk_id==id and id!=hero:continue
+	for id in studio.agents:
 		if not roles.has(id) or studio.agents[id].has("lan_guest"):continue
+		if studio.click_walk_id==id and id!=hero:continue
+		if studio._skate_owns(id) or brain.custom_rise.has(id):continue
 		if studio.session_mode==5 and id==hero:
 			if brain.restrained.has(id):
 				studio.runtime.walk(id,0.0,0.0,studio.yaw);continue

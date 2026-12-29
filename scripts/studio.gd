@@ -706,6 +706,12 @@ func _refresh_shadow_mode()->void:
 var fred_skin=preload("res://scripts/fred_skin.gd").new(self)
 var als_mannequin=preload("res://scripts/als_mannequin.gd").new(self)
 var endorphin_character=preload("res://scripts/endorphin_character.gd").new(self)
+const Pauly=preload("res://scripts/pauly_character.gd")
+var pauly_models:Dictionary={}
+func _pauly(model:String):
+	var key:String=model.trim_prefix(Pauly.PREFIX)
+	if not pauly_models.has(key):pauly_models[key]=Pauly.new(self,key)
+	return pauly_models[key]
 var modern_fred=preload("res://scripts/modern_fred.gd").new(self)
 var modern_wilma=preload("res://scripts/modern_fred.gd").new(self,true)
 var selected_model:String="Fred"
@@ -713,8 +719,9 @@ var wilma_eye_style:String="Homer"
 var wilma_character_text:String=""
 var wilma_rig:Array=[]
 func select_character_model(name:String)->void:
+	if name=="Pauly":name="Pauly/base"
 	if name=="Modern Fred":name="Fred"
-	if name not in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"] and not creator_mods.entries.has(name):return
+	if name not in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"] and not Pauly.is_pauly(name) and not creator_mods.entries.has(name):return
 	selected_model=name;fred_skin.set_enabled(name=="Fred")
 func _load_wilma()->bool:
 	if not wilma_rig.is_empty():return true
@@ -743,7 +750,8 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	if model=="Modern Fred":model="Fred"
 	if role_internal in ["Mutated Homer","Distorted Homer"] and not (creator_mods.entries.has(model) and PhysicalBinding.enabled(creator_mods.entries[model])):model="Homer"
 	var id:int=-1
-	var custom_model:bool=model!="Endorphin" and creator_mods.entries.has(model) and creator_mods.entries[model].type=="character"
+	var pauly:bool=Pauly.is_pauly(model)
+	var custom_model:bool=not pauly and model!="Endorphin" and creator_mods.entries.has(model) and creator_mods.entries[model].type=="character"
 	var native_fitted:bool=false
 	var bound_model:bool=custom_model and PhysicalBinding.enabled(creator_mods.entries[model])
 	var binding_ref:Dictionary={}
@@ -756,6 +764,8 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		id=modern_fred.spawn_native(pos,body,custom,binding_ref)
 	elif model=="ALS":
 		id=als_mannequin.spawn_native(pos,body,custom)
+	elif pauly:
+		id=_pauly(model).spawn_native(pos,body,custom,binding_ref)
 	elif model=="Endorphin":
 		id=endorphin_character.spawn_native(pos,body,custom,binding_ref)
 	elif bound_model:
@@ -784,7 +794,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	if model=="Wilma":actor_rig[0]["model_slot"]="wilma"
 	for part_index in range(actor_rig.size()):
 		var p:Dictionary=actor_rig[part_index]
-		if dims.size()==63 and (body!="Average" or model in ["Wilma","Endorphin","Modern Fred"] or bound_model):
+		if dims.size()==63 and (body!="Average" or model in ["Wilma","Endorphin","Modern Fred"] or bound_model or pauly):
 			var ratio:float=dims[part_index*3+1]/maxf(float(p["radius"]),0.001)
 			p["mass"]=dims[part_index*3];p["radius"]=dims[part_index*3+1];p["half"]=dims[part_index*3+2]
 			if p.get("boxed")!=null:
@@ -829,7 +839,10 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 			runtime.remove(id);root.queue_free();agents.erase(id)
 			_set_status("Custom character rig attachment failed");return
 		if native_fitted or bound_model:creator_mods.fit_actor_definition(agents[id],runtime,id,rig,binding_ref)
-	if model=="Endorphin":
+	if pauly:
+		if not _pauly(model).attach(id,binding_ref):
+			runtime.remove(id);root.queue_free();agents.erase(id);_set_status("Pauly native binding failed");return
+	elif model=="Endorphin":
 		if not endorphin_character.attach(id,binding_ref):
 			runtime.remove(id);root.queue_free();agents.erase(id);_set_status("Endorphin native binding failed");return
 	elif model=="ALS":
@@ -933,7 +946,8 @@ func _update_homer(id:int) -> void:
 		agents[id]["rendered_frames"]=frames
 		if agents[id].has("custom_skeleton") and not agents[id].get("native_endorphin",false):creator_mods.update_character(agents[id],runtime,id,frames)
 		if agents[id].has("als_skin") and not agents[id].get("als_direct_visual",false):als_mannequin.update(agents[id])
-	if agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
+	if agents[id].has("pauly_variant"):_pauly(agents[id].character_model).update(id,agents[id],frames)
+	elif agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
 	var blob:MeshInstance3D=agents[id].get("contact_shadow")
 	var shadow_due:bool=not agents[id].has("ao_frame") or Engine.get_physics_frames()-int(agents[id].get("ao_frame",0))>=(4 if OS.has_feature("mobile") else 2)
 	if is_instance_valid(blob) and shadow_due and (not agents[id].get("ao_off",false) or (contact_shadows and not studio_prop_shadows_only and not screen_ao_active)):
@@ -3193,6 +3207,9 @@ func _clear_taxis() -> void:
 func _apply_body_palette(id:int) -> void:
 	if not agents.has(id):return
 	var nodes:Array=agents[id]["nodes"]
+	if agents[id].has("pauly_variant"):
+		var team:int=clampi(int(agents[id].get("team",0)),0,SpawnCatalog.COLORS.size()-1)
+		_pauly(agents[id].character_model).palette(agents[id],SpawnCatalog.COLORS[team] if team>0 else Color(0.24,0.48,0.86))
 	for i in range(nodes.size()):
 		var c:Color=material_body.albedo_color
 		var alpha:=body_alpha
