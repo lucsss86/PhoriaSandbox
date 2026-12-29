@@ -45,7 +45,7 @@ func verify()->void:
 	for i in 50:vm.update_pose(0,0,.016,0,false,"Grab",0,true)
 	check(vm.glow<.01 and not vm.halo.visible,"release glow")
 	g.damage(45);await frames(20)
-	check(g.health==155 and g.vitals.hp<195 and g.vitals.bones.get_bone_count()==g.player.skeleton.get_bone_count(),"live portrait and health")
+	check(g.health==155 and g.vitals.hp<195 and g.vitals.fred.nodes.size()==g.player.fred.nodes.size(),"live portrait and health")
 	g.touch_action("Equip",true);check(gesture_wheel.visible and gesture_wheel.weapon_mode,"shared weapon wheel");gesture_wheel.close_wheel()
 	g.equip("Gun");g.camera(.016);check(mobile_hud.actions.has("Attack") and mobile_hud.actions.has("Reload"),"weapon-aware layout")
 	if OS.get_cmdline_user_args().has("screenshot"):

@@ -18,7 +18,7 @@ func verify():
 	var game=direct_sandbox
 	check(game.enabled and game.player.direct_ready and agents.size()==before,"direct player")
 	await frames(45)
-	check(game.player.arm_tracks.size()>=6,"armed pose tracks")
+	check(game.player.fred.nodes.size()==21 and game.player.fred.idx.has("phys/run_N"),"Fred direct motion tracks")
 	var pos:Vector3=game.player.global_position
 	game.touch_move=Vector2(0,1)
 	await frames(50)
