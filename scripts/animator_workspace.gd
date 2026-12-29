@@ -491,15 +491,13 @@ func refresh_shelf()->void:
 	host.catalog._category(category)
 	if category=="Models":
 		var names:Array=["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"]
-		for key in host.Pauly.LABELS:names.append("Pauly/"+key)
 		for id in host.creator_mods.entries:
 			if host.creator_mods.entries[id].type=="character":names.append(id)
 		for model_name in names:
 			var path:String="res://assets/skins/preview_"+str(model_name).to_lower().replace(" ","_")+".png"
-			if host.Pauly.is_pauly(model_name):path=host.Pauly.DIR+str(model_name).trim_prefix("Pauly/")+".png"
 			var tex:Texture2D=load(path) if ResourceLoader.exists(path) else host.catalog._cached_model_preview(model_name)
 			if tex==null:tex=load("res://assets/ui/editor/homer.svg")
-			var label:String="Pauly · "+str(host.Pauly.LABELS[str(model_name).trim_prefix("Pauly/")]) if host.Pauly.is_pauly(model_name) else str(model_name)
+			var label:String=str(model_name)
 			add_spawn_card(label,{"kind":"actor","role":"Homer","body":"Average","model":model_name},tex)
 		return
 	for item in host.catalog.items:add_spawn_card(item.button.text,item.data.duplicate(true),item.button.icon)

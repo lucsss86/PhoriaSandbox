@@ -27,7 +27,7 @@ func open_creator_studio(kind:String)->void:
 	creator_studio=preload("res://scripts/creator_studio.gd").new()
 	creator_studio.open(self,creator_mods,kind)
 var session_mode:=0 # 0 Playroom, 1 GTA Hero, 2 Physical Homer, 3 Animator, 4 Skate 3, 5 Sandbox Player
-const SESSION_NAMES=["Playroom","Retired","Physical Homer","Animator","Skate 3","Sandbox Player Mode"]
+const SESSION_NAMES=["Playroom","Retired","Physical Homer","Animator","Skate 3","Sandbox Player Mode","Sandbox"]
 const PlayerMotion=preload("res://scripts/als_port/player_motion.gd")
 const SandboxMeat=preload("res://scripts/hall_of_meat.gd")
 const PlayerVitals=preload("res://scripts/player_vitals.gd")
@@ -45,6 +45,8 @@ var skate
 const Animator=preload("res://scripts/animator.gd")
 var animator
 var map_maker
+var map_graphics=preload("res://scripts/map_graphics.gd").new(self)
+var direct_sandbox=preload("res://scripts/sandbox_game.gd").new(self)
 var map_panel:VBoxContainer
 var native_static_mesh:=false
 var loading_animator_scene:=false
@@ -66,7 +68,7 @@ var combat_pace:=2.0
 const Injuries=preload("res://scripts/homer_injuries.gd")
 var injuries
 const VoxelDamage=preload("res://scripts/voxel_damage.gd")
-const TAXI_MODEL = "res://assets/taxi.glb"
+var vehicle_controls=preload("res://scripts/vehicle_controls.gd").new()
 const TaxiVehicle = preload("res://scripts/taxi_vehicle.gd")
 var runtime
 var sandbox
@@ -706,12 +708,6 @@ func _refresh_shadow_mode()->void:
 var fred_skin=preload("res://scripts/fred_skin.gd").new(self)
 var als_mannequin=preload("res://scripts/als_mannequin.gd").new(self)
 var endorphin_character=preload("res://scripts/endorphin_character.gd").new(self)
-const Pauly=preload("res://scripts/pauly_character.gd")
-var pauly_models:Dictionary={}
-func _pauly(model:String):
-	var key:String=model.trim_prefix(Pauly.PREFIX)
-	if not pauly_models.has(key):pauly_models[key]=Pauly.new(self,key)
-	return pauly_models[key]
 var modern_fred=preload("res://scripts/modern_fred.gd").new(self)
 var modern_wilma=preload("res://scripts/modern_fred.gd").new(self,true)
 var selected_model:String="Fred"
@@ -719,9 +715,9 @@ var wilma_eye_style:String="Homer"
 var wilma_character_text:String=""
 var wilma_rig:Array=[]
 func select_character_model(name:String)->void:
-	if name=="Pauly":name="Pauly/base"
+	if name=="Pauly" or name.begins_with("Pauly/"):name="Fred"
 	if name=="Modern Fred":name="Fred"
-	if name not in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"] and not Pauly.is_pauly(name) and not creator_mods.entries.has(name):return
+	if name not in ["Homer","Fred","Modern Fred","Wilma","Modern Wilma","ALS","Endorphin"] and not creator_mods.entries.has(name):return
 	selected_model=name;fred_skin.set_enabled(name=="Fred")
 func _load_wilma()->bool:
 	if not wilma_rig.is_empty():return true
@@ -750,8 +746,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	if model=="Modern Fred":model="Fred"
 	if role_internal in ["Mutated Homer","Distorted Homer"] and not (creator_mods.entries.has(model) and PhysicalBinding.enabled(creator_mods.entries[model])):model="Homer"
 	var id:int=-1
-	var pauly:bool=Pauly.is_pauly(model)
-	var custom_model:bool=not pauly and model!="Endorphin" and creator_mods.entries.has(model) and creator_mods.entries[model].type=="character"
+	var custom_model:bool= model!="Endorphin" and creator_mods.entries.has(model) and creator_mods.entries[model].type=="character"
 	var native_fitted:bool=false
 	var bound_model:bool=custom_model and PhysicalBinding.enabled(creator_mods.entries[model])
 	var binding_ref:Dictionary={}
@@ -764,8 +759,6 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 		id=modern_fred.spawn_native(pos,body,custom,binding_ref)
 	elif model=="ALS":
 		id=als_mannequin.spawn_native(pos,body,custom)
-	elif pauly:
-		id=_pauly(model).spawn_native(pos,body,custom,binding_ref)
 	elif model=="Endorphin":
 		id=endorphin_character.spawn_native(pos,body,custom,binding_ref)
 	elif bound_model:
@@ -794,7 +787,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 	if model=="Wilma":actor_rig[0]["model_slot"]="wilma"
 	for part_index in range(actor_rig.size()):
 		var p:Dictionary=actor_rig[part_index]
-		if dims.size()==63 and (body!="Average" or model in ["Wilma","Endorphin","Modern Fred"] or bound_model or pauly):
+		if dims.size()==63 and (body!="Average" or model in ["Wilma","Endorphin","Modern Fred"] or bound_model):
 			var ratio:float=dims[part_index*3+1]/maxf(float(p["radius"]),0.001)
 			p["mass"]=dims[part_index*3];p["radius"]=dims[part_index*3+1];p["half"]=dims[part_index*3+2]
 			if p.get("boxed")!=null:
@@ -839,10 +832,7 @@ func _spawn_homer(at:Vector3 = Vector3.INF, role_internal:String="", body:String
 			runtime.remove(id);root.queue_free();agents.erase(id)
 			_set_status("Custom character rig attachment failed");return
 		if native_fitted or bound_model:creator_mods.fit_actor_definition(agents[id],runtime,id,rig,binding_ref)
-	if pauly:
-		if not _pauly(model).attach(id,binding_ref):
-			runtime.remove(id);root.queue_free();agents.erase(id);_set_status("Pauly native binding failed");return
-	elif model=="Endorphin":
+	if model=="Endorphin":
 		if not endorphin_character.attach(id,binding_ref):
 			runtime.remove(id);root.queue_free();agents.erase(id);_set_status("Endorphin native binding failed");return
 	elif model=="ALS":
@@ -946,8 +936,7 @@ func _update_homer(id:int) -> void:
 		agents[id]["rendered_frames"]=frames
 		if agents[id].has("custom_skeleton") and not agents[id].get("native_endorphin",false):creator_mods.update_character(agents[id],runtime,id,frames)
 		if agents[id].has("als_skin") and not agents[id].get("als_direct_visual",false):als_mannequin.update(agents[id])
-	if agents[id].has("pauly_variant"):_pauly(agents[id].character_model).update(id,agents[id],frames)
-	elif agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
+	if agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
 	var blob:MeshInstance3D=agents[id].get("contact_shadow")
 	var shadow_due:bool=not agents[id].has("ao_frame") or Engine.get_physics_frames()-int(agents[id].get("ao_frame",0))>=(4 if OS.has_feature("mobile") else 2)
 	if is_instance_valid(blob) and shadow_due and (not agents[id].get("ao_off",false) or (contact_shadows and not studio_prop_shadows_only and not screen_ao_active)):
@@ -1033,7 +1022,7 @@ func _spawn_prop(kind:String,at:Vector3=Vector3.INF) -> void:
 	if not _can_add_prop(Construction.count_for(kind)):
 		_set_status("Prop limit reached")
 		return
-	if kind in ["Taxi","Police cruiser","Civic sedan","Utility wagon"]:
+	if kind in ["Taxi","Police cruiser","Civic sedan","Utility wagon","Road sedan","Sport coupe","Off-road SUV"]:
 		_spawn_taxi(at,kind=="Police cruiser",kind)
 		return
 	var size := Vector3(0.65,0.65,0.65)
@@ -1150,15 +1139,15 @@ func _spawn_taxi(at:Vector3=Vector3.INF,police:bool=false,variant:String="Taxi")
 	# along the street; the visual and physical wheels share the same axes.
 	b.position=location+Vector3.UP*0.90
 	add_child(b)
-	b.setup(load(TAXI_MODEL) as PackedScene)
+	b.setup(null)
 	if police:b.make_police()
-	elif variant!="Taxi":b.make_variant(variant)
+	elif variant not in ["Taxi","Road sedan"]:b.make_variant(variant)
 	props.append(b)
 	_attach_prop_shadow(b)
 	if sandbox!=null:sandbox.undo_stack.append(["prop",b])
 	if not taxi_drive:taxi=b
 	_sync_boxes()
-	_set_status("Taxi spawned: four-wheel suspension, steering and traction. K / Taxi to drive.")
+	_set_status("Vehicle spawned: "+str(b.get_meta("vehicle_variant"))+" • E to drive.")
 
 func _attach_prop_shadow(body:RigidBody3D)->void:
 	var shade:=_new_ao_shadow(body,block_shadow_material)
@@ -1638,6 +1627,7 @@ func _physics_process(delta:float) -> void:
 		if catalog!=null:catalog.tick()
 		lan.client_tick(delta);return
 	if frontend_active:return
+	if session_mode==6 and running:direct_sandbox.physics(delta)
 	if lan!=null:lan.process_world_commands()
 	if catalog!=null:
 		catalog.tick()
@@ -1700,6 +1690,7 @@ func _physics_process(delta:float) -> void:
 			var keyboard := Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))
 			var move := Vector2.ZERO if (sandbox!=null and sandbox.brain.cortex.active()) or _expanded_spawn_active() or (is_instance_valid(mobile_hud) and mobile_hud.editing) or (is_instance_valid(gesture_wheel) and gesture_wheel.visible) else (keyboard+stick+touch_stick).limit_length(1.0)
 			if session_mode==4 and skate!=null and skate.active:pass
+			elif session_mode==6:pass
 			elif free_move:
 				# Camera translation is handled once per real-time process frame, even while paused.
 				if player_mode and sandbox!=null:sandbox.tick(1.0/60.0,Vector2.ZERO)
@@ -1819,7 +1810,7 @@ func _update_actor_lod()->void:
 
 func _wants_mouse_capture()->bool:
 	if sandbox!=null and sandbox.brain.cortex.active():return false
-	return not OS.has_feature("mobile") and not DisplayServer.get_name()=="headless" and session_mode==5 and player_mode and not sandbox_free_cursor and not frontend_active and not frontend_input_blocked and not dock_visible and not (drawn_ui!=null and drawn_ui.enabled() and (drawn_ui.menu_open or drawn_ui.tool_tuning_open())) and not (gesture_wheel!=null and gesture_wheel.visible) and not (is_instance_valid(mobile_hud) and mobile_hud.editing) and not (is_instance_valid(player_vitals) and player_vitals.death_active)
+	return direct_sandbox.capture() if session_mode==6 else not OS.has_feature("mobile") and not DisplayServer.get_name()=="headless" and session_mode==5 and player_mode and not sandbox_free_cursor and not frontend_active and not frontend_input_blocked and not dock_visible and not (drawn_ui!=null and drawn_ui.enabled() and (drawn_ui.menu_open or drawn_ui.tool_tuning_open())) and not (gesture_wheel!=null and gesture_wheel.visible) and not (is_instance_valid(mobile_hud) and mobile_hud.editing) and not (is_instance_valid(player_vitals) and player_vitals.death_active)
 func _sync_sandbox_mouse()->void:
 	if OS.has_feature("mobile"):return
 	if _wants_mouse_capture():
@@ -1870,7 +1861,7 @@ func _process(delta:float) -> void:
 	_sync_sandbox_mouse()
 	_rotation_tick(delta)
 	MusicManager.set_context(frontend_active)
-	if skate!=null and session_mode!=5:skate.background_tick()
+	if skate!=null and session_mode not in [5,6]:skate.background_tick()
 	if mechanisms!=null and is_instance_valid(mechanisms.touch_bar):mechanisms.touch_bar.visible=player_mode and not frontend_active and not dock_visible and not ui_hidden and not (lan!=null and (lan.ready_for_clients or lan.world_ready))
 	if frontend_active:
 		camera_slide=Vector2.ZERO;freecam_velocity=Vector3.ZERO;return
@@ -1940,7 +1931,7 @@ func _process(delta:float) -> void:
 	if refresh_stats and mobile_stats!=null and mobile_stats.visible:
 		mobile_stats.text=agent_label.text if not player_mode else ("%s  •  %s" % [sandbox_state.text,agent_label.text] if sandbox!=null else agent_label.text)
 	if taxi_drive and is_instance_valid(taxi):
-		var taxi_text:String="Taxi %.0f km/h • %s"%[taxi.linear_velocity.length()*3.6,"Hold active" if taxi_holds.has(selected) else "Hold: off"]
+		var taxi_text:String="Vehicle %.0f km/h • %d RPM • gear %d"%[taxi.linear_velocity.length()*3.6,roundi(taxi.rpm),taxi.gear]
 		if mobile_stats!=null and mobile_stats.visible:mobile_stats.text=taxi_text
 		if agent_label!=null:agent_label.text=taxi_text
 	inspect_clock += delta
@@ -1955,6 +1946,8 @@ func _camera_focus_actor()->int:
 
 func _update_camera() -> void:
 	if cam == null: return
+	if session_mode==6 and direct_sandbox.enabled:
+		direct_sandbox.camera(get_process_delta_time());return
 	if sandbox!=null and sandbox.player_tools.eye_camera():
 		if session_mode==5:cam.fov=maxf(base_camera_fov,70.0);fp_fov_override=true
 		return
@@ -1976,6 +1969,7 @@ func _expanded_spawn_active()->bool:
 	return catalog!=null and catalog.expanded and is_instance_valid(drawer) and drawer.visible and drawer_tabs.current_tab==tab_index.get("Spawn",-1)
 
 func _unhandled_input(event:InputEvent) -> void:
+	if session_mode==6:return
 	if sandbox!=null and sandbox.brain.cortex.active():return
 	if _expanded_spawn_active():return
 	if frontend_active or frontend_input_blocked or (lan!=null and lan.is_client()) or (is_instance_valid(player_vitals) and player_vitals.death_active):return
@@ -2102,7 +2096,7 @@ func _holding()->bool:
 	return revamp_tools.holding() or animal_drag_id>=0 or drag_id>=0 or is_instance_valid(drag_prop) or (session_mode==3 and animator!=null and animator.dragging) or (map_maker!=null and map_maker.dragging)
 func _refresh_grab_target()->void:
 	if cam==null or not _holding():return
-	var vp:Vector2=Vector2(render_view.size)*0.5 if sandbox!=null and sandbox.player_tools.equipped() else _view_point(pointer)
+	var vp:Vector2=Vector2(render_view.size)*0.5 if session_mode==6 or (sandbox!=null and sandbox.player_tools.equipped()) else _view_point(pointer)
 	drag_goal=cam.project_ray_origin(vp)+cam.project_ray_normal(vp)*drag_depth
 	if revamp_tools.holding():revamp_tools.drag(self)
 	if map_maker!=null and map_maker.dragging:map_maker.drag_to(drag_goal)
@@ -2267,6 +2261,7 @@ func _input(event:InputEvent)->void:
 	if is_instance_valid(creator_studio):return
 	if frontend_active or frontend_input_blocked:return
 	if lan!=null and lan.mode_panel_contains(event):return
+	if session_mode==6 and direct_sandbox.input(event):get_viewport().set_input_as_handled();return
 	if catalog!=null and catalog.strip_input(event):get_viewport().set_input_as_handled();return
 	if drawn_ui!=null and drawn_ui.strip_input(event):get_viewport().set_input_as_handled();return
 	if is_instance_valid(rotation_pad) and rotation_pad.consume(event):get_viewport().set_input_as_handled();return
@@ -2472,7 +2467,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 	if map_maker!=null and map_maker.pick(from,direction):return
 	if session_mode==3 and animator!=null:
 		animator.pick(from,direction);return
-	var closest := 100.0
+	var closest := 2.0 if session_mode==6 and tool=="Melee" else 100.0
 	var best_id := -1
 	var best_part := -1
 	var point := Vector3.ZERO
@@ -3049,7 +3044,9 @@ func _taxi_vehicle_tick(delta:float)->void:
 		taxi.park();return
 	var keys:=Vector2(float(PCBindings.down("right"))-float(PCBindings.down("left")),float(PCBindings.down("forward"))-float(PCBindings.down("back")))
 	var move:Vector2=(keys+stick+touch_stick).limit_length(1.0)
-	taxi.drive(move,taxi_speed,delta,taxi_handbrake or PCBindings.down("sprint"))
+	var wheel_input:Dictionary=vehicle_controls.sample()
+	if wheel_input.is_empty():taxi.drive(move,taxi_speed,delta,taxi_handbrake or PCBindings.down("sprint"))
+	else:taxi.control(wheel_input,taxi_speed,delta,taxi_handbrake or PCBindings.down("sprint"))
 
 func _taxi_box_index(car:RigidBody3D)->int:
 	var index:int=0 if native_static_mesh else static_boxes.size()
@@ -3207,9 +3204,6 @@ func _clear_taxis() -> void:
 func _apply_body_palette(id:int) -> void:
 	if not agents.has(id):return
 	var nodes:Array=agents[id]["nodes"]
-	if agents[id].has("pauly_variant"):
-		var team:int=clampi(int(agents[id].get("team",0)),0,SpawnCatalog.COLORS.size()-1)
-		_pauly(agents[id].character_model).palette(agents[id],SpawnCatalog.COLORS[team] if team>0 else Color(0.24,0.48,0.86))
 	for i in range(nodes.size()):
 		var c:Color=material_body.albedo_color
 		var alpha:=body_alpha
@@ -3729,7 +3723,8 @@ func _build_ui() -> void:
 	_button(compact_spawn_extras,"Undo spawn",_undo_spawn)
 	_button(compact_spawn_extras,"Clear props / taxis",_clear_props)
 	_button(compact_spawn_extras,"Drive / exit taxi (K)",_toggle_taxi_drive)
-	_slider(compact_spawn_extras,"Taxi top speed (m/s)",3,25,taxi_speed,func(v):taxi_speed=v)
+	_slider(compact_spawn_extras,"Vehicle top speed (m/s)",3,65,taxi_speed,func(v):taxi_speed=v)
+	vehicle_controls.build(compact_spawn_extras,self)
 	_button(compact_spawn_extras,"Launch last prop toward Homer",_launch_prop)
 	var phys := _tab("Physics")
 	_heading(phys,"SOLVER / PLAYBACK")
@@ -3860,6 +3855,8 @@ func _launch_prop() -> void:
 
 var static_map_batches:Node3D
 func _set_stage(which:String) -> void:
+	var restart_direct:bool=session_mode==6 and direct_sandbox.enabled
+	if restart_direct:direct_sandbox.leave()
 	if lan!=null and (lan.ready_for_clients or lan.world_ready):_set_status("Leave the LAN room before changing maps");return
 	if impact_response!=null:impact_response.clear()
 	if is_instance_valid(static_map_batches):static_map_batches.clear()
@@ -3883,6 +3880,7 @@ func _set_stage(which:String) -> void:
 	_release_all_taxi_holds()
 	if city!=null:city.clear();city=null
 	actor_lod.clear();lod_next=0.0
+	map_graphics.reset_for_stage()
 	stage=which
 	_set_floor_extent(PlayroomMaps.FLOOR_EXTENT if which in PlayroomMaps.NAMES else ExpandedPlayroom.EXTENT if which=="Room" else (400.0 if which==CityMap.NAME else (120.0 if which=="Construct Complex XL" else (200.0 if which.ends_with(" XL") else 100.0))))
 	for n in scene_nodes:
@@ -4027,7 +4025,9 @@ func _set_stage(which:String) -> void:
 	if runtime != null:
 		_sync_static_mesh();_sync_boxes()
 		if not loading_animator_scene:
-			if player_mode:_adopt_player()
+			if session_mode==6:
+				if restart_direct:direct_sandbox.enter()
+			elif player_mode:_adopt_player()
 			elif session_mode!=4:_spawn_homer()
 			if session_mode==3 and animator!=null:animator.enter()
 			if session_mode==4 and skate!=null:
@@ -4372,7 +4372,7 @@ func _build_mode_picker()->void:
 	var tab:=_tab("Gamemodes")
 	_heading(tab,"CHOOSE GAMEMODE")
 	mode_picker_status=_info(tab,"Select a mode. Your scene and other Homers are preserved.")
-	var descriptions:Array[String]=["Original Delirium physics playroom", "GTA IV animated player and combat", "Native physical player", "Animation editor and timeline", "Native Skate 3 skating, off-board movement and Hall of Meat", "ALS player locomotion, parkour, fists, physgun and gun"]
+	var descriptions:Array[String]=["Original Delirium physics playroom", "GTA IV animated player and combat", "Native physical player", "Animation editor and timeline", "Native Skate 3 skating, off-board movement and Hall of Meat", "ALS player locomotion, parkour, fists, physgun and gun","Direct animated first-person sandbox, procedural turns and construction tools"]
 	for i in range(SESSION_NAMES.size()):
 		if i==1:continue
 		var b:=_button(tab,SESSION_NAMES[i],_set_session.bind(i))
@@ -4444,6 +4444,7 @@ func _set_session(next:int)->void:
 	sandbox.brain.reset_manual()
 	sandbox.player_tools.reset()
 	if session_mode==5 and player_motion!=null:player_motion.leave()
+	if session_mode==6:direct_sandbox.leave()
 	if session_mode==4 and skate!=null and skate.active:skate.leave()
 	if map_maker!=null:map_maker.release_pins()
 	if session_mode==3:
@@ -4475,6 +4476,9 @@ func _set_session(next:int)->void:
 		_mode_notice("Skate 3: loading native engine…")
 	elif next==3:
 		_set_tool("Grab");animator.enter();dock_visible=false
+	elif next==6:
+		if not direct_sandbox.enter():session_mode=0;_refresh_mode_picker();_mode_notice("Direct Sandbox animation failed to load");return
+		running=true;dock_visible=false
 	elif player_mode:
 		free_move=false;follow=true
 		_adopt_player()
@@ -4836,7 +4840,7 @@ func _voxel_hit(id:int,part:int,point:Vector3,dir:Vector3)->void:
 
 func _update_floating_weapon(dt:float)->void:
 	if floating_weapon==null:return
-	floating_weapon.visible=floating_aim and tool=="Shoot" and not player_mode
+	floating_weapon.visible=floating_aim and tool=="Shoot" and not player_mode and session_mode!=6
 	if not floating_weapon.visible:return
 	var weapon_name:String=str(runtime.weapon_name(weapon_idx)) if weapon_idx>=0 else "pistol"
 	floating_weapon.set_model(weapon_name)
@@ -5341,6 +5345,7 @@ func _catalog_prop_size(kind:String)->Vector3:
 	if creator_mods.entries.has(kind) and creator_mods.entries[kind].type=="object":
 		var res:Dictionary=creator_mods.resources(kind)
 		if not res.is_empty():return res.bounds.size
+	if kind in ["Taxi","Road sedan","Sport coupe","Off-road SUV","Utility wagon","Civic sedan","Police cruiser"]:return Vector3(1.8,1.5,4.8)
 	if Construction.DIMS.has(kind) and kind!="Pillar":return Construction.dimensions(kind)
 	return {"Ball":Vector3.ONE*0.5,"Wrecking ball":Vector3.ONE,"Small ball":Vector3.ONE*0.24,"Large ball":Vector3.ONE*1.6,"Barrel":Vector3(0.58,0.88,0.58),"Traffic barrel":Vector3(0.6,0.9,0.6),"Heavy block":Vector3(1,0.8,0.8),"Ramp":Vector3(1.4,0.25,2.4),"Concrete slab":Vector3(1.6,0.22,0.85),"Wood plank":Vector3(0.28,0.13,2.5),"Steel beam":Vector3(0.35,0.35,2.2),"Pillar":Vector3(0.44,1.8,0.44),"Taxi":Vector3(1.8,1.5,4.3),"Police cruiser":Vector3(1.8,1.5,4.3),"Vehicle chassis":Vector3(1.6,0.22,2.6),"Robot chassis":Vector3(0.85,0.42,0.95),"Robot limb":Vector3(0.16,0.65,0.18),"Exoskeleton frame":Vector3(0.68,1.1,0.20),"Seat":Vector3(0.55,0.76,0.55),"Tire":Vector3(0.70,0.25,0.70),"Steering wheel prop":Vector3(0.38,0.10,0.38),"Turbine housing":Vector3(0.55,0.65,0.55),"Jet nozzle":Vector3(0.45,0.80,0.45),"Turret mount":Vector3(0.52,0.42,0.62),"Pressure plate":Vector3(0.75,0.08,0.75),"Servo housing":Vector3(0.22,0.25,0.22),"Battery pack":Vector3(0.42,0.25,0.32),"Solar panel":Vector3(1.2,0.07,0.8)}.get(kind,Vector3.ONE*0.65)
 
