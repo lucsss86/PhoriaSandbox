@@ -31,7 +31,7 @@ func verify()->void:
 	g.select_weapon("Gun:"+str(sandbox._find_weapon("ak47")));g.camera(.016)
 	check(g.equipped=="Gun" and g.capacity()==30 and g.fred_view.arms.size()==6 and g.fred_view.visible,"existing firearms with Fred camera arms")
 	g.equip("Physgun");g.camera(.016)
-	check(not g.fred_view.visible and g.viewmodel.items.Physgun.find_children("*","MeshInstance3D",true,false).size()>20,"rounded physgun")
+	check(g.fred_view.visible and g.fred_view.arms[15].visible and not g.fred_view.arms[16].visible and g.viewmodel.items.Physgun.find_children("*","MeshInstance3D",true,false).size()>20,"rounded physgun")
 	var box_pos:Vector3=cam.global_position-cam.global_basis.z*3
 	_spawn_prop("Crate",box_pos);var obj:RigidBody3D=props.back()
 	obj.freeze=true;drag_prop=obj;grab_prop_local=Vector3(.15,0,0);g.camera(.016)

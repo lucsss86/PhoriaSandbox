@@ -276,8 +276,8 @@ func _fire()->void:
 	if _client():
 		if equipped=="Gun":
 			if mag<=0:_reload();return
-			next_fire=host.sandbox.weapon_interval(gun_index);viewmodel.recoil=1;player.recoil=1;host.sandbox.play_gun_audio(host.cam.global_position,gun_index);host.lan.direct_action("fire_gun")
-		elif equipped=="Unarmed":next_fire=.36;player.recoil=1;host.lan.direct_action("fire_melee")
+			next_fire=host.sandbox.weapon_interval(gun_index);viewmodel.recoil=1;player.trigger_attack(false);host.sandbox.play_gun_audio(host.cam.global_position,gun_index);host.lan.direct_action("fire_gun")
+		elif equipped=="Unarmed":next_fire=.36;player.trigger_attack(true);host.lan.direct_action("fire_melee")
 		elif equipped=="Physgun":
 			host.lan._pick_remote_prop(host.render_image.get_global_rect().get_center());next_fire=.2
 		else:
@@ -288,19 +288,19 @@ func _fire()->void:
 	var ray:=_ray()
 	if equipped=="Gun":
 		if mag<=0:_reload();return
-		mag-=1;next_fire=host.sandbox.weapon_interval(gun_index);viewmodel.recoil=1;player.recoil=1
+		mag-=1;next_fire=host.sandbox.weapon_interval(gun_index);viewmodel.recoil=1;player.trigger_attack(false)
 		if host.lan.direct_room==null or not host.lan.direct_room.fire(self,ray.from,ray.dir,false):host._pick_pointer(ray.from,ray.dir)
 		else:host.sandbox.play_gun_audio(ray.from,gun_index)
 		if viewmodel.items.has("Gun"):host.sandbox.weapon_fx.flash(-1,viewmodel.items.Gun.muzzle(),ray.dir,player.weapon_name)
 	elif equipped=="Unarmed":
-		next_fire=.36;player.recoil=1
+		next_fire=.36;player.trigger_attack(true)
 		if host.lan.direct_room==null or not host.lan.direct_room.fire(self,ray.from,ray.dir,true):host._pick_pointer(ray.from,ray.dir)
 	else:host._pick_pointer(ray.from,ray.dir);next_fire=.2
 func _reload()->void:
 	if _client():
-		if equipped=="Gun" and mag<capacity() and reserve>0:host.lan.direct_action("reload");viewmodel.reload=1;player.reload=1
+		if equipped=="Gun" and mag<capacity() and reserve>0:host.lan.direct_action("reload");viewmodel.reload=1;player.trigger_reload()
 		return
-	if equipped=="Gun" and reserve>0 and mag<capacity() and reload_time<=0:reload_time=1.05;viewmodel.reload=1;player.reload=1
+	if equipped=="Gun" and reserve>0 and mag<capacity() and reload_time<=0:reload_time=1.05;viewmodel.reload=1;player.trigger_reload()
 func _native_reaction()->void:
 	if _client():host.lan.direct_action("physical");return
 	if ragdoll>=0 or not is_instance_valid(player) or host.agents.size()>=host.MAX_AGENTS:return
@@ -426,7 +426,13 @@ func camera(dt:float)->void:
 		pivot=vehicle.to_global(Vector3(.36,.38,-.12)) if not third_person else vehicle.global_position+Vector3.UP*1.2
 	else:previous_vehicle=null
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
-	host.cam.global_transform=Transform3D(basis,pivot+basis.z*(5.2 if is_instance_valid(vehicle) and third_person else 3.8 if third_person or ragdoll>=0 else 0))
+	var camera_pos:Vector3=pivot+basis.z*(5.2 if is_instance_valid(vehicle) and third_person else 3.8 if third_person or ragdoll>=0 else 0)
+	if third_person and ragdoll<0 and not is_instance_valid(vehicle):
+		camera_pos=pivot+basis.z*2.8+Basis(Vector3.UP,yaw).x*.56+Vector3.UP*.12
+		var ray:=PhysicsRayQueryParameters3D.create(pivot,camera_pos,1,[player.get_rid()])
+		var hit:Dictionary=player.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():camera_pos=hit.position+(pivot-hit.position).normalized()*.15
+	host.cam.global_transform=Transform3D(basis,camera_pos)
 	host.cam.fov=maxf(74,host.base_camera_fov)
 	host.cam.cull_mask|=VM.VIEW_LAYER
 	viewmodel.visible=not third_person and ragdoll<0 and not is_instance_valid(vehicle)
