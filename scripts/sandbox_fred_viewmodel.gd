@@ -62,8 +62,8 @@ func tick(player,tool,item:String,_yaw:float,_pitch:float,dt:float,show_view:boo
 		f=player.fred.action_pose(idle,gesture,weight)
 	var poses:=chain(player,f)
 	if item=="Physgun":
-		segment(player,19,20,Vector3(.11,-.30,.52),Vector3(.045,-.205,.19),FACING*poses[19].basis)
-		segment(player,15,16,Vector3(-.24,-.28,.32),Vector3(-.10,-.10,-.04),FACING*poses[15].basis)
+		segment(player,19,20,Vector3(.098,-.281,.442),Vector3(.045,-.205,.19),FACING*poses[19].basis)
+		segment(player,15,16,Vector3(-.19,-.216,.185),Vector3(-.10,-.10,-.04),FACING*poses[15].basis)
 		return
 	var neutral:=chain(player,idle)
 	var right:=Vector3(.02,-.06,-.04);var left:=Vector3(-.36,-.06,-.04)
@@ -79,5 +79,5 @@ func tick(player,tool,item:String,_yaw:float,_pitch:float,dt:float,show_view:boo
 	elif active and player.action_name=="reload":
 		left+=(FACING*(poses[16].origin-neutral[16].origin)).limit_length(.20)
 	# Shoulder sockets are screen-local; recoil and walking bounce remain shared.
-	grip_arm(player,poses,18,Vector3(.25,-.19,.39),right,Vector3(.8,-1,.1))
-	grip_arm(player,poses,14,Vector3(-.49,-.19,.39),left,Vector3(-.8,-1,.1))
+	grip_arm(player,poses,18,Vector3(.22,-.22,.27),right,Vector3(.8,-1,.1))
+	grip_arm(player,poses,14,Vector3(-.38,-.22,.24),left,Vector3(-.8,-1,.1))
