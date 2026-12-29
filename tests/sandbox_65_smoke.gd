@@ -31,20 +31,27 @@ func verify()->void:
 	g.equip("Unarmed")
 	await frames(15)
 	var hand_idle:Vector3=g.player.fred.nodes[20].position
-	g.player.trigger_attack(true)
+	g.next_fire=0;g._fire()
 	await frames(8)
 	check(g.player.action_serial>0 and g.player.fred.nodes[20].position.distance_to(hand_idle)>.025,"direct punch gesture moves Fred hand")
+	if OS.get_cmdline_user_args().has("screenshot"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/phoria-punch.png")
 	await frames(20)
 	g.touch_move=Vector2(1,0);await frames(20)
-	g.player.trigger_attack(true);await frames(5)
+	g.next_fire=0;g._fire();await frames(5)
 	check(g.player.action_name.begins_with("punch") and g.player.state=="move","gesture plays during side locomotion")
 	g.touch_move=Vector2.ZERO;await frames(20)
 	g.select_weapon("Gun:"+str(sandbox._find_weapon("ak47")));g.camera(.016)
 	check(g.equipped=="Gun" and g.capacity()==30 and g.fred_view.arms.size()==6 and g.fred_view.visible,"existing firearms with Fred camera arms")
-	g.player.trigger_attack(false);await frames(5)
-	check(g.player.action_name=="shoot" and g.player.action_stance=="rifle","rifle-specific firing activity")
+	var old_mag:int=g.mag
+	g.next_fire=0;g._fire();await frames(5)
+	check(g.player.action_name=="shoot" and g.player.action_stance=="rifle" and g.mag==old_mag-1 and g.viewmodel.recoil>0,"rifle-specific firing activity")
+	if OS.get_cmdline_user_args().has("screenshot"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/phoria-fire.png")
 	check(g.fred_view.transform.is_equal_approx(g.viewmodel.transform),"shared camera spring")
-	g.player.trigger_reload();await frames(5)
+	g._reload();await frames(5)
 	check(g.player.action_name=="reload","reload gesture")
 	g.third_person=true;g.player.set_third_person(true);g.camera(.016)
 	var shoulder:Vector3=cam.global_position-(g.player.global_position+Vector3.UP*g.player.eye_height)

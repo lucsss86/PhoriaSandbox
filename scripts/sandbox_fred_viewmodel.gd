@@ -66,7 +66,14 @@ func tick(player,tool,item:String,_yaw:float,_pitch:float,dt:float,show_view:boo
 		segment(player,15,16,Vector3(-.19,-.216,.185),Vector3(-.10,-.10,-.04),FACING*poses[15].basis)
 		return
 	var neutral:=chain(player,idle)
-	var right:=Vector3(.02,-.06,-.04);var left:=Vector3(-.36,-.06,-.04)
+	# Add a small weapon-specific authored firing impulse to the existing spring,
+	# keeping both grips attached instead of independently moving the gun.
+	if item=="Gun" and active and player.action_name=="shoot":
+		var delta:Vector3=(FACING*(poses[20].origin-neutral[20].origin)).limit_length(.06)
+		var q:Quaternion=(FACING*poses[20].basis*(FACING*neutral[20].basis).inverse()).get_rotation_quaternion()
+		tool.transform=tool.transform*Transform3D(Basis(Quaternion.IDENTITY.slerp(q,.20)),delta*.55)
+		transform=tool.transform
+	var right:=Vector3(.02,.025,-.06);var left:=Vector3(-.36,.025,-.06)
 	if item=="Gun":
 		var grips:Array=Weapon.grip_points(player.weapon_name)
 		right=grips[0];left=grips[1]

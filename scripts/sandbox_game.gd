@@ -428,7 +428,7 @@ func camera(dt:float)->void:
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
 	var camera_pos:Vector3=pivot+basis.z*(5.2 if is_instance_valid(vehicle) and third_person else 3.8 if third_person or ragdoll>=0 else 0)
 	if third_person and ragdoll<0 and not is_instance_valid(vehicle):
-		camera_pos=pivot+basis.z*2.8+Basis(Vector3.UP,yaw).x*.56+Vector3.UP*.12
+		camera_pos=pivot+basis.z*1.85+Basis(Vector3.UP,yaw).x*.56+Vector3.UP*.08
 		var ray:=PhysicsRayQueryParameters3D.create(pivot,camera_pos,1,[player.get_rid()])
 		var hit:Dictionary=player.get_world_3d().direct_space_state.intersect_ray(ray)
 		if not hit.is_empty():camera_pos=hit.position+(pivot-hit.position).normalized()*.15
