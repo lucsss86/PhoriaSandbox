@@ -104,6 +104,7 @@ func build(tab:VBoxContainer)->void:
 		if _valid():selected.set_meta("map_power",power_edit.value);_edited())
 	_btn(tab,"Release spike-held Homers",release_pins)
 	_btn(tab,"Reset range scores",reset_scores)
+	host.map_graphics.build(tab,self)
 	_label(tab,"Named maps • portable JSON export/import")
 	name_edit=LineEdit.new();name_edit.text="My map";name_edit.placeholder_text="Map name";tab.add_child(name_edit)
 	map_picker=OptionButton.new();tab.add_child(map_picker);map_picker.item_selected.connect(func(i:int):name_edit.text=map_picker.get_item_text(i))
@@ -250,6 +251,8 @@ func set_color(value:Color)->void:
 	if updating or not _valid():return
 	var m:MeshInstance3D=_mesh(selected)
 	if m==null:return
+	if selected.has_meta("map_surface"):
+		var surface:Dictionary=selected.get_meta("map_surface").duplicate(true);surface.tint=value.to_html(false);host.map_graphics.apply_surface(selected,surface);_edited();return
 	var mat:=StandardMaterial3D.new();mat.albedo_color=value;m.material_override=mat
 	if selected.has_meta("construction_parts"):
 		for child in selected.get_children():
@@ -553,6 +556,7 @@ func describe(b:RigidBody3D)->Dictionary:
 	var row:Dictionary=_transform(b);var mesh:MeshInstance3D=_mesh(b);var color:Color=Color(0.5,0.5,0.5)
 	if mesh!=null and mesh.material_override is StandardMaterial3D:color=mesh.material_override.albedo_color
 	row.merge({"id":_id(b),"kind":str(b.get_meta("kind","Box")),"geometry":bool(b.get_meta("map_geometry",false)),"size":_v(b.get_meta("half",Vector3.ONE*0.5)*2.0),"mass":b.mass,"frozen":Construction.anchored(b) or bool(b.get_meta("editor_frozen",b.freeze)),"gravity":b.gravity_scale,"color":[color.r,color.g,color.b,color.a],"motion":b.get_meta("map_motion",{}).duplicate(true),"power":float(b.get_meta("map_power",10.0)),"weapon":int(b.get_meta("weapon_index",-1))},true)
+	if b.has_meta("map_surface"):row["surface"]=b.get_meta("map_surface").duplicate(true)
 	if b.has_meta("vehicle_variant"):row["vehicle_variant"]=str(b.get_meta("vehicle_variant"))
 	if b.has_meta("fighter_role"):row["fighter_role"]=str(b.get_meta("fighter_role"))
 	return row
@@ -564,7 +568,7 @@ func restore(row:Dictionary)->RigidBody3D:
 		var count:int=host.props.size()
 		if kind=="Gun":host._spawn_weapon(int(row.get("weapon",-1)),at)
 		elif kind=="Melee weapon" and str(row.get("fighter_role","")) in ["Fighter","Lancer","Swordsman","Sheriff","Archer","Berserk","Ninja"]:host.sandbox.spawn_melee_pickup(str(row.fighter_role),at)
-		elif kind=="Taxi" and str(row.get("vehicle_variant","")) in ["Police cruiser","Civic sedan","Utility wagon"]:host._spawn_prop(str(row.vehicle_variant),at)
+		elif kind=="Taxi" and str(row.get("vehicle_variant","")) in ["Police cruiser","Civic sedan","Utility wagon","Road sedan","Sport coupe","Off-road SUV"]:host._spawn_prop(str(row.vehicle_variant),at)
 		else:host._spawn_prop(kind,at)
 		if host.props.size()>count:b=host.props.back()
 	if not is_instance_valid(b):return null
@@ -578,6 +582,7 @@ func restore(row:Dictionary)->RigidBody3D:
 		if b.has_meta("construction_parts"):
 			for child in b.get_children():
 				if child is MeshInstance3D and not child.is_in_group("showcase_contact_ao"):child.material_override=material
+	if row.has("surface"):host.map_graphics.apply_surface(b,row.surface)
 	var motion:Variant=row.get("motion",{})
 	if motion is Dictionary:b.set_meta("map_motion",motion.duplicate(true))
 	b.set_meta("map_power",clampf(float(row.get("power",10.0)),0,50))
@@ -590,7 +595,7 @@ func _map_data()->Dictionary:
 		if is_instance_valid(b):objects.append(describe(b))
 	for w in welds:
 		if is_instance_valid(w["a"]) and is_instance_valid(w["b"]):links.append([_id(w["a"]),_id(w["b"])])
-	return {"format":"delirium-map","version":1,"name":name_edit.text.strip_edges(),"stage":host.stage,"objects":objects,"welds":links,"next_id":next_id,"camera":Exchange.camera(host),"thumbnail":saved_thumbnail}
+	return {"format":"delirium-map","version":1,"name":name_edit.text.strip_edges(),"stage":host.stage,"objects":objects,"welds":links,"next_id":next_id,"camera":Exchange.camera(host),"thumbnail":saved_thumbnail,"graphics":host.map_graphics.config.duplicate(true)}
 func _path()->String:
 	var safe:String=name_edit.text.strip_edges().validate_filename();return FOLDER+(safe if not safe.is_empty() else "My map")+".dmap.json"
 func _write(path:String)->bool:
@@ -607,7 +612,7 @@ func refresh_maps()->void:
 func new_map()->void:
 	if host.runtime==null or (host.animator!=null and host.animator.recording):return
 	if host.session_mode not in [0,3]:host._set_session(0)
-	host._set_stage("Empty");host._open_named("Map maker");refresh();_note("New blank map")
+	host._set_stage("Empty");host.map_graphics._set_config("enabled",true);host._open_named("Map maker");refresh();_note("New blank map")
 func load_map()->void:_read(_path())
 func _is_vec(v:Variant)->bool:
 	if not v is Array or v.size()!=3:return false
@@ -625,6 +630,7 @@ func _valid_row(row:Variant)->bool:
 			if not (c is int or c is float) or not is_finite(float(c)):return false
 	for k in ["position","rotation","size"]:
 		if not _is_vec(row.get(k,null)):return false
+	if row.has("surface") and not host.map_graphics.valid_surface(row.surface):return false
 	var m:Variant=row.get("motion",{})
 	if not m is Dictionary:return false
 	for k in ["mode","axis","seconds","speed"]:
@@ -647,6 +653,7 @@ func _read(path:String,open_panel:bool=true)->bool:
 	return restore_data(data,open_panel)
 func validate_map_data(data:Dictionary)->bool:
 	if data.get("format","")!="delirium-map" or data.get("version",0)!=1 or not data.get("objects") is Array or data.objects.size()>host.MAX_PROPS:return false
+	if not host.map_graphics.valid_config(data.get("graphics",{})):return false
 	if not data.get("stage") is String or data.stage not in host.MainMenu.MAPS:return false
 	if not data.get("name","") is String or not data.get("welds",[]) is Array:return false
 	if data.get("welds",[]).size()>host.MAX_PROPS*2:return false
@@ -673,7 +680,8 @@ func restore_data(data:Dictionary,open_panel:bool=false)->bool:
 	if links is Array:
 		for link in links:
 			if link is Array and link.size()==2 and created.has(str(link[0])) and created.has(str(link[1])):_create_weld(created[str(link[0])],created[str(link[1])])
-	name_edit.text=str(data.get("name","My map"))
+	host.map_graphics.config=data.get("graphics",{}).duplicate(true);host.map_graphics.apply();host.map_graphics.sync_ui()
+	if is_instance_valid(name_edit):name_edit.text=str(data.get("name","My map"))
 	saved_camera=data.get("camera",{}) if Exchange.camera_valid(data.get("camera")) else {}
 	saved_thumbnail=str(data.get("thumbnail",""))
 	if open_panel:host._open_named("Map maker")

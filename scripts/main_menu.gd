@@ -69,7 +69,7 @@ const ACCENT=Color(0.48,0.74,0.96)
 func setup(studio,config)->void:
 	host=studio;settings=config;layer=100
 	launch_map=str(settings.values.map);if_not_map()
-	launch_mode=clampi(int(settings.values.mode),0,5)
+	launch_mode=clampi(int(settings.values.mode),0,6)
 	if launch_mode==1:launch_mode=5
 	ui_theme=_theme()
 	root=Control.new();root.theme=ui_theme;add_child(root);root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -537,7 +537,7 @@ func _show_host_room()->void:
 	_label(v,"Server name",16)
 	lan_name=LineEdit.new();lan_name.text="Phoria:Sandbox";lan_name.max_length=40;v.add_child(lan_name)
 	_label(v,"Game mode",16)
-	var game_mode:=OptionButton.new();game_mode.custom_minimum_size.y=44;game_mode.add_item("Sandbox",5);game_mode.add_item("Playroom",0);game_mode.add_item("Physical Homer",2);game_mode.add_item("Skate 3",4);v.add_child(game_mode)
+	var game_mode:=OptionButton.new();game_mode.custom_minimum_size.y=44;game_mode.add_item("Sandbox Player Mode",5);game_mode.add_item("Playroom",0);game_mode.add_item("Physical Homer",2);game_mode.add_item("Skate 3",4);v.add_child(game_mode)
 	_label(v,"Map",16)
 	var map_picker:=OptionButton.new();map_picker.custom_minimum_size.y=44;v.add_child(map_picker)
 	for map_name in MAPS:

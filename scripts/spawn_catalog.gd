@@ -14,7 +14,7 @@ var items:Array=[]
 var category:="Homers"
 var addon_tabs:Dictionary={}
 var npc_bar:GridContainer
-const NPC_TABS={"Homers":"Euphoria Dummy","AI":"Experimental AI","NPCs":"NPC AI","Monsters":"Monsters","Animals":"Animals"}
+const NPC_TABS={"Homers":"Euphoria Dummy","AI":"Experimental AI","NPCs":"NPC AI","Monsters":"Monsters","Animals":"Animals","Animated":"Animated NPCs"}
 var team:=0
 var dummy_ai:=false
 var dummy_chat:=false
@@ -231,6 +231,7 @@ func _choose_tool(name:String)->void:
 	if name=="Body part editor":host._open_named("Interact");return
 	if name not in Mechanisms.TOOLS:return
 	host.mechanisms.select_tool(name)
+	if host.session_mode==6:host.direct_sandbox.equip("Toolgun");_sync_tool();_return_to_world();return
 	if host.player_mode:host._sandbox_tool("Complex Mechanisms")
 	else:host._set_tool("Complex Mechanisms")
 	_sync_tool()
@@ -264,6 +265,8 @@ func _category(name:String)->void:
 	if addon_tabs.has(name):
 		addon_tabs[name].builder.call(listing);return
 	match name:
+		"Animated":
+			host._info(listing,"Animated NPCs will use the new direct Sandbox controller. AI and combat are reserved for the next phase.")
 		"Models":
 			host._button(listing,"+  Character Studio",host.open_creator_studio.bind("character"))
 			host._button(listing,"Manage saved models",_manage_saved.bind("character"))
@@ -273,7 +276,6 @@ func _category(name:String)->void:
 				_model_card(cards,model,model,Profiles.texture("res://assets/skins/preview_"+model.to_lower()+".png"))
 			_model_card(cards,"ALS","ALS Mannequin",load("res://assets/skins/preview_als.png"))
 			_model_card(cards,"Endorphin","Endorphin",Profiles.texture("res://assets/skins/preview_endorphin.png"))
-			_pauly_card(cards)
 			for key in host.creator_mods.entries:
 				var mod:Dictionary=host.creator_mods.entries[key]
 				if mod.type!="character":continue
@@ -336,7 +338,7 @@ func _category(name:String)->void:
 			groups.select(["Objects","Geometry","Fun & Misc","Accessories","Vehicles"].find(object_group));listing.add_child(groups)
 			groups.item_selected.connect(func(i):object_group=groups.get_item_text(i);_category("Objects"))
 			if object_group=="Vehicles":
-				for vehicle in ["Taxi","Police cruiser","Civic sedan","Utility wagon"]:_item(vehicle,{"kind":"prop","name":vehicle})
+				for vehicle in ["Road sedan","Sport coupe","Off-road SUV","Utility wagon","Police cruiser"]:_item(vehicle,{"kind":"prop","name":vehicle})
 				return
 			if object_group=="Accessories":
 				accessories.build(listing)
@@ -379,17 +381,6 @@ func _category(name:String)->void:
 				button.add_theme_color_override("font_color",COLORS[i])
 			host._button(listing,"Assign selected Homer",_assign)
 			host._info(listing,"New Homers inherit this team. Different teams can become rivals or friends; cops pursue bandits.")
-func _pauly_card(parent:Control)->void:
-	var box:=VBoxContainer.new();box.size_flags_horizontal=Control.SIZE_EXPAND_FILL;parent.add_child(box)
-	var active:String=host.selected_model if host.Pauly.is_pauly(host.selected_model) else "Pauly/base"
-	var key:String=active.trim_prefix("Pauly/")
-	var button:=_model_card(box,active,"Pauly",Profiles.texture("res://assets/skins/pauly/"+key+".png"))
-	var menu:=MenuButton.new();menu.text=host.Pauly.LABELS[key]+"  ▾";menu.custom_minimum_size.y=32;box.add_child(menu)
-	var keys:Array=host.Pauly.LABELS.keys()
-	for i in range(keys.size()):
-		menu.get_popup().add_radio_check_item(str(host.Pauly.LABELS[keys[i]]),i)
-		menu.get_popup().set_item_checked(i,keys[i]==key)
-	menu.get_popup().id_pressed.connect(func(i:int):_select_model("Pauly/"+str(keys[i])))
 func _model_card(parent:Control,key:String,title:String,texture:Texture2D)->Button:
 	var button:=Button.new();button.text=title;button.tooltip_text=title;button.toggle_mode=true;button.button_pressed=host.selected_model==key
 	button.icon=texture if texture!=null else load("res://assets/ui/editor/homer.svg")
