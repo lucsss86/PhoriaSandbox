@@ -17,7 +17,7 @@ func setup(parent:Node3D,parts:Array,profile:String)->bool:
 		var base:="res://assets/animations/fred_sandbox/"+key
 		var index:Variant=JSON.parse_string(FileAccess.get_file_as_string(base+".json"))
 		if not index is Dictionary:return false
-		var raw:=FileAccess.get_file_as_bytes(base+".bin").decompress_dynamic(4000000,FileAccess.COMPRESSION_DEFLATE)
+		var raw:=FileAccess.get_file_as_bytes(base+".bin").decompress_dynamic(12000000,FileAccess.COMPRESSION_DEFLATE)
 		if raw.is_empty():return false
 		var decoded:=PackedFloat32Array();decoded.resize(raw.size()/2)
 		for i in decoded.size():decoded[i]=float(raw.decode_s16(i*2))/(4096.0 if i%7<3 else 32767.0)
@@ -40,6 +40,27 @@ func sample(name:String,time:float)->PackedFloat32Array:
 	var a:int=int(clip.offset)+floori(frame)*147
 	var b:int=int(clip.offset)+mini(floori(frame)+1,count-1)*147
 	return blend(data.slice(a,a+147),data.slice(b,b+147),frame-floorf(frame))
+func duration(name:String)->float:
+	var clip:Dictionary=idx.get(name,idx["free/idle"])
+	return float(maxi(1,int(clip.count)-1))/float(clip.fps)
+func sample_phase(name:String,phase:float)->PackedFloat32Array:
+	return sample(name,fposmod(phase,1.0)*duration(name))
+func joint_rotation(f:PackedFloat32Array,i:int)->Quaternion:
+	var j:=i*7
+	return Quaternion(f[j+3],f[j+4],f[j+5],f[j+6]).normalized()
+## Retain the locomotion root and legs. Compose a gesture in parent-relative
+## joint space directly on the same Fred body so the joint anchors remain intact.
+func action_pose(base:PackedFloat32Array,gesture:PackedFloat32Array,weight:float)->PackedFloat32Array:
+	var result:=base.duplicate()
+	for i in range(7,21):
+		var parent:=int(rig[i].parent)
+		var q0:=joint_rotation(base,parent).inverse()*joint_rotation(base,i)
+		var q1:=joint_rotation(gesture,parent).inverse()*joint_rotation(gesture,i)
+		var amount:=weight*(0.35 if i<13 else 1.0)
+		var q:=joint_rotation(result,parent)*q0.slerp(q1,amount)
+		var j:=i*7
+		result[j+3]=q.x;result[j+4]=q.y;result[j+5]=q.z;result[j+6]=q.w
+	return result
 static func blend(a:PackedFloat32Array,b:PackedFloat32Array,t:float)->PackedFloat32Array:
 	if a.size()!=147:return b
 	var result:=PackedFloat32Array();result.resize(147)
