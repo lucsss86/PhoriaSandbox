@@ -1024,7 +1024,7 @@ func tick(move:Vector2,dt:float)->void:
 		var relative_sq:float=relative.length_squared()
 		if relative_sq>9.0:
 			var time:float=clampf(delta.dot(relative)/relative_sq,0,0.22)
-			if time>0 and (delta-relative*time).length()<0.6:
+			if time>0 and (delta-relative*time).length_squared()<0.36:
 				interrupt(id);return
 	if player_port.tick(move,dt):return
 	# No legacy movement graph on ALS failure. Release to native recovery.
