@@ -5,6 +5,13 @@ const VM=preload("res://scripts/camera_viewmodel.gd")
 var host
 var player:CharacterBody3D
 var viewmodel:Node3D
+var fred_view:Node3D
+var grab_visual:Node3D
+var gun_index:=-1
+var ammo_by_gun:Dictionary={}
+var rotate_held:=false
+var vehicle_heading:=0.0
+var previous_vehicle:RigidBody3D
 var hud:Control
 var vitals:Control
 var health:=200.0
@@ -45,6 +52,9 @@ func enter(at:Vector3=Vector3.INF)->bool:
 	if not player.setup():player.queue_free();player=null;return false
 	health=200;death_wait=0;touch_run=false;touch_buttons.clear();yaw=0;pitch=0;player.view_yaw=yaw;third_person=false;jump_held=false;touch_crouch=false;mag=17;reserve=68;reload_time=0;next_fire=0
 	viewmodel=Tools.new();host.cam.add_child(viewmodel);viewmodel.setup();viewmodel.equip("Physgun")
+	fred_view=preload("res://scripts/sandbox_fred_viewmodel.gd").new();host.cam.add_child(fred_view);fred_view.setup(player)
+	grab_visual=preload("res://scripts/sandbox_grab_visual.gd").new();host.add_child(grab_visual)
+	gun_index=host.sandbox._find_weapon("pistol");ammo_by_gun.clear()
 	host.cam.cull_mask|=VM.VIEW_LAYER
 	host.free_move=false;host.follow=false;host.infinite_health=false
 	host._set_tool("Grab");equipped="Physgun";enabled=true
@@ -53,6 +63,7 @@ func enter(at:Vector3=Vector3.INF)->bool:
 func leave()->void:
 	if not enabled:return
 	enabled=false;host._end_pointer();pending.clear()
+	if host.catalog!=null and host.catalog.expanded:host.catalog.set_expanded(false)
 	if is_instance_valid(vehicle):vehicle.park()
 	vehicle=null
 	if ragdoll>=0 and host.agents.has(ragdoll) and not _client():host.selected=ragdoll;host._remove_homer()
@@ -60,6 +71,8 @@ func leave()->void:
 	if is_instance_valid(player):player.queue_free()
 	if is_instance_valid(viewmodel):viewmodel.queue_free()
 	if is_instance_valid(hud):hud.queue_free()
+	if is_instance_valid(fred_view):fred_view.queue_free()
+	if is_instance_valid(grab_visual):grab_visual.queue_free()
 	if is_instance_valid(host.mobile_hud):host.mobile_hud.reset_controls()
 	touch_buttons.clear();player=null;viewmodel=null;hud=null;move_id=-1;look_id=-1;touch_move=Vector2.ZERO;fire_held=false;cursor_free=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -85,7 +98,7 @@ func touch_action(name:String,down:bool)->void:
 		"Crouch":_action("crouch",true)
 		"Taxi","Ride":_action("use",true)
 		"Reload":
-			if equipped=="Toolgun":host._open_named("Complex Mechanisms")
+			if equipped=="Toolgun":_action("spawn",true)
 			else:_action("reload",true)
 		"Freeze":pending.append("freeze")
 		"Unfreeze":pending.append("unfreeze")
@@ -139,7 +152,10 @@ func _action(key:String,down:bool)->void:
 		"spawn":
 			host._end_pointer();if_client_release();reset_touch()
 			if host.dock_visible:host.catalog._return_to_world()
-			else:host._open_named("Spawn");host.catalog.set_expanded(true)
+			else:
+				host.drawn_ui._close_menu()
+				host.drawn_ui.in_menu_route=true;host._open_named("Spawn");host.drawn_ui.in_menu_route=false
+				host.catalog.set_expanded(true);host.catalog.pop_open()
 		"crouch":touch_crouch=not touch_crouch
 		"switch":_open_weapon_selector()
 		"cycle":equip(["Physgun","Toolgun","Gun","Unarmed"][(["Physgun","Toolgun","Gun","Unarmed"].find(equipped)+1)%4])
@@ -149,9 +165,15 @@ func _action(key:String,down:bool)->void:
 func _open_weapon_selector()->void:
 	if host.gesture_wheel==null:return
 	host._end_pointer();if_client_release();reset_touch()
-	host.gesture_wheel.open_weapons({"Guns":[["Pistol","Gun:direct"]]})
+	var guns:Array=[]
+	for i in host.runtime.weapon_count():
+		var name:String=str(host.runtime.weapon_name(i))
+		if name.to_upper().trim_prefix("WEAPON_") in preload("res://scripts/sandbox_weapon_fx.gd").SUPPORTED:guns.append([name.trim_prefix("WEAPON_").capitalize(),"Gun:"+str(i)])
+	host.gesture_wheel.open_weapons({"Guns":guns})
 func select_weapon(key:String)->void:
-	if key=="Gun:direct":equip("Gun")
+	if key.begins_with("Gun:"):
+		var index:int=host.sandbox._find_weapon("pistol") if key=="Gun:direct" else int(key.trim_prefix("Gun:"))
+		select_gun(index);equip("Gun")
 	elif key=="Fists":equip("Unarmed")
 	elif key in ["Physgun","Toolgun"]:equip(key)
 func input(event:InputEvent)->bool:
@@ -164,17 +186,20 @@ func input(event:InputEvent)->bool:
 		if event.keycode==KEY_ESCAPE and event.pressed:
 			if host.dock_visible:host.catalog._return_to_world();return true
 			return false
-		if event.pressed and not event.echo and PCBindings.resolve("Player Sandbox",event)=="spawn":_action("spawn",true);return true
+		if event.pressed and not event.echo and not host.get_viewport().gui_get_focus_owner() is LineEdit and PCBindings.resolve("Player Sandbox",event)=="spawn":_action("spawn",true);return true
 	if menu_open():return false
 	if event is InputEventKey:
 		var action:String=PCBindings.resolve("Player Sandbox",event)
 		if action=="jump":_action("jump",event.pressed);return true
+		if event.keycode==KEY_E and holding() and equipped=="Physgun":rotate_held=event.pressed;return true
 		if not event.pressed or event.echo:return true
-		match event.keycode:
-			KEY_1:equip("Physgun")
-			KEY_2:equip("Toolgun")
-			KEY_3:equip("Gun")
-			KEY_4:equip("Unarmed")
+		match (event.physical_keycode if event.physical_keycode!=0 else event.keycode):
+			KEY_1:equip("Unarmed")
+			KEY_2:equip("Gun")
+			KEY_3:cycle_gun()
+			KEY_4:cycle_gun()
+			KEY_5:equip("Physgun")
+			KEY_6:equip("Toolgun")
 			KEY_F2:_action("free",true)
 			_:
 				match action:
@@ -191,32 +216,52 @@ func input(event:InputEvent)->bool:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:_action("fire",event.pressed);return true
 			MOUSE_BUTTON_RIGHT:
-				if event.pressed:pending.append("freeze")
+				if event.pressed and equipped=="Physgun":rotate_held=false;pending.append("freeze")
 				return true
 			MOUSE_BUTTON_WHEEL_UP:
-				if event.pressed:pending.append("closer")
+				if event.pressed:
+					if holding():pending.append("closer")
+					else:cycle_slot(-1)
 				return true
 			MOUSE_BUTTON_WHEEL_DOWN:
-				if event.pressed:pending.append("farther")
+				if event.pressed:
+					if holding():pending.append("farther")
+					else:cycle_slot(1)
 				return true
 	return false
 func look(relative:Vector2)->void:
+	if rotate_held and holding():
+		if not _client():host.sandbox.rotate_target(Vector3.UP,relative.x*.006)
+		return
 	yaw-=relative.x*.003*host.camera_sensitivity*(-1.0 if host.invert_camera_x else 1.0)
 	pitch=clampf(pitch-relative.y*.003*host.camera_sensitivity*(-1.0 if host.invert_camera_y else 1.0),-1.49,1.49)
 func if_client_release()->void:
 	if _client():host.lan.local_held=""
+func capacity()->int:
+	return host.sandbox._capacity(gun_index)
+func select_gun(index:int)->void:
+	if index<0 or index>=host.runtime.weapon_count() or index==gun_index:return
+	var name:String=str(host.runtime.weapon_name(index))
+	if name.to_upper().trim_prefix("WEAPON_") not in preload("res://scripts/sandbox_weapon_fx.gd").SUPPORTED:return
+	if gun_index>=0:ammo_by_gun[gun_index]=Vector2i(mag,reserve)
+	gun_index=index
+	var a:Vector2i=ammo_by_gun.get(index,Vector2i(capacity(),capacity()*4));mag=a.x;reserve=a.y;reload_time=0
+	player.weapon_name=name
+func cycle_gun()->void:
+	for j in range(1,host.runtime.weapon_count()+1):
+		var n:int=(gun_index+j)%host.runtime.weapon_count()
+		if str(host.runtime.weapon_name(n)).to_upper().trim_prefix("WEAPON_") in preload("res://scripts/sandbox_weapon_fx.gd").SUPPORTED:select_gun(n);equip("Gun");return
+func cycle_slot(direction:int)->void:
+	var slots:=["Unarmed","Gun","Physgun","Toolgun"];equip(slots[posmod(slots.find(equipped)+direction,slots.size())])
 func equip(value:String)->void:
-	host._end_pointer();if_client_release()
-	equipped=value
-	player.armed=value!="Unarmed"
+	host._end_pointer();if_client_release();rotate_held=false
+	equipped=value;player.equipment=value;player.armed=value!="Unarmed"
 	if value=="Gun":
-		host.weapon_idx=host.sandbox._find_weapon("pistol")
-	if value=="Gun" and not viewmodel.items.has("Gun"):
+		if gun_index<0:gun_index=host.sandbox._find_weapon("pistol")
+		host.weapon_idx=gun_index
+		player.weapon_name=str(host.runtime.weapon_name(gun_index))
 		var model=preload("res://scripts/floating_weapon.gd").new()
-		viewmodel.set_firearm(model)
-		model.set_model(str(host.runtime.weapon_name(host.weapon_idx)) if host.weapon_idx>=0 else "pistol")
-		for node in model.find_children("*","GeometryInstance3D",true,false):node.layers=VM.VIEW_LAYER;node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
+		model.set_model(player.weapon_name);viewmodel.set_firearm(model)
 	viewmodel.equip(value)
 	host._set_tool("Shoot" if value=="Gun" else "Melee" if value=="Unarmed" else "Grab" if value=="Physgun" else "Complex Mechanisms")
 func _ray()->Dictionary:
@@ -231,8 +276,8 @@ func _fire()->void:
 	if _client():
 		if equipped=="Gun":
 			if mag<=0:_reload();return
-			next_fire=.16;viewmodel.recoil=1;player.recoil=1;host.lan.direct_action("fire_gun")
-		elif equipped=="Unarmed":next_fire=.36;host.lan.direct_action("fire_melee")
+			next_fire=host.sandbox.weapon_interval(gun_index);viewmodel.recoil=1;player.recoil=1;host.sandbox.play_gun_audio(host.cam.global_position,gun_index);host.lan.direct_action("fire_gun")
+		elif equipped=="Unarmed":next_fire=.36;player.recoil=1;host.lan.direct_action("fire_melee")
 		elif equipped=="Physgun":
 			host.lan._pick_remote_prop(host.render_image.get_global_rect().get_center());next_fire=.2
 		else:
@@ -243,23 +288,25 @@ func _fire()->void:
 	var ray:=_ray()
 	if equipped=="Gun":
 		if mag<=0:_reload();return
-		mag-=1;next_fire=.16;viewmodel.recoil=1;player.recoil=1
+		mag-=1;next_fire=host.sandbox.weapon_interval(gun_index);viewmodel.recoil=1;player.recoil=1
 		if host.lan.direct_room==null or not host.lan.direct_room.fire(self,ray.from,ray.dir,false):host._pick_pointer(ray.from,ray.dir)
+		else:host.sandbox.play_gun_audio(ray.from,gun_index)
+		if viewmodel.items.has("Gun"):host.sandbox.weapon_fx.flash(-1,viewmodel.items.Gun.muzzle(),ray.dir,player.weapon_name)
 	elif equipped=="Unarmed":
-		next_fire=.36
+		next_fire=.36;player.recoil=1
 		if host.lan.direct_room==null or not host.lan.direct_room.fire(self,ray.from,ray.dir,true):host._pick_pointer(ray.from,ray.dir)
 	else:host._pick_pointer(ray.from,ray.dir);next_fire=.2
 func _reload()->void:
 	if _client():
-		if equipped=="Gun" and mag<17 and reserve>0:host.lan.direct_action("reload");viewmodel.reload=1;player.reload=1
+		if equipped=="Gun" and mag<capacity() and reserve>0:host.lan.direct_action("reload");viewmodel.reload=1;player.reload=1
 		return
-	if equipped=="Gun" and reserve>0 and mag<17 and reload_time<=0:reload_time=1.05;viewmodel.reload=1;player.reload=1
+	if equipped=="Gun" and reserve>0 and mag<capacity() and reload_time<=0:reload_time=1.05;viewmodel.reload=1;player.reload=1
 func _native_reaction()->void:
 	if _client():host.lan.direct_action("physical");return
 	if ragdoll>=0 or not is_instance_valid(player) or host.agents.size()>=host.MAX_AGENTS:return
 	var saved:int=host.selected
 	var prior:String=host.selected_model
-	host.select_character_model("ALS")
+	host.select_character_model("Fred")
 	var id:int=host.sandbox.spawn("Homer",player.global_position)
 	host.select_character_model(prior)
 	if id<0:return
@@ -308,7 +355,7 @@ func physics(dt:float)->void:
 	next_fire=maxf(0,next_fire-dt)
 	if reload_time>0:
 		reload_time=maxf(0,reload_time-dt)
-		if reload_time==0:var added:int=mini(17-mag,reserve);mag+=added;reserve-=added
+		if reload_time==0:var added:int=mini(capacity()-mag,reserve);mag+=added;reserve-=added
 	var move:=network_move()
 	if open or host.mobile_hud.editing:
 		move=Vector2.ZERO
@@ -333,7 +380,9 @@ func physics(dt:float)->void:
 			"rotate":host._rotate_target()
 			"closer":host._phys_distance(-.4)
 			"farther":host._phys_distance(.4)
-			"reload":_reload()
+			"reload":
+				if equipped=="Physgun":host._freeze_target(false)
+				else:_reload()
 			"undo":host._undo_spawn()
 			"physical":_native_reaction()
 			"use":_use_vehicle()
@@ -350,7 +399,7 @@ func physics(dt:float)->void:
 	player.motor(dt,move,not open and (jump_held or PCBindings.down("jump")),touch_run or PCBindings.down("sprint"),PCBindings.down("walk"),touch_crouch or PCBindings.down("crouch"))
 	if not _client() and player.last_impact>8.5:damage((player.last_impact-8.5)*4.0)
 	if not _client() and player.last_impact>13.5:_native_reaction()
-	if fire_held and equipped=="Gun" and not open:_fire()
+	if fire_held and equipped=="Gun" and not open and preload("res://scripts/floating_weapon.gd").resolve_model(player.weapon_name) in ["smg","ak47"]:_fire()
 	if player.global_position.y< -25:player.global_position=host._default_spawn_position(2);player.velocity=Vector3.ZERO
 func _use_vehicle()->void:
 	if _client():host.lan.direct_action("use");return
@@ -367,16 +416,25 @@ func camera(dt:float)->void:
 	if not enabled or not is_instance_valid(player):return
 	var pivot:Vector3=player.global_position+Vector3.UP*player.eye_height
 	if ragdoll>=0 and host.agents.has(ragdoll):pivot=host.runtime.center(ragdoll)+Vector3.UP*.45
-	if is_instance_valid(vehicle):pivot=vehicle.global_position+Vector3.UP*.85
+	if is_instance_valid(vehicle):
+		var forward:Vector3=vehicle.global_basis.z
+		var heading:float=atan2(-forward.x,-forward.z)
+		if vehicle!=previous_vehicle:
+			yaw=heading;pitch=0;previous_vehicle=vehicle
+		else:yaw+=wrapf(heading-vehicle_heading,-PI,PI)
+		vehicle_heading=heading
+		pivot=vehicle.to_global(Vector3(.36,.38,-.12)) if not third_person else vehicle.global_position+Vector3.UP*1.2
+	else:previous_vehicle=null
 	var basis:=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
-	host.cam.global_transform=Transform3D(basis,pivot+basis.z*(3.8 if third_person or ragdoll>=0 else 0))
+	host.cam.global_transform=Transform3D(basis,pivot+basis.z*(5.2 if is_instance_valid(vehicle) and third_person else 3.8 if third_person or ragdoll>=0 else 0))
 	host.cam.fov=maxf(74,host.base_camera_fov)
 	host.cam.cull_mask|=VM.VIEW_LAYER
 	viewmodel.visible=not third_person and ragdoll<0 and not is_instance_valid(vehicle)
 	if third_person:player.show_equipment(equipped)
-	viewmodel.update_pose(yaw,pitch,dt,Vector2(player.velocity.x,player.velocity.z).length(),holding(),host.tool,player.velocity.y,player.grounded,player.last_impact,player.crouched)
+	viewmodel.update_pose(yaw,pitch,dt,Vector2(player.velocity.x,player.velocity.z).length(),holding(),host.mechanisms.chosen if equipped=="Toolgun" else host.tool,player.velocity.y,player.grounded,player.last_impact,player.crouched)
 	if holding() and not _client():host._refresh_grab_target()
-	var endpoint:Vector3=host.cam.global_position-host.cam.global_basis.z*host.lan.held_depth if _client() else host.drag_goal
+	fred_view.tick(player,viewmodel,equipped,yaw,pitch,dt,viewmodel.visible)
+	var endpoint:Vector3=grab_visual.update_bound(host,_client(),holding() and equipped=="Physgun")
 	viewmodel.update_beam(endpoint,holding())
 	hud.visible=not menu_open() and not host.ui_hidden and not host.mobile_hud.editing
 	if is_instance_valid(host.mobile_hud) and host.mobile_hud.visible and not host.mobile_hud.editing:

@@ -46,7 +46,7 @@ func setup(packed:PackedScene)->void:
 		var shape:=BoxShape3D.new();shape.size=spec[1]
 		collision.shape=shape;collision.position=spec[0];collision.rotation.x=float(spec[2])
 		add_child(collision);section_nodes.append(collision)
-	var model:Node3D=Bodywork.create(self,"Road sedan");body_model=model
+	var model:Node3D=_create_body("Road sedan");body_model=model
 	set_meta("vehicle_variant","Road sedan")
 	for spec in WHEELS:
 		var wheel:=VehicleWheel3D.new()
@@ -66,14 +66,48 @@ func setup(packed:PackedScene)->void:
 		wheel.use_as_traction=not bool(spec[2])
 		add_child(wheel)
 		wheels.append(wheel)
-		var tire_mesh:=MeshInstance3D.new()
-		var cylinder:=CylinderMesh.new();cylinder.top_radius=WHEEL_RADIUS;cylinder.bottom_radius=WHEEL_RADIUS;cylinder.height=.23;cylinder.radial_segments=24;cylinder.rings=0
-		tire_mesh.mesh=cylinder;tire_mesh.rotation.z=PI/2.0
-		tire_mesh.material_override=Bodywork.mat(Color("#17191a"),0,.94);wheel.add_child(tire_mesh)
-		var rim:=CylinderMesh.new();rim.top_radius=.19;rim.bottom_radius=.19;rim.height=.245;rim.radial_segments=16;rim.rings=0
-		var alloy:=MeshInstance3D.new();alloy.mesh=rim;alloy.rotation.z=PI/2.0;alloy.material_override=Bodywork.mat(Color("#949ba1"),.8,.28);wheel.add_child(alloy)
+		var tire:Node3D=model.find_child(str(spec[0]),true,false) as Node3D
+		if tire!=null:
+			var visual_basis:Basis=global_basis.inverse()*tire.global_basis
+			tire.reparent(wheel,false);tire.transform=Transform3D(visual_basis,Vector3.ZERO);tire.show()
+		else:
+			var tire_mesh:=MeshInstance3D.new();var cylinder:=CylinderMesh.new();cylinder.top_radius=WHEEL_RADIUS;cylinder.bottom_radius=WHEEL_RADIUS;cylinder.height=.23;cylinder.radial_segments=24
+			tire_mesh.mesh=cylinder;tire_mesh.rotation.z=PI/2.0;tire_mesh.material_override=Bodywork.mat(Color("#17191a"),0,.94);tire_mesh.add_to_group("vehicle_color");wheel.add_child(tire_mesh)
 	park()
 
+func _create_body(kind:String)->Node3D:
+	var model:Node3D=preload("res://assets/taxi.glb").instantiate()
+	model.name="VehicleBody";add_child(model);model.transform=Transform3D(Basis(Vector3.UP,PI)*Basis(Vector3.RIGHT,-PI/2.0),MODEL_OFFSET)
+	var paint:=Bodywork.mat(Color("#214e8c") if kind=="Police cruiser" else Color("#a83829") if kind=="Sport coupe" else Color("#546d40") if kind=="Off-road SUV" or kind=="Utility wagon" else Color("#427cab"),.58,.31)
+	for n in model.find_children("*","MeshInstance3D",true,false):
+		n.add_to_group("vehicle_color")
+		var label:String=str(n.name).to_lower()
+		if "taxibeacon" in label or "numberplate" in label or "badge" in label or "bullbar" in label:
+			n.hide();continue
+		for i in n.mesh.get_surface_count():
+			var mat:Material=n.get_active_material(i)
+			if mat!=null and "bodymat" in str(mat.resource_name).to_lower():n.set_surface_override_material(i,paint)
+		if "bodymat" in label:n.material_override=paint
+		# Preserve wheelbase/door geometry, customize the upper body silhouette.
+		if kind=="Sport coupe" or kind in ["Off-road SUV","Utility wagon"]:
+			if n.mesh is ArrayMesh and not label.begins_with("wheel"):
+				var original:ArrayMesh=n.mesh
+				var shape:=ArrayMesh.new()
+				for i in original.get_surface_count():
+					var arr:Array=original.surface_get_arrays(i);var verts:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
+					for j in verts.size():
+						var v:=verts[j];v.z+=maxf(0,v.z-.78)*(-.18 if kind=="Sport coupe" else .18);verts[j]=v
+					arr[Mesh.ARRAY_VERTEX]=verts;shape.add_surface_from_arrays(original.surface_get_primitive_type(i),arr)
+					if original.surface_get_material(i)!=null:shape.surface_set_material(i,original.surface_get_material(i))
+				n.mesh=shape
+				for i in shape.get_surface_count():
+					var mat:Material=shape.surface_get_material(i)
+					if mat!=null and "bodymat" in str(mat.resource_name).to_lower():n.set_surface_override_material(i,paint)
+	if kind=="Police cruiser":
+		var beacon:=Node3D.new();add_child(beacon);beacon.position=Vector3(0,.77,-.2);beacon.reparent(model,true)
+		for side in [-1,1]:
+			var lamp:=Bodywork.box(beacon,Vector3(side*.22,0,0),Vector3(.43,.095,.21),Bodywork.mat(Color("#c12a28") if side<0 else Color("#2e76ce"),.3,.3),"EmergencyLight");lamp.add_to_group("vehicle_color")
+	return model
 func park()->void:
 	engine_force=0.0
 	brake=35.0
@@ -94,7 +128,7 @@ func drive(input_vector:Vector2,top_speed:float,delta:float,handbrake:bool)->voi
 	var move:=input_vector.limit_length(1.0)
 	var fwd:float=linear_velocity.dot(global_basis.z)
 	var reverse:bool=move.y<-.08 and fwd<.6
-	control({"steer":move.x,"throttle":absf(move.y) if not (move.y<0 and fwd>.6) else 0.0,"brake":1.0 if move.y<0 and fwd>.6 or move.y>0 and fwd<-.6 else 0.0,"clutch":0.0,"manual":false,"gear":-1 if reverse else 1,"shift":0},top_speed,delta,handbrake)
+	control({"steer":move.x,"throttle":absf(move.y) if not (move.y<0 and fwd>.6 or move.y>0 and fwd<-.6) else 0.0,"brake":1.0 if move.y<0 and fwd>.6 or move.y>0 and fwd<-.6 else 0.0,"clutch":0.0,"manual":false,"gear":-1 if reverse else 1,"shift":0},top_speed,delta,handbrake)
 func control(input:Dictionary,top_speed:float,dt:float,handbrake:bool)->void:
 	if freeze:return
 	var v:float=linear_velocity.dot(global_basis.z.normalized())
@@ -114,7 +148,7 @@ func control(input:Dictionary,top_speed:float,dt:float,handbrake:bool)->void:
 	rpm=lerpf(rpm,clampf(target_rpm,800,6900),minf(dt*9,1))
 	var torque:float=engine_peak*(.62+.38*exp(-pow((rpm-3700)/2300.0,2)))*(1.0-total_damage*.82)
 	var force:float=torque*ratio*final_drive*.83/WHEEL_RADIUS*throttle*(1.0-clutch)
-	if speed>top_speed or rpm>6650:force=0
+	if speed>top_speed*(.42 if gear<0 else 1.0) or rpm>6650:force=0
 	var steer_cap:float=lerpf(.53,.17,clampf(speed/35.0,0,1))
 	drive_steer=move_toward(drive_steer,-float(input.steer)*steer_cap,dt*2.9)
 	steering=drive_steer
@@ -135,11 +169,15 @@ func make_variant(kind:String)->void:
 	if kind=="Taxi" or kind=="Civic sedan":kind="Road sedan"
 	set_meta("vehicle_variant",kind)
 	if is_instance_valid(body_model):body_model.queue_free()
-	body_model=Bodywork.create(self,kind)
+	body_model=_create_body(kind)
+	for n in body_model.find_children("wheel_*","Node3D",true,false):n.hide()
 	if kind=="Sport coupe":mass=1330.0;engine_peak=385.0
 	elif kind in ["Utility wagon","Off-road SUV"]:mass=1730.0;engine_peak=335.0
 	else:mass=1450.0;engine_peak=255.0
-	for i in wheels.size():wheels[i].use_as_traction=(kind=="Off-road SUV" or i>=2)
+	for i in wheels.size():
+		wheels[i].use_as_traction=(kind=="Off-road SUV" or i>=2)
+		wheels[i].suspension_stiffness=38.0 if kind=="Sport coupe" else 34.0 if kind=="Off-road SUV" else 32.0
+		wheels[i].damping_compression=5.2 if kind=="Sport coupe" else 4.4
 func _integrate_forces(state:PhysicsDirectBodyState3D)->void:
 	damage_cooldown=maxf(0.0,damage_cooldown-state.step)
 	var previous:Vector3=last_impact_velocity
@@ -188,7 +226,7 @@ func _crumple(hit:Vector3,depth:float)->void:
 				verts[j]+=local_dir*depth*pow(1.0-distance/1.65,1.2);changed=true
 			arrays[Mesh.ARRAY_VERTEX]=verts
 			replacement.add_surface_from_arrays(old.surface_get_primitive_type(i),arrays)
-			replacement.surface_set_material(i,old.surface_get_material(i))
+			if old.surface_get_material(i)!=null:replacement.surface_set_material(i,old.surface_get_material(i))
 		if changed:mi.mesh=replacement
 	# Shrink the nearest actual collision section; never alter wheel suspension.
 	var nearest:=0;var best:=INF

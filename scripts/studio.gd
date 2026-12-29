@@ -1671,7 +1671,7 @@ func _physics_process(delta:float) -> void:
 			drag_prop.linear_velocity=Vector3.ZERO;drag_prop.angular_velocity=Vector3.ZERO;box_cache_count=-1
 		else:
 			var force: Vector3 = ((drag_goal-drag_prop.global_position)*grab_spring-drag_prop.linear_velocity*grab_damping)*drag_prop.mass
-			drag_prop.apply_central_force(force.limit_length(drag_prop.mass*grab_max))
+			drag_prop.apply_central_force(force.limit_length(1600.0 if session_mode==6 else drag_prop.mass*grab_max))
 		if sandbox!=null:sandbox.brain.cortex.perception.mark(drag_prop,sandbox.hero,"drag")
 	if not running and not single_step: return
 	if not sdk_animals.is_empty() and not _native_mass_supported():_sdk_prop_feedback()
@@ -2487,6 +2487,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 				best_part = int(hit[0])
 				point = p
 	var query := PhysicsRayQueryParameters3D.create(from,from+direction*50.0)
+	if session_mode==6 and direct_sandbox.enabled:query.exclude=[direct_sandbox.player.get_rid()]
 	var object_hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if tool=="Remove" and revamp_tools.delete_balloon(self,from,direction,minf(closest,from.distance_to(object_hit.position) if not object_hit.is_empty() else 50.0)):return
 	if tool in ["Balloon","Rope","Resize"]:
@@ -2659,7 +2660,7 @@ func _pick_pointer(from:Vector3,direction:Vector3) -> void:
 		drag_part = best_part
 		drag_depth = closest
 		drag_goal = point
-		drag_is_soft=grab_soft or (map_maker!=null and map_maker.actor_pinned(best_id))
+		drag_is_soft=session_mode==6 or grab_soft or (map_maker!=null and map_maker.actor_pinned(best_id))
 		grab_smoothed=point
 		var frames:PackedFloat32Array=runtime.part_frames(drag_id)
 		var j:int=drag_part*7
@@ -2701,7 +2702,8 @@ func _step_homer_grab(dt:float)->void:
 	var velocity:=Vector3(v[k],v[k+2],-v[k+1])+omega.cross(offset)
 	var error:Vector3=grab_smoothed-anchor
 	var pull:Vector3=error.normalized()*maxf(0.0,error.length()-grab_length)
-	var force:Vector3=(pull*homer_grab_force-velocity*homer_grab_damping).limit_length(homer_grab_force)
+	var grab_force:float=1600.0 if session_mode==6 else homer_grab_force
+	var force:Vector3=(pull*grab_force-velocity*homer_grab_damping).limit_length(grab_force)
 	runtime.impulse(drag_id,drag_part,anchor,force*dt)
 
 
@@ -2912,8 +2914,8 @@ func _update_layout() -> void:
 	if drawn_ui!=null:
 		drawn_ui.layout(ui_root,ui_hidden or session_mode==3)
 		if not ui_hidden:rail_w=drawn_ui.rail_width;top_h=drawn_ui.header_height;bottom_h=drawn_ui.tab_height
-	var inset_spawn:bool=wide_spawn and drawn_ui!=null and drawn_ui.enabled()
-	if wide_spawn:actual_dock=available_width*0.90 if inset_spawn else maxf(available_width*0.91-rail_w,actual_dock)
+	var inset_spawn:bool=wide_spawn and (session_mode==6 or (drawn_ui!=null and drawn_ui.enabled()))
+	if wide_spawn:actual_dock=available_width*(.96 if session_mode==6 else .90) if inset_spawn else maxf(available_width*0.91-rail_w,actual_dock)
 	var left_w := rail_w+(actual_dock if drawer.visible else 0.0)
 	drawer.offset_left=rail_w
 	drawer.offset_top=top_h
