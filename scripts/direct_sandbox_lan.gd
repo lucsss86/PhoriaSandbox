@@ -42,7 +42,11 @@ func _view(g)->Transform3D:
 	return Transform3D(Basis(Vector3.UP,g.yaw)*Basis(Vector3.RIGHT,g.pitch),g.player.global_position+Vector3.UP*g.player.eye_height)
 func _state(g)->Dictionary:
 	var car:String=str(g.vehicle.get_meta("map_id","")) if is_instance_valid(g.vehicle) else ""
-	return {"p":g.player.global_position,"v":g.player.velocity,"yaw":g.yaw,"pitch":g.pitch,"crouch":g.player.crouched,"ground":g.player.grounded,"air":g.player.air_time,"item":g.equipped,"gun":g.gun_index,"hp":g.health,"mag":g.mag,"reserve":g.reserve,"ragdoll":g.ragdoll,"car":car}
+	var row:Dictionary={"p":g.player.global_position,"v":g.player.velocity,"yaw":g.yaw,"pitch":g.pitch,"crouch":g.player.crouched,"ground":g.player.grounded,"air":g.player.air_time,"item":g.equipped,"gun":g.gun_index,"hp":g.health,"mag":g.mag,"reserve":g.reserve,"ragdoll":g.ragdoll,"car":car}
+	# Optional compact event; idle snapshots retain the original wire size.
+	var code:int=["","punch","punch_left","shoot","reload"].find(g.player.action_name)
+	if code>0:row["a"]=Vector3i(g.player.action_serial,code,int(g.player.action_age*1000))
+	return row
 func states()->Dictionary:
 	var rows:Dictionary={}
 	if host.direct_sandbox.enabled:rows[1]=_state(host.direct_sandbox)
@@ -97,7 +101,7 @@ func action(id:int,kind:String)->void:
 	if g.ragdoll>=0 or g.health<=0:return
 	if kind=="physical":g._native_reaction();return
 	if kind=="reload":
-		if g.reload_time<=0 and g.mag<g.capacity() and g.reserve>0:g.reload_time=1.05;g.player.reload=1.0
+		if g.reload_time<=0 and g.mag<g.capacity() and g.reserve>0:g.reload_time=1.05;g.player.trigger_reload()
 		return
 	if kind=="use":
 		if is_instance_valid(g.vehicle):
@@ -117,7 +121,7 @@ func action(id:int,kind:String)->void:
 		if g.mag<=0:return
 		g.mag-=1;g.next_fire=host.sandbox.weapon_interval(g.gun_index)
 	else:g.next_fire=.36
-	g.player.recoil=1
+	g.player.trigger_attack(melee)
 	var view:=_view(g);fire(g,view.origin,-view.basis.z,melee)
 func fire(shooter,origin:Vector3,direction:Vector3,melee:bool)->bool:
 	var reach:float=2.2 if melee else 50.0
@@ -186,6 +190,12 @@ func client_tick(dt:float)->void:
 		a.global_position=a.global_position.lerp(r.p,minf(1,dt*16));a.velocity=r.v;a.view_yaw=float(r.yaw);a.view_pitch=float(r.pitch);a.crouched=bool(r.crouch);a.grounded=bool(r.ground);a.air_time=float(r.air);a.armed=str(r.item)!="Unarmed";a.equipment=str(r.item)
 		var gun:int=int(r.get("gun",-1))
 		if gun>=0 and gun<host.runtime.weapon_count():a.weapon_name=str(host.runtime.weapon_name(gun))
+		var event:Vector3i=r.get("a",Vector3i(a.action_serial,0,0))
+		if event.x!=a.action_serial and event.y in [1,2,3,4]:
+			var gesture:String=["","punch","punch_left","shoot","reload"][event.y]
+			if gesture=="reload":a.trigger_reload()
+			else:a.trigger_attack(gesture!="shoot");a.action_name=gesture
+			a.action_serial=event.x;a.action_age=float(event.z)*.001
 		if a.visible:a.animate(dt,false,false);a.show_equipment(str(r.item))
 	var id:int=lan.multiplayer.get_unique_id()
 	var r:Dictionary=snapshot.get(id,{})

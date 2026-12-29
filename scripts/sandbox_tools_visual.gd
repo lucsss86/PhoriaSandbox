@@ -28,6 +28,7 @@ var glow:=0.0
 var held_age:=0.0
 var beam_outer:MeshInstance3D
 var muzzle_anchor:Marker3D
+var phys_forearms:Array[MeshInstance3D]=[]
 func _mat(c:Color,metal:float=0.0,glow:float=0.0)->StandardMaterial3D:
 	var m:=StandardMaterial3D.new();m.albedo_color=c;m.metallic=metal;m.roughness=.34 if metal>.1 else .67
 	if glow>0:m.emission_enabled=true;m.emission=c;m.emission_energy_multiplier=glow
@@ -80,9 +81,9 @@ func setup(in_world:bool=false)->void:
 	# Stylized hands/arms are independent of the world avatar and native bodies.
 	for root in ([] if world_visual else [phys]):
 		_box(root,Vector3(.035,-.19,.15),Vector3(.087,.10,.095),rubber,Vector3(-.25,0,.2))
-		_cylinder(root,Vector3(.078,-.25,.36),.054,.36,white,.066,Vector3(1.35,0,-.24))
+		phys_forearms.append(_cylinder(root,Vector3(.078,-.25,.36),.054,.36,white,.066,Vector3(1.35,0,-.24)))
 		_box(root,Vector3(-.08,-.07,-.08),Vector3(.073,.08,.09),rubber,Vector3(.2,0,-.4))
-		_cylinder(root,Vector3(-.18,-.18,.14),.055,.43,white,.065,Vector3(1.12,0,.48))
+		phys_forearms.append(_cylinder(root,Vector3(-.18,-.18,.14),.055,.43,white,.065,Vector3(1.12,0,.48)))
 	items.Unarmed=Node3D.new();add_child(items.Unarmed)
 	if world_visual:return
 	muzzle_anchor=Marker3D.new();phys.add_child(muzzle_anchor);muzzle_anchor.position=Vector3(0,0,-.44)
