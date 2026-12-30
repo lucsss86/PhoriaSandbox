@@ -3379,7 +3379,7 @@ func _build_ui() -> void:
 	var world_tab := _tab("Scene")
 	_heading(world_tab,"LOCATION")
 	var scenes := GridContainer.new(); scenes.columns=2; world_tab.add_child(scenes)
-	for item in [["Morning Vale","Morning Vale"],[CityMap.NAME,CityMap.NAME],[RadicalPark.NAME,RadicalPark.NAME],["Sky towers XL","Sky towers XL"],["Mega ramps XL","Mega ramps XL"],["Ramp complex XL","Ramp complex XL"],["Showcase plaza","Showcase plaza"],["Industrial yard","Industrial yard"],["Tower and stairs","Tower and stairs"],["Large city block","Large city block"],["Training campus","Training campus"],["Metro district XL","Metro district XL"],["Freight terminal XL","Freight terminal XL"],["Adventure campus XL","Adventure campus XL"],["Construct Complex XL","Construct Complex XL"],["Canal Works XL","Canal Works XL"],["Playroom","Room"],["Big stairs","Stairs"],["Rooftop","High ledge"],["Low wall","Low wall"],["Railing","Railing"],["Street","Street"],["High ledge","High ledge"],["Wall","Wall"],["Ledge","Ledge"],["Obstacle course","Obstacle course"],["Ramp","Ramp"],["Delirium Skate District","Delirium Skate District"],["Skate park geometry","Skate park geometry"],["Empty","Empty"]]:
+	for item in [["Sunbreak Ridge","Sunbreak Ridge"],["Morning Vale","Morning Vale"],[CityMap.NAME,CityMap.NAME],[RadicalPark.NAME,RadicalPark.NAME],["Sky towers XL","Sky towers XL"],["Mega ramps XL","Mega ramps XL"],["Ramp complex XL","Ramp complex XL"],["Showcase plaza","Showcase plaza"],["Industrial yard","Industrial yard"],["Tower and stairs","Tower and stairs"],["Large city block","Large city block"],["Training campus","Training campus"],["Metro district XL","Metro district XL"],["Freight terminal XL","Freight terminal XL"],["Adventure campus XL","Adventure campus XL"],["Construct Complex XL","Construct Complex XL"],["Canal Works XL","Canal Works XL"],["Playroom","Room"],["Big stairs","Stairs"],["Rooftop","High ledge"],["Low wall","Low wall"],["Railing","Railing"],["Street","Street"],["High ledge","High ledge"],["Wall","Wall"],["Ledge","Ledge"],["Obstacle course","Obstacle course"],["Ramp","Ramp"],["Delirium Skate District","Delirium Skate District"],["Skate park geometry","Skate park geometry"],["Empty","Empty"]]:
 		_button(scenes,item[0],_set_stage.bind(item[1]))
 	for name in PlayroomMaps.NAMES:_button(scenes,name,_set_stage.bind(name))
 	_info(world_tab,"XL maps use a 200 m floor and native static-mesh collisions. Original Bevy maps are not bundled.")
@@ -3661,7 +3661,7 @@ func _build_ui() -> void:
 		_refresh_shadow_mode())
 	_check(look,"Floor grid",false,func(on):
 		show_grid=on
-		grid_visual.visible=on and stage not in ["Room","Morning Vale","Construct Complex XL"])
+		grid_visual.visible=on and stage not in ["Room","Morning Vale","Sunbreak Ridge","Construct Complex XL"])
 	_slider(look,"Sun intensity",0.25,2.0,0.82,func(v):key_light.light_energy=v)
 	_slider(look,"Fill light",0.0,0.8,0.20,func(v):fill_light.light_energy=v)
 	_slider(look,"Sun elevation",15,80,52,func(v):key_light.rotation_degrees.x=-v)
@@ -3889,7 +3889,7 @@ func _set_stage(which:String) -> void:
 	actor_lod.clear();lod_next=0.0
 	map_graphics.reset_for_stage()
 	stage=which
-	_set_floor_extent(PlayroomMaps.FLOOR_EXTENT if which in PlayroomMaps.NAMES else ExpandedPlayroom.EXTENT if which=="Room" else (400.0 if which==CityMap.NAME else (120.0 if which in ["Construct Complex XL","Morning Vale"] else (200.0 if which.ends_with(" XL") else 100.0))))
+	_set_floor_extent(236.0 if which=="Sunbreak Ridge" else PlayroomMaps.FLOOR_EXTENT if which in PlayroomMaps.NAMES else ExpandedPlayroom.EXTENT if which=="Room" else (400.0 if which==CityMap.NAME else (120.0 if which in ["Construct Complex XL","Morning Vale","Sunbreak Ridge"] else (200.0 if which.ends_with(" XL") else 100.0))))
 	for n in scene_nodes:
 		remove_child(n)
 		n.queue_free()
@@ -3900,6 +3900,9 @@ func _set_stage(which:String) -> void:
 	match which:
 		CityMap.NAME:
 			city=CityMap.new(self);city.build()
+		"Sunbreak Ridge":
+			var park=preload("res://scripts/sunbreak.gd").new()
+			add_child(park);scene_nodes.append(park);park.build(self)
 		"Construct Complex XL","Morning Vale":
 			preload("res://scripts/construct_rebuilt.gd").new(self).build()
 		"Canal Works XL":
@@ -4065,13 +4068,13 @@ func _refresh_showcase_floor()->void:
 		playroom_floor.set_shader_parameter("grid_color",Color("#d6d7d9"))
 		playroom_floor.set_shader_parameter("studio_white",presentation_settings.is_soft_studio())
 		floor_visual.material_override=playroom_floor
-	floor_visual.visible=stage not in ["Construct Complex XL","Morning Vale"]
+	floor_visual.visible=stage not in ["Construct Complex XL","Morning Vale","Sunbreak Ridge"]
 	floor_visual.position.y=0.0
 	if stage==RadicalPark.NAME or stage==CityMap.NAME:
 		floor_visual.material_override=_material(Color(.32,.36,.38) if stage==RadicalPark.NAME else Color(.47,.49,.43))
 		# Offset only the visible base in the city, not native or Godot collision.
 		if stage==CityMap.NAME:floor_visual.position.y=-.12
-	if is_instance_valid(grid_visual):grid_visual.visible=show_grid and stage!="Room" and stage not in PlayroomMaps.NAMES and stage!=CityMap.NAME and stage!=RadicalPark.NAME and stage not in ["Construct Complex XL","Morning Vale"]
+	if is_instance_valid(grid_visual):grid_visual.visible=show_grid and stage!="Room" and stage not in PlayroomMaps.NAMES and stage!=CityMap.NAME and stage!=RadicalPark.NAME and stage not in ["Construct Complex XL","Morning Vale","Sunbreak Ridge"]
 	for entry in static_boxes:
 		var n:Node3D=entry["node"]
 		if n.has_meta("skate_floor_extension"):

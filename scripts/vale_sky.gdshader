@@ -8,7 +8,7 @@ void sky(){
  float a=max(dot(d,sun_dir),0.);
  float w=smoothstep(.0,.38,day);
  vec3 horizon=mix(vec3(1.,.37,.16),vec3(.84,.93,1.),w);
- vec3 zenith=mix(vec3(.16,.13,.33),vec3(.08,.38,.82),w);
+ vec3 zenith=mix(vec3(.16,.13,.33),vec3(.045,.315,.84),w);
  vec3 c=mix(horizon,zenith,sqrt(h));
  vec2 uv=d.xz/(h+.13)*.18+vec2(TIME*.0006,0.);
  float n=texture(clouds,uv).r*.78+texture(clouds,uv*2.9).r*.22;

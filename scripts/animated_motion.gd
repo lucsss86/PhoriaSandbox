@@ -44,7 +44,7 @@ func npc_sample(profile:String,key:String,phase:float)->PackedFloat32Array:
 		if not npc_bank.load_bank(rig,profile):npc_bank=null;return PackedFloat32Array()
 	if not npc_bank.idx.has(key):return PackedFloat32Array()
 	return npc_bank.sample(key,clampf(phase,0,1)*npc_bank.duration(key))
-func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run:bool,fighter:bool=false)->bool:
+func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run:bool,fighter:bool=false,brain=null)->bool:
 	# Reuse the direct sandbox bank, native actor, and existing handoff packet.
 	var f:PackedFloat32Array=runtime.part_frames(id)
 	if f.size()!=147:return false
@@ -63,100 +63,61 @@ func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run
 	if states[id].get("kind","")!="npc_direct":return false
 	var st:Dictionary=states[id]
 	var root:Vector3=st.root
-	# Climb uses the same full mantle sequence as the player; physical
-	# interruptions can still release the last accepted native pose.
-	if st.has("mantle"):
-		var m:Dictionary=st.mantle
-		m.age=float(m.age)+dt
-		var u:float=clampf(float(m.age)/float(m.duration),0,1)
-		var at:Vector3=Vector3(m.from).lerp(Vector3(m.to),smoothstep(.44,.92,u))
-		at.z=lerpf(float(m.from.z),float(m.to.z),smoothstep(0,.54,u))
-		var clip:String=m.clip
-		var f_m:PackedFloat32Array=npc_bank.sample(clip,u*npc_bank.duration(clip))
-		var target_m:=_connected_pose(id,_placed(f_m,at,Quaternion(Vector3(0,0,1),float(st.turn))))
-		target_m=DIRECT.blend(st.prev,target_m,1.0-exp(-dt*18))
-		if not _apply(id,target_m,st.prev,dt):cancel(id);return false
-		st.prev=target_m;st.root=at
-		if u>=1.0:st.erase("mantle")
-		return true
-	var direction:=Vector3(-sin(heading)*move.y+cos(heading)*move.x,cos(heading)*move.y+sin(heading)*move.x,0.0)
-	var pace:float=2.8 if run else 1.05
-	var next:=root+direction.limit_length(1.0)*pace*dt
-	var space:=world.direct_space_state
-	var a:=Vector3(root.x,root.z+.55,-root.y)
-	var b:=Vector3(next.x,root.z+.55,-next.y)
-	if direction.length()>.1:
-		var wall:=space.intersect_ray(PhysicsRayQueryParameters3D.create(a,b+Vector3(direction.x,0,-direction.y).normalized()*.30,1))
-		if not wall.is_empty():
-			var forward:=Vector3(direction.x,0,-direction.y).normalized()
-			var lip:Vector3=wall.position+forward*.42
-			var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(lip.x,root.z+1.45,lip.z),Vector3(lip.x,root.z+.40,lip.z),1))
-			if not top.is_empty() and top.normal.y>.72 and (not top.collider is RigidBody3D or top.collider.freeze):
-				var top_y:float=top.position.y
-				var ceiling:=space.intersect_ray(PhysicsRayQueryParameters3D.create(top.position+Vector3.UP*.06,top.position+Vector3.UP*1.75,1))
-				if ceiling.is_empty():
-					var clip_m:String="als/mantle_low" if top_y-root.z<1.05 else "als/mantle_high"
-					st.turn=heading+PI
-					st.mantle={"from":root,"to":Vector3(top.position.x,-top.position.z,top_y+.025),"age":0.0,"duration":npc_bank.duration(clip_m)*.85,"clip":clip_m}
-					return true
-			next=root
-	var ground:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(next.x,root.z+.34,-next.y),Vector3(next.x,root.z-.28,-next.y),1))
-	if ground.is_empty() or ground.normal.y<.65:
+	if brain==null:return false
+	var controller=st.get("controller")
+	if not is_instance_valid(controller):
+		controller=load("res://scripts/sandbox_avatar.gd").new()
+		brain.host.add_child(controller)
+		controller.hide()
+		if not controller.setup(true):
+			controller.queue_free();cancel(id);return false
+		controller.collision_layer=0
+		controller.global_position=Vector3(root.x,root.z,-root.y)
+		controller.heading=heading
+		st.controller=controller
+	var action:Dictionary=brain.actions.get(id,{})
+	var kind:String=action.get("kind","")
+	var weapon:int=brain.sandbox.role_weapon.get(id,-1)
+	controller.armed=weapon>=0 and brain._firearm(id)
+	controller.equipment="Gun" if controller.armed else "Unarmed"
+	controller.relaxed_idle=not fighter
+	if controller.armed:controller.weapon_name=str(runtime.weapon_name(weapon)).to_lower().trim_prefix("weapon_")
+	var enemy:int=action.get("target",-1)
+	if brain.sandbox._alive(enemy):
+		var delta:Vector3=runtime.center(enemy)-runtime.center(id)
+		heading=atan2(-delta.x,-delta.z)
+		controller.view_pitch=atan2(delta.y,maxf(.1,Vector2(delta.x,delta.z).length()))
+	else:controller.view_pitch=0.0
+	controller.view_yaw=heading
+	if kind=="Punch" and not action.has("played"):
+		controller.left_punch=int(action.hand)!=16
+		controller.trigger_attack(true)
+		controller.action_length=action.duration
+		action.played=true
+	if int(action.get("shots",0))>int(action.get("played_shots",0)):
+		controller.trigger_attack(false)
+		action.played_shots=action.shots
+	var wish:=Basis(Vector3.UP,heading)*Vector3(move.x,0,-move.y)
+	if controller.is_on_floor() and wish.length_squared()>.1 and controller.mantle_length<=0 and controller.test_move(controller.global_transform,wish.normalized()*.34):
+		controller._begin_mantle(wish)
+	controller.motor(dt,move.limit_length(.65 if run else .44),false,false,not run,false)
+	if controller.air_time>.15 and controller.mantle_length<=0:
 		cancel(id);return false
-	next.z=lerpf(root.z,float(ground.position.y),minf(1,dt*16))
-	# Stop before a moving prop reaches the actor; physical response retains momentum.
-	if direction.length()>.1:
-		st.turn=lerp_angle(float(st.turn),heading+PI,minf(1,dt*7))
-	var moving:bool=next.distance_to(root)>.001 and direction.length()>.1
-	var suffix:String="N" if move.y>=0 else "S"
-	if absf(move.x)>.35:suffix+=("E" if move.x>0 else "W")
-	var clip:String=("als/run_" if run else "als/walk_")+suffix
-	st.t=float(st.t)+dt*(.58 if moving and not run else 1.0)
-	var idle:PackedFloat32Array=npc_bank.sample("free/idle",float(st.t))
-	if not fighter and clips.has("idle"):
-		var calm:=_sample_actor(id,"idle",fposmod(float(st.t)/maxf(.01,float(clips.idle.duration)),1.0))
-		if calm.size()==147:idle=npc_bank.action_pose(idle,calm,1.0)
-	var gait_pose:PackedFloat32Array=npc_bank.sample(clip,float(st.t)) if npc_bank.idx.has(clip) else npc_bank.sample("free/walk_N",float(st.t))
-	var target:PackedFloat32Array=DIRECT.blend(idle,gait_pose,clampf(move.length(),0,1) if moving else 0.0)
+	var target:PackedFloat32Array=controller.pose_for_native(rig)
+	if st.has("strike"):
+		target=DIRECT.blend(target,st.strike,st.strike_weight)
+		st.erase("strike")
 	if st.has("arms"):
 		st.arm_age+=dt
-		var age:float=st.arm_age
-		var weight:=smoothstep(0,.28,age)*(1.0-smoothstep(1.25,1.7,age))
-		var kind:String=st.arms
-		for upper in [14,18]:
-			if upper==14 and kind in ["Wave","Gesture","Hand mouth"]:continue
-			var side:=1.0 if upper==18 else -1.0
-			var reach:=Vector3(side*.38,.8,.12)
-			match kind:
-				"Wave":reach=Vector3(side*.65+.28*sin(age*14),.3,.85)
-				"Hands up","Celebrate":reach=Vector3(side*.6,.2,1)
-				"Hands head":reach=Vector3(-side*.32,.16,1)
-				"Hand mouth","Hands mouth","Box guard":reach=Vector3(-side*.46,.65,.68)
-				"Cross arms":reach=Vector3(-side,.38,-.24)
-				"Shrug":reach=Vector3(side,.35,.18)
-			for part in [upper,upper+1]:
-				var aim:=reach if part==upper+1 else Vector3(side*.45,.5,reach.z-.65)
-				var axis:=(_p(target,part+1)-_p(target,part)).normalized()
-				if axis.is_zero_approx():continue
-				var rot:=Quaternion.IDENTITY.slerp(Quaternion(axis,aim.normalized()),weight)
-				for joint in range(part,upper+3):
-					var q:=rot*_q(target,joint)
-					var pos:=_p(target,part)+rot*(_p(target,joint)-_p(target,part))
-					for k in 3:target[joint*7+k]=pos[k]
-					for k in 4:target[joint*7+3+k]=[q.x,q.y,q.z,q.w][k]
-		if age>=1.7:st.erase("arms")
-	# Reconnect arm centers to their sockets after rotating the gesture.
-	for joint in range(13,21):
-		var parent:int=rig[joint].parent
-		var center:=_p(target,parent)+_q(target,parent)*_vec(rig[joint].anchor_parent)-_q(target,joint)*_vec(rig[joint].anchor)
-		for k in 3:target[joint*7+k]=center[k]
-	var turn:=Quaternion(Vector3(0,0,1),float(st.turn))
-	target=_ground_clip(_connected_pose(id,_placed(target,next,turn)),next.z,id)
-	if not _retargeted(id):target=_foot_ik(target,next.z,world)
+		if not action.is_empty() or controller.mantle_length>0 or st.arm_age>=1.7:
+			st.erase("arms")
+		else:
+			controller.gesture_pose(st.arms,st.arm_age)
+			target=controller.pose_for_native(rig)
 	st.blend_t=float(st.blend_t)+dt
 	target=DIRECT.blend(st.prev,target,1.0-exp(-dt*12))
 	if not _apply(id,target,st.prev,dt):cancel(id);return false
-	st.prev=target;st.root=next
+	st.prev=target
 	return true
 func npc_release(id:int)->void:
 	npc_stable[id]=0.0
@@ -558,6 +519,8 @@ func begin(id:int)->bool:
 	states[id]={"align":0.0,"aligned":false,"kind":"rise","origin":origin,"tilt":tilt,"clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
 	return true
 func cancel(id:int)->void:
+	var motor=states.get(id,{}).get("controller")
+	if is_instance_valid(motor):motor.queue_free()
 	npc_stable.erase(id)
 	completed_rise.erase(id)
 	if states.has(id):
@@ -601,6 +564,8 @@ func cancel_melee_interrupt(id:int)->void:
 func shot_locked(id:int)->bool:
 	return shot_reactions.has(id)
 func erase(id:int)->void:
+	var motor=states.get(id,{}).get("controller")
+	if is_instance_valid(motor):motor.queue_free()
 	npc_stable.erase(id)
 	completed_rise.erase(id)
 	actor_rigs.erase(id)
