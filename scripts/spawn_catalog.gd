@@ -16,8 +16,16 @@ var category:="Homers"
 var addon_tabs:Dictionary={}
 var npc_bar:GridContainer
 const NPC_TABS={"Homers":"Euphoria Dummy","AI":"Experimental AI","NPCs":"NPC AI","Monsters":"Monsters","Animals":"Animals","Animated":"Animated NPCs"}
+var player_team:=0
+func choose_team(value:int)->void:
+	team=value
+	player_team=value
+	if host.sandbox!=null and host.agents.has(host.sandbox.hero):
+		host.agents[host.sandbox.hero].team=value
+		host._apply_body_palette(host.sandbox.hero)
 var team:=0
 var dummy_ai:=false
+var animated_ai:=true
 var dummy_chat:=false
 var object_group:="Objects"
 var body:="Average"
@@ -310,7 +318,14 @@ func _category(name:String)->void:
 		addon_tabs[name].builder.call(listing);return
 	match name:
 		"Animated":
-			host._info(listing,"Animated NPCs will use the new direct Sandbox controller. AI and combat are reserved for the next phase.")
+			var teams:=OptionButton.new()
+			for t in TEAMS:teams.add_item(t)
+			teams.select(team);listing.add_child(teams)
+			teams.item_selected.connect(func(i):choose_team(i);_category("Animated"))
+			host._check(listing,"AI",animated_ai,func(on):animated_ai=on;_category("Animated"))
+			host._check(listing,"Chat",dummy_chat,func(on):dummy_chat=on;_category("Animated"))
+			for b in BODIES:
+				_item(b,{"kind":"actor","role":("Homer AI" if team==0 else "Fighter") if animated_ai else "Homer","body":b,"dummy_chat":dummy_chat,"revamp_dummy":true,"animated_npc":true,"animated_ai":animated_ai})
 		"Models":
 			host._button(listing,"+  Character Studio",host.open_creator_studio.bind("character"))
 			host._button(listing,"Manage saved models",_manage_saved.bind("character"))
@@ -335,7 +350,7 @@ func _category(name:String)->void:
 			var teams:=OptionButton.new()
 			for t in TEAMS:teams.add_item(t)
 			teams.select(team);listing.add_child(teams)
-			teams.item_selected.connect(func(i):team=i;_category("Homers"))
+			teams.item_selected.connect(func(i):choose_team(i);_category("Homers"))
 			host._check(listing,"AI",dummy_ai,func(on):dummy_ai=on;_category("Homers"))
 			host._check(listing,"Chat",dummy_chat,func(on):dummy_chat=on;_category("Homers"))
 			for b in BODIES:_item(b,{"kind":"actor","role":("Homer AI" if team==0 else "Fighter") if dummy_ai else "Homer","body":b,"dummy_chat":dummy_chat,"revamp_dummy":true})
@@ -366,7 +381,7 @@ func _category(name:String)->void:
 			var teams:=OptionButton.new()
 			for i in range(1,TEAMS.size()):teams.add_item(TEAMS[i],i)
 			teams.select(team-1);listing.add_child(teams)
-			teams.item_selected.connect(func(i):team=i+1;_category("Fighters"))
+			teams.item_selected.connect(func(i):choose_team(i+1);_category("Fighters"))
 			for role in ["Fighter","Lancer","Swordsman","Sheriff","Archer","Berserk","Ninja"]:_item(role,{"kind":"actor","role":role,"body":"Average"})
 			host._info(listing,"Choose different teams to start a physical battle. Autonomous AI must be enabled.")
 		"Weapons":
@@ -495,7 +510,7 @@ func _select_model(model:String)->void:
 func for_name(picker:OptionButton,names:Array)->void:
 	for name in names:picker.add_item(name)
 func _custom(value:float,index:int)->void:custom[index]=value
-func _team(value:int)->void:team=value;_category("Teams")
+func _team(value:int)->void:choose_team(value);_category("Teams")
 func _assign()->void:
 	if host.agents.has(host.selected):
 		host.agents[host.selected]["team"]=team
@@ -559,6 +574,9 @@ func _spawn_item(item:Dictionary,at:Vector3,orientation:Basis=Basis.IDENTITY)->v
 			var id:int=host.sandbox.spawn(item["role"],at,item["body"],item["team"],item["custom"])
 			if id>=0 and item.get("revamp_dummy",false):
 				host.agents[id]["revamp_dummy"]=true
+				if item.get("animated_npc",false):
+					host.agents[id]["animated_npc"]=true
+					host.agents[id]["animated_ai"]=item.get("animated_ai",true)
 				host.agents[id]["dummy_chat"]=item.get("dummy_chat",false)
 				if host.agents[id].has("brain_label"):
 					host.agents[id]["brain_label"].queue_free();host.agents[id].erase("brain_label")
