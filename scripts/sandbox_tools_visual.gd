@@ -41,12 +41,36 @@ func _cylinder(parent:Node3D,at:Vector3,r:float,h:float,mat:Material,r2:float=-1
 	var m:=CylinderMesh.new();m.top_radius=r;m.bottom_radius=r if r2<0 else r2;m.height=h;m.radial_segments=16;m.rings=0;return _mesh(parent,m,at,mat,rot)
 func _ball(parent:Node3D,at:Vector3,r:float,mat:Material)->MeshInstance3D:
 	var m:=SphereMesh.new();m.radius=r;m.height=r*2;m.radial_segments=16;m.rings=8;return _mesh(parent,m,at,mat)
+# Octagonal sections with a small shoulder bevel at each end.
+func _shell(parent:Node3D,at:Vector3,size:Vector3,mat:Material)->void:
+	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings:Array=[]
+	for k in 4:
+		var inset:=.005 if k==0 or k==3 else 0.0
+		var x:=size.x*.5-inset;var y:=size.y*.5-inset;var c:=minf(x,y)*.34
+		var z:float=[-size.z*.5,-size.z*.5+.006,size.z*.5-.006,size.z*.5][k]
+		var ring:=PackedVector3Array()
+		for v in [Vector2(x-c,y),Vector2(-x+c,y),Vector2(-x,y-c),Vector2(-x,-y+c),Vector2(-x+c,-y),Vector2(x-c,-y),Vector2(x,-y+c),Vector2(x,y-c)]:
+			ring.append(Vector3(v.x,v.y,z))
+		rings.append(ring)
+	for i in 8:
+		var j:=(i+1)%8
+		for k in 3:
+			var a:PackedVector3Array=rings[k];var b:PackedVector3Array=rings[k+1]
+			for v in [a[i],b[i],b[j],a[i],b[j],a[j]]:st.add_vertex(v)
+		for v in [Vector3(0,0,-size.z*.5),rings[0][i],rings[0][j],Vector3(0,0,size.z*.5),rings[3][j],rings[3][i]]:st.add_vertex(v)
+	st.set_smooth_group(-1);st.generate_normals()
+	_mesh(parent,st.commit(),at,mat)
 func _grip(parent:Node3D,at:Vector3,mat:Material)->void:
 	_box(parent,at,Vector3(.075,.19,.08),mat,Vector3(-.25,0,0))
 	for i in 5:_box(parent,at+Vector3(0,.058-i*.026,.043),Vector3(.082,.011,.016),mat)
 func setup(in_world:bool=false)->void:
 	world_visual=in_world
 	var white:=_mat(Color("#e3e5e9"),.2);var black:=_mat(Color("#171b20"),.35);var steel:=_mat(Color("#59616a"),.72);var orange:=_mat(Color("#ff8519"),.1,1.8);var rubber:=_mat(Color("#282b30"))
+	var enamel:=_mat(Color("c8c5b8"),.28)
+	var alloy:=_mat(Color("85909a"),.78)
+	var amber:=_mat(Color("df741f"),.32)
+	var graphite:=_mat(Color("303841"),.54)
 	var phys:=Node3D.new();add_child(phys);items.Physgun=phys
 	# Asymmetric two-panel housing, open orange reactor, three hinged jaws.
 	_cylinder(phys,Vector3(0,0,-.035),.088,.36,black)
@@ -60,24 +84,41 @@ func setup(in_world:bool=false)->void:
 	var glow_plane:=QuadMesh.new();glow_plane.size=Vector2(.37,.37)
 	halo=_mesh(phys,glow_plane,core.position,glow_mat);halo.visible=false
 	_cylinder(phys,Vector3(0,.126,-.13),.056,.031,black,.072,Vector3.ZERO)
+	_cylinder(phys,Vector3(0,0,-.321),.079,.032,steel)
+	_cylinder(phys,Vector3(0,0,-.343),.074,.009,amber)
+	_cylinder(phys,Vector3(0,0,-.372),.055,.055,graphite)
+	_cylinder(phys,Vector3(0,0,-.402),.038,.008,charge_material)
 	for i in 3:
 		var pivot:=Node3D.new();phys.add_child(pivot);pivot.rotation.z=TAU*i/3.0;pivot.position.z=-.35
 		var jaw:=Node3D.new();pivot.add_child(jaw);jaw.position.y=.075;jaws.append(jaw)
 		_box(jaw,Vector3(0,.035,-.03),Vector3(.036,.085,.12),black,Vector3(-.36,0,0))
 		_box(jaw,Vector3(0,.052,-.114),Vector3(.034,.055,.09),black,Vector3(.45,0,0))
-		_ball(jaw,Vector3(0,.035,.018),.026,steel)
+		_cylinder(jaw,Vector3(0,.035,.005),.024,.05,alloy,-1,Vector3(0,0,PI*.5))
+		_cylinder(jaw,Vector3(0,.035,.005),.012,.054,black,-1,Vector3(0,0,PI*.5))
+		_box(jaw,Vector3(0,.078,-.11),Vector3(.023,.009,.055),amber,Vector3(.45,0,0))
+		_box(jaw,Vector3(0,.035,-.153),Vector3(.028,.022,.015),charge_material,Vector3(.45,0,0))
 	var tool:=Node3D.new();add_child(tool);items.Toolgun=tool
-	_box(tool,Vector3(0,0,0),Vector3(.152,.16,.29),white)
-	_box(tool,Vector3(0,.04,-.16),Vector3(.125,.12,.20),steel)
-	_cylinder(tool,Vector3(0,.04,-.30),.045,.17,black)
-	_cylinder(tool,Vector3(0,.04,-.39),.057,.028,orange)
-	_box(tool,Vector3(0,.115,.05),Vector3(.152,.035,.19),black,Vector3(-.24,0,0))
-	_box(tool,Vector3(0,.138,.06),Vector3(.12,.01,.13),_mat(Color("#16404c"),0,.2),Vector3(-.24,0,0))
-	screen=Label3D.new();screen.text="WELD";screen.font_size=19;screen.pixel_size=.0017;screen.modulate=Color("#8df3ee");screen.layers=1 if world_visual else VM.VIEW_LAYER;screen.rotation.x=-PI*.39;screen.position=Vector3(0,.147,.06);tool.add_child(screen)
+	_shell(tool,Vector3(0,0,.005),Vector3(.145,.145,.272),graphite)
+	_shell(tool,Vector3(0,.012,-.055),Vector3(.155,.15,.178),enamel)
+	_shell(tool,Vector3(0,.008,-.178),Vector3(.122,.11,.092),steel)
+	_cylinder(tool,Vector3(0,.01,-.253),.049,.076,black)
+	_cylinder(tool,Vector3(0,.01,-.289),.052,.019,amber)
+	_cylinder(tool,Vector3(0,.01,-.323),.036,.055,alloy,.044)
+	_cylinder(tool,Vector3(0,.01,-.353),.029,.009,black)
+	_cylinder(tool,Vector3(0,.01,-.359),.014,.005,orange)
 	_grip(tool,Vector3(0,-.135,.08),rubber)
+	_box(tool,Vector3(0,-.109,-.014),Vector3(.022,.064,.018),steel,Vector3(-.34,0,0))
+	_box(tool,Vector3(0,-.148,.004),Vector3(.028,.014,.106),graphite)
+	_box(tool,Vector3(0,-.105,-.05),Vector3(.028,.094,.015),graphite,Vector3(.12,0,0))
+	var display:=Node3D.new();tool.add_child(display);display.position=Vector3(0,.098,.067);display.rotation.x=-.72
+	_shell(display,Vector3.ZERO,Vector3(.154,.095,.04),black)
+	_box(display,Vector3(0,0,.021),Vector3(.132,.069,.004),_mat(Color("102b30"),0,.24))
+	screen=Label3D.new();screen.text="WELD";screen.font_size=32;screen.pixel_size=.00068;screen.modulate=Color("99f6dc");screen.layers=1 if world_visual else VM.VIEW_LAYER;screen.position=Vector3(0,.003,.025);display.add_child(screen)
+	_box(display,Vector3(-.042,-.023,.025),Vector3(.032,.003,.002),orange)
 	for side in [-1,1]:
-		_box(tool,Vector3(side*.08,-.01,-.035),Vector3(.018,.07,.125),black)
-		for j in 4:_box(tool,Vector3(side*.09,.01-j*.014,-.04),Vector3(.01,.006,.085),orange)
+		_box(tool,Vector3(side*.078,.004,-.092),Vector3(.004,.069,.018),amber)
+		for j in 3:_box(tool,Vector3(side*.078,.018,-.055+j*.018),Vector3(.005,.045,.008),graphite,Vector3(.32,0,0))
+		for z in [-.119,.013]:_cylinder(tool,Vector3(side*.078,-.028,z),.006,.005,steel,-1,Vector3(0,0,PI*.5))
 	# Stylized hands/arms are independent of the world avatar and native bodies.
 	for root in ([] if world_visual else [phys]):
 		_box(root,Vector3(.035,-.19,.15),Vector3(.087,.10,.095),rubber,Vector3(-.25,0,.2))
@@ -151,4 +192,4 @@ func update_pose(yaw:float,pitch:float,dt:float,speed:float,held:bool,label:Stri
 		core.scale=Vector3.ONE*(1.0+glow*(.07+.035*sin(clock*9)))
 		charge_material.emission_energy_multiplier=1.8+glow*(3.1+.7*sin(clock*7))
 		halo.visible=glow>.015;halo.material_override.set_shader_parameter("charge",glow*(.9+.1*sin(clock*11)))
-	if is_instance_valid(screen):screen.text=label.left(13).to_upper()
+	if is_instance_valid(screen):screen.text=label.left(13).to_upper();screen.pixel_size=.00048 if label.length()>8 else .00068

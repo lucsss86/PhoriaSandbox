@@ -3,7 +3,25 @@ const VM=preload("res://scripts/camera_viewmodel.gd")
 const Weapon=preload("res://scripts/floating_weapon.gd")
 const FACING=Basis(Vector3.UP,PI)
 var arms:Dictionary={}
+var punch_index:Dictionary={}
+var punch_data:PackedFloat32Array
+func _load_punch_bank()->void:
+	var base:="res://assets/animations/fred_sandbox/gtaiv"
+	var index:Variant=JSON.parse_string(FileAccess.get_file_as_string(base+".json"))
+	if not index is Dictionary:return
+	var raw:=FileAccess.get_file_as_bytes(base+".bin").decompress_dynamic(12000000,FileAccess.COMPRESSION_DEFLATE)
+	if raw.is_empty():return
+	punch_index=index
+	punch_data.resize(raw.size()/2)
+	for i in punch_data.size():punch_data[i]=float(raw.decode_s16(i*2))/(4096.0 if i%7<3 else 32767.0)
+func _punch_sample(player,key:String,phase:float)->PackedFloat32Array:
+	var clip:Dictionary=punch_index[key]
+	var frame:=clampf(phase,0.0,1.0)*float(int(clip.count)-1)
+	var a:=int(clip.offset)+floori(frame)*147
+	var b:=int(clip.offset)+mini(floori(frame)+1,int(clip.count)-1)*147
+	return player.fred.blend(punch_data.slice(a,a+147),punch_data.slice(b,b+147),frame-floorf(frame))
 func setup(player)->void:
+	_load_punch_bank()
 	for i in [14,15,16,18,19,20]:
 		var src:MeshInstance3D=player.fred.nodes[i]
 		var copy:=MeshInstance3D.new();copy.mesh=src.mesh;copy.material_override=src.material_override;copy.layers=VM.VIEW_LAYER;copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(copy);arms[i]=copy
@@ -59,6 +77,8 @@ func tick(player,tool,item:String,_yaw:float,_pitch:float,dt:float,show_view:boo
 		var progress:float=clampf(player.action_age/maxf(player.action_length,.001),0,1)
 		var gesture:PackedFloat32Array=player.fred.sample(key,progress*player.fred.duration(key))
 		var weight:=clampf(minf((player.action_age+dt)/.045,(player.action_length-player.action_age)/.075),0,1)
+		if item=="Unarmed" and player.action_name in ["punch","punch_left"] and punch_index.has("free/"+player.action_name):
+			gesture=_punch_sample(player,"free/"+player.action_name,progress)
 		f=player.fred.action_pose(idle,gesture,weight)
 	var poses:=chain(player,f)
 	if item=="Physgun":

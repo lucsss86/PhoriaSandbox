@@ -1727,7 +1727,7 @@ func _physics_process(delta:float) -> void:
 					continue
 				if _awareness_busy(id) or (sandbox!=null and sandbox.brain.custom_rise.has(id)):continue
 				if player_motion!=null and player_motion.physical_actor==id and player_motion.pose_applied:continue
-				if not player_mode and recovery.active(id) and not recovery.rising(id) and (id!=selected or taxi_drive or free_move):recovery.cancel(id)
+				if not player_mode and recovery.active(id) and not recovery.rising(id) and not agents[id].get("animated_npc",false) and (id!=selected or taxi_drive or free_move):recovery.cancel(id)
 				if not player_mode:recovery.action_tick(id,1.0/60.0)
 				var pose_override: PackedFloat32Array = PackedFloat32Array()
 				# Original clip playback owns recovery. Morpheme is advisory only.
@@ -4171,7 +4171,7 @@ func _hazard_tick(dt:float)->void:
 				if fire_system!=null and fire_system.active(id):continue
 				if _native_owns(id) and (recovery.shot_locked(id) or recovery.frozen.has(id) or recovery.active(id) or recovery.action_states.has(id) or drag_id==id or runtime.is_dead(id)):
 					_release_native_authority(id)
-				if agents[id].get("native_fitted",false):
+				if agents[id].get("native_fitted",false) or agents[id].get("animated_npc",false):
 					if _native_owns(id):_release_native_authority(id)
 					continue
 				var frame:PackedFloat32Array=morpheme.native_targets.get(id,PackedFloat32Array())
@@ -4874,6 +4874,7 @@ func _native_owns(id:int)->bool:
 	return morpheme!=null and morpheme.enabled and morpheme_mode==3 and morpheme.authority.has(id)
 
 func _native_wants_control(id:int)->bool:
+	if agents.get(id,{}).get("animated_npc",false):return false
 	if agents.get(id,{}).get("native_fitted",false):return false
 	if sandbox!=null and sandbox.brain.fatal_motion.has(id):return false
 	if _skate_owns(id) or (player_motion!=null and player_motion.owns(id)) or (injuries!=null and injuries.owns(id)):return false
