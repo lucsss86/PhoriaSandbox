@@ -101,6 +101,42 @@ func _approach_air(wish:Vector3,wish_speed:float,dt:float)->void:
 	var add:float=wish_speed-flat.dot(wish)
 	if add>0:flat+=wish*minf(add,9.0*wish_speed*dt)
 	flat=flat.limit_length(14.0);velocity.x=flat.x;velocity.z=flat.z
+func _step_up(horizontal:Vector3,dt:float)->void:
+	if horizontal.length_squared()<.01:return
+	var step:=horizontal*dt
+	var wall:=KinematicCollision3D.new()
+	if not test_move(global_transform,step,wall):return
+	if wall.get_normal().y>.45:return
+	var raised:=global_transform
+	var rise:=Vector3.UP*.30
+	if test_move(raised,rise):return
+	raised.origin+=rise
+	if test_move(raised,step):return
+	raised.origin+=step
+	var hit:=KinematicCollision3D.new()
+	if not test_move(raised,Vector3.DOWN*.36,hit):return
+	if hit.get_normal().y<.72:return
+	var height:=.30+hit.get_travel().y
+	if height<.015 or height>.29:return
+	global_position+=Vector3.UP*(height+.008)
+func _leg_ground_adjust(dt:float)->void:
+	var space:=get_world_3d().direct_space_state
+	for upper in [1,4]:
+		var lower:int=upper+1
+		var foot:int=upper+2
+		if int(fred.rig[lower].parent)!=upper or int(fred.rig[foot].parent)!=lower:continue
+		var f:Node3D=fred.nodes[foot]
+		var p:=f.global_position
+		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.22,p-Vector3.UP*.20,collision_mask,[get_rid()]))
+		if hit.is_empty() or hit.normal.y<.72:continue
+		var correction:=clampf(hit.position.y+.055-p.y,0.0,.10)
+		if correction<.015:continue
+		var knee:Node3D=fred.nodes[lower]
+		var axis:=avatar.global_basis.inverse()*(f.global_position-knee.global_position)
+		var desired:=axis+Vector3.UP*correction
+		if axis.length_squared()<.001 or desired.length_squared()<.001:continue
+		var q:=Quaternion(axis.normalized(),desired.normalized())
+		fred.turn_part(lower,Basis(Quaternion.IDENTITY.slerp(q,.45)))
 func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bool)->void:
 	if not direct_ready:return
 	desired_move=move.limit_length(1.0)
@@ -124,7 +160,8 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 		horizontal=horizontal.move_toward(target,dt*accel)
 		velocity.x=horizontal.x;velocity.z=horizontal.z
 		if jump and not crouched:velocity.y=5.35;air_time=0;hop_grace=0;takeoff_pending=true;landing=0
-		else:velocity.y=-.7
+		else:
+			velocity.y=-.7;_step_up(horizontal,dt)
 	else:
 		velocity.y=maxf(-48.0,velocity.y-18.0*dt)
 		_approach_air(wish.normalized(),speed*desired_move.length(),dt)
@@ -243,6 +280,7 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 	var response:=22.0 if not action_name.is_empty() else 14.0
 	blend_pose=Motion.blend(blend_pose,target,1.0-exp(-dt*response))
 	fred.apply(blend_pose)
+	if grounded and not crouched:_leg_ground_adjust(dt)
 	# Aim is a bounded hierarchy of rotations about actual Fred joints.
 	offset=wrapf(view_yaw-heading,-PI,PI)
 	aim_offset=lerpf(aim_offset,clampf(offset,-limit,limit),1.0-exp(-dt*18))
