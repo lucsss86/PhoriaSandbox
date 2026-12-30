@@ -1,6 +1,7 @@
 # Originally made by R_4d.
 extends RefCounted
 ## Data-only user mods. Imported files are never loaded as scripts or Godot resources.
+const Secondary=preload("res://scripts/rig_secondary_motion.gd")
 const Author=preload("res://scripts/creator_authoring.gd")
 const Intelligence=preload("res://scripts/rig_intelligence.gd")
 const Binding=preload("res://scripts/physical_binding.gd")
@@ -79,8 +80,8 @@ func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool
 	var root:Node=doc.generate_scene(state)
 	if root==null:error="No scene in GLB";return {}
 	if humanoid and universal and kind=="character":Intelligence.Human.attach(state,meta)
-	var surfaces:Array=[];var hints:Dictionary={};var mapping_reports:Array=[]
-	_collect(root,Transform3D.IDENTITY,surfaces,hints,extended and kind=="character",compat and extended and kind=="character",advanced and compat and extended and kind=="character",universal and kind=="character",mapping_reports)
+	var surfaces:Array=[];var hints:Dictionary={};var mapping_reports:Array=[];var secondary:Array=[]
+	_collect(root,Transform3D.IDENTITY,surfaces,hints,extended and kind=="character",compat and extended and kind=="character",advanced and compat and extended and kind=="character",universal and kind=="character",mapping_reports,secondary)
 	root.free()
 	if surfaces.is_empty():error="No triangle mesh found";return {}
 	var yaw:float=Intelligence.canonical_yaw(hints,compat) if extended and kind=="character" else 0.0
@@ -125,11 +126,13 @@ func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool
 		for i in range(pts.size()):pts[i]=(pts[i]-center)*scale
 		a[Mesh.ARRAY_VERTEX]=pts
 	for key in hints:hints[key]=(hints[key]-center)*scale
+	Secondary.normalize(secondary,Basis(Vector3.UP,yaw) if absf(yaw)>.001 else Basis.IDENTITY,center,scale)
 	var result:Dictionary={"surfaces":surfaces,"bounds":AABB((bounds.position-center)*scale,bounds.size*scale),"hints":hints,"extended_rig":extended and kind=="character","canonical_yaw":yaw,"anatomical_normalization":normalization_height!=bounds.size.y,"universal_rig":universal and kind=="character","compat_mapping":compat and extended and kind=="character"}
-	if universal and kind=="character":result.mapping_report=mapping_reports
+	if universal and kind=="character":
+		result.mapping_report=mapping_reports;result.secondary=secondary
 	result.surface_anatomy=surface_anatomy and advanced and kind=="character" and Intelligence.Surface.eligible(result)
 	return result
-func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:bool,compat:bool,advanced:bool,universal:bool=false,mapping_reports:Array=[])->void:
+func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:bool,compat:bool,advanced:bool,universal:bool=false,mapping_reports:Array=[],secondary:Array=[])->void:
 	var tr:=parent
 	if node is Node3D:tr=parent*node.transform
 	if node is Skeleton3D:
@@ -161,13 +164,16 @@ func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:b
 				for i in range(normal.size()):normal[i]=(nb*normal[i]).normalized()
 				a[Mesh.ARRAY_NORMAL]=normal
 			var original:Dictionary=Intelligence.original_weights(node,a,extended,compat,architecture)
+			var secondary_map:=PackedInt32Array()
+			if universal and sk!=null and not original.is_empty() and not architecture.is_empty():
+				secondary_map=Secondary.bind_map(node,sk,Secondary.profile(sk,architecture,secondary),original.map)
 			a[Mesh.ARRAY_TANGENT]=null;a[Mesh.ARRAY_BONES]=null;a[Mesh.ARRAY_WEIGHTS]=null
-			out.append({"a":a,"material":node.get_active_material(s),"name":str(node.name)+" / "+str(s+1),"original":original,"custom_flags":node.mesh.surface_get_format(s) & ((7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))})
+			out.append({"a":a,"material":node.get_active_material(s),"name":str(node.name)+" / "+str(s+1),"original":original,"secondary_map":secondary_map,"custom_flags":node.mesh.surface_get_format(s) & ((7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))})
 			var node_name:String=str(node.name).to_lower()
 			if node_name.begins_with("body_") and node_name.trim_prefix("body_").is_valid_int():
 				var part_index:int=int(node_name.trim_prefix("body_"))
 				if part_index>=0 and part_index<21:hints["phoria_body_"+str(part_index)]=tr*node.mesh.get_aabb().get_center()
-	for child in node.get_children():_collect(child,tr,out,hints,extended,compat,advanced,universal,mapping_reports)
+	for child in node.get_children():_collect(child,tr,out,hints,extended,compat,advanced,universal,mapping_reports,secondary)
 # Keep source recognition at the importer boundary so older rig-intelligence
 # scripts do not cause a parse-time failure in every dependent Studio script.
 static func endorphin_source(hints:Dictionary)->bool:
@@ -236,7 +242,7 @@ static func physical_sizes(d:Dictionary,reference:Array)->PackedFloat32Array:
 	var torso:float=_chain(b,[0,7,8,9,10,11])/maxf(.01,_chain(r,[0,7,8,9,10,11]))
 	var width:float=v(b[13]).distance_to(v(b[17]))/maxf(.01,v(r[13]).distance_to(v(r[17])))
 	return PackedFloat32Array([clampf(legs,.65,1.4),clampf(arms,.65,1.4),clampf(torso,.65,1.4),clampf(width,.7,1.35),1,1,float(d.get("weight",77)),1.75])
-func make_mesh(data:Dictionary,bones:Array=[],settings:Dictionary={})->ArrayMesh:
+func make_mesh(data:Dictionary,bones:Array=[],settings:Dictionary={},with_secondary:bool=false)->ArrayMesh:
 	var mesh:=ArrayMesh.new()
 	var centers:=PackedVector3Array()
 	for bone in bones:centers.append(v(bone))
@@ -269,6 +275,7 @@ func make_mesh(data:Dictionary,bones:Array=[],settings:Dictionary={})->ArrayMesh
 						var weight:float=1.0/pow(maxf(ds[k],0.0004),1.5);bw[j*4+k]=weight;bi[j*4+k]=ids[k];sum+=weight
 					for k in range(4):bw[j*4+k]/=sum
 					if overrides[j*2]!=255:Author.override_weights(bi,bw,j,int(overrides[j*2]),float(overrides[j*2+1])/255.0)
+			if with_secondary:Secondary.remap(surface,bi,bw,overrides)
 			a[Mesh.ARRAY_BONES]=bi;a[Mesh.ARRAY_WEIGHTS]=bw
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{},int(surface.get("custom_flags",0)))
 		mesh.surface_set_material(mesh.get_surface_count()-1,surface.material)
@@ -368,6 +375,9 @@ func resources(id:String)->Dictionary:
 		var skin:=Skin.new()
 		for i in range(21):skin.add_bind(i,Transform3D(Basis.IDENTITY,-v(d.bones[i])))
 		res.skin=skin
+		if not data.get("secondary",[]).is_empty():
+			res.secondary=data.secondary
+			res.secondary_mesh=make_mesh(data,d.bones,d,true)
 	if cache.size()>=(3 if OS.has_feature("mobile") else 6):cache.erase(cache.keys()[0])
 	cache[id]=res;return res
 # Keep the geometry fit with the already bounded model resource cache. Random
@@ -398,7 +408,7 @@ func attach_character(host,id:int,key:String,binding_ref:Dictionary={})->bool:
 		skeleton.add_bone(NAMES[i]);skeleton.set_bone_rest(i,Transform3D(Basis.IDENTITY,v(d.bones[i])))
 		var j:int=i*7;var native:Quaternion=ZUP*Quaternion(frames[j+3],frames[j+4],frames[j+5],frames[j+6]).normalized()
 		bind_rot.append(native.inverse()*Quaternion(direction(d.bones,i),direction(reference,i)))
-	var mi:=MeshInstance3D.new();mi.name="ImportedModel";mi.mesh=res.mesh;mi.skin=res.skin;a.root.add_child(mi);mi.skeleton=mi.get_path_to(skeleton)
+	var mi:=MeshInstance3D.new();mi.name="ImportedModel";mi.mesh=res.mesh;mi.skin=res.skin;mi.add_to_group("phoria_mod_visual");a.root.add_child(mi);mi.skeleton=mi.get_path_to(skeleton)
 	# Physics/debug shells remain present for all the existing controllers.
 	for node in a.nodes:
 		node.set_meta("custom_proxy_layers",node.layers);node.layers=0
@@ -409,6 +419,10 @@ func attach_character(host,id:int,key:String,binding_ref:Dictionary={})->bool:
 		var state:=Binding.configure(skeleton,mi,binding_ref,host.runtime.body_dimensions(id),frames,d)
 		if state.is_empty():return false
 		a["physical_binding_state"]=state
+	if res.has("secondary_mesh"):
+		mi.mesh=res.secondary_mesh
+		a["secondary_motion"]=Secondary.attach(skeleton,mi,res.secondary)
+		if a.secondary_motion.is_empty():mi.mesh=res.mesh;a.erase("secondary_motion")
 	_setup_team_materials(a,mi,d)
 	var idle_mode:String=str(d.get("idle_mode","auto"))
 	if idle_mode in ["auto","player","gta4"] and (idle_mode!="auto" or d.get("idle",{}).is_empty()):
@@ -476,6 +490,15 @@ func update_character(a:Dictionary,runtime,id:int,frames:PackedFloat32Array=Pack
 	for i in range(21):
 		var node:Node3D=a.nodes[i]
 		skeleton.set_bone_pose_position(i,node.position);skeleton.set_bone_pose_rotation(i,node.quaternion*rotations[i])
+func update_secondary(a:Dictionary)->void:
+	var state:Dictionary=a.get("secondary_motion",{})
+	if state.is_empty() or not is_instance_valid(a.get("custom_skeleton")):return
+	var frame:=Engine.get_physics_frames()
+	if frame==state.frame:return
+	var dt:=clampf(float(frame-state.frame)/float(Engine.physics_ticks_per_second),0.,.066) if state.frame>=0 else 0.
+	state.frame=frame
+	Secondary.tick(a.custom_skeleton,state,dt)
+
 func spawn_object(host,key:String,at:Vector3)->void:
 	if not entries.has(key):return
 	var d:Dictionary=entries[key];var res:=resources(key)
@@ -486,7 +509,7 @@ func spawn_object(host,key:String,at:Vector3)->void:
 	for box in d.boxes:
 		var size:=v(box.size);var center:=v(box.center);var c:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=size;c.shape=shape;c.position=center;b.add_child(c)
 		var aabb:=AABB(center-size*0.5,size);bounds=aabb if first else bounds.merge(aabb);first=false;sections.append([size,center])
-	var mi:=MeshInstance3D.new();mi.mesh=res.mesh;b.add_child(mi)
+	var mi:=MeshInstance3D.new();mi.mesh=res.mesh;mi.add_to_group("phoria_mod_visual");b.add_child(mi)
 	b.set_meta("half",bounds.size*0.5);b.set_meta("kind","Custom: "+str(d.name));b.set_meta("custom_mod",key);b.set_meta("construction_parts",sections)
 	b.position=at-Vector3.UP*bounds.position.y+Vector3.UP*0.02;host.add_child(b);host.props.append(b);host._attach_prop_shadow(b)
 	if host.sandbox!=null:host.sandbox.undo_stack.append(["prop",b])
