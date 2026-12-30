@@ -261,10 +261,7 @@ func street_lamp(at:Vector3)->void:
 func tick(dt:float)->void:
 	age+=dt
 	if is_instance_valid(hammer):hammer.rotation.y=age*0.85
-	if age>=next_lod and host.cam!=null:
-		next_lod=age+.5
-		for n in decor:
-			if is_instance_valid(n):n.visible=n.global_position.distance_squared_to(host.cam.global_position)<(95.0*95.0 if OS.has_feature("mobile") else 180.0*180.0)
+	# Geometry chunks are culled by the active camera, not by horizontal/distance limits.
 	if age>=next_dispatch:
 		next_dispatch=age+3.0
 		_dispatch()
