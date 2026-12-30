@@ -23,10 +23,13 @@ jobs:
             echo "${digest#sha256:}  $id.zip" | sha256sum -c -
             unzip -q "$id.zip" -d packages
           done
+          ls -lR packages
+          mkdir downloads
           for file in ARM32.apk ARM64.apk Windows-AVX.zip Windows-NoAVX.zip Linux-x64.tar.gz; do
             test -s "packages/Phoria-6.7.0-$file"
+            mv "packages/Phoria-6.7.0-$file" downloads/
           done
-          test "$(ls packages | wc -l)" -eq 5
+          test "$(ls downloads | wc -l)" -eq 5
           cat > notes.md <<'NOTES'
           YOOOOO!! 6.6 IS FINALLY HERE!!! 🥹
           
@@ -75,9 +78,9 @@ jobs:
           **Downloads** — Android ARM64 and ARM32, Windows AVX and No-AVX, and Linux x64. The Morning Vale builds show **6.7.0** in their filenames and version info. Those are the correct files for this v6.6 Full Release!
           NOTES
           tag=v6.6-full
-          gh release create "$tag" --target 0b2878d8dc378789e77017d0f5ad29bf1d528e8f --draft --title 'Phoria:Sandbox v6.6 - Full Release!' --notes-file notes.md packages/*
+          gh release create "$tag" --target 0b2878d8dc378789e77017d0f5ad29bf1d528e8f --draft --title 'Phoria:Sandbox v6.6 - Full Release!' --notes-file notes.md downloads/*
           gh release view "$tag" --json assets > assets.json
-          for f in packages/*; do
+          for f in downloads/*; do
             jq -e --arg n "$(basename "$f")" --argjson size "$(stat -c%s "$f")" 'any(.assets[]; .name==$n and .size==$size and .state=="uploaded")' assets.json
           done
           gh release edit "$tag" --draft=false --latest
