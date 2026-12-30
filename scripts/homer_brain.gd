@@ -201,6 +201,12 @@ func finish(id:int)->void:
 	if not actions.has(id):return
 	var previous:Dictionary=actions[id]
 	var kind:String=previous["kind"];actions.erase(id)
+	if previous.get("rear_hold",false):
+		var other:int=previous.target
+		if restrained.get(other,-1)==id:restrained.erase(other)
+		for actor in [id,other]:
+			if host.agents.has(actor) and not host.recovery.shot_locked(actor) and not host._awareness_busy(actor):
+				host.runtime.stable_combat(actor,PackedFloat32Array(),PackedFloat32Array(),2,.35)
 	if previous.get("standoff",false):living.end_standoff(id)
 	if kind in ["Push prop","Lift prop","Kick prop"]:
 		var success:bool=bool(previous.get("contact",false)) and float(previous.get("progress",0.0))>.06
@@ -700,6 +706,7 @@ func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:f
 	if host.impact_fx!=null:
 		host.impact_fx.emit_blunt(hit,-impulse.normalized(),hand_speed)
 		host.impact_fx.wound_impact(target,part,hit,-impulse.normalized(),impulse.length()*0.08)
+	if hard and contact_kind=="Punch" and host.blood_enabled and host.impact_fx!=null and Fighters.Boxing.eligible(self,source):host.impact_fx.emit(hit,-impulse.normalized(),6)
 	if hard and host.damage_mode and host.injuries!=null and host.agents.has(source) and sandbox.roles.get(source,"")=="Distorted Homer" and sandbox._alive(target):
 		# Exceptional game attack damage follows the actual registered contact.
 		host.injuries.hit(target,part,hit,damage*2.0,true)
@@ -968,6 +975,9 @@ func _action_tick(id:int,dt:float)->void:
 		if own.distance_to(at)>(12.0 if kind in ["Gun aim","Threaten"] else 3.0 if kind=="Punch" else 2.2) and kind not in ["Tackle","Arrest","Grapple"]:finish(id);return
 	var dir:=Vector3(at.x-own.x,0,at.z-own.z).normalized()
 	if dir.length_squared()<0.01:dir=Vector3(-sin(heading),0,-cos(heading))
+	if a.get("rear_hold",false):
+		if tf.size()!=147:finish(id);return
+		Fighters.Boxing.tick(self,id,a,f,tf,dt);return
 	if kind=="Punch":
 		# Keep lower-body stepping alive while upper-body strike targets drive the arms.
 		var strike_heading:float=atan2(-dir.x,-dir.z) if target>=0 else host.yaw if id==sandbox.hero else heading
@@ -1770,7 +1780,7 @@ func tick(dt:float,player_move:Vector2)->void:
 			living.motion.release(id,false);continue
 		var b:Dictionary=sandbox.brains[id]
 		var fighter_role:String=str(sandbox.roles[id])
-		if Fighters.uses_reach_combat(host,id,fighter_role) and not (host.agents.get(id,{}).get("revamp_dummy",false) and _firearm(id)):
+		if not Fighters.Boxing.eligible(self,id) and Fighters.uses_reach_combat(host,id,fighter_role) and not (host.agents.get(id,{}).get("revamp_dummy",false) and _firearm(id)):
 			var foe:int=int(b.get("target",-1))
 			if sandbox._alive(foe) and Fighters.enemies(host,id,foe) and host.runtime.is_balancing(id) and host.recovery.feet_supported(id) and host.runtime.center(id).distance_to(sandbox.sense_center(foe))<=1.45 and sandbox._visible(host.runtime.center(id),sandbox.sense_center(foe)):
 				_stop_learned(id)

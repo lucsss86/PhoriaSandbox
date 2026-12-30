@@ -1,4 +1,5 @@
 extends RefCounted
+const Boxing=preload("res://scripts/dummy_boxing.gd")
 static var authored_combat:Dictionary={}
 ## Team arena characters. Decisions and joint targets only: the existing native
 ## Euphoria actor owns balance, movement, hits, falling and recovery.
@@ -217,6 +218,15 @@ static func blade_sweeps(seg:PackedVector3Array,previous:PackedVector3Array,role
 	return rays
 
 static func ready_pose(brain,id:int,role:String,f:PackedFloat32Array)->void:
+	if role=="Fighter" and f.size()==147 and Boxing.eligible(brain,id):
+		var b:Dictionary=brain.sandbox.brains[id]
+		var foe:int=b.get("target",-1)
+		if brain.sandbox._alive(foe) and enemies(brain.host,id,foe) and brain.host.runtime.is_balancing(id):
+			var dir:Vector3=brain.host.runtime.center(foe)-brain.host.runtime.center(id)
+			dir.y=0
+			if dir.length()<3.5 and dir.length()>.01:
+				brain._expression_pose(id,f,"Box guard",.15,dir.normalized())
+		return
 	if f.size()!=147 or role in ["Fighter","Sheriff"] or not brain.host.runtime.is_balancing(id) or brain.blocked(id):return
 	var body:RigidBody3D=weapon_body(brain.host,id,20)
 	if not is_instance_valid(body):return
@@ -294,6 +304,7 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 		b["fight_line_at"]=brain.time+brain.rng.randf_range(5.0,9.0)
 	if role not in ["Fighter","Sheriff"] and not is_instance_valid(weapon_body(host,id,20)) and not is_instance_valid(weapon_body(host,id,16)):role="Fighter";profile=PROFILES[role]
 	var visible:bool=sandbox._visible(p+Vector3.UP*0.25,at+Vector3.UP*0.25)
+	if role=="Fighter" and Boxing.decide(brain,id,b,p,enemy,at,best,visible):return
 	if role!="Sheriff" and best>maxf(1.6,float(profile.reach)*0.88) and try_hop(brain,id,b,p,at):return
 	if best>float(profile.reach) or not visible:
 		b["state"]="Pursue";brain._go(id,b,p,at,best>float(profile.reach)+0.20);return
