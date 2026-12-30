@@ -1,0 +1,57 @@
+name: Hybrid visual check
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/vale-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b2878d8dc378789e77017d0f5ad29bf1d528e8f
+          lfs: true
+      - name: Capture gameplay
+        run: |
+          set -eo pipefail
+          sha256sum -c NATIVE-SDK-SURVIVAL-SHA256.txt
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp/editor
+          chmod +x /tmp/editor/Godot*
+          G=$(echo /tmp/editor/Godot*)
+          "$G" --headless --editor --import --quit >/tmp/import.txt 2>&1
+          sed -i 's/"Empty"/"Morning Vale"/g' tests/hybrid_team_smoke.gd
+          sed -i '/var origin:Vector3/,$d' tests/hybrid_team_smoke.gd
+          cat <<'EOF' | sed 's/^    /\t/;s/^\t    /\t\t/' >>tests/hybrid_team_smoke.gd
+              var g=direct_sandbox
+              g.player.global_position=Vector3(28,2.6,25);g.yaw=-1.57;g.pitch=-.3
+              await frames(8);await snap("lake")
+              g.player.global_position=Vector3(33,1.4,25)
+              await frames(12);await snap("water")
+              g.player.global_position=Vector3(-8,1,14);g.yaw=.28
+              for item in ["Toolgun","Physgun"]:
+                  g.equip(item);g.pitch=-.19;await frames(6);await snap(item)
+              g.equip("Unarmed");g.third_person=true;g.player.set_third_person(true)
+              g.pitch=-.28;g.touch_move=Vector2(0,1);g.touch_run=true
+              await frames(22);await snap("run")
+              g.jump_held=true;await frames(3);g.jump_held=false;await frames(14);await snap("jump")
+              await frames(24);await snap("land")
+              get_tree().quit()
+          func snap(label:String)->void:
+              await RenderingServer.frame_post_draw
+              var img:=get_viewport().get_texture().get_image()
+              img.resize(640,360)
+              img.save_jpg("/tmp/review/"+label+".jpg",.86)
+          EOF
+          mkdir -p /tmp/review
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$G" --audio-driver Dummy --rendering-method gl_compatibility --resolution 800x450 --fixed-fps 60 --quit-after 320 res://tests/hybrid_team_smoke.tscn
+          for file in /tmp/review/*.jpg; do echo "FRAME-$(basename "$file")"; base64 -w 3000 "$file" | sed 's/^/JPG-/' ; done
+          test -s /tmp/review/land.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hybrid-gameplay
+          path: /tmp/review/*.jpg
