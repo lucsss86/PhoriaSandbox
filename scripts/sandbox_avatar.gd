@@ -22,15 +22,6 @@ var landing:=0.0
 var landing_heavy:=false
 var brake_time:=0.0
 var moving_before:=false
-var start_time:=0.0
-var flying:=false
-var mantle_age:=0.0
-var mantle_length:=0.0
-var mantle_from:=Vector3.ZERO
-var mantle_to:=Vector3.ZERO
-var mantle_clip:="mantle_low"
-var jump_clip:="jump"
-var jump_was_held:=false
 var turn_clock:=0.0
 var turning:=""
 var state:=""
@@ -110,63 +101,6 @@ func _approach_air(wish:Vector3,wish_speed:float,dt:float)->void:
 	var add:float=wish_speed-flat.dot(wish)
 	if add>0:flat+=wish*minf(add,9.0*wish_speed*dt)
 	flat=flat.limit_length(14.0);velocity.x=flat.x;velocity.z=flat.z
-func toggle_flight()->void:
-	flying=not flying;velocity=Vector3.ZERO;landing=0;mantle_length=0;air_time=0
-func _step_up(horizontal:Vector3,dt:float)->void:
-	if horizontal.length_squared()<.01:return
-	var step:=horizontal*dt
-	var wall:=KinematicCollision3D.new()
-	if not test_move(global_transform,step,wall):return
-	if wall.get_normal().y>.45:return
-	var raised:=global_transform
-	var rise:=Vector3.UP*.34
-	if test_move(raised,rise):return
-	raised.origin+=rise
-	# Probe to the center of the tread, not just the rounded capsule edge.
-	var dir:=horizontal.normalized()
-	var probe:=dir*maxf(step.length(),RADIUS+.10)
-	if test_move(raised,probe):return
-	raised.origin+=probe
-	var hit:=KinematicCollision3D.new()
-	if not test_move(raised,Vector3.DOWN*.40,hit):return
-	if hit.get_normal().y<.72:return
-	var height:=.34+hit.get_travel().y
-	if height<.015 or height>.325:return
-	global_position=raised.origin+Vector3.DOWN*(-hit.get_travel().y)+Vector3.UP*.008
-func _begin_mantle(wish:Vector3)->bool:
-	if wish.length_squared()<.04:return false
-	var dir:=wish.normalized()
-	var space:=get_world_3d().direct_space_state
-	var wall:=space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.42,global_position+Vector3.UP*.42+dir*.65,collision_mask,[get_rid()]))
-	if wall.is_empty() or absf(wall.normal.y)>.35:return false
-	if wall.collider is RigidBody3D and not wall.collider.freeze:return false
-	var over:Vector3=wall.position+dir*(RADIUS+.18)
-	var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(over.x,global_position.y+1.58,over.z),Vector3(over.x,global_position.y+.38,over.z),collision_mask,[get_rid()]))
-	if top.is_empty() or top.normal.y<.72:return false
-	var target:Vector3=top.position+Vector3.UP*.025
-	var h:=target.y-global_position.y
-	if h<.40 or h>1.55:return false
-	var raised:=global_transform
-	var lift:=Vector3.UP*(h+.06)
-	if test_move(raised,lift):return false
-	raised.origin+=lift
-	if test_move(raised,Vector3(target.x-raised.origin.x,0,target.z-raised.origin.z)):return false
-	mantle_from=global_position;mantle_to=target;mantle_age=0
-	mantle_clip="mantle_low" if h<1.05 else "mantle_high"
-	mantle_length=fred.duration("als/"+mantle_clip)*.68
-	velocity=Vector3.ZERO;landing=0;return true
-func _mantle_tick(dt:float)->void:
-	mantle_age+=dt
-	var u:=clampf(mantle_age/mantle_length,0,1)
-	var lift:=smoothstep(0.0,.52,u)
-	var across:=smoothstep(.45,.90,u)
-	var dest:=mantle_from.lerp(mantle_to,across)
-	dest.y=lerpf(mantle_from.y,mantle_to.y+.055,lift)-.055*smoothstep(.90,1.0,u)
-	var delta:=dest-global_position
-	if test_move(global_transform,delta):
-		mantle_length=0;velocity=Vector3.ZERO;return
-	global_position=dest
-	if u>=1.0:mantle_length=0;velocity=Vector3.ZERO
 func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bool)->void:
 	if not direct_ready:return
 	desired_move=move.limit_length(1.0)
@@ -175,17 +109,7 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 	capsule.height=ht;shape.position.y=ht*.5
 	eye_height=move_toward(eye_height,ht-.17,dt*3.8)
 	var wish:Vector3=Basis(Vector3.UP,view_yaw)*Vector3(desired_move.x,0,-desired_move.y)
-	var speed:float=(WALK if walk else SPRINT if sprint and desired_move.y>.6 else RUN)
-	var pressed:=jump and not jump_was_held
-	jump_was_held=jump
-	if flying:
-		var ascent:=float(jump)-float(wants_crouch)
-		velocity=velocity.move_toward((wish+Vector3.UP*ascent).limit_length(1.0)*speed,dt*18.0)
-		move_and_slide();grounded=false;last_impact=0;animate(dt,sprint,walk);return
-	if mantle_length>0:
-		_mantle_tick(dt);grounded=false;last_impact=0;animate(dt,sprint,walk);return
-	if pressed and is_on_floor() and not crouched and _begin_mantle(wish):
-		grounded=false;animate(dt,sprint,walk);return
+	var speed:float=(WALK if walk else SPRINT if sprint and desired_move.y>.6 and not armed else RUN)
 	if crouched:speed=1.65
 	var v0:Vector3=velocity;var on_floor:bool=is_on_floor()
 	var horizontal:=Vector3(velocity.x,0,velocity.z)
@@ -196,14 +120,11 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 			target=wish.normalized()*minf(14.0,carry+0.85)
 			horizontal=target
 		else:hop_grace=maxf(0,hop_grace-dt)
-		var accel:float=lerpf(15.0,27.0,clampf(horizontal.length()/RUN,0,1)) if wish.length_squared()>.001 else 22.0
+		var accel:float=27.0 if wish.length_squared()>.001 else 34.0
 		horizontal=horizontal.move_toward(target,dt*accel)
 		velocity.x=horizontal.x;velocity.z=horizontal.z
-		if jump and not crouched:
-			jump_clip="jump" if horizontal.length()<.5 else ("jump_walk_" if horizontal.length()<2.6 else "jump_run_")+("left" if gait_clock<.5 else "right")
-			velocity.y=5.35;air_time=0;hop_grace=0;takeoff_pending=true;landing=0
-		else:
-			velocity.y=-.7;_step_up(horizontal,dt)
+		if jump and not crouched:velocity.y=5.35;air_time=0;hop_grace=0;takeoff_pending=true;landing=0
+		else:velocity.y=-.7
 	else:
 		velocity.y=maxf(-48.0,velocity.y-18.0*dt)
 		_approach_air(wish.normalized(),speed*desired_move.length(),dt)
@@ -226,10 +147,7 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 				last_impact=maxf(last_impact,closing);reaction+=c.get_normal()*minf(closing*.055,.45)
 			elif c.get_normal().y<.5:obj.apply_impulse(-c.get_normal()*minf(45.0,horizontal.length()*obj.mass*.22),c.get_position()-obj.global_position)
 	var moving:bool=desired_move.length_squared()>.02
-	if moving_before and not moving and grounded and horizontal.length()>1.7:brake_time=.42
-	if moving and not moving_before and grounded:start_time=.6
-	if moving:brake_time=0
-	else:start_time=0
+	if moving_before and not moving and grounded and horizontal.length()>1.7:brake_time=.25
 	moving_before=moving
 	lean=lean.lerp((v0-velocity).limit_length(1.0)*.10,1.0-exp(-dt*10.0));reaction=reaction.move_toward(Vector3.ZERO,dt*1.8)
 	previous_velocity=v0
@@ -262,27 +180,8 @@ func movement_pose(stance:String,gait:String,phase:float,xy:Vector2,age:float)->
 	var b:PackedFloat32Array=fred.sample_phase(stance+"/"+gait+"_"+v,phase)
 	var c:PackedFloat32Array=fred.sample_phase(stance+"/"+gait+"_"+v+h,phase)
 	return Motion.blend(Motion.blend(idle,a,absf(x)),Motion.blend(b,c,absf(x)),absf(y))
-func als_direction(gait:String,dir:String,phase:float)->PackedFloat32Array:
-	if gait=="sprint":
-		if dir=="N":return fred.sample_phase("als/sprint_N",phase)
-		gait="run"
-	if dir in ["E","W"]:
-		return Motion.blend(fred.sample_phase("als/"+gait+"_N"+dir,phase),fred.sample_phase("als/"+gait+"_S"+dir,phase),.5)
-	return fred.sample_phase("als/"+gait+"_"+dir,phase)
-func als_move(stance:String,gait:String,phase:float,xy:Vector2,age:float)->PackedFloat32Array:
-	if gait=="crouch" or not fred.idx.has("als/run_N"):return movement_pose(stance,gait,phase,xy,age)
-	var x:=clampf(xy.x,-1,1);var y:=clampf(xy.y,-1,1)
-	var h:="E" if x>=0 else "W";var v:="N" if y>=0 else "S"
-	var idle:PackedFloat32Array=fred.sample("free/idle",age)
-	var lower:=Motion.blend(Motion.blend(idle,als_direction(gait,h,phase),absf(x)),Motion.blend(als_direction(gait,v,phase),als_direction(gait,v+h,phase),absf(x)),absf(y))
-	if stance!="free":lower=fred.action_pose(lower,movement_pose(stance,"run" if gait=="sprint" else gait,phase,xy,age),1.0)
-	return lower
-func als_action(stance:String,clip:String,time:float,hold_clip:String)->PackedFloat32Array:
-	var target:=fred.sample("als/"+clip,time)
-	if stance!="free":target=fred.action_pose(target,fred.sample(stance+"/"+hold_clip,time),1.0)
-	return target
 func animate(dt:float,sprint:bool,walk:bool)->void:
-	landing=maxf(0,landing-dt);turn_clock=maxf(0,turn_clock-dt);brake_time=maxf(0,brake_time-dt);start_time=maxf(0,start_time-dt)
+	landing=maxf(0,landing-dt);turn_clock=maxf(0,turn_clock-dt)
 	var speed:=Vector2(velocity.x,velocity.z).length()
 	var offset:=wrapf(view_yaw-heading,-PI,PI)
 	var limit:=deg_to_rad(55 if armed else 65)
@@ -299,8 +198,8 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 	avatar.rotation.y=heading+PI
 	var local:Vector3=Basis(Vector3.UP,-heading)*Vector3(velocity.x,0,velocity.z)
 	var stance:=hold_type()
-	var gait:="crouch" if crouched else "walk" if walk or speed<2.5 else "sprint" if sprint and speed>5.5 else "run"
-	var nominal:=1.65 if crouched else 2.4 if gait=="walk" else 7.2 if gait=="sprint" else 5.3
+	var gait:="crouch" if crouched else "walk" if walk or speed<2.5 else "run"
+	var nominal:=1.65 if crouched else 2.4 if gait=="walk" else 5.3
 	var move_xy:=Vector2(local.x,-local.z)
 	if move_xy.length()>.001:
 		move_xy/=maxf(absf(move_xy.x),absf(move_xy.y))
@@ -309,38 +208,26 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 	if speed<.16 and turn_clock>0:move_xy=Vector2(turn_step*.30,0)
 	move_blend=move_blend.lerp(move_xy,1.0-exp(-dt*14))
 	var next:="move" if speed>.16 or turn_clock>0 else "crouch_idle" if crouched else "idle"
-	if mantle_length>0:next="mantle"
-	elif flying:next="fall"
-	elif not grounded:
+	if not grounded:
 		next="jump" if velocity.y>-.6 and air_time<.38 else "fall"
 	elif landing>0 and not takeoff_pending:next="land"
-	elif brake_time>0 and not crouched and speed<2.7:next="stop"
 	if takeoff_pending and not grounded:takeoff_pending=false
 	if next!=state:state=next;clip_age=0
 	clip_age+=dt
 	if speed>.12 or turn_clock>0:
-		gait_clock=fposmod(gait_clock+dt*clampf(speed/nominal,.32,1.8)/fred.duration("als/"+("run_N" if gait=="run" else "sprint_N" if gait=="sprint" else "walk_N")),1.0)
+		gait_clock=fposmod(gait_clock+dt*clampf(speed/nominal,.32,1.8)/(0.66 if gait=="run" else 1.0),1.0)
 	var target:PackedFloat32Array
 	if next=="move":
-		target=als_move(stance,gait,gait_clock,move_blend,clip_age)
-		if start_time>0 and sprint and desired_move.y>.6 and not crouched:
-			target=Motion.blend(target,als_action(stance,"start",(.6-start_time),"idle"),start_time/.6)
-	elif next=="stop":
-		target=Motion.blend(fred.sample(stance+"/idle",clip_age),als_action(stance,"stop" if gait_clock<.5 else "stop_right",(.42-brake_time)*2.2,"idle"),brake_time/.42)
-	elif next=="mantle":
-		target=fred.sample("als/"+mantle_clip,mantle_age/maxf(.001,mantle_length)*fred.duration("als/"+mantle_clip))
+		target=movement_pose(stance,gait,gait_clock,move_blend,clip_age)
 	elif next=="jump" or next=="fall" or next=="land":
 		var time:=clip_age
 		if next=="jump":time=minf(clip_age,fred.duration(stance+"/jump"))
 		if next=="land":
 			time=clampf(1.0-landing/(.48 if landing_heavy else .22),0,1)*fred.duration(stance+"/land")
-		var clip:=jump_clip if next=="jump" else "land_heavy" if next=="land" and landing_heavy else next
-		if next=="jump":time=clampf(air_time/.32,0,1)*minf(.4,fred.duration("als/"+clip))
-		if next=="land":time=clampf(1.0-landing/(.48 if landing_heavy else .22),0,1)*fred.duration("als/"+clip)*.55
-		target=als_action(stance,clip,time,next)
+		target=fred.sample(stance+"/"+next,time)
 		# A short hop preserves the gait phase and fades into the next takeoff.
 		if next=="land" and speed>.2:
-			target=Motion.blend(als_move(stance,gait,gait_clock,move_blend,clip_age),target,clampf(landing/.19,0,1)*.65)
+			target=Motion.blend(movement_pose(stance,gait,gait_clock,move_blend,clip_age),target,clampf(landing/.19,0,1)*.65)
 	else:target=fred.sample(stance+"/"+next,clip_age)
 	if stance!=last_stance:
 		if action_stance!=stance:action_name=""
