@@ -1,0 +1,134 @@
+name: Phoria Morning Vale exports
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/vale-avx.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  GODOT_VERSION: 4.8-stable
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {branch: 0b2878d8dc378789e77017d0f5ad29bf1d528e8f, target: Windows-AVX, preset: Windows Desktop x64, bits: 0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          lfs: true
+      - name: Validate frozen platform files
+        run: sha256sum -c NATIVE-SDK-SURVIVAL-SHA256.txt
+      - uses: actions/setup-java@v4
+        if: matrix.bits != 0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Godot and templates
+        run: |
+          set -euxo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 5 --retry-all-errors "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+          curl -fL --retry 5 --retry-all-errors "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -jo /tmp/templates.tpz 'templates/android_release.apk' 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+      - name: Prepare Android
+        if: matrix.bits != 0
+        env:
+          BITS: ${{ matrix.bits }}
+        run: |
+          set -euxo pipefail
+          if [[ "$BITS" == 32 ]]; then export TARGET=armv7-linux-androideabi CLANG=armv7a-linux-androideabi26-clang; else export TARGET=aarch64-linux-android CLANG=aarch64-linux-android26-clang; fi
+          bash tools/setup_feature_android.sh
+          if [[ "$BITS" == 32 ]]; then cp bin/arm32/*.so bin/; fi
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.8.tres"
+      - uses: actions/cache@v4
+        if: matrix.bits != 0
+        with:
+          path: ~/.cache/optiphoria-signing
+          key: delirium-signing-${{ matrix.bits }}-v1
+      - name: Android signing
+        if: matrix.bits != 0
+        run: |
+          mkdir -p "$HOME/.cache/optiphoria-signing"
+          key="$HOME/.cache/optiphoria-signing/debug.keystore"
+          if [[ ! -s "$key" ]]; then keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Phoria"; fi
+          echo "OPTI_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key" >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey' >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android' >> "$GITHUB_ENV"
+      - name: Export and validate
+        env:
+          TARGET_NAME: ${{ matrix.target }}
+          PRESET: ${{ matrix.preset }}
+          BITS: ${{ matrix.bits }}
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/release /tmp/package
+          sed -i 's/version\/name="[^"]*"/version\/name="6.7.0"/g; s/version\/code=[0-9]*/version\/code=113/g' export_presets.cfg
+          sed -i 's/config\/version="[^"]*"/config\/version="6.7.0"/' project.godot
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/import.log; then exit 1; fi
+          if [[ "$BITS" != 0 ]]; then
+            apk="/tmp/release/Phoria-6.7.0-$TARGET_NAME.apk"
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" "$apk"
+            python3 - "$apk" "$BITS" <<'PY'
+          import sys,zipfile,pathlib,os
+          apk=pathlib.Path(sys.argv[1]);tmp=apk.with_suffix(".repack")
+          abi="arm64-v8a" if sys.argv[2]=="64" else "armeabi-v7a"
+          files={f"lib/{abi}/{n}":pathlib.Path("bin",n).read_bytes() for n in ("libdelirium_room.so","libdelirium_studio.so")}
+          with zipfile.ZipFile(apk) as src,zipfile.ZipFile(tmp,"w") as dst:
+              assert all(src.namelist().count(n)==1 for n in files)
+              for entry in src.infolist():dst.writestr(entry,files.get(entry.filename,src.read(entry.filename)))
+          os.replace(tmp,apk)
+          PY
+            python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "$apk"
+            python3 tools/verify_optiphoria.py "$BITS" "$apk"
+          elif [[ "$TARGET_NAME" == Linux* ]]; then
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" /tmp/package/Phoria.x86_64
+            cp bin/linux/*.so /tmp/package/
+            chmod +x /tmp/package/Phoria.x86_64
+            /tmp/package/Phoria.x86_64 --headless --audio-driver Dummy --quit-after 180
+            tar -czf "/tmp/release/Phoria-6.7.0-$TARGET_NAME.tar.gz" -C /tmp/package .
+          else
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" /tmp/package/Phoria.exe
+            cp bin/windows/*.dll /tmp/package/
+            (cd /tmp/package && zip -qr "/tmp/release/Phoria-6.7.0-$TARGET_NAME.zip" .)
+          fi
+      - name: Verify both packaged native binaries
+        env:
+          TARGET_NAME: ${{ matrix.target }}
+        run: |
+          python3 - <<'PY'
+          import pathlib,zipfile,tarfile,os
+          t=os.environ["TARGET_NAME"];root=pathlib.Path("/tmp/release")
+          ext=".apk" if t.startswith("ARM") else ".tar.gz" if t.startswith("Linux") else ".zip"
+          p=root/("Phoria-6.7.0-"+t+ext)
+          assert p.is_file(),p
+          d=pathlib.Path("bin" if t.startswith("ARM") else "bin/linux" if t.startswith("Linux") else "bin/windows")
+          names=("delirium_physics.dll","delirium_studio.dll") if t.startswith("Windows") else ("libdelirium_room.so","libdelirium_studio.so")
+          for n in names:
+              expected=(d/n).read_bytes()
+              if t.startswith("Linux"):
+                  with tarfile.open(p) as z:data=[z.extractfile(m).read() for m in z.getmembers() if m.isfile() and pathlib.Path(m.name).name==n]
+              else:
+                  with zipfile.ZipFile(p) as z:
+                      key=("lib/arm64-v8a/" if t=="ARM64" else "lib/armeabi-v7a/") + n if t.startswith("ARM") else n
+                      assert z.namelist().count(key)==1
+                      data=[z.read(key)]
+              assert data and all(x==expected for x in data),n
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-6.7.0-${{ matrix.target }}
+          path: /tmp/release/Phoria-6.7.0-*
+          if-no-files-found: error
