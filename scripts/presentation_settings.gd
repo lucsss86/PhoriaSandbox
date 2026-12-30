@@ -13,7 +13,7 @@ const GROUPS={
 	"Reactions": [["auto_recovery","Automatic animated get-up",true],["automatic_freefall","Automatic freefall",true],["freefall_height","Freefall height",1.75,0.5,8.0,0.05],["freefall_speed","Freefall speed",2.2,0.5,10.0,0.1],["injuries","AI native muscle recovery / pain",true],["gta_tase_time","Electrocution duration",2.0,0.5,10.0,0.1]],
 	"AI": [["ai_enabled","Autonomous AI",true],["social","Social interactions",true],["fear_enabled","Fear and fleeing",true],["threats_enabled","Dynamic threat responses",true],["hearing","Hear gunfire",true],["surrender","Surrender and pleading",true],["threat_reactions","Emotional gestures",true],["gun_pickup","Weapon pickups",true],["aggression","Team aggression",0.65,0.0,1.0,0.01],["walk_pace","Physical walking pace",1.0,0.35,1.0,0.01],["emotional_memory","Emotional memories",true],["witness_reactions","Witness personalities",true],["bandit_threats","Bandit witness conflicts",true],["use_learned","Use optional walk.net",false]],
 	"Gameplay": [["violence_level","Violence level",0.0,0.0,2.0,1.0],["dismemberment_enabled","Allow dismemberment",true],["blood_enabled","Blood effects",true],["voxel_enabled","Voxel damage",true],["damage_mode","Damage enabled",true],["gun_two_hands","Two-handed weapons",true],["gun_aim_strength","Weapon aim strength",0.94,0.0,1.0,0.01],["combat_pace","Combat animation pace",2.0,0.8,3.5,0.05],["shot_force","Shot impulse",140.0,10.0,800.0,5.0],["reduced_shot_force","Reduced native shot force",false],["fire_voxel","Voxel fire",true],["fire_smoke","Fire smoke",true],["fire_radius","Fire radius",1.2,0.2,1.5,0.05],["fire_duration","Burn time",6.0,2.0,30.0,0.5]],
-	"Experimental Updates": [["christmas_theme","Christmas theme",true],["revamp_spine_anchor","Physical spine anchor (experimental)",true],["opti_full_graphics","Keep full mobile graphics",true],["opti_show_cpu","Performance overlay",false],["optimized_rendering","Optimized rendering",false],["experimental_ui","Experimental outline UI",true],["poly_blood","Low-poly fluid effects",true],["poly_wounds","Low-poly wound marks",true]],
+	"Experimental Updates": [["christmas_theme","Christmas theme",true],["revamp_spine_anchor","Physical spine anchor (experimental)",true],["opti_full_graphics","Keep full mobile graphics",true],["opti_show_cpu","Performance overlay",false],["optimized_rendering","Optimized rendering",true],["experimental_ui","Experimental outline UI",true],["poly_blood","Low-poly fluid effects",true],["poly_wounds","Low-poly wound marks",true]],
 	"Audio": [["master_volume","Master volume",1.0,0.0,1.0,0.01],["gun_audio_db","Gun audio (dB)",-12.0,-40.0,0.0,1.0],["voice_enabled","Homer voices",true],["voice_volume","Voice volume (dB)",-12.0,-30.0,0.0,1.0]],
 	"General": [["menu_animation","Menu entrance animations",true],["homer_animation","Menu Fred wave",true]]}
 # Original Playroom 0.9.3 palette and sun; light energy is a Godot approximation.
@@ -53,6 +53,8 @@ func _init(use_mobile:bool=OS.has_feature("mobile"))->void:
 		for key in values:
 			var v:Variant=cfg.get_value("preferences",key,values[key])
 			if typeof(v)==typeof(values[key]) or (v is float and values[key] is int):values[key]=v
+		# Enable camera-spatial optimization once for older installs.
+		if int(cfg.get_value("meta","camera_visibility_revision",0))<1:values.optimized_rendering=true
 		# Old builds stored the multiplier, not a percentage.
 		if int(cfg.get_value("meta","touch_size_percent_revision",0))<1 and cfg.has_section_key("preferences","touch_size"):
 			values.touch_size=clampf(float(cfg.get_value("preferences","touch_size",1.0))*50.0,1.0,100.0)
@@ -249,7 +251,7 @@ func reset()->void:
 func save()->void:
 	var cfg:=ConfigFile.new()
 	for key in values:cfg.set_value("preferences",key,values[key])
-	cfg.set_value("meta","revamp_style_revision",1);cfg.set_value("meta","style_revision",1);cfg.set_value("meta","touch_size_percent_revision",1);cfg.set_value("meta","mobile_shading_revision",1);cfg.set_value("meta","contact_revision",1);cfg.set_value("meta","outdoor_revision",1);cfg.set_value("meta","shadow_revision",1);cfg.set_value("meta","awareness_revision",1);cfg.save(PATH)
+	cfg.set_value("meta","camera_visibility_revision",1);cfg.set_value("meta","revamp_style_revision",1);cfg.set_value("meta","style_revision",1);cfg.set_value("meta","touch_size_percent_revision",1);cfg.set_value("meta","mobile_shading_revision",1);cfg.set_value("meta","contact_revision",1);cfg.set_value("meta","outdoor_revision",1);cfg.set_value("meta","shadow_revision",1);cfg.set_value("meta","awareness_revision",1);cfg.save(PATH)
 func get_value(key:String)->Variant:return values.get(key)
 func background()->Color:
 	if is_soft_studio():return Color.WHITE

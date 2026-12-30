@@ -7,7 +7,8 @@ const MAX_AGENTS := 128
 const CityMap=preload("res://scripts/living_city.gd")
 var city
 var actor_lod:Dictionary={}
-var lod_next:float=0.0
+const CameraVisibility=preload("res://scripts/camera_visibility.gd")
+var visibility_planes:Array[Plane]=[]
 const MobileControls = preload("res://scripts/mobile_controls.gd")
 const PlayerSandbox = preload("res://scripts/player_sandbox.gd")
 const SandboxWeaponFX=preload("res://scripts/sandbox_weapon_fx.gd")
@@ -936,8 +937,29 @@ func _update_homer(id:int) -> void:
 		agents[id]["rendered_frames"]=frames
 		if agents[id].has("custom_skeleton") and not agents[id].get("native_endorphin",false):creator_mods.update_character(agents[id],runtime,id,frames)
 		if agents[id].has("als_skin") and not agents[id].get("als_direct_visual",false):als_mannequin.update(agents[id])
+		var bounds:=AABB(nodes[0].global_position,Vector3.ZERO)
+		for node in nodes:bounds=bounds.expand(node.global_position)
+		# Include limbs, weapons, face and the nearby contact-shadow footprint.
+		agents[id]["camera_bounds"]=bounds.grow(1.5)
 	if agents[id].has("secondary_motion"):creator_mods.update_secondary(agents[id])
 	if agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
+	if sandbox!=null:sandbox.update_held_weapon(id)
+	var in_view:bool=_actor_in_view(id)
+	actor_lod[id]=0 if in_view else 2
+	# Godot culls actual meshes (including shadow passes) against the camera.
+	# Only expensive cosmetic processing is skipped here, never native poses,
+	# grip/weapon logic, custom secondary physics or collision transforms.
+	if not in_view:
+		# Do not leave stale cosmetic meshes at the actor's old, possibly visible position.
+		for detail in agents[id].get("face",[]):
+			if is_instance_valid(detail):detail.hide()
+		var contact:MeshInstance3D=agents[id].get("contact_shadow")
+		if is_instance_valid(contact):_ao_supported(contact,false)
+		for shade in agents[id].get("foot_shadows",[]):
+			if is_instance_valid(shade):_ao_supported(shade,false)
+		agents[id].erase("ao_frame")
+		if agents[id].has("brain_label"):agents[id].brain_label.position=nodes[12].position+Vector3.UP*0.30
+		return
 	var blob:MeshInstance3D=agents[id].get("contact_shadow")
 	var shadow_due:bool=not agents[id].has("ao_frame") or Engine.get_physics_frames()-int(agents[id].get("ao_frame",0))>=(4 if OS.has_feature("mobile") else 2)
 	if is_instance_valid(blob) and shadow_due and (not agents[id].get("ao_off",false) or (contact_shadows and not studio_prop_shadows_only and not screen_ao_active)):
@@ -984,7 +1006,6 @@ func _update_homer(id:int) -> void:
 		_ao_supported(blob,blob_supported)
 		for i in range(feet.size()):_ao_supported(feet[i],foot_supported[i])
 	_draw_bones(id,nodes)
-	if sandbox!=null:sandbox.update_held_weapon(id)
 	if agents[id].has("brain_label"):
 		var tag:Label3D=agents[id]["brain_label"]
 		tag.position=nodes[12].position+Vector3.UP*0.30
@@ -1660,7 +1681,7 @@ func _physics_process(delta:float) -> void:
 	if map_maker!=null:map_maker.tick(delta,running)
 	_prop_ao_tick(delta)
 	if runtime == null: return
-	_update_actor_lod()
+	_refresh_camera_planes()
 	if city!=null and running:city.tick(delta)
 	if running and not monsters.spiders.is_empty():monsters.tick(delta)
 	if agents.is_empty() and sdk_animals.is_empty() and not is_instance_valid(drag_prop):
@@ -1775,40 +1796,34 @@ func _physics_process(delta:float) -> void:
 		if single_step: break
 	single_step = false
 	_sdk_update_animals()
-	for id in agents:
-		var level:int=actor_lod.get(id,0)
-		var stride:int=4 if level==1 else int(agents[id].get("visual_stride",1))
-		if level<2 and (stride==1 or posmod(Engine.get_physics_frames()+id,stride)==0 or id==selected or id==drag_id or (sandbox!=null and id==sandbox.hero)):_update_homer(id)
+	for id in agents:_update_homer(id)
 	if fire_system!=null and steps>0:fire_system.render()
 	live_ms = (Time.get_ticks_usec()-start)/1000.0
 	native_live_ms=native_us/1000.0
 	host_live_ms=maxf(0.0,live_ms-native_live_ms)
 	physics_steps_live=steps
 
-func _update_actor_lod()->void:
-	var now:float=Time.get_ticks_msec()*0.001
-	if cam==null or now<lod_next:return
-	lod_next=now+0.18
-	var mobile:=OS.has_feature("mobile")
-	var crowded:=agents.size()>=(4 if mobile else (2 if presentation_settings.pc_performance_enabled() else 8))
-	var eye:Vector3=cam.global_position
-	var forward:Vector3=-cam.global_basis.z
+func _refresh_camera_planes()->void:
+	# The game's actual SubViewport owns the rendered camera, not the UI viewport.
+	var active:Camera3D=render_view.get_camera_3d() if is_instance_valid(render_view) else cam
+	visibility_planes=active.get_frustum() if is_instance_valid(active) and active.is_inside_tree() else []
+
+func _actor_in_view(id:int)->bool:
+	if session_mode in [3,4] or show_bones or bone_only or visibility_planes.is_empty():return true
+	var a:Dictionary=agents[id]
+	# Custom skins/accessories can extend beyond the native rig; the renderer
+	# culls their actual mesh bounds instead of guessing from a physics capsule.
+	if a.has("custom_skeleton") or a.has("als_skin") or a.has("secondary_motion"):return true
+	if not a.has("camera_bounds"):return true
+	return CameraVisibility.intersects(visibility_planes,a.camera_bounds)
+
+func _refresh_visible_actors()->void:
+	_refresh_camera_planes()
+	# A camera turn or flight can reveal an actor even with physics paused.
+	# Resume cosmetic updates before drawing the first exposed frame.
 	for id in agents:
-		var offset:Vector3=runtime.center(id)-eye
-		var d:float=offset.length()
-		var essential:bool=id==selected or id==drag_id or (sandbox!=null and id==sandbox.hero)
-		var level:int=0 if essential or d<(20.0 if OS.has_feature("mobile") else 35.0) else (1 if d<(55.0 if OS.has_feature("mobile") else 90.0) else 2)
-		if session_mode==3 or session_mode==4:level=0
-		# Only thin visual submissions. Native actors, AI and contacts keep ticking.
-		var stride:=1
-		if crowded and not essential and session_mode not in [3,4] and level==0:
-			if offset.dot(forward)<-2.0:stride=4
-			elif d>(8.0 if mobile else 16.0):stride=2
-		agents[id]["visual_stride"]=stride
-		if int(actor_lod.get(id,0))!=level:
-			agents[id].root.visible=level<2
-			if level<2:_update_homer(id)
-		actor_lod[id]=level
+		if actor_lod.get(id,0)==2 and _actor_in_view(id):
+			_update_homer(id)
 
 func _wants_mouse_capture()->bool:
 	if sandbox!=null and sandbox.brain.cortex.active():return false
@@ -1904,6 +1919,7 @@ func _process(delta:float) -> void:
 	if revamp_shake>0.001 and cam!=null:
 		cam.global_position+=cam.global_basis*Vector3(randf_range(-1,1),randf_range(-1,1),0)*revamp_shake
 		revamp_shake=maxf(0.0,revamp_shake-delta*.9)
+	_refresh_visible_actors()
 	_update_floating_weapon(delta)
 	if _holding():_refresh_grab_target()
 	if sandbox!=null:
@@ -3887,7 +3903,7 @@ func _set_stage(which:String) -> void:
 	if fire_system!=null:fire_system.clear()
 	_release_all_taxi_holds()
 	if city!=null:city.clear();city=null
-	actor_lod.clear();lod_next=0.0
+	actor_lod.clear();visibility_planes.clear()
 	map_graphics.reset_for_stage()
 	stage=which
 	_set_floor_extent(236.0 if which=="Sunbreak Ridge" else PlayroomMaps.FLOOR_EXTENT if which in PlayroomMaps.NAMES else ExpandedPlayroom.EXTENT if which=="Room" else (400.0 if which==CityMap.NAME else (120.0 if which in ["Construct Complex XL","Morning Vale","Sunbreak Ridge"] else (200.0 if which.ends_with(" XL") else 100.0))))
@@ -5463,14 +5479,12 @@ func _sdk_update_animals()->void:
 		var f:PackedFloat32Array=runtime.animal_frames(id)
 		var obj:Dictionary=sdk_animals[id]
 		if f.is_empty() or f.size()!=obj.nodes.size()*7:continue
-		var visible_now:bool=cam.global_position.distance_to(Vector3(f[0],f[2],-f[1]))<(55.0 if OS.has_feature("mobile") else 100.0)
-		obj.root.visible=visible_now
 		for i in range(obj.nodes.size()):
 			var j:int=i*7
 			var q:=Quaternion(f[j+3],f[j+4],f[j+5],f[j+6])
 			if q.is_finite() and q.length_squared()>0.001:
 				var pose:=Transform3D(Basis(ZUP*q.normalized()),Vector3(f[j],f[j+2],-f[j+1]))
-				if visible_now:obj.nodes[i].transform=pose
+				obj.nodes[i].transform=pose
 				obj.colliders[i].transform=pose
 func _sdk_remove_animal(id:int)->void:
 	if not sdk_animals.has(id):return
