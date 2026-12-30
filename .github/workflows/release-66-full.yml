@@ -1,0 +1,84 @@
+name: Publish Phoria 6.6 Full
+on:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/release-66-full.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify and publish Morning Vale
+        run: |
+          set -euo pipefail
+          mkdir packages
+          for id in 18237230719 18237007890 18236836775 18236112973 18235813462; do
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$id.zip"
+            digest=$(gh api "repos/$GH_REPO/actions/artifacts/$id" --jq .digest)
+            echo "${digest#sha256:}  $id.zip" | sha256sum -c -
+            unzip -q "$id.zip" -d packages
+          done
+          for file in ARM32.apk ARM64.apk Windows-AVX.zip Windows-NoAVX.zip Linux-x64.tar.gz; do
+            test -s "packages/Phoria-6.7.0-$file"
+          done
+          test "$(ls packages | wc -l)" -eq 5
+          cat > notes.md <<'NOTES'
+          YOOOOO!! 6.6 IS FINALLY HERE!!! 🥹
+          
+          Okay okay, sooo... if the last version you played was 6.2, go into Sandbox, spawn a bunch of Freds, give them teams and then pick a team for yourself. I think you'll figure out what changed pretty quickly 😭
+          
+          ## 🌤️ Morning Vale
+          
+          I wanted somewhere a little calmer to mess around in. Yk that feeling of opening up a sandbox map early in the morning and spending 2 hours building the dumbest car imaginable? Yeah. That.
+          
+          There's a big grass field, a hangar with a workshop and a mezzanine, a brick building you can climb all the way up to the roof of, tunnels, a dark room, a white room and a mirror gallery. There's also a little garden with benches by the pergola.
+          
+          The clouds move, the sun sets and the light slowly comes back around to morning. A whole cycle takes about 20 minutes. And yes, you can throw stuff in the water!! You and loose props can float, and moving around makes ripples and bends the view through the surface. The water physics goes to sleep when the pool's empty.
+          
+          ## 🏃 Fred learned how to climb!!!
+          
+          The Sandbox player now uses ALS movement baked straight onto Fred, mixed with the GMod weapon poses. Try running diagonally, stopping, jumping off a ledge and landing while holding different weapons. There's a little more bounce in his step too!
+          
+          - Walk up stairs and watch his feet adjust to steps and ramps.
+          - Face a ledge and tap Jump to mantle it. You can do it from a standstill too.
+          - Take a big fall and Euphoria kicks in while you're still in the air.
+          - You can fly around the map, or switch to third person for a better look at the movement.
+          
+          ## 👊 ANIMATED DUMMIES!!
+          
+          Open the first tab of the spawnmenu and look for the animated NPCs. They can walk around, climb, wave and do their little gestures. Regular Freds have a relaxed idle and fighters keep their fists up.
+          
+          Try grabbing one with the Physgun and letting go. Physics takes over when they get thrown around, trip or go airborne. Once they're balanced for a couple seconds they can ease back into animation.
+          
+          The team you pick for spawning dummies is YOUR team too. Enemy fighters can come after you, and you can jump into the fight alongside your Freds. Neutral is still an option if you just wanna watch the chaos 😭
+          
+          Animated fighters can back away from punches, throw their own punches and mix in kicks. Keep an eye on the regular fighters too... if one catches another with his back turned he can go for a chokehold. The other Fred can struggle and punch back to break free.
+          
+          ## 🛠️ A bunch of smaller things
+          
+          - New Toolgun and Physgun details, a tool display and an outline that follows the object you're holding.
+          - Alternating first-person punches using the GTA IV punch animations, with a quicker swing and smoother recovery.
+          - Better pistol running, weapon-specific holds, shoulder camera framing, firing and reload animations.
+          - Spawnmenu and Sandbox tool improvements, vehicle handling tweaks, Jump button fixes and multiplayer gesture updates.
+          
+          Thank youuuu for playing, testing and telling me when Fred is doing something he absolutely shouldn't be doing 😭❤️
+          
+          God bless you guys!!
+          
+          ---
+          
+          **Downloads** — Android ARM64 and ARM32, Windows AVX and No-AVX, and Linux x64. The Morning Vale builds show **6.7.0** in their filenames and version info. Those are the correct files for this v6.6 Full Release!
+          NOTES
+          tag=v6.6-full
+          gh release create "$tag" --target 0b2878d8dc378789e77017d0f5ad29bf1d528e8f --draft --title 'Phoria:Sandbox v6.6 - Full Release!' --notes-file notes.md packages/*
+          gh release view "$tag" --json assets > assets.json
+          for f in packages/*; do
+            jq -e --arg n "$(basename "$f")" --argjson size "$(stat -c%s "$f")" 'any(.assets[]; .name==$n and .size==$size and .state=="uploaded")' assets.json
+          done
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json isDraft,name,url,assets --jq '{url,name,isDraft,files:[.assets[].name]}'
