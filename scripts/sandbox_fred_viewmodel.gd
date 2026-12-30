@@ -78,7 +78,7 @@ func tick(player,tool,item:String,_yaw:float,_pitch:float,dt:float,show_view:boo
 		var gesture:PackedFloat32Array=player.fred.sample(key,progress*player.fred.duration(key))
 		var weight:=clampf(minf((player.action_age+dt)/.045,(player.action_length-player.action_age)/.075),0,1)
 		if item=="Unarmed" and player.action_name in ["punch","punch_left"] and punch_index.has("free/"+player.action_name):
-			gesture=_punch_sample(player,"free/"+player.action_name,progress)
+			gesture=_punch_sample(player,"free/"+player.action_name,player.punch_phase(progress))
 		f=player.fred.action_pose(idle,gesture,weight)
 	var poses:=chain(player,f)
 	if item=="Physgun":

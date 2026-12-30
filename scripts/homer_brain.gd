@@ -542,6 +542,12 @@ func gesture(id:int,kind:String,target:int=-1,player_requested:bool=false)->void
 	if host.fighting_disabled and kind in ["Arrest","Grapple hold","Suplex","Tackle","Grapple","Box guard"]:return
 	if not player_requested and (id==sandbox.hero or (target==sandbox.hero and kind in ["Arrest","Grapple hold","Suplex","Tackle","Grapple"] and not (kind=="Arrest" and living.is_officer(id) and threats.surrendering(target)))):return
 	if blocked(id) or actions.has(id) or restrained.has(id):return
+	if host.agents.get(id,{}).get("animated_npc",false) and kind in ["Wave","Gesture","Hands head","Hand mouth","Hands mouth","Cross arms","Hands up","Shrug","Celebrate","Box guard"]:
+		var pose_state:Dictionary=host.recovery.states.get(id,{})
+		if pose_state.get("kind","")=="npc_direct" and not pose_state.has("arms"):
+			pose_state.arms=kind
+			pose_state.arm_age=0.0
+		return
 	if host.awareness_controller!=null:host.awareness_controller.interrupt(id)
 	if kind in Threats.GESTURES and not threats._safe(id):return
 	if kind in ["Arrest","Grapple hold","Suplex","Tackle","Grapple"] and (target<0 or not sandbox._alive(target)):return
@@ -706,7 +712,7 @@ func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:f
 	if host.impact_fx!=null:
 		host.impact_fx.emit_blunt(hit,-impulse.normalized(),hand_speed)
 		host.impact_fx.wound_impact(target,part,hit,-impulse.normalized(),impulse.length()*0.08)
-	if hard and contact_kind=="Punch" and host.blood_enabled and host.impact_fx!=null and Fighters.Boxing.eligible(self,source):host.impact_fx.emit(hit,-impulse.normalized(),6)
+
 	if hard and host.damage_mode and host.injuries!=null and host.agents.has(source) and sandbox.roles.get(source,"")=="Distorted Homer" and sandbox._alive(target):
 		# Exceptional game attack damage follows the actual registered contact.
 		host.injuries.hit(target,part,hit,damage*2.0,true)
@@ -1671,7 +1677,7 @@ func tick(dt:float,player_move:Vector2)->void:
 				if ai and decide and not has_action and (active_direct or host.runtime.is_balancing(id)):_decide(id)
 				if not actions.has(id):
 					var input:Vector2=Vector2(b.get("move",Vector2.ZERO)) if ai else Vector2.ZERO
-					var owns:bool=host.recovery.npc_pose_tick(id,input,float(b.get("heading",0.0)),dt,host.character_profile,bool(b.get("run",false)))
+					var owns:bool=host.recovery.npc_pose_tick(id,input,float(b.get("heading",0.0)),dt,host.character_profile,bool(b.get("run",false)),sandbox.roles.get(id,"")=="Fighter")
 					if owns:continue
 				if not actions.has(id) and not ai:continue
 		if host.agents.get(id,{}).get("revamp_dummy",false) and physical(id) and sandbox.ai_enabled:
@@ -1783,7 +1789,7 @@ func tick(dt:float,player_move:Vector2)->void:
 			living.motion.release(id,false);continue
 		var b:Dictionary=sandbox.brains[id]
 		var fighter_role:String=str(sandbox.roles[id])
-		if not Fighters.Boxing.eligible(self,id) and Fighters.uses_reach_combat(host,id,fighter_role) and not (host.agents.get(id,{}).get("revamp_dummy",false) and _firearm(id)):
+		if not actions.get(id,{}).get("rear_hold",false) and not host.agents.get(id,{}).get("animated_npc",false) and Fighters.uses_reach_combat(host,id,fighter_role) and not (host.agents.get(id,{}).get("revamp_dummy",false) and _firearm(id)):
 			var foe:int=int(b.get("target",-1))
 			if sandbox._alive(foe) and Fighters.enemies(host,id,foe) and host.runtime.is_balancing(id) and host.recovery.feet_supported(id) and host.runtime.center(id).distance_to(sandbox.sense_center(foe))<=1.45 and sandbox._visible(host.runtime.center(id),sandbox.sense_center(foe)):
 				_stop_learned(id)

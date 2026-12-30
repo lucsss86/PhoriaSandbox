@@ -44,7 +44,7 @@ func npc_sample(profile:String,key:String,phase:float)->PackedFloat32Array:
 		if not npc_bank.load_bank(rig,profile):npc_bank=null;return PackedFloat32Array()
 	if not npc_bank.idx.has(key):return PackedFloat32Array()
 	return npc_bank.sample(key,clampf(phase,0,1)*npc_bank.duration(key))
-func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run:bool)->bool:
+func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run:bool,fighter:bool=false)->bool:
 	# Reuse the direct sandbox bank, native actor, and existing handoff packet.
 	var f:PackedFloat32Array=runtime.part_frames(id)
 	if f.size()!=147:return false
@@ -113,8 +113,43 @@ func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run
 	var clip:String=("als/run_" if run else "als/walk_")+suffix
 	st.t=float(st.t)+dt*(.58 if moving and not run else 1.0)
 	var idle:PackedFloat32Array=npc_bank.sample("free/idle",float(st.t))
+	if not fighter and clips.has("idle"):
+		var calm:=_sample_actor(id,"idle",fposmod(float(st.t)/maxf(.01,float(clips.idle.duration)),1.0))
+		if calm.size()==147:idle=npc_bank.action_pose(idle,calm,1.0)
 	var gait_pose:PackedFloat32Array=npc_bank.sample(clip,float(st.t)) if npc_bank.idx.has(clip) else npc_bank.sample("free/walk_N",float(st.t))
 	var target:PackedFloat32Array=DIRECT.blend(idle,gait_pose,clampf(move.length(),0,1) if moving else 0.0)
+	if st.has("arms"):
+		st.arm_age+=dt
+		var age:float=st.arm_age
+		var weight:=smoothstep(0,.28,age)*(1.0-smoothstep(1.25,1.7,age))
+		var kind:String=st.arms
+		for upper in [14,18]:
+			if upper==14 and kind in ["Wave","Gesture","Hand mouth"]:continue
+			var side:=1.0 if upper==18 else -1.0
+			var reach:=Vector3(side*.38,.8,.12)
+			match kind:
+				"Wave":reach=Vector3(side*.65+.28*sin(age*14),.3,.85)
+				"Hands up","Celebrate":reach=Vector3(side*.6,.2,1)
+				"Hands head":reach=Vector3(-side*.32,.16,1)
+				"Hand mouth","Hands mouth","Box guard":reach=Vector3(-side*.46,.65,.68)
+				"Cross arms":reach=Vector3(-side,.38,-.24)
+				"Shrug":reach=Vector3(side,.35,.18)
+			for part in [upper,upper+1]:
+				var aim:=reach if part==upper+1 else Vector3(side*.45,.5,reach.z-.65)
+				var axis:=(_p(target,part+1)-_p(target,part)).normalized()
+				if axis.is_zero_approx():continue
+				var rot:=Quaternion.IDENTITY.slerp(Quaternion(axis,aim.normalized()),weight)
+				for joint in range(part,upper+3):
+					var q:=rot*_q(target,joint)
+					var pos:=_p(target,part)+rot*(_p(target,joint)-_p(target,part))
+					for k in 3:target[joint*7+k]=pos[k]
+					for k in 4:target[joint*7+3+k]=[q.x,q.y,q.z,q.w][k]
+		if age>=1.7:st.erase("arms")
+	# Reconnect arm centers to their sockets after rotating the gesture.
+	for joint in range(13,21):
+		var parent:int=rig[joint].parent
+		var center:=_p(target,parent)+_q(target,parent)*_vec(rig[joint].anchor_parent)-_q(target,joint)*_vec(rig[joint].anchor)
+		for k in 3:target[joint*7+k]=center[k]
 	var turn:=Quaternion(Vector3(0,0,1),float(st.turn))
 	target=_ground_clip(_connected_pose(id,_placed(target,next,turn)),next.z,id)
 	if not _retargeted(id):target=_foot_ik(target,next.z,world)

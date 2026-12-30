@@ -333,7 +333,7 @@ func _recover_native(dt:float)->void:
 	if ragdoll<0:return
 	reaction_age+=dt
 	if host.agents.has(ragdoll):
-		if reaction_age<1.0:return
+		if reaction_age<1.0 or (host.runtime.velocity(ragdoll).y < -3.0 and not host.recovery.feet_supported(ragdoll)):return
 		if not host.runtime.is_balancing(ragdoll) and reaction_age<12 and not host.runtime.is_dead(ragdoll):return
 		var p:Vector3=host.runtime.center(ragdoll)
 		var q:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*.5,p-Vector3.UP*3.0,1,[player.get_rid()])
@@ -404,7 +404,9 @@ func physics(dt:float)->void:
 	player.view_yaw=yaw;player.view_pitch=pitch
 	player.motor(dt,move,not open and (jump_held or PCBindings.down("jump")),touch_run or PCBindings.down("sprint"),PCBindings.down("walk"),touch_crouch or PCBindings.down("crouch"))
 	if not _client() and player.last_impact>8.5:damage((player.last_impact-8.5)*4.0)
-	if not _client() and player.last_impact>13.5:_native_reaction()
+	if not _client() and (player.last_impact>13.5 or (not player.grounded and not player.flying and player.mantle_length<=0 and player.velocity.y < -10.5)):
+		_native_reaction()
+		if ragdoll>=0:return
 	if fire_held and equipped=="Gun" and not open and preload("res://scripts/floating_weapon.gd").resolve_model(player.weapon_name) in ["smg","ak47"]:_fire()
 	if player.global_position.y< -25:player.global_position=host._default_spawn_position(2);player.velocity=Vector3.ZERO
 func _use_vehicle()->void:
