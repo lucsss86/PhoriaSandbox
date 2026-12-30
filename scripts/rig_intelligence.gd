@@ -1,5 +1,6 @@
 extends RefCounted
 ## Offline, deterministic anatomical fitting. No external model or network required.
+const Human=preload("res://scripts/humanoid_import.gd")
 const JointMapper=preload("res://scripts/rig_joint_mapper.gd")
 const Surface=preload("res://scripts/rig_surface_anatomy.gd")
 const Arch=preload("res://scripts/rig_architectures.gd")
@@ -261,7 +262,7 @@ static func weights_for(surface:Dictionary,centers:PackedVector3Array)->Dictiona
 	if not src.is_empty():stride=src.ids.size()/maxi(1,pts.size())
 	var mesh_name:String=surface.get("name","").to_lower().get_slice(" / ",0)
 	var rigid:int=-1
-	if mesh_name.begins_with("body_"):rigid=int(mesh_name.trim_prefix("body_"))
+	if mesh_name.begins_with("body_") and mesh_name.trim_prefix("body_").is_valid_int():rigid=int(mesh_name.trim_prefix("body_"))
 	if mesh_name.begins_with("eye_"):rigid=12
 	var ends:=PackedVector3Array()
 	for i in range(21):
@@ -427,15 +428,20 @@ static func neutral_joints(bones:Array)->Array:
 
 static func joint_profile(sk:Skeleton3D)->Dictionary:
 	if sk.has_meta("rig_v7_profile"):return sk.get_meta("rig_v7_profile")
-	var known:Dictionary=Arch.profile(sk)
-	if known.is_empty():
+	var known:Dictionary=sk.get_meta("human_roles",{}).duplicate()
+	if known.is_empty():known=Arch.profile(sk)
+	if not Arch.complete(known):
 		for i in range(sk.get_bone_count()):
 			var name:String=str(sk.get_bone_name(i))
-			if JointMapper.auxiliary(name):continue
-			var r:int=legacy_role(name)
+			if JointMapper.auxiliary(name) or i in known.values():continue
+			var r:int=Human.role(name)
+			if r<0:r=legacy_role(name)
 			if r<0:r=Compat.role(name)
 			if r<0:r=JointMapper.named_role(name)
 			if r<0:r=semantic_role(name)
 			if r>=0 and not known.has(r):known[r]=i
+	var bridges:=Human.bridge(sk,known,JointMapper)
 	var result:=JointMapper.resolve(sk,known)
+	result.named-=bridges.size()
+	result.inferred.append_array(bridges)
 	sk.set_meta("rig_v7_profile",result);return result
