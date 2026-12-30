@@ -257,17 +257,6 @@ static func blade_sweeps(seg:PackedVector3Array,previous:PackedVector3Array,role
 	return rays
 
 static func ready_pose(brain,id:int,role:String,f:PackedFloat32Array)->void:
-	if role=="Fighter" and f.size()==147 and Boxing.eligible(brain,id):
-		var b:Dictionary=brain.sandbox.brains[id]
-		var foe:int=b.get("target",-1)
-		if foe==LOCAL_PLAYER and hostile_player(brain.host,id):
-			brain._expression_pose(id,f,"Box guard",.15,Boxing.forward(brain,f))
-		elif brain.sandbox._alive(foe) and enemies(brain.host,id,foe) and brain.host.runtime.is_balancing(id):
-			var dir:Vector3=brain.host.runtime.center(foe)-brain.host.runtime.center(id)
-			dir.y=0
-			if dir.length()<3.5 and dir.length()>.01:
-				brain._expression_pose(id,f,"Box guard",.15,dir.normalized())
-		return
 	if f.size()!=147 or role in ["Fighter","Sheriff"] or not brain.host.runtime.is_balancing(id) or brain.blocked(id):return
 	var body:RigidBody3D=weapon_body(brain.host,id,20)
 	if not is_instance_valid(body):return
