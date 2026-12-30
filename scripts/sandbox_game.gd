@@ -93,6 +93,7 @@ func touch_action(name:String,down:bool)->void:
 	match name:
 		"Equip":_action("switch",true)
 		"Run":touch_run=not touch_run
+		"Flight":_action("flight",true)
 		"Camera":_action("camera",true)
 		"Spawn":_action("spawn",true)
 		"Crouch":_action("crouch",true)
@@ -157,6 +158,10 @@ func _action(key:String,down:bool)->void:
 				host.drawn_ui.in_menu_route=true;host._open_named("Spawn");host.drawn_ui.in_menu_route=false
 				host.catalog.set_expanded(true);host.catalog.pop_open()
 		"crouch":touch_crouch=not touch_crouch
+		"flight":
+			if ragdoll<0 and not is_instance_valid(vehicle):
+				player.toggle_flight()
+				if _client():host.lan.direct_action("flight")
 		"switch":_open_weapon_selector()
 		"cycle":equip(["Physgun","Toolgun","Gun","Unarmed"][(["Physgun","Toolgun","Gun","Unarmed"].find(equipped)+1)%4])
 		"camera":third_person=not third_person;player.set_third_person(third_person)
@@ -209,6 +214,7 @@ func input(event:InputEvent)->bool:
 					"undo":_action("undo",true)
 					"weapons":_action("switch",true)
 					"ragdoll":_action("physical",true)
+					"flight":_action("flight",true)
 		return true
 	if event is InputEventMouseMotion and capture():
 		look(event.relative);return true
@@ -444,4 +450,4 @@ func camera(dt:float)->void:
 	viewmodel.update_beam(endpoint,holding())
 	hud.visible=not menu_open() and not host.ui_hidden and not host.mobile_hud.editing
 	if is_instance_valid(host.mobile_hud) and host.mobile_hud.visible and not host.mobile_hud.editing:
-		host.mobile_hud.update_context("Fists" if equipped=="Unarmed" else equipped,host.tool,holding(),touch_run,false,str(mag)+"/"+str(reserve) if equipped=="Gun" else equipped.to_upper());host.mobile_hud.crouching=touch_crouch
+		host.mobile_hud.update_context("Fists" if equipped=="Unarmed" else equipped,host.tool,holding(),touch_run,false,str(mag)+"/"+str(reserve) if equipped=="Gun" else equipped.to_upper());host.mobile_hud.crouching=touch_crouch;host.mobile_hud.flying=player.flying

@@ -45,6 +45,8 @@ func _state(g)->Dictionary:
 	var row:Dictionary={"p":g.player.global_position,"v":g.player.velocity,"yaw":g.yaw,"pitch":g.pitch,"crouch":g.player.crouched,"ground":g.player.grounded,"air":g.player.air_time,"item":g.equipped,"gun":g.gun_index,"hp":g.health,"mag":g.mag,"reserve":g.reserve,"ragdoll":g.ragdoll,"car":car}
 	# Optional compact event; idle snapshots retain the original wire size.
 	var code:int=["","punch","punch_left","shoot","reload"].find(g.player.action_name)
+	if g.player.flying:row["fly"]=true
+	if g.player.mantle_length>0:row["mantle"]=Vector2(g.player.mantle_age,g.player.mantle_length);row["mc"]=g.player.mantle_clip
 	if code>0:row["a"]=Vector3i(g.player.action_serial,code,int(g.player.action_age*1000))
 	return row
 func states()->Dictionary:
@@ -99,6 +101,7 @@ func action(id:int,kind:String)->void:
 	if not players.has(id) or not host.running:return
 	var g=players[id]
 	if g.ragdoll>=0 or g.health<=0:return
+	if kind=="flight" and not is_instance_valid(g.vehicle):g.player.toggle_flight();return
 	if kind=="physical":g._native_reaction();return
 	if kind=="reload":
 		if g.reload_time<=0 and g.mag<g.capacity() and g.reserve>0:g.reload_time=1.05;g.player.trigger_reload()
@@ -196,7 +199,9 @@ func client_tick(dt:float)->void:
 			if gesture=="reload":a.trigger_reload()
 			else:a.trigger_attack(gesture!="shoot");a.action_name=gesture
 			a.action_serial=event.x;a.action_age=float(event.z)*.001
-		if a.visible:a.animate(dt,false,false);a.show_equipment(str(r.item))
+		a.flying=bool(r.get("fly",false))
+		var mantle:Vector2=r.get("mantle",Vector2.ZERO);a.mantle_age=mantle.x;a.mantle_length=mantle.y;a.mantle_clip=str(r.get("mc","mantle_low"))
+		if a.visible:a.animate(dt,Vector2(a.velocity.x,a.velocity.z).length()>5.5,false);a.show_equipment(str(r.item))
 	var id:int=lan.multiplayer.get_unique_id()
 	var r:Dictionary=snapshot.get(id,{})
 	if not r.is_empty() and g.player.visible:
