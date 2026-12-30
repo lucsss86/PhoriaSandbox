@@ -435,11 +435,22 @@ static func joint_profile(sk:Skeleton3D)->Dictionary:
 			var name:String=str(sk.get_bone_name(i))
 			if JointMapper.auxiliary(name) or i in known.values():continue
 			var r:int=Human.role(name)
+			if r<0 and (":" in name or name.get_slice("_",name.count("_")).begins_with("0")):r=JointMapper.named_role(name)
 			if r<0:r=legacy_role(name)
-			if r<0:r=Compat.role(name)
 			if r<0:r=JointMapper.named_role(name)
+			if r<0:r=Compat.role(name)
 			if r<0:r=semantic_role(name)
 			if r>=0 and not known.has(r):known[r]=i
+	# A distinct waist and unnumbered spine represent successive torso
+	# pivots, not two candidates for the same role.
+	if known.has(7) and not known.has(8):
+		var waist_name:=str(sk.get_bone_name(known[7])).to_lower()
+		if waist_name.begins_with("waist"):
+			for i in sk.get_bone_count():
+				var name:=str(sk.get_bone_name(i)).to_lower()
+				if i in known.values() or JointMapper.auxiliary(name):continue
+				if (name=="spine" or (name.begins_with("spine_") and name.substr(6).is_valid_int())) and JointMapper.ancestor(sk,i,known[7]):
+					known[8]=i;break
 	var bridges:=Human.bridge(sk,known,JointMapper)
 	var result:=JointMapper.resolve(sk,known)
 	result.named-=bridges.size()

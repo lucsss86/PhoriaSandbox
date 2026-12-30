@@ -8,20 +8,20 @@ static func auxiliary(name:String)->bool:
  var n:=name.to_lower().replace(" ","_")
  for prefix in ["ik_","vb_","vb","ctrl","mch","org","socket","weapon"]:
   if n.begins_with(prefix):return true
- for token in ["捩","捻","髪","指","スカート","飾","補助","ＩＫ","ｉｋ","つま先","尻尾","skirt","ponytail","twist","roll","finger","thumb","pinky","toe","eyelid","jaw","headend","endjoint","_end","_nub","hair","lip","cheek","brow","eye","teeth","tongue","index","middlefinger","middle_","ring_","ringfinger","little","neck02"]:
+ for token in ["捩","捻","髪","指","スカート","飾","補助","ＩＫ","ｉｋ","つま先","尻尾","skirt","ponytail","twist","roll","finger","thumb","pinky","toe","eyelid","jaw","headend","endjoint","_end","_nub","hair","lip","cheek","brow","eye","teeth","tongue","index","middlefinger","middle_","ring_","ringfinger","little","neck02","_handle","_offset","_attach","_target","_pole","_locator","_ctrl","_ik","_shade","_height","ear_","mouth","ribbon","tail","accessory","__phoria_jiggle"]:
   if token in n:return true
  return false
 static func named_role(name:String)->int:
- var n:=name.to_lower().get_slice(":",name.count(":"))
+ var n:=name.to_lower().get_slice(":",name.count(":")).trim_prefix("valvebiped.").trim_prefix("valvebiped_")
  for prefix in ["phoria_","skel_","def_","bip01_","bip001_","j_bip_","cc_base_","mixamorig"]:
   n=n.trim_prefix(prefix)
  # Exported bone index is distinct from an anatomical spine number.
  var tokens:=n.replace(".","_").split("_",false)
- if tokens.size()>=2 and tokens[-1].is_valid_int() and (tokens.size()>=3 or tokens[0].right(1).is_valid_int()):tokens.remove_at(tokens.size()-1)
+ if tokens.size()>=2 and tokens[-1].is_valid_int() and (tokens.size()>=3 or tokens[0].right(1).is_valid_int() or tokens[-1].length()>1):tokens.remove_at(tokens.size()-1)
  n="".join(tokens).replace(" ","").replace("-","")
- var core:Dictionary={"pelvis":0,"hips":0,"spineroot":7,"spine":7,"spine1":8,"spine2":9,"spine3":10,"chest":10,"upperchest":10,"neck":11,"neck1":11,"head":12}
+ var core:Dictionary={"pelvis":0,"hips":0,"hip":0,"waist":7,"spineroot":7,"spine":7,"spine1":8,"spine2":9,"spine3":10,"spine4":10,"chest":10,"upperchest":10,"neck":11,"neck1":11,"head":12,"head1":12}
  if core.has(n):return core[n]
- var limb:Dictionary={"thigh":1,"upperleg":1,"upleg":1,"calf":2,"shin":2,"lowerleg":2,"leg":2,"foot":3,"ankle":3,"clavicle":13,"shoulder":13,"upperarm":14,"arm":14,"forearm":15,"lowerarm":15,"hand":16,"wrist":16}
+ var limb:Dictionary={"thigh":1,"upperleg":1,"upleg":1,"calf":2,"knee":2,"shin":2,"lowerleg":2,"leg":2,"foot":3,"ankle":3,"clavicle":13,"shoulder":13,"upperarm":14,"arm":14,"forearm":15,"elbow":15,"lowerarm":15,"hand":16,"wrist":16}
  for side in ["left","right","l","r"]:
   var stem:String=n.trim_prefix(side) if n.begins_with(side) else n.trim_suffix(side) if n.ends_with(side) else ""
   if limb.has(stem):
