@@ -21,6 +21,17 @@ func setup(parent:Node3D,parts:Array,profile:String)->bool:
 		if raw.is_empty():return false
 		var decoded:=PackedFloat32Array();decoded.resize(raw.size()/2)
 		for i in decoded.size():decoded[i]=float(raw.decode_s16(i*2))/(4096.0 if i%7<3 else 32767.0)
+		# Append the offline ALS bank without altering the existing weapon bank.
+		var als_base:="res://assets/animations/fred_sandbox/als_"+key
+		var als_index:Variant=JSON.parse_string(FileAccess.get_file_as_string(als_base+".json"))
+		var als_raw:=FileAccess.get_file_as_bytes(als_base+".bin").decompress_dynamic(12000000,FileAccess.COMPRESSION_DEFLATE)
+		if als_index is Dictionary and not als_raw.is_empty():
+			var offset:=decoded.size()
+			for clip_name in als_index:
+				var clip:Dictionary=als_index[clip_name]
+				clip.offset=int(clip.offset)+offset;index[clip_name]=clip
+			decoded.resize(offset+als_raw.size()/2)
+			for i in als_raw.size()/2:decoded[offset+i]=float(als_raw.decode_s16(i*2))/(4096.0 if i%7<3 else 32767.0)
 		banks[key]=[index,decoded]
 	idx=banks[key][0];data=banks[key][1]
 	root=Node3D.new();root.name="FredDirect";parent.add_child(root)

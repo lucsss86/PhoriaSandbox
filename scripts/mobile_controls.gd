@@ -112,6 +112,7 @@ var active_tool := "Grab"
 var holding := false
 var sprinting := false
 var crouching := false
+var flying := false
 var radius := 70.0
 var center := Vector2.ZERO
 var actions: Dictionary = {}
@@ -282,8 +283,8 @@ func _layout()->void:
 		var quick_r:=minf(r*.72,size.x/23.0)
 		var quick_gap:=quick_r*2.6
 		var mid:=Vector2(size.x*.5,margin+quick_r)
-		for i in 4:_add(["Spawn","Crouch","Layout","Ride"][i],mid+Vector2((float(i)-1.5)*quick_gap,0),quick_r)
-		if equipped=="Physgun" and not actions.has("Undo"):_add("Undo",mid+Vector2(-2.5*quick_gap,0),quick_r)
+		for i in 5:_add(["Spawn","Crouch","Flight","Layout","Ride"][i],mid+Vector2((float(i)-2.0)*quick_gap,0),quick_r)
+		if equipped=="Physgun" and not actions.has("Undo"):_add("Undo",mid+Vector2(-3.0*quick_gap,0),quick_r)
 	if direct_mode and taxi_mode:actions.erase("TaxiGrab")
 	if experimental_outline and sandbox_mode and not freecam_mode and not taxi_mode:
 		_ergonomic_layout()
@@ -321,7 +322,7 @@ func _ergonomic_layout()->void:
 	var utility:Dictionary={"Camera":[112,43,25],"Taxi":[184,43,25],"TaxiGrab":[254,43,25],"Gestures":[112,110,26],"PoseWheel":[184,112,27],"HoldPose":[256,112,25],"Flight":[328,112,25],"Layout":[398,43,24],"Ride":[326,43,25],"Ragdoll":[112,178,28],"ActiveRagdoll":[184,185,28],"GetUp":[256,178,27],"Undo":[398,112,24]}
 	# On narrow panels put the utility cluster in the available width instead of squeezing icons.
 	for name in actions.keys():
-		if direct_mode and name in ["Spawn","Layout","Ride","Undo"]:continue
+		if direct_mode and name in ["Spawn","Layout","Ride","Undo","Flight"]:continue
 		var spec:Array=[];var at:=Vector2.ZERO
 		if right.has(name):
 			spec=right[name];at=Vector2(w-float(spec[0])*k,h-float(spec[1])*k)
@@ -491,7 +492,7 @@ func _draw()->void:
 	if sandbox_mode or freecam_mode or taxi_mode:_draw_stick(center,radius,joystick,move_active)
 	for name in actions:
 		var a:Array=actions[name];var at:Vector2=a[0];var r:float=a[1]
-		var active:bool=pressed_actions.has(name) or (name=="Run" and sprinting) or (name=="Crouch" and crouching)
+		var active:bool=pressed_actions.has(name) or (name=="Run" and sprinting) or (name=="Crouch" and crouching) or (name=="Flight" and flying)
 		if name in DRAG_ACTIONS:
 			_draw_stick(at,r,drag_vectors.get(name,Vector2.ZERO),active,name)
 			if name=="PunchStick":
