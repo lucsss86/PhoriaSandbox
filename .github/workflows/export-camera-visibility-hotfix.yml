@@ -1,0 +1,225 @@
+name: Phoria - Camera Visibility and APK Hotfix
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-Linux]
+    paths: ['.github/workflows/export-camera-visibility-hotfix.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  GODOT_VERSION: 4.8-stable
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {ref: 17605aa09ed4e174e95bae93c828f0016c6a771d, target: ARM32, preset: Android ARM32, bits: 32}
+          - {ref: 03ddae7c5260b72cd89bb205f24872c5bcbb073b, target: ARM64, preset: Android, bits: 64}
+          - {ref: 03ddae7c5260b72cd89bb205f24872c5bcbb073b, target: Windows-AVX, preset: Windows Desktop x64, bits: 0}
+          - {ref: e36504324e849e0d531d31a7aee3acb8d1dceba8, target: Windows-NoAVX, preset: Windows Desktop x64, bits: 0}
+          - {ref: a2361d10040d5093b2c3a6b51a04b269ce12d363, target: Linux-x64, preset: Linux x86_64, bits: 0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          lfs: true
+          fetch-depth: 2
+      - name: Verify frozen SDK snapshot
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:bin)" = "$(git rev-parse HEAD^:bin)"
+          git diff --exit-code HEAD -- bin
+          git ls-files -z bin | xargs -0 sha256sum > /tmp/approved-bin.sha256
+      - uses: actions/setup-java@v4
+        if: matrix.bits != 0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Godot and templates
+        run: |
+          set -euxo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -qo /tmp/editor.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot*
+          echo "GODOT_BIN=$(find /tmp/godot -type f -name 'Godot*' | head -1)" >> "$GITHUB_ENV"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -jo /tmp/templates.tpz 'templates/android_release.apk' 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+      - name: Prepare Android
+        if: matrix.bits != 0
+        env:
+          BITS: ${{ matrix.bits }}
+        run: |
+          set -euxo pipefail
+          if [[ "$BITS" == 32 ]]; then export TARGET=armv7-linux-androideabi CLANG=armv7a-linux-androideabi26-clang; else export TARGET=aarch64-linux-android CLANG=aarch64-linux-android26-clang; fi
+          bash tools/setup_feature_android.sh
+          if [[ "$BITS" == 32 ]]; then cp bin/arm32/*.so bin/; fi
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.8.tres"
+      - uses: actions/cache@v4
+        if: matrix.bits != 0
+        with:
+          path: ~/.cache/optiphoria-signing
+          key: delirium-signing-${{ matrix.bits }}-v1
+      - name: Android signing
+        if: matrix.bits != 0
+        run: |
+          mkdir -p "$HOME/.cache/optiphoria-signing"
+          key="$HOME/.cache/optiphoria-signing/debug.keystore"
+          test -s "$key" || { echo "::error::Approved signing cache missing; refusing to replace the installed app signing identity"; exit 1; }
+          echo "OPTI_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$key" >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey' >> "$GITHUB_ENV"
+          echo 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android' >> "$GITHUB_ENV"
+      - name: Export and validate
+        env:
+          TARGET_NAME: ${{ matrix.target }}
+          PRESET: ${{ matrix.preset }}
+          BITS: ${{ matrix.bits }}
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/release /tmp/package
+          sed -i 's/version\/name="[^"]*"/version\/name="7.0.2"/g; s/version\/code=[0-9]*/version\/code=122/g' export_presets.cfg
+          sed -i 's/config\/version="[^"]*"/config\/version="7.0.2"/' project.godot
+          "$GODOT_BIN" --headless --editor --path . --import --quit 2>&1 | tee /tmp/import.log
+          if grep -E 'Parse Error:|SCRIPT ERROR:|Failed to load script' /tmp/import.log; then exit 1; fi
+          "$GODOT_BIN" --headless --path . --script res://tests/test_camera_visibility.gd
+          if [[ "$BITS" != 0 ]]; then
+            apk="/tmp/release/Phoria-7.0.2-$TARGET_NAME.apk"
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" "$apk"
+            python3 - "$apk" "$BITS" <<'PY'
+          import sys,zipfile,pathlib,os
+          apk=pathlib.Path(sys.argv[1]);tmp=apk.with_suffix(".repack")
+          abi="arm64-v8a" if sys.argv[2]=="64" else "armeabi-v7a"
+          files={f"lib/{abi}/{n}":pathlib.Path("bin",n).read_bytes() for n in ("libdelirium_room.so","libdelirium_studio.so")}
+          with zipfile.ZipFile(apk) as src,zipfile.ZipFile(tmp,"w") as dst:
+              assert all(src.namelist().count(n)==1 for n in files)
+              for entry in src.infolist():dst.writestr(entry,files.get(entry.filename,src.read(entry.filename)))
+          os.replace(tmp,apk)
+          PY
+            python3 tools/finalize_local_apks.py --sdk "$ANDROID_HOME" --keystore "$OPTI_KEYSTORE" "$apk"
+            python3 tools/verify_optiphoria.py "$BITS" "$apk"
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | tee /tmp/badging.log
+            grep -F "package: name='org.delirium.studio'" /tmp/badging.log
+            grep -F "versionCode='122'" /tmp/badging.log
+            grep -F "versionName='7.0.2'" /tmp/badging.log
+            grep -F "sdkVersion:'26'" /tmp/badging.log
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          elif [[ "$TARGET_NAME" == Linux* ]]; then
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" /tmp/package/Phoria.x86_64
+            cp bin/linux/*.so /tmp/package/
+            chmod +x /tmp/package/Phoria.x86_64
+            /tmp/package/Phoria.x86_64 --headless --audio-driver Dummy --quit-after 180
+            tar -czf "/tmp/release/Phoria-7.0.2-$TARGET_NAME.tar.gz" -C /tmp/package .
+          else
+            "$GODOT_BIN" --headless --path . --export-release "$PRESET" /tmp/package/Phoria.exe
+            cp bin/windows/*.dll /tmp/package/
+            (cd /tmp/package && zip -qr "/tmp/release/Phoria-7.0.2-$TARGET_NAME.zip" .)
+          fi
+      - name: Verify Android signing continuity against the previous released APK
+        if: matrix.bits != 0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_NAME: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/previous-apk
+          gh release download v7.0.1-model-rigger-experimental --repo "$GITHUB_REPOSITORY" --pattern "Phoria-7.0.1-$TARGET_NAME.apk" --dir /tmp/previous-apk
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          old_cert="$("$signer" verify --print-certs "/tmp/previous-apk/Phoria-7.0.1-$TARGET_NAME.apk" | grep -F "certificate SHA-256 digest:")"
+          new_cert="$("$signer" verify --print-certs "/tmp/release/Phoria-7.0.2-$TARGET_NAME.apk" | grep -F "certificate SHA-256 digest:")"
+          test -n "$old_cert" && test "$old_cert" = "$new_cert"
+      - name: Verify both packaged native binaries
+        env:
+          TARGET_NAME: ${{ matrix.target }}
+        run: |
+          python3 - <<'PY'
+          import pathlib,zipfile,tarfile,os
+          t=os.environ["TARGET_NAME"];root=pathlib.Path("/tmp/release")
+          ext=".apk" if t.startswith("ARM") else ".tar.gz" if t.startswith("Linux") else ".zip"
+          p=root/("Phoria-7.0.2-"+t+ext)
+          assert p.is_file(),p
+          d=pathlib.Path("bin" if t.startswith("ARM") else "bin/linux" if t.startswith("Linux") else "bin/windows")
+          names=("delirium_physics.dll","delirium_studio.dll") if t.startswith("Windows") else ("libdelirium_room.so","libdelirium_studio.so")
+          for n in names:
+              expected=(d/n).read_bytes()
+              if t.startswith("Linux"):
+                  with tarfile.open(p) as z:data=[z.extractfile(m).read() for m in z.getmembers() if m.isfile() and pathlib.Path(m.name).name==n]
+              else:
+                  with zipfile.ZipFile(p) as z:
+                      key=("lib/arm64-v8a/" if t=="ARM64" else "lib/armeabi-v7a/") + n if t.startswith("ARM") else n
+                      assert z.namelist().count(key)==1
+                      data=[z.read(key)]
+              assert data and all(x==expected for x in data),n
+          PY
+      - name: Recheck frozen SDK and record checksum
+        run: |
+          set -euo pipefail
+          # ARM32 export uses the approved arm32 companion binaries in its temporary checkout.
+          git restore --worktree -- bin
+          sha256sum -c /tmp/approved-bin.sha256
+          git diff --exit-code HEAD -- bin
+          cd /tmp/release
+          sha256sum Phoria-7.0.2-* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Phoria-rigger-experimental-${{ matrix.target }}
+          path: /tmp/release/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v7.0.2-camera-visibility-hotfix
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Phoria-rigger-experimental-*
+          path: staging
+      - name: Verify and publish experimental prerelease
+        run: |
+          set -euxo pipefail
+          mkdir -p release
+          for target in ARM32 ARM64 Windows-AVX Windows-NoAVX Linux-x64; do
+            dir="staging/Phoria-rigger-experimental-$target"
+            case "$target" in
+              ARM*) ext=apk ;;
+              Windows*) ext=zip ;;
+              Linux*) ext=tar.gz ;;
+            esac
+            name="Phoria-7.0.2-$target.$ext"
+            test -s "$dir/$name"
+            (cd "$dir" && sha256sum -c SHA256SUMS)
+            cp "$dir/$name" "release/$name"
+          done
+          (cd release && sha256sum Phoria-* > SHA256SUMS.txt)
+          cat > /tmp/notes.md <<'NOTES'
+          Hey everyone! A quick experimental hotfix for Phoria.
+          
+          - Camera-based rendering: objects are culled from the actual active camera's view, including when flying or looking down, instead of disappearing at arbitrary distances.
+          - Smaller map rendering chunks and static occlusion where supported.
+          - Offscreen physics, AI, weapons and accessory simulation remain active.
+          - Android APKs are re-aligned and checked for package metadata, archive integrity, native ABI and signing continuity.
+          
+          The model rigger improvements from 7.0.1 remain included. Please report any installation issues or performance regressions!
+          NOTES
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "a2361d10040d5093b2c3a6b51a04b269ce12d363" --draft --prerelease --title "Phoria:Sandbox v7.0.2 - Camera Visibility & APK Hotfix" --notes-file /tmp/notes.md
+          fi
+          gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' | grep -Fx 6
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false --notes-file /tmp/notes.md
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease,assets
