@@ -170,7 +170,7 @@ func remove(id:int)->void:
 	for other in actions.keys():
 		if int(actions[other].get("target",-1))==id:finish(other)
 func physical(id:int)->bool:
-	return living.has(id) or (host.mechanisms!=null and host.mechanisms.chips.has(id) and host.session_mode not in [3,4] and not (host.lan!=null and (host.lan.ready_for_clients or host.lan.world_ready))) or sandbox.roles.get(id,"Homer") in ["Homer AI","Civilian","Cop","Bandit","Sheriff","Controlled Homer","Mutated Homer","Distorted Homer"] or Fighters.PROFILES.has(str(sandbox.roles.get(id,"")))
+	return host.agents.get(id,{}).get("animated_npc",false) or living.has(id) or (host.mechanisms!=null and host.mechanisms.chips.has(id) and host.session_mode not in [3,4] and not (host.lan!=null and (host.lan.ready_for_clients or host.lan.world_ready))) or sandbox.roles.get(id,"Homer") in ["Homer AI","Civilian","Cop","Bandit","Sheriff","Controlled Homer","Mutated Homer","Distorted Homer"] or Fighters.PROFILES.has(str(sandbox.roles.get(id,"")))
 func blocked(id:int)->bool:
 	return not sandbox._alive(id) or host.drag_id==id or host.recovery.frozen.has(id) or host.recovery.shot_locked(id) or host.recovery.rising(id) or host.freefall_actors.has(id) or (host.runtime.task_running(id) and not actions.has(id)) or (id!=sandbox.hero and host.runtime.is_fallen(id) and not host.runtime.is_balancing(id)) or host._awareness_busy(id) or host._native_owns(id) or host.taxi_holds.has(id) or (host.injuries!=null and host.injuries.owns(id))
 func _pair(a:int,b:int)->String:return "%d:%d"%[mini(a,b),maxi(a,b)]
@@ -260,6 +260,8 @@ func _stop_learned(id:int)->void:
 		learned.erase(id)
 		if host.agents.has(id):host.runtime.learned_walk(id,"",1.0)
 func move(id:int,stick:Vector2,heading:float,run:bool)->void:
+	if host.agents.get(id,{}).get("animated_npc",false):
+		return # The direct NPC tick below is the sole locomotion owner.
 	if blocked(id) or actions.has(id):return
 	if host.injuries!=null:
 		var mobility:float=host.injuries.mobility(id)
@@ -669,6 +671,7 @@ func _melee_contact(target:int,part:int,hit:Vector3,impulse:Vector3,hand_speed:f
 	# Physical contact always transmits an impulse to the actual hit part. No
 	# per-punch melee task, no automatic animation cancellation on a routine hit.
 	if living.motion.owns(target) or living.motion.seated_actors.has(target):living.motion.physical_interrupt(target)
+	if host.agents.get(target,{}).get("animated_npc",false):host.recovery.npc_release(target)
 	# Preserve full original physical impulse; only an actual guard absorbs contact.
 	host.runtime.impulse(target,part,hit,impulse*(0.68 if guard else 1.0))
 	var trained:bool=Fighters.PROFILES.has(str(sandbox.roles.get(target,"")))
@@ -1472,10 +1475,10 @@ func _revamp_ambient(id:int,b:Dictionary,p:Vector3)->void:
 	if b.get("ambient_walk_active",false):
 		b["ambient_walk_active"]=false;b["ambient_walk_at"]=time+30.0
 	b["move"]=Vector2.ZERO;b["state"]="Idle"
-	if not b.has("ambient_walk_at"):b["ambient_walk_at"]=time+30.0
+	if not b.has("ambient_walk_at"):b["ambient_walk_at"]=time+(5.0 if host.agents[id].get("animated_npc",false) else 30.0)
 	var walk_due:bool=time>=float(b["ambient_walk_at"])
-	if walk_due:b["ambient_walk_at"]=time+30.0
-	if walk_due and rng.randf()<0.40:
+	if walk_due:b["ambient_walk_at"]=time+(8.0 if host.agents[id].get("animated_npc",false) else 30.0)
+	if walk_due and rng.randf()<(0.65 if host.agents[id].get("animated_npc",false) else 0.40):
 		var angle:float=rng.randf_range(-PI,PI)
 		var distance:float=[rng.randf_range(0.8,2.0),rng.randf_range(2.5,4.5),rng.randf_range(5.0,8.0)][rng.randi_range(0,2)]
 		var goal:Vector3=p+Vector3(sin(angle),0,cos(angle))*distance
@@ -1630,6 +1633,31 @@ func tick(dt:float,player_move:Vector2)->void:
 	if decide:decision_clock=0.0
 	for id in sandbox.roles.keys():
 		if not sandbox._alive(id):continue
+		if host.agents.get(id,{}).get("animated_npc",false):
+			var b:Dictionary=sandbox.brains.get(id,{})
+			var has_action:bool=actions.has(id) or restrained.has(id) or living.motion.owns(id) or emotions.owns(id) or host.recovery.action_states.has(id)
+			var active_direct:bool=host.recovery.states.get(id,{}).get("kind","")=="npc_direct"
+			var disturbed:bool=has_action or host.drag_id==id or host.recovery.frozen.has(id) or host.recovery.shot_locked(id) or host.recovery.rising(id) or host.freefall_actors.has(id) or host._awareness_busy(id) or host.taxi_holds.has(id) or host._native_owns(id) or (host.injuries!=null and host.injuries.owns(id))
+			if active_direct and (host.runtime.velocity(id).length()>4.5 or host.runtime.is_fallen(id) or host.recovery.has_cuts(id)):
+				disturbed=true
+			if active_direct and not disturbed and posmod(Engine.get_physics_frames()+id,4)==0:
+				var center:Vector3=host.runtime.center(id)
+				for prop in host.props:
+					if not is_instance_valid(prop) or prop.freeze:continue
+					var delta:Vector3=center-prop.global_position
+					var speed:Vector3=prop.linear_velocity
+					if speed.length()>1.2 and delta.length()<1.5 and speed.dot(delta)>0.1:
+						disturbed=true;break
+			if disturbed:
+				host.recovery.npc_release(id)
+			else:
+				var ai:bool=sandbox.ai_enabled and host.agents[id].get("animated_ai",true)
+				if ai and decide and not has_action and (active_direct or host.runtime.is_balancing(id)):_decide(id)
+				if not actions.has(id):
+					var input:Vector2=Vector2(b.get("move",Vector2.ZERO)) if ai else Vector2.ZERO
+					var owns:bool=host.recovery.npc_pose_tick(id,input,float(b.get("heading",0.0)),dt,host.character_profile,bool(b.get("run",false)))
+					if owns:continue
+				if not actions.has(id) and not ai:continue
 		if host.agents.get(id,{}).get("revamp_dummy",false) and physical(id) and sandbox.ai_enabled:
 			var ambient:Dictionary=sandbox.brains.get(id,{})
 			var falling:bool=host.runtime.is_fallen(id) or host.freefall_actors.has(id)
@@ -1722,7 +1750,7 @@ func tick(dt:float,player_move:Vector2)->void:
 			if sandbox.equipped=="Fists" and not manual_active.has(id):Fighters.ready_pose(self,id,sandbox.fighter_loadout,host.runtime.part_frames(id))
 			continue
 		if host.click_walk_id==id:continue # explicit Walk Here owns movement, not autonomous AI
-		if not sandbox.ai_enabled:
+		if not sandbox.ai_enabled or (host.agents[id].get("animated_npc",false) and not host.agents[id].get("animated_ai",true)):
 			living.motion.clear_physical(id)
 			living.motion.release(id)
 			emotions.release(id);_stop_learned(id);host.runtime.walk(id,0.0,0.0,0.0)
@@ -2070,6 +2098,7 @@ func _face_target(id:int,f:PackedFloat32Array,at:Vector3)->bool:
 	return absf(angle)<0.48
 func _damage(id:int,amount:float,source:int,point:Vector3,interrupt_combo:bool=true,part:int=-1,blunt_only:bool=false)->void:
 	if not host.agents.has(id) or not sandbox._alive(id):return
+	if amount>0.0 and host.agents[id].get("animated_npc",false):host.recovery.npc_release(id)
 	if source>=0 and amount>0.0:
 		MusicManager.combat_event();cortex.social.record_own(source,id,"hit")
 	if host.injuries!=null:

@@ -35,6 +35,92 @@ var clearance_shapes:Dictionary={}
 var clearance_query:=PhysicsShapeQueryParameters3D.new()
 var assistance := 1.80 # finite body-weight assistance, never a position override
 const N := 21
+const DIRECT=preload("res://scripts/fred_direct_pose.gd")
+var npc_bank
+var npc_stable:Dictionary={}
+func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run:bool)->bool:
+	# Reuse the direct sandbox bank, native actor, and existing handoff packet.
+	var f:PackedFloat32Array=runtime.part_frames(id)
+	if f.size()!=147:return false
+	if not active(id):
+		if not runtime.is_balancing(id) or runtime.is_fallen(id) or runtime.velocity(id).length()>.65 or not feet_supported(id,f) or has_cuts(id):
+			npc_stable[id]=0.0;return false
+		npc_stable[id]=float(npc_stable.get(id,0.0))+dt
+		if npc_stable[id]<2.0:return false
+		if npc_bank==null:
+			npc_bank=DIRECT.new()
+			if not npc_bank.load_bank(rig,profile):npc_bank=null;return false
+		var yaw:=_body_heading(f)-_body_heading(npc_bank.sample("free/idle",0.0))
+		runtime.follow_mask(id,PackedFloat32Array(),0.0,0.0,0.0)
+		runtime.task(id,"stop");runtime.animated(id,1)
+		states[id]={"kind":"npc_direct","t":0.0,"root":Vector3(_p(f,0).x,_p(f,0).y,_floor(f,id)), "turn":yaw,"prev":f,"lay":f,"blend_t":0.0}
+	if states[id].get("kind","")!="npc_direct":return false
+	var st:Dictionary=states[id]
+	var root:Vector3=st.root
+	# Climb uses the same full mantle sequence as the player; physical
+	# interruptions can still release the last accepted native pose.
+	if st.has("mantle"):
+		var m:Dictionary=st.mantle
+		m.age=float(m.age)+dt
+		var u:float=clampf(float(m.age)/float(m.duration),0,1)
+		var at:Vector3=Vector3(m.from).lerp(Vector3(m.to),smoothstep(.44,.92,u))
+		at.z=lerpf(float(m.from.z),float(m.to.z),smoothstep(0,.54,u))
+		var clip:String=m.clip
+		var f_m:PackedFloat32Array=npc_bank.sample(clip,u*npc_bank.duration(clip))
+		var target_m:=_connected_pose(id,_placed(f_m,at,Quaternion(Vector3(0,0,1),float(st.turn))))
+		target_m=DIRECT.blend(st.prev,target_m,1.0-exp(-dt*18))
+		if not _apply(id,target_m,st.prev,dt):cancel(id);return false
+		st.prev=target_m;st.root=at
+		if u>=1.0:st.erase("mantle")
+		return true
+	var direction:=Vector3(-sin(heading)*move.y+cos(heading)*move.x,cos(heading)*move.y+sin(heading)*move.x,0.0)
+	var pace:float=2.8 if run else 1.05
+	var next:=root+direction.limit_length(1.0)*pace*dt
+	var space:=world.direct_space_state
+	var a:=Vector3(root.x,root.z+.55,-root.y)
+	var b:=Vector3(next.x,root.z+.55,-next.y)
+	if direction.length()>.1:
+		var wall:=space.intersect_ray(PhysicsRayQueryParameters3D.create(a,b+Vector3(direction.x,0,-direction.y).normalized()*.30,1))
+		if not wall.is_empty():
+			var forward:=Vector3(direction.x,0,-direction.y).normalized()
+			var lip:Vector3=wall.position+forward*.42
+			var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(lip.x,root.z+1.45,lip.z),Vector3(lip.x,root.z+.40,lip.z),1))
+			if not top.is_empty() and top.normal.y>.72 and (not top.collider is RigidBody3D or top.collider.freeze):
+				var top_y:float=top.position.y
+				var ceiling:=space.intersect_ray(PhysicsRayQueryParameters3D.create(top.position+Vector3.UP*.06,top.position+Vector3.UP*1.75,1))
+				if ceiling.is_empty():
+					var clip_m:String="als/mantle_low" if top_y-root.z<1.05 else "als/mantle_high"
+					st.turn=heading+PI
+					st.mantle={"from":root,"to":Vector3(top.position.x,-top.position.z,top_y+.025),"age":0.0,"duration":npc_bank.duration(clip_m)*.85,"clip":clip_m}
+					return true
+			next=root
+	var ground:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(next.x,root.z+.34,-next.y),Vector3(next.x,root.z-.28,-next.y),1))
+	if ground.is_empty() or ground.normal.y<.65:
+		cancel(id);return false
+	next.z=lerpf(root.z,float(ground.position.y),minf(1,dt*16))
+	# Stop before a moving prop reaches the actor; physical response retains momentum.
+	if direction.length()>.1:
+		st.turn=lerp_angle(float(st.turn),heading+PI,minf(1,dt*7))
+	var moving:bool=next.distance_to(root)>.001 and direction.length()>.1
+	var suffix:String="N" if move.y>=0 else "S"
+	if absf(move.x)>.35:suffix+=("E" if move.x>0 else "W")
+	var clip:String=("als/run_" if run else "als/walk_")+suffix
+	st.t=float(st.t)+dt*(.58 if moving and not run else 1.0)
+	var idle:PackedFloat32Array=npc_bank.sample("free/idle",float(st.t))
+	var gait_pose:PackedFloat32Array=npc_bank.sample(clip,float(st.t)) if npc_bank.idx.has(clip) else npc_bank.sample("free/walk_N",float(st.t))
+	var target:PackedFloat32Array=DIRECT.blend(idle,gait_pose,clampf(move.length(),0,1) if moving else 0.0)
+	var turn:=Quaternion(Vector3(0,0,1),float(st.turn))
+	target=_ground_clip(_connected_pose(id,_placed(target,next,turn)),next.z,id)
+	if not _retargeted(id):target=_foot_ik(target,next.z,world)
+	st.blend_t=float(st.blend_t)+dt
+	target=DIRECT.blend(st.prev,target,1.0-exp(-dt*12))
+	if not _apply(id,target,st.prev,dt):cancel(id);return false
+	st.prev=target;st.root=next
+	return true
+func npc_release(id:int)->void:
+	npc_stable[id]=0.0
+	if states.get(id,{}).get("kind","")=="npc_direct":cancel(id)
+
 func _init(engine, definition:Array, gta1040:bool=false) -> void:
 	runtime=engine
 	rig=definition
@@ -431,6 +517,7 @@ func begin(id:int)->bool:
 	states[id]={"align":0.0,"aligned":false,"kind":"rise","origin":origin,"tilt":tilt,"clip":name,"t":0.0,"root":root,"turn":turn,"lay":lay,"first":first,"prev":lay,"ground":ground}
 	return true
 func cancel(id:int)->void:
+	npc_stable.erase(id)
 	completed_rise.erase(id)
 	if states.has(id):
 		if rising(id):
@@ -473,6 +560,7 @@ func cancel_melee_interrupt(id:int)->void:
 func shot_locked(id:int)->bool:
 	return shot_reactions.has(id)
 func erase(id:int)->void:
+	npc_stable.erase(id)
 	completed_rise.erase(id)
 	actor_rigs.erase(id)
 	native_reaction_hold.erase(id);aim_states.erase(id)

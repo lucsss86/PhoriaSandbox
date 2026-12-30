@@ -13,7 +13,9 @@ def read(i):
  return np.ndarray((a['count'],width),dtype='<f4',buffer=binary,offset=v.get('byteOffset',0)+a.get('byteOffset',0),strides=(v.get('byteStride',width*4),4)).copy()
 nodes=g['nodes']; parents={j:i for i,n in enumerate(nodes) for j in n.get('children',[])}
 T=np.array([n.get('translation',[0,0,0]) for n in nodes]); Q=np.array([n.get('rotation',[0,0,0,1]) for n in nodes])
-C=np.array([[1,0,0],[0,0,1],[0,1,0]])
+# ALS faces glTF +Z; direct Fred faces native -Y. Both retain left +X.
+# This is a proper +90 degree X rotation, not a reflection.
+C=np.array([[1,0,0],[0,0,-1],[0,1,0]])
 def world(t,q):
  pp=[];rr=[]
  for i in range(len(nodes)):
