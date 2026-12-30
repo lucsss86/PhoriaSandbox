@@ -80,9 +80,31 @@ func tick(player,tool,item:String,_yaw:float,_pitch:float,dt:float,show_view:boo
 	elif item=="Toolgun":
 		right=Vector3(0,-.135,.08);left=Vector3(-.07,-.08,-.14)
 	if item=="Unarmed":
-		# The actual two punch gestures drive each fist from its camera-local idle.
-		right+=Vector3(0,0,-.11)+(FACING*(poses[20].origin-neutral[20].origin)).limit_length(.34)
-		left+=Vector3(0,0,-.11)+(FACING*(poses[16].origin-neutral[16].origin)).limit_length(.34)
+		# Camera-local guard, anticipation, extension and recovery.
+		# Keep the opposite hand in guard and let the existing IK preserve limb lengths.
+		right=Vector3(.19,-.23,-.24)
+		left=Vector3(-.19,-.23,-.24)
+		if active and player.action_name in ["punch","punch_left"]:
+			var t:float=clampf(player.action_age/maxf(player.action_length,.001),0.0,1.0)
+			var is_left:bool=player.action_name=="punch_left"
+			var side:float=-1.0 if is_left else 1.0
+			var guard:=left if is_left else right
+			var wind:=guard+Vector3(side*.055,-.025,.095)
+			var impact:=Vector3(side*.035,-.12,-.57)
+			var fist:Vector3
+			if t<.20:
+				fist=guard.lerp(wind,smoothstep(0.0,.20,t))
+			elif t<.48:
+				fist=wind.lerp(impact,smoothstep(.20,.48,t))
+			else:
+				fist=impact.lerp(guard,smoothstep(.48,1.0,t))
+			var extension:float=smoothstep(.20,.48,t)*(1.0-smoothstep(.48,1.0,t))
+			if is_left:
+				left=fist;right+=Vector3(.025,-.015,.045)*extension
+			else:
+				right=fist;left+=Vector3(-.025,-.015,.045)*extension
+			# Small shoulder roll; the weapon and Physgun paths are unaffected.
+			transform=transform*Transform3D(Basis(Vector3.FORWARD,side*.035*extension),Vector3(-side*.018,0,-.025)*extension)
 	elif active and player.action_name=="reload":
 		left+=(FACING*(poses[16].origin-neutral[16].origin)).limit_length(.20)
 	# Shoulder sockets are screen-local; recoil and walking bounce remain shared.
