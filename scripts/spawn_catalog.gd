@@ -478,7 +478,7 @@ func _render_model_previews()->void:
 		var stage:=Node3D.new();vp.add_child(stage)
 		var env:=WorldEnvironment.new();env.environment=Environment.new();env.environment.background_mode=Environment.BG_COLOR;env.environment.background_color=Color(0,0,0,0);env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.environment.ambient_light_color=Color.WHITE;env.environment.ambient_light_energy=0.75;stage.add_child(env)
 		var light:=DirectionalLight3D.new();light.rotation_degrees=Vector3(-35,-30,0);light.light_energy=1.1;stage.add_child(light)
-		var mi:=MeshInstance3D.new();mi.mesh=res.mesh;mi.skin=res.skin;stage.add_child(mi)
+		var mi:=MeshInstance3D.new();mi.mesh=res.mesh;mi.skin=res.skin;mi.add_to_group("phoria_mod_visual");stage.add_child(mi)
 		var skeleton:=Skeleton3D.new();stage.add_child(skeleton);mi.skeleton=mi.get_path_to(skeleton)
 		var rotations:Array[Quaternion]=[];rotations.resize(21);rotations.fill(Quaternion.IDENTITY)
 		if not draft.get("idle",{}).is_empty():rotations=host.creator_mods.Author.idle_rotations(draft.idle,0.0)
@@ -768,7 +768,7 @@ func _render_icons()->void:
 		elif item.kind=="prop" and host.creator_mods.entries.has(str(item.name)):
 			var res:Dictionary=host.creator_mods.resources(str(item.name))
 			if not res.is_empty():
-				var mesh:=MeshInstance3D.new();mesh.mesh=res.mesh;root.add_child(mesh);mesh.position=-res.bounds.get_center();size=res.bounds.size
+				var mesh:=MeshInstance3D.new();mesh.mesh=res.mesh;mesh.add_to_group("phoria_mod_visual");root.add_child(mesh);mesh.position=-res.bounds.get_center();size=res.bounds.size
 		else:
 			size=host._catalog_prop_size(str(item.get("name","Block"))) if item.kind=="prop" else Vector3.ONE*0.7
 			var shape:Mesh
