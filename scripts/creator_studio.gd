@@ -113,7 +113,7 @@ func open(studio,registry,type:String)->void:
 	var layout:=VBoxContainer.new();root.add_child(layout)
 	var bar:=HBoxContainer.new();layout.add_child(bar)
 	var title:=Label.new();title.text="PHORIA / "+("CHARACTER STUDIO" if kind=="character" else "OBJECT STUDIO");title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;bar.add_child(title)
-	_button(bar,"Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Shader Style import",_choose_shader_style);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
+	_button(bar,"Import GLB / VRM" if kind=="character" else "Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Shader Style import",_choose_shader_style);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
 	var tab_scroll:=ScrollContainer.new();tab_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;layout.add_child(tab_scroll)
 	var tabs:=HBoxContainer.new();tab_scroll.add_child(tabs)
 	for tab in (["Rig","Mesh Rig","Advanced Editor","Body Binding","Pose","Idle","Auto Rig","Simulate","Export Mod"] if kind=="character" else ["Collision","Properties","Advanced Editor","Simulate","Export Mod"]):_button(tabs,tab,_set_mode.bind(tab))
@@ -152,7 +152,7 @@ func open(studio,registry,type:String)->void:
 	overlay.mouse_exited.connect(func():brush_cursor=Vector2.INF;overlay.queue_redraw())
 	var scroll:=ScrollContainer.new();scroll.custom_minimum_size.x=185;scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;body.add_child(scroll)
 	details=VBoxContainer.new();details.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(details)
-	status=Label.new();status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;status.text="Import a self-contained GLB to begin. Drag joints or collision corners; drag empty space to orbit. Middle drag / two fingers to pan.";layout.add_child(status)
+	status=Label.new();status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;status.text=("Import a self-contained GLB or VRM." if kind=="character" else "Import a self-contained GLB.")+" Drag joints or collision corners; drag empty space to orbit. Middle drag / two fingers to pan.";layout.add_child(status)
 	picker=FileDialog.new();picker.use_native_dialog=true;picker.access=FileDialog.ACCESS_FILESYSTEM;layer.add_child(picker);picker.file_selected.connect(_file_selected)
 	_setup_catalog(layer)
 	_refresh();_camera()
@@ -214,7 +214,7 @@ func _open_catalog_entry(id:String)->bool:
 	var d:Dictionary=mods.entries[id].duplicate(true)
 	var buf:=FileAccess.get_file_as_bytes(Mods.ROOT+"/"+id+"/model.glb")
 	var v:int=int(d.get("rig_mapping_version",0))
-	var imported:Dictionary=mods.load_model(buf,kind,v>=3,v>=4,v>=5,v>=6,v>=7)
+	var imported:Dictionary=mods.load_model(buf,kind,v>=3,v>=4,v>=5,v>=6,v>=7,v>=8)
 	if imported.is_empty():_text(mods.error);return false
 	if kind=="character" and not Author.weights_match(d,imported):_text("Saved mesh assignments do not match model");return false
 	# Do not auto-rig on reopen: retain authored joints, skin overrides, idle and collisions.
@@ -235,7 +235,7 @@ func _remove_catalog_entry(id:String)->bool:
 	_text("Removed from catalog. Recovery copy: user://phoria_mod_trash");show_catalog();return true
 
 func _choose_model()->void:
-	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.glb ; Embedded 3D model"]);picker.title="Import GLB";picker.set_meta("purpose","model");picker.popup_centered_ratio(0.85)
+	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.glb,*.vrm ; Embedded humanoid"] if kind=="character" else ["*.glb ; Embedded 3D model"]);picker.title="Import GLB / VRM" if kind=="character" else "Import GLB";picker.set_meta("purpose","model");picker.popup_centered_ratio(0.85)
 func _choose_mod()->void:
 	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.phoriamod ; Phoria mod"]);picker.title="Import mod";picker.set_meta("purpose","mod");picker.popup_centered_ratio(0.85)
 func _choose_shader_style()->void:
@@ -270,7 +270,7 @@ func load_bytes(buf:PackedByteArray,display_name:String,extended:bool=true,compa
 	var bounds:AABB=data.bounds
 	if kind=="character":
 		if extended:
-			draft.rig_mapping_version=7 if data.get("universal_rig",false) else 6 if data.get("surface_anatomy",false) else (5 if not Mods.Intelligence.Arch.landmarks(data.hints).is_empty() else (4 if compat else 3))
+			draft.rig_mapping_version=8 if data.get("universal_rig",false) else 6 if data.get("surface_anatomy",false) else (5 if not Mods.Intelligence.Arch.landmarks(data.hints).is_empty() else (4 if compat else 3))
 			draft.semantic_rig=Mods.Intelligence.Arch.landmarks(data.hints).is_empty() and Mods.Intelligence.use_semantic(data.hints) and (not compat or Mods.Intelligence.compatibility_profile(data.hints).is_empty())
 		_fit_intelligent();draft.weight=77.0;focus=Vector3(0,bounds.get_center().y,0);distance=maxf(3.5,bounds.size.y*2.0)
 	else:
@@ -309,7 +309,7 @@ func _refresh()->void:
 	elif mode=="Idle" and kind=="character":
 		_idle_tools()
 	elif mode=="Auto Rig":
-		_toggle("V3.6 learned anatomy (experimental)",draft.get("region_fit",false),_region_fit_toggle);_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_button(details,"Audit deformation",_rig_quality);_button(details,"Fit and inspect collisions",_set_mode.bind("Body Binding"));_note("V7 combines source joints, hierarchy checks and learned joint proposals with geometry fitting. Uncertain joints need review. Existing saved models change only when re-rigged.")
+		_toggle("V3.6 learned anatomy (experimental)",draft.get("region_fit",false),_region_fit_toggle);_button(details,"Detect / fit skeleton",_auto_rig);_number("Body mass (kg)",float(draft.get("weight",77)),30,300,_property.bind("weight"));_button(details,"Preview skin weights",_set_mode.bind("Pose"));_button(details,"Audit deformation",_rig_quality);_button(details,"Fit and inspect collisions",_set_mode.bind("Body Binding"));_note("V8 reads VRM assignments, Japanese bone names and limb hierarchy. Uncertain joints need review. Existing saved models change only when re-rigged.")
 		for report in data.get("mapping_report",[]):_note("Source mapping: %d named, %d inferred; %d required joints need review." % [report.named,report.inferred.size(),report.missing.size()])
 	elif mode=="Simulate":
 		_button(details,"Start simulation",_start_test);_button(details,"Push / impulse",_push_test);_button(details,"Reset test",_stop_test);if kind=="character":_toggle("Live fitted collisions",live_collision_overlay,_live_collision_toggle)
@@ -422,7 +422,7 @@ func _box_size(value:float,axis:int)->void:
 	_record();var s:=Mods.v(draft.boxes[selected].size);s[axis]=value;draft.boxes[selected].size=Mods.arr(s);overlay.queue_redraw()
 func _fit_intelligent()->Dictionary:
 	var result:Dictionary=Mods.Intelligence.fit(data,Mods.default_bones(data.bounds,data.hints))
-	draft.region_fit=draft.get("region_fit",true)
+	draft.region_fit=draft.get("region_fit",data.get("mapping_report",[]).is_empty() or not data.mapping_report[0].ready)
 	draft.bones=preload("res://scripts/rig_region_anatomy.gd").fit_bones(result.bones) if draft.region_fit else result.bones;draft.rig_intelligence=1
 	if result.has("body_template"):draft.body_template=result.body_template
 	if not draft.has("physical_binding"):draft.physical_binding=Binding.fresh()
@@ -432,11 +432,11 @@ func _region_fit_toggle(on:bool)->void:
 	_record();draft.region_fit=on;_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh()
 	_text("V3.6 anatomical fitting enabled" if on else "V3.5 anatomical fitting restored")
 func _auto_rig()->void:
-	if int(draft.get("rig_mapping_version",0))<7:
+	if int(draft.get("rig_mapping_version",0))<8:
 		var imported:Dictionary=mods.load_model(bytes,"character")
 		if imported.is_empty():_text(mods.error);return
-		data=imported;draft.rig_mapping_version=7
-	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence %s: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % ["V7" if int(draft.get("rig_mapping_version",0))>=7 else "V3.6" if draft.region_fit else "V3.5",result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
+		data=imported;draft.rig_mapping_version=8
+	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence %s: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % ["V8" if int(draft.get("rig_mapping_version",0))>=8 else "V3.6" if draft.region_fit else "V3.5",result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
 func _rig_quality()->void:
 	if data.is_empty() or kind!="character":return
 	var mesh: ArrayMesh=mods.make_mesh(data,draft.bones,draft)
