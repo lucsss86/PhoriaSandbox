@@ -123,7 +123,9 @@ func spawn(role:String,at:Vector3=Vector3.INF,body:String="Average",team:int=0,c
 	role_weapon[id]=_find_weapon("pistol") if role in ["Sheriff","Criminal","Bomber"] else _npc_weapon(role) if role in ["Cop","Bandit","SWAT","Terrorist"] else -1
 	if role in ["Cop","Bandit","Sheriff","SWAT","Criminal","Terrorist","Bomber"]:_role_hat(id,"Cop" if role=="SWAT" else role)
 	if Fighters.PROFILES.has(role):Fighters.decorate(studio,id,role)
-	if role in ["Hero","Controlled Homer"]:hero=id
+	if role in ["Hero","Controlled Homer"]:
+		hero=id
+		if studio.catalog!=null:studio.agents[id].team=studio.catalog.player_team
 	else:undo_stack.append(["homer",id])
 	if brain.physical(id) and role!="Controlled Homer":
 		var tag:=Label3D.new();tag.font_size=30;tag.pixel_size=0.0025;tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED;tag.no_depth_test=false
