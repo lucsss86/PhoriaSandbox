@@ -1,0 +1,51 @@
+name: Sunbreak Ridge visual review
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/ridge-review.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cc9ba6cfdc23f81104b133cd9f718534583aec3d
+          lfs: true
+      - name: Capture gameplay
+        run: |
+          set -eo pipefail
+          sha256sum -c NATIVE-SDK-SURVIVAL-SHA256.txt
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp/editor
+          chmod +x /tmp/editor/Godot*
+          G=$(echo /tmp/editor/Godot*)
+          "$G" --headless --editor --import --quit >/tmp/import.txt 2>&1
+          sed -i 's/"Empty"/"Sunbreak Ridge"/g' tests/hybrid_team_smoke.gd
+          sed -i '/var origin:Vector3/,$d' tests/hybrid_team_smoke.gd
+          cat <<'EOF' | sed 's/^    /\t/;s/^\t    /\t\t/' >>tests/hybrid_team_smoke.gd
+              var g=direct_sandbox
+              presentation_settings.select_style(3);presentation_settings.apply_graphics(self)
+              g.equip("Unarmed");g.player.flying=true
+              for shot in [["lawn",6,3,12,.55,-.12],["gate",0,3,-41,0,-.06],["town",1,4,-66,0,-.08],["course",25,7,-8,.13,-.26],["pool",29,3,29,-1.05,-.16],["overlook",-22,21,-24,-2.2,-.5]]:
+                  g.player.global_position=Vector3(shot[1],shot[2],shot[3])
+                  g.yaw=shot[4];g.pitch=shot[5]
+                  await frames(7);await snap(shot[0])
+              get_tree().quit()
+          func snap(label:String)->void:
+              await RenderingServer.frame_post_draw
+              var img:=get_viewport().get_texture().get_image()
+              img.resize(640,360)
+              img.save_jpg("/tmp/review/"+label+".jpg",.86)
+          EOF
+          mkdir -p /tmp/review
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$G" --audio-driver Dummy --rendering-method gl_compatibility --resolution 800x450 --fixed-fps 60 --quit-after 320 res://tests/hybrid_team_smoke.tscn
+          for file in /tmp/review/*.jpg; do echo "FRAME-$(basename "$file")"; base64 -w 3000 "$file" | sed 's/^/JPG-/' ; done
+          test -s /tmp/review/town.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sunbreak-Ridge
+          path: /tmp/review/*.jpg
