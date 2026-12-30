@@ -1,4 +1,44 @@
 extends RefCounted
+const Boxing=preload("res://scripts/dummy_boxing.gd")
+const LOCAL_PLAYER=-99
+static func hostile_player(host,id:int)->bool:
+	if host.session_mode!=6 or host.fighting_disabled or host.catalog==null or not host.sandbox.ai_enabled:return false
+	var game=host.direct_sandbox
+	if game==null or not game.enabled or game.health<=0 or game.ragdoll>=0 or is_instance_valid(game.vehicle):return false
+	var team:int=host.agents.get(id,{}).get("team",0)
+	return team>0 and host.catalog.player_team>0 and team!=host.catalog.player_team and is_instance_valid(game.player)
+static func player_center(host)->Vector3:
+	var p=host.direct_sandbox.player
+	return p.global_position+Vector3.UP*p.capsule.height*.58
+static func challenge_player(brain,id:int,b:Dictionary,p:Vector3)->bool:
+	var host=brain.host
+	if not hostile_player(host,id) or brain._firearm(id) or brain.sandbox.roles.get(id,"")!="Fighter":return false
+	var at:=player_center(host)
+	var d:=p.distance_to(at)
+	if d>24 or not brain.sandbox._visible(p,at):return false
+	for other in host.agents:
+		if brain.sandbox._alive(other) and enemies(host,id,other) and p.distance_to(brain.sandbox.sense_center(other))<d:return false
+	b.target=LOCAL_PLAYER
+	brain.focus.erase(id)
+	if d>.86:
+		b.state="Pursue";brain._go(id,b,p,at,d>2);b.move.y=maxf(.48,b.move.y);return true
+	b.state="Fight";b.heading=atan2(p.x-at.x,p.z-at.z);b.run=false
+	b.move=Vector2(0,clampf((d-.77)*1.5,-.5,.45))
+	if brain.time>=float(b.get("next_attack",0)):
+		var left:=int(b.get("fighter_attacks",0))%2==0
+		start_attack(brain,id,LOCAL_PLAYER,"Fighter",16 if left else 20,"jab" if left else "hook")
+	return true
+static func player_contact(brain,id:int,a:Dictionary,previous:Vector3,palm:Vector3)->void:
+	var host=brain.host
+	if a.hit or not hostile_player(host,id):return
+	var player=host.direct_sandbox.player
+	var bottom:Vector3=player.global_position+Vector3.UP*player.capsule.radius
+	var top:Vector3=player.global_position+Vector3.UP*(player.capsule.height-player.capsule.radius)
+	var hit:=segment_contact(previous,palm,bottom,top)
+	if hit.distance>player.capsule.radius+.095 or not brain.sandbox._visible(host.runtime.center(id),hit.point):return
+	a.hit=true
+	host.direct_sandbox.damage(13.0 if a.move=="hook" else 9.0)
+	player.velocity+=(player.global_position-host.runtime.center(id)).slide(Vector3.UP).normalized()*1.2
 static var authored_combat:Dictionary={}
 ## Team arena characters. Decisions and joint targets only: the existing native
 ## Euphoria actor owns balance, movement, hits, falling and recovery.
@@ -217,6 +257,17 @@ static func blade_sweeps(seg:PackedVector3Array,previous:PackedVector3Array,role
 	return rays
 
 static func ready_pose(brain,id:int,role:String,f:PackedFloat32Array)->void:
+	if role=="Fighter" and f.size()==147 and Boxing.eligible(brain,id):
+		var b:Dictionary=brain.sandbox.brains[id]
+		var foe:int=b.get("target",-1)
+		if foe==LOCAL_PLAYER and hostile_player(brain.host,id):
+			brain._expression_pose(id,f,"Box guard",.15,Boxing.forward(brain,f))
+		elif brain.sandbox._alive(foe) and enemies(brain.host,id,foe) and brain.host.runtime.is_balancing(id):
+			var dir:Vector3=brain.host.runtime.center(foe)-brain.host.runtime.center(id)
+			dir.y=0
+			if dir.length()<3.5 and dir.length()>.01:
+				brain._expression_pose(id,f,"Box guard",.15,dir.normalized())
+		return
 	if f.size()!=147 or role in ["Fighter","Sheriff"] or not brain.host.runtime.is_balancing(id) or brain.blocked(id):return
 	var body:RigidBody3D=weapon_body(brain.host,id,20)
 	if not is_instance_valid(body):return
@@ -294,6 +345,7 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 		b["fight_line_at"]=brain.time+brain.rng.randf_range(5.0,9.0)
 	if role not in ["Fighter","Sheriff"] and not is_instance_valid(weapon_body(host,id,20)) and not is_instance_valid(weapon_body(host,id,16)):role="Fighter";profile=PROFILES[role]
 	var visible:bool=sandbox._visible(p+Vector3.UP*0.25,at+Vector3.UP*0.25)
+	if role=="Fighter" and Boxing.decide(brain,id,b,p,enemy,at,best,visible):return
 	if role!="Sheriff" and best>maxf(1.6,float(profile.reach)*0.88) and try_hop(brain,id,b,p,at):return
 	if best>float(profile.reach) or not visible:
 		b["state"]="Pursue";brain._go(id,b,p,at,best>float(profile.reach)+0.20);return
@@ -302,6 +354,21 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 	if role in ["Archer","Sheriff"]:
 		var preferred:float=5.5 if role=="Archer" else 4.0
 		b["move"]=Vector2(0.22 if id%2==0 else -0.22,clampf((best-preferred)*0.25,-0.60,0.35))
+	if role=="Fighter" and host.agents[id].get("animated_npc",false):
+		var incoming:Dictionary=brain.actions.get(enemy,{})
+		if incoming.get("kind","") in ["Punch","Team swing"] and incoming.get("move","")!="guard" and best<1.3 and not brain.actions.has(id):
+			b["move"]=Vector2(.35 if id%2==0 else -.35,-.70)
+			b["next_special"]=maxf(float(b.get("next_special",0.0)),brain.time+.24)
+			return
+		if brain.actions.has(id) or brain.time<float(b.get("next_special",0.0)):return
+		var count:int=int(b.get("authored_strikes",0))
+		var started:bool=false
+		if count%5==4 and best<1.25:started=start_attack(brain,id,enemy,role,6 if id%2==0 else 3,"kick")
+		if not started:started=brain.attack(id,enemy,"Boxing","Left" if count%2==0 else "Right",.65 if count%3 else .85)
+		if started:
+			b["authored_strikes"]=count+1
+			b["next_special"]=brain.time+float(brain.actions[id].duration)+.30
+		return
 	if role=="Fighter":
 		# Keep the original reach punches and mix in authored physical strikes
 		# at natural attack boundaries rather than interrupting an active punch.
@@ -380,7 +447,9 @@ static func _authored_limb(name:String,phase:float,channel:int)->Vector3:
 static func start_attack(brain,id:int,enemy:int,role:String,hand:int,move:String)->bool:
 	if brain.host.fighting_disabled:return false
 	var host=brain.host;var b:Dictionary=brain.sandbox.brains.get(id,{})
-	if id!=brain.sandbox.hero and (not brain.sandbox._alive(enemy) or not enemies(host,id,enemy)):return false
+	if enemy==LOCAL_PLAYER:
+		if not hostile_player(host,id):return false
+	elif id!=brain.sandbox.hero and (not brain.sandbox._alive(enemy) or not enemies(host,id,enemy)):return false
 	if brain.blocked(id) or brain.actions.has(id) or host.runtime.is_fallen(id) or not host.runtime.is_balancing(id) or host.runtime.is_severed(id,hand) or not host.recovery.feet_supported(id):return false
 	var f:PackedFloat32Array=host.runtime.part_frames(id)
 	if f.size()!=147:return false
@@ -545,7 +614,7 @@ static func swing(brain,id:int,dt:float)->void:
 	var host=brain.host;var sandbox=brain.sandbox;var a:Dictionary=brain.actions[id];var target:int=a.target
 	var f:PackedFloat32Array=host.runtime.part_frames(id)
 	kick_contact(brain,id,a,f,dt)
-	if brain.blocked(id) or (id!=sandbox.hero and (not sandbox._alive(target) or not enemies(host,id,target))):brain.finish(id);return
+	if brain.blocked(id) or (not hostile_player(host,id) if target==LOCAL_PLAYER else id!=sandbox.hero and (not sandbox._alive(target) or not enemies(host,id,target))):brain.finish(id);return
 	if f.size()!=147:brain.finish(id);return
 	a.t=float(a.t)+dt
 	var phase:float=float(a.t)/float(a.duration)
@@ -556,7 +625,7 @@ static func swing(brain,id:int,dt:float)->void:
 		if hand!=new_hand:
 			hand=new_hand;a.hand=hand;a.hit=false;a.previous=brain._p(f,hand);a.previous_hand=a.previous
 	if host.runtime.is_severed(id,hand):brain.finish(id);return
-	var own:Vector3=sandbox.sense_center(id);var target_at:Vector3=sandbox.sense_center(target) if sandbox._alive(target) else own+Vector3(-sin(host.yaw),0,-cos(host.yaw))*2.0
+	var own:Vector3=sandbox.sense_center(id);var target_at:Vector3=player_center(host) if target==LOCAL_PLAYER else sandbox.sense_center(target) if sandbox._alive(target) else own+Vector3(-sin(host.yaw),0,-cos(host.yaw))*2.0
 	var dir:Vector3=(target_at-own);dir.y=0.0;dir=dir.normalized()
 	if dir.length_squared()<0.01:
 		var heading:float=host.recovery._body_heading(f)
@@ -565,7 +634,7 @@ static func swing(brain,id:int,dt:float)->void:
 	# fist sweep. Use it for FBX punches too (especially a switching-hand
 	# jab-cross), without inventing hits at the authored target.
 	if role=="Fighter" and move in ["jab","hook","cross","punch"] and phase>.12 and phase<.88 and not a.hit and brain._p(f,hand).distance_to(Vector3(a.previous))>.005:
-		brain._physical_hit(id,a,f)
+		if target!=LOCAL_PLAYER:brain._physical_hit(id,a,f)
 	var side:Vector3=dir.cross(Vector3.UP)*(1.0 if hand in [20,6] else -1.0)
 	var supported:bool=host.recovery.feet_supported(id,f)
 	if id!=sandbox.hero and supported and phase<0.25:brain._face_target(id,f,target_at)
@@ -687,6 +756,9 @@ static func swing(brain,id:int,dt:float)->void:
 				if foe.size()==147:
 					var contact:Vector3=brain._p(foe,10)
 					goal=goal.lerp(shoulder+(contact-shoulder).limit_length(arm),smoothstep(.10,.35,phase)*(1.0-smoothstep(.62,.85,phase))*(.78 if move=="cross" else .48))
+	if target==LOCAL_PLAYER:
+		var chest:Vector3=target_at+Vector3.UP*.22
+		goal=goal.lerp(shoulder+(chest-shoulder).limit_length(.68),.90*smoothstep(.1,.32,phase)*(1.0-smoothstep(.62,.84,phase)))
 	goal=brain._p(f,hand).lerp(goal,wind*(1.0-relax))
 	var base:PackedFloat32Array=out.duplicate()
 	if move=="kick":leg_pose(brain,out,base,hand,goal)
@@ -747,6 +819,10 @@ static func swing(brain,id:int,dt:float)->void:
 			host.runtime.impulse(id,0,pelvis,shift.limit_length(.12)*3.0*clampf(dt*60.0,0.0,1.0))
 	var seg:=strike_segment(brain,id,f,hand,float(a.length));var palm:Vector3=seg[0];var tip:Vector3=seg[1]
 	var previous:Vector3=a.previous;var old_palm:Vector3=a.previous_hand
+	if target==LOCAL_PLAYER:
+		if phase>.17 and phase<.82:player_contact(brain,id,a,old_palm,palm)
+		a.previous=tip;a.previous_hand=palm
+		return
 	var velocity:Vector3=(tip-previous)/maxf(dt,0.001)
 	var held_body:RigidBody3D=weapon_body(host,id,hand) if float(a.length)>0.0 else null
 	
