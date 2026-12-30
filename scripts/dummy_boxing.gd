@@ -18,16 +18,18 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,enemy:int,at:Vector3,d:fl
 	var facing:=forward(brain,tf)
 	var delta:=p-at;delta.y=0
 	var rear:=delta.normalized().dot(facing)
-	if b.grappler and eligible(brain,enemy) and not brain.restrained.has(enemy) and not brain.blocked(enemy) and now>=float(b.get("hold_retry",0)):
+	if (b.grappler or rear<-.55) and eligible(brain,enemy) and not brain.restrained.has(enemy) and not brain.blocked(enemy) and now>=float(b.get("hold_retry",0)):
 		var distracted:bool=brain.sandbox.brains[enemy].get("target",-1)!=id or brain.actions.has(enemy)
-		if rear<-.55 and d<.78 and brain.host.runtime.is_balancing(id) and brain.host.runtime.is_balancing(enemy) and brain.energy(id)>25 and brain.host.recovery.feet_supported(enemy):
-			b.hold_retry=now+12
+		if rear<-.48 and d<.88 and brain.host.runtime.is_balancing(id) and brain.host.runtime.is_balancing(enemy) and brain.energy(id)>25 and brain.host.recovery.feet_supported(enemy):
+			b.hold_retry=now+.65
 			brain.gesture(id,"Grapple hold",enemy)
 			if brain.actions.get(id,{}).get("kind","")=="Grapple hold":
+				b.hold_retry=now+9
+				b.erase("fighter_reach_attack")
 				brain.actions[id].merge({"rear_hold":true,"duration":9.0,"strength":1.0,"escape":brain.rng.randf()<.4,"gap":0.0,"beat":-1,"touch":false},true)
 				b.move=Vector2.ZERO;b.state="Holding"
 				return true
-		elif distracted or rear<-.15:
+		elif b.grappler and (distracted or rear<-.15):
 			if not b.has("flank_until"):b.flank_until=now+2.3
 			if now<float(b.flank_until):
 				var side:=facing.cross(Vector3.UP)
@@ -36,18 +38,7 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,enemy:int,at:Vector3,d:fl
 				brain._go(id,b,p,goal,d>1.6);b.state="Flanking"
 				return true
 			b.erase("flank_until");b.hold_retry=now+4
-	if d>1.35:return false
-	b.state="Fight";b.run=false;b.heading=atan2(delta.x,delta.z)
-	b.move=Vector2(.14 if id%2 else -.14,clampf((d-.88)*1.5,-.55,.55))
-	if d>1.16 or now<float(b.get("next_box",0)):return true
-	var n:=int(b.get("combo",0))
-	var move:String=["jab","cross","hook","jab","kick"][n%5]
-	var hand:=6 if move=="kick" else 16 if move=="jab" else 20
-	if brain.Fighters.start_attack(brain,id,enemy,"Fighter",hand,move):
-		var action:Dictionary=brain.actions[id]
-		if move!="kick":action.duration=clampf(float(action.duration)*.78,.38,.78)/maxf(.6,brain.strike_pace(id))
-		b.combo=n+1;b.next_box=now+float(action.duration)+(.32 if n%3==2 else .08)
-	return true
+	return false
 
 static func tick(brain,id:int,a:Dictionary,f:PackedFloat32Array,tf:PackedFloat32Array,dt:float)->void:
 	var target:int=a.target

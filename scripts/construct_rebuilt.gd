@@ -160,6 +160,10 @@ func build()->void:
 	var water:=StandardMaterial3D.new();water.albedo_color=Color(0.18,0.42,0.48,0.63);water.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;water.roughness=0.28;water.metallic_specular=0.35
 	surface(37,0.04,24,20,23,con)
 	surface(37,1.55,24,20,23,water)
+	if h.stage=="Morning Vale":
+		var lake=h.scene_nodes.back()
+		var vale=preload("res://scripts/morning_vale.gd").new()
+		h.add_child(vale);h.scene_nodes.append(vale);vale.setup(h,lake,self)
 	for x in [25.0,49.0]:solid(x,1.2,24,4,2.4,31,con)
 	for z in [10.5,37.5]:solid(37,1.2,z,20,2.4,4,con)
 	surface(25,0.035,-3,4,10,con)
