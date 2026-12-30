@@ -1130,7 +1130,7 @@ func _direct_input(move:Vector2,yaw:float,pitch:float,run:bool,jump:bool,crouch:
 func _direct_action(kind:String)->void:
 	if not is_host() or room_mode!=6 or not ready_for_clients or host.frontend_active:return
 	var sender:=multiplayer.get_remote_sender_id()
-	if guests.has(sender) and kind in ["fire_gun","fire_melee","reload","physical","use"] and _budget(sender,"direct_action",65):
+	if guests.has(sender) and kind in ["fire_gun","fire_melee","reload","physical","use","flight"] and _budget(sender,"direct_action",65):
 		world_commands.append({"sender":sender,"direct_action":kind})
 func direct_action(kind:String)->void:
 	if is_client() and world_ready and room_mode==6:_direct_action.rpc_id(1,kind)
