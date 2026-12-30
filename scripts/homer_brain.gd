@@ -1524,6 +1524,7 @@ func _decide(id:int)->void:
 	if not sandbox.brains.has(id) or blocked(id) or actions.has(id):return
 	var b:Dictionary=sandbox.brains[id];var p:Vector3=host.runtime.center(id);var role:String=sandbox.roles[id]
 	if host.agents.get(id,{}).get("revamp_dummy",false):
+		if Fighters.challenge_player(self,id,b,p):return
 		var has_enemy:bool=false
 		for other in sandbox.roles:
 			if sandbox._alive(other) and Fighters.enemies(host,id,other):has_enemy=true;break
@@ -1538,7 +1539,9 @@ func _decide(id:int)->void:
 		_pickup(id)
 		Fighters.decide(self,id,b,p,"Sheriff" if _firearm(id) else str(sandbox.roles[id]) if is_instance_valid(Fighters.weapon_body(host,id,20)) and Fighters.PROFILES.has(sandbox.roles[id]) else "Fighter");return
 	if host.monsters.decide(self,id,b,p,role):return
-	if Fighters.PROFILES.has(role):Fighters.decide(self,id,b,p,role);return
+	if Fighters.PROFILES.has(role):
+		if not Fighters.challenge_player(self,id,b,p):Fighters.decide(self,id,b,p,role)
+		return
 	b["fear"]=maxf(0.0,float(b.get("fear",0.0))-0.015);b["anger"]=maxf(0.0,float(b.get("anger",0.0))-0.012)
 	recall(id,b)
 	if float(b.get("arrested_until",0.0))>time:b["state"]="Detained";b["move"]=Vector2.ZERO;return

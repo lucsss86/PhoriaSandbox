@@ -113,7 +113,7 @@ func _approach_air(wish:Vector3,wish_speed:float,dt:float)->void:
 	if add>0:flat+=wish*minf(add,9.0*wish_speed*dt)
 	flat=flat.limit_length(14.0);velocity.x=flat.x;velocity.z=flat.z
 func toggle_flight()->void:
-	flying=not flying;velocity=Vector3.ZERO;landing=0;mantle_length=0;air_time=0
+	flying=not flying;velocity=Vector3.ZERO;landing=0;mantle_length=0;air_time=0;jump_active=false;takeoff_pending=false
 func _step_up(horizontal:Vector3,dt:float)->void:
 	if horizontal.length_squared()<.01:return
 	var step:=horizontal*dt
@@ -201,7 +201,7 @@ func _leg_ground_adjust(dt:float)->void:
 		var target_basis:=Basis(Quaternion.IDENTITY.slerp(tilt,.65))*original_foot_basis
 		fred.turn_part(foot,target_basis*c.transform.basis.inverse())
 func _begin_mantle(wish:Vector3)->bool:
-	if wish.length_squared()<.04:return false
+	if wish.length_squared()<.04 or not fred.idx.has("als/mantle_high") or not fred.idx.has("als/mantle_low"):return false
 	var dir:=wish.normalized()
 	var space:=get_world_3d().direct_space_state
 	var wall:=space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.42,global_position+Vector3.UP*.42+dir*.65,collision_mask,[get_rid()]))
@@ -337,7 +337,7 @@ func als_direction(gait:String,dir:String,phase:float)->PackedFloat32Array:
 		return Motion.blend(fred.sample_phase("als/"+gait+"_N"+dir,phase),fred.sample_phase("als/"+gait+"_S"+dir,phase),.5)
 	return fred.sample_phase("als/"+gait+"_"+dir,phase)
 func als_move(stance:String,gait:String,phase:float,xy:Vector2,age:float)->PackedFloat32Array:
-	if gait=="crouch" or not fred.idx.has("als/run_N"):return movement_pose(stance,gait,phase,xy,age)
+	if gait=="crouch" or not fred.idx.has("als/run_N"):return movement_pose(stance,"run" if gait=="sprint" else gait,phase,xy,age)
 	var x:=clampf(xy.x,-1,1);var y:=clampf(xy.y,-1,1)
 	var h:="E" if x>=0 else "W";var v:="N" if y>=0 else "S"
 	var idle:PackedFloat32Array=fred.sample(stance+"/idle",age)
@@ -345,6 +345,7 @@ func als_move(stance:String,gait:String,phase:float,xy:Vector2,age:float)->Packe
 	if stance!="free":lower=fred.action_pose(lower,movement_pose(stance,"run" if gait=="sprint" else gait,phase,xy,age),1.0)
 	return lower
 func als_action(stance:String,clip:String,time:float,hold_clip:String)->PackedFloat32Array:
+	if not fred.idx.has("als/"+clip):return fred.sample(stance+"/"+hold_clip,time)
 	var target:=fred.sample("als/"+clip,time)
 	if stance!="free":target=fred.action_pose(target,fred.sample(stance+"/"+hold_clip,time),1.0)
 	return target
@@ -379,7 +380,7 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 	if mantle_length>0:next="mantle"
 	elif flying:next="fall"
 	elif not grounded:
-		next="jump" if jump_active and air_time<AIR_DURATION else "fall"
+		next="jump" if jump_active and air_time<=AIR_DURATION+dt else "fall"
 	elif landing>0 and not takeoff_pending:next="land"
 	elif brake_time>0 and not crouched and speed<2.7:next="stop"
 	if takeoff_pending and not grounded:takeoff_pending=false
@@ -402,7 +403,7 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 		if next=="land":
 			time=clampf(1.0-landing/(.48 if landing_heavy else .22),0,1)*fred.duration(stance+"/land")
 		var clip:=jump_clip if next=="jump" else "land_heavy" if next=="land" and landing_heavy else next
-		if next=="jump":time=clampf(air_time/AIR_DURATION,0,1)*fred.duration("als/"+clip)
+		if next=="jump":time=clampf((air_time+dt)/AIR_DURATION,0,1)*fred.duration("als/"+clip)
 		if next=="land":time=clampf(1.0-landing/(.48 if landing_heavy else .22),0,1)*fred.duration("als/"+clip)
 		target=als_action(stance,clip,time,next)
 		# A short hop preserves the gait phase and fades into the next takeoff.
