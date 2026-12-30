@@ -38,6 +38,40 @@ jobs:
             "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$f" AndroidManifest.xml | grep -E 'extractNativeLibs|uses-sdk|targetSdkVersion|minSdkVersion|debuggable|sharedUserId|installLocation|isSplitRequired|split=' || true
             "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$f"
           done
+      - name: Find historical signing cache and release export provenance
+        run: |
+          set -euo pipefail
+          gh cache list --limit 100 --json key,ref,createdAt,lastAccessedAt --jq '.[] | select(.key|test("sign|key";"i"))'
+          gh run list --limit 100 --json name,headBranch,headSha,createdAt,conclusion,databaseId --jq '.[] | select(.name|test("6.6|6.7|release|publish|export";"i"))'
+          gh release view v6.6-full --json tagName,targetCommitish,publishedAt,assets --jq '{tagName,targetCommitish,publishedAt,assets:[.assets[]|{name,createdAt}]}'
+      - name: Write install test script
+        run: |
+          cat >/tmp/test-install.sh <<'SCRIPT'
+          set -uo pipefail
+          adb shell getprop ro.product.cpu.abilist
+          adb shell getprop ro.dalvik.vm.native.bridge
+          adb shell getprop ro.build.version.release
+          adb shell getconf PAGE_SIZE
+          adb shell df -h /data
+          adb logcat -c
+          adb install --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM64.apk 2>&1 | tee /tmp/apk-install64.txt
+          adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer64.log
+          if grep -Fxq Success /tmp/apk-install64.txt; then
+            adb shell dumpsys package org.delirium.studio | grep -E 'versionCode=|versionName=|primaryCpuAbi=|targetSdk='
+            adb uninstall org.delirium.studio
+          fi
+          old="$(find /tmp/apks/previous -type f -name '*.apk' -print -quit)"
+          if [[ -n "$old" ]]; then
+            adb install --no-streaming "$old" 2>&1 | tee /tmp/apk-prior.txt
+            if grep -Fxq Success /tmp/apk-prior.txt; then
+              adb install -r --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM64.apk 2>&1 | tee /tmp/apk-update.txt
+              adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer-update.log
+              adb uninstall org.delirium.studio
+            fi
+          fi
+          adb install --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM32.apk 2>&1 | tee /tmp/apk-install32.txt
+          adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer32.log
+          SCRIPT
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -52,31 +86,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -uo pipefail
-            adb shell getprop ro.product.cpu.abilist
-            adb shell getprop ro.dalvik.vm.native.bridge
-            adb shell getprop ro.build.version.release
-            adb shell getconf PAGE_SIZE
-            adb shell df -h /data
-            adb logcat -c
-            adb install --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM64.apk | tee /tmp/apk-install64.txt
-            adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer64.log
-            if grep -Fxq Success /tmp/apk-install64.txt; then
-              adb shell dumpsys package org.delirium.studio | grep -E 'versionCode=|versionName=|primaryCpuAbi=|targetSdk='
-              adb uninstall org.delirium.studio
-            fi
-            old="$(find /tmp/apks/previous -type f -name '*.apk' -print -quit)"
-            if [[ -n "$old" ]]; then
-              adb install --no-streaming "$old" | tee /tmp/apk-prior.txt
-              if grep -Fxq Success /tmp/apk-prior.txt; then
-                adb install -r --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM64.apk | tee /tmp/apk-update.txt
-                adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer-update.log
-                adb uninstall org.delirium.studio
-              fi
-            fi
-            adb install --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM32.apk | tee /tmp/apk-install32.txt
-            adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer32.log
+          script: bash /tmp/test-install.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
