@@ -112,7 +112,7 @@ func setup(studio,frontend)->void:
 	var colors:=HBoxContainer.new();inspect.add_child(colors)
 	for c in PALETTE:
 		var b:=_btn(colors,"",_color.bind(c));b.custom_minimum_size=Vector2(30,32);b.add_theme_stylebox_override("normal",UI.card(c,false,false,true))
-	_btn(inspect,"Duplicate",_duplicate);_btn(inspect,"Freeze / dynamic",_toggle_frozen);_btn(inspect,"Advanced map tools",_advanced)
+	_btn(inspect,"Duplicate",_duplicate);_btn(inspect,"Freeze / dynamic",_toggle_frozen);_btn(inspect,"Materials & lighting",_advanced)
 	var bottom:=_panel(root,Vector4(0,1,1,1),Vector4(90,-172,-264,-12));outline_bottom=bottom;var bv:=VBoxContainer.new();bottom.add_child(bv)
 	var tabs:=HBoxContainer.new();bv.add_child(tabs)
 	for cat in ["Blocks","Furniture","Props","Entities","Sources"]:_btn(tabs,cat,_category.bind(cat))
@@ -146,10 +146,11 @@ func open_map(saved:String="")->void:
 		while FileAccess.file_exists(maker.FOLDER+proposed+".dmap.json"):
 			idx+=1;proposed="My map %d"%idx
 		maker.name_edit.text=proposed
+		host.map_graphics._set_config("enabled",true)
 	saved_name=saved;undo_stack.clear();redo_stack.clear();dirty=saved.is_empty();_show()
 func _show()->void:
 	active=true;testing=false;test_button.hide();maker.enabled=true;maker.standalone=true;host.frontend_active=true;host.frontend_input_blocked=false;host.running=false;host._cancel_physical_controls();host.hud.hide();menu.root.hide();menu.hero.set_menu_active(false);menu.hero_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
-	host.render_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;grid_before=host.grid_visual.visible;host.grid_visual.show();host.target=Vector3(0,0.7,0);host.yaw=0.72;host.pitch=0.54;host.distance=12.0;host._update_camera()
+	host.render_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS;grid_before=host.grid_visual.visible;host.grid_visual.visible=not host.map_graphics.values().enabled;host.target=Vector3(0,0.7,0);host.yaw=0.72;host.pitch=0.54;host.distance=12.0;host._update_camera()
 	Exchange.restore_camera(host,{"camera":maker.saved_camera});name_field.text=maker.name_edit.text;root.show();host.has_floor_point=false;_freeze();_resize();_sync();set_physics_process(true)
 func _freeze()->void:
 	for b in host.props:
@@ -525,6 +526,7 @@ func _exit()->void:
 	_hide_editor();host._set_stage("Empty");menu.froze_props.clear();menu.launched=false;host.frontend_active=false;menu.show_menu()
 	if not saved_name.is_empty() and FileAccess.file_exists(maker.FOLDER+saved_name+".dmap.json"):menu._select_map("Custom: "+saved_name)
 func _advanced()->void:
+	host.map_graphics.sync_ui()
 	_history()
 	# Reuse the original editor fields, including motion, welds and JSON export/import.
 	var win:=Window.new();win.title="Advanced map tools";win.size=Vector2i(400,540);win.transient=true;win.exclusive=true;add_child(win)

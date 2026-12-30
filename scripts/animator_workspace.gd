@@ -497,7 +497,8 @@ func refresh_shelf()->void:
 			var path:String="res://assets/skins/preview_"+str(model_name).to_lower().replace(" ","_")+".png"
 			var tex:Texture2D=load(path) if ResourceLoader.exists(path) else host.catalog._cached_model_preview(model_name)
 			if tex==null:tex=load("res://assets/ui/editor/homer.svg")
-			add_spawn_card(str(model_name),{"kind":"actor","role":"Homer","body":"Average","model":model_name},tex)
+			var label:String=str(model_name)
+			add_spawn_card(label,{"kind":"actor","role":"Homer","body":"Average","model":model_name},tex)
 		return
 	for item in host.catalog.items:add_spawn_card(item.button.text,item.data.duplicate(true),item.button.icon)
 func add_spawn_card(label:String,data:Dictionary,tex:Texture2D)->void:

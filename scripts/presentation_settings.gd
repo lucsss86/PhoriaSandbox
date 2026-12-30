@@ -161,7 +161,8 @@ func apply_filter(image:TextureRect)->void:
 	image.material=mat
 func _apply_style_mesh(node:Node)->void:
 	if not is_instance_valid(node):return
-	if node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.is_in_group("shadow19_internal") or node.name=="ScreenSpaceAO":return
+	if is_instance_valid(_style_root) and _style_root.map_graphics!=null and bool(_style_root.map_graphics.config.get("enabled",false)):return
+	if node.is_in_group("vehicle_color") or node.is_in_group("showcase_contact_ao") or node.is_in_group("placement_preview") or node.is_in_group("shadow19_internal") or node.name=="ScreenSpaceAO":return
 	if not node is GeometryInstance3D or node.material_overlay!=null:return
 	var base:Material
 	if node is MeshInstance3D and node.mesh!=null:base=node.get_active_material(0)
@@ -347,6 +348,7 @@ func apply_graphics(host)->void:
 	host.contact_shadow_fade=float(graphics_value("contact_fade"));host.contact_shadow_offset=float(graphics_value("contact_offset"));host.contact_shadow_height=float(graphics_value("contact_height"))
 	host.show_grid=bool(graphics_value("grid"));host.grid_visual.visible=host.show_grid and host.stage not in (["Room","Living City XXL","Radical Skate Park XL","Construct Complex XL"]+preload("res://scripts/playroom_maps.gd").NAMES);host._refresh_contact_tuning();host._set_screen_ao(not is_soft_studio() and bool(graphics_value("ssao")),mobile_profile)
 	host.render_scale=float(graphics_value("render_scale"));host.render_view.msaa_3d=Viewport.MSAA_4X if bool(graphics_value("msaa")) else Viewport.MSAA_DISABLED;host._resize_render()
+	if host.map_graphics!=null and (not host.map_graphics.config.is_empty() or not host.props.is_empty()):host.map_graphics.apply()
 
 func apply(host)->void:
 	apply_graphics(host)

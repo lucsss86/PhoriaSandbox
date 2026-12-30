@@ -123,7 +123,9 @@ func spawn(role:String,at:Vector3=Vector3.INF,body:String="Average",team:int=0,c
 	role_weapon[id]=_find_weapon("pistol") if role in ["Sheriff","Criminal","Bomber"] else _npc_weapon(role) if role in ["Cop","Bandit","SWAT","Terrorist"] else -1
 	if role in ["Cop","Bandit","Sheriff","SWAT","Criminal","Terrorist","Bomber"]:_role_hat(id,"Cop" if role=="SWAT" else role)
 	if Fighters.PROFILES.has(role):Fighters.decorate(studio,id,role)
-	if role in ["Hero","Controlled Homer"]:hero=id
+	if role in ["Hero","Controlled Homer"]:
+		hero=id
+		if studio.catalog!=null:studio.agents[id].team=studio.catalog.player_team
 	else:undo_stack.append(["homer",id])
 	if brain.physical(id) and role!="Controlled Homer":
 		var tag:=Label3D.new();tag.font_size=30;tag.pixel_size=0.0025;tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED;tag.no_depth_test=false
@@ -530,8 +532,7 @@ func tick(dt:float,move:Vector2)->void:
 	player_tools.limit_camera_input()
 	if studio.session_mode==5 and equipped=="Gun" and _alive(hero) and not studio.free_move and not studio.taxi_drive and studio.weapon_idx>=0 and (not brain.blocked(hero) or studio.recovery.shot_locked(hero)):
 		var held:bool=studio.mouse_down or "Attack" in studio.control_touches.values()
-		var model:String=FloatingWeapon.resolve_model(str(studio.runtime.weapon_name(studio.weapon_idx)))
-		if held and model in ["smg","ak47"] and simulation_time>=held_fire_at and not brain.player_fire_pending:
+		if held and simulation_time>=held_fire_at and not brain.player_fire_pending and FloatingWeapon.resolve_model(str(studio.runtime.weapon_name(studio.weapon_idx))) in ["smg","ak47"]:
 			held_fire_at=simulation_time+weapon_interval(studio.weapon_idx);brain.request_player_fire(Vector2.INF)
 	brain.tick(dt,move)
 	if studio.session_mode!=5:
@@ -543,10 +544,10 @@ func tick(dt:float,move:Vector2)->void:
 	player_tools.rotate_tick(dt)
 	var reevaluate:=ai_clock>=0.16
 	if reevaluate:ai_clock=0.0
-	for id in studio.agents.keys():
-		if studio._skate_owns(id) or brain.custom_rise.has(id):continue
-		if studio.click_walk_id==id and id!=hero:continue
+	for id in studio.agents:
 		if not roles.has(id) or studio.agents[id].has("lan_guest"):continue
+		if studio.click_walk_id==id and id!=hero:continue
+		if studio._skate_owns(id) or brain.custom_rise.has(id):continue
 		if studio.session_mode==5 and id==hero:
 			if brain.restrained.has(id):
 				studio.runtime.walk(id,0.0,0.0,studio.yaw);continue

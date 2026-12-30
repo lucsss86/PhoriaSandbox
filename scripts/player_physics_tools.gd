@@ -425,10 +425,12 @@ func tick(dt:float,move:Vector2)->void:
 	# Native physical player owns these overlays. Original animation mode retains its own pose.
 	if not brain.physical(id) or host.recovery.active(id) or brain.player_aiming.has(id) or brain.manual_active.has(id):
 		pose_owned=false;active_actor=-1;return
-	var out:PackedFloat32Array=f.duplicate()
 	var holding_gun:bool=equipped() and not host.runtime.is_severed(id,20)
+	if not holding_gun and not crouched:
+		host.agents[id].erase("crouch_height")
+		_release_pose();return
+	var out:PackedFloat32Array=f.duplicate()
 	if holding_gun:
-		direction=tracked_view(id,f)
 		var side:Vector3=(brain._p(f,18)-brain._p(f,14)).normalized()
 		var right:Vector3=brain._p(f,18)+direction*0.31-Vector3.UP*0.07
 		brain._arm_pose(out,f,18,right,side-Vector3.UP)

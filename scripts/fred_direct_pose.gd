@@ -10,7 +10,7 @@ var root:Node3D
 var pose:PackedFloat32Array
 var idx:Dictionary
 var data:PackedFloat32Array
-func setup(parent:Node3D,parts:Array,profile:String)->bool:
+func load_bank(parts:Array,profile:String)->bool:
 	rig=parts
 	var key:String={"stock":"original","mixed":"gtaiv"}.get(profile,"gta1040")
 	if not banks.has(key):
@@ -34,6 +34,9 @@ func setup(parent:Node3D,parts:Array,profile:String)->bool:
 			for i in als_raw.size()/2:decoded[offset+i]=float(als_raw.decode_s16(i*2))/(4096.0 if i%7<3 else 32767.0)
 		banks[key]=[index,decoded]
 	idx=banks[key][0];data=banks[key][1]
+	return true
+func setup(parent:Node3D,parts:Array,profile:String)->bool:
+	if not load_bank(parts,profile):return false
 	root=Node3D.new();root.name="FredDirect";parent.add_child(root)
 	var skin=SKIN.new(null)
 	if not skin.ready_meshes():return false
