@@ -1,0 +1,53 @@
+name: Verify Phoria legacy Android upgrade
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/verify-legacy-android-upgrade.yml']
+permissions:
+  contents: write
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v7.0.2-camera-visibility-hotfix
+    steps:
+      - name: Download exact released upgrade APKs
+        run: |
+          mkdir -p /tmp/apks
+          gh release download v6.6-full -p Phoria-6.7.0-ARM64.apk -D /tmp/apks
+          gh release download "$TAG" -p Phoria-7.0.2-ARM64-Legacy-Upgrade.apk -p SHA256SUMS-Legacy-Upgrade.txt -D /tmp/apks
+          (cd /tmp/apks && sha256sum -c SHA256SUMS-Legacy-Upgrade.txt)
+          cat >/tmp/upgrade-test.sh <<'SCRIPT'
+          set -euxo pipefail
+          adb shell getprop ro.product.cpu.abilist
+          adb install --no-streaming /tmp/apks/Phoria-6.7.0-ARM64.apk
+          adb install -r --no-streaming /tmp/apks/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk
+          adb shell dumpsys package org.delirium.studio | grep 'versionCode=122'
+          echo 'PASS: 6.7 ARM64 -> 7.0.2 Legacy Upgrade on Android 15'
+          SCRIPT
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify actual update installation on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash /tmp/upgrade-test.sh
+      - name: Clarify which APK to install in release notes
+        run: |
+          gh release view "$TAG" --json body --jq .body > /tmp/notes.md
+          if ! grep -Fq 'ARM64 Legacy Upgrade' /tmp/notes.md; then
+            printf '\n### Android installation fix\n\nIf updating from Phoria 6.7 ARM64, download **Phoria-7.0.2-ARM64-Legacy-Upgrade.apk**. It uses the original signing certificate and was successfully upgrade-tested on Android 15. Keep your existing installation to preserve local data. The original ARM64 APK remains for users of the 7.0.1 experimental signing identity. ARM32 is only for 32-bit compatible devices.\n' >> /tmp/notes.md
+            gh release edit "$TAG" --notes-file /tmp/notes.md
+          fi
