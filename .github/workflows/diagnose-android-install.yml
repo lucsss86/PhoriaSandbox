@@ -1,0 +1,86 @@
+name: Phoria Android install diagnosis
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-Linux]
+    paths: ['.github/workflows/diagnose-android-install.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download exact published APKs and verify release checksums
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/apks/current /tmp/apks/previous
+          gh release download v7.0.2-camera-visibility-hotfix -p '*.apk' -p SHA256SUMS.txt -D /tmp/apks/current
+          (cd /tmp/apks/current && grep '\.apk$' SHA256SUMS.txt | sha256sum -c)
+          gh release list --limit 35
+          tag="$(gh release list --limit 35 --json tagName --jq '[.[]|select(.tagName|test("6\\.6"))][0].tagName // empty')"
+          if [[ -n "$tag" ]]; then
+            echo "Prior stable tag: $tag"
+            gh release view "$tag" --json assets --jq '.assets[].name'
+            gh release download "$tag" -p '*ARM64*.apk' -p '*arm64*.apk' -D /tmp/apks/previous || true
+          fi
+      - name: Inspect package, native metadata and signing lineage
+        run: |
+          set -euxo pipefail
+          for f in /tmp/apks/{current,previous}/*.apk; do
+            [[ -f "$f" ]] || continue
+            echo "PACKAGE: $f"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$f"
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$f" | head -25
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$f" AndroidManifest.xml | grep -E 'extractNativeLibs|uses-sdk|targetSdkVersion|minSdkVersion|debuggable|sharedUserId|installLocation|isSplitRequired|split=' || true
+            "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$f"
+          done
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install published APK on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -uo pipefail
+            adb shell getprop ro.product.cpu.abilist
+            adb shell getprop ro.dalvik.vm.native.bridge
+            adb shell getprop ro.build.version.release
+            adb shell getconf PAGE_SIZE
+            adb shell df -h /data
+            adb logcat -c
+            adb install --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM64.apk | tee /tmp/apk-install64.txt
+            adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer64.log
+            if grep -Fxq Success /tmp/apk-install64.txt; then
+              adb shell dumpsys package org.delirium.studio | grep -E 'versionCode=|versionName=|primaryCpuAbi=|targetSdk='
+              adb uninstall org.delirium.studio
+            fi
+            old="$(find /tmp/apks/previous -type f -name '*.apk' -print -quit)"
+            if [[ -n "$old" ]]; then
+              adb install --no-streaming "$old" | tee /tmp/apk-prior.txt
+              if grep -Fxq Success /tmp/apk-prior.txt; then
+                adb install -r --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM64.apk | tee /tmp/apk-update.txt
+                adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer-update.log
+                adb uninstall org.delirium.studio
+              fi
+            fi
+            adb install --no-streaming /tmp/apks/current/Phoria-7.0.2-ARM32.apk | tee /tmp/apk-install32.txt
+            adb logcat -d -s PackageManager PackageInstaller NativeLibraryHelper installd | tail -250 | tee /tmp/installer32.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-install-diagnosis
+          path: |
+            /tmp/apk-*.txt
+            /tmp/installer*.log
