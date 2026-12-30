@@ -23,6 +23,7 @@ var landing_heavy:=false
 var brake_time:=0.0
 var moving_before:=false
 var start_time:=0.0
+var water_level:=-INF
 var flying:=false
 var mantle_age:=0.0
 var mantle_length:=0.0
@@ -204,15 +205,15 @@ func _begin_mantle(wish:Vector3)->bool:
 	if wish.length_squared()<.04 or not fred.idx.has("als/mantle_high") or not fred.idx.has("als/mantle_low"):return false
 	var dir:=wish.normalized()
 	var space:=get_world_3d().direct_space_state
-	var wall:=space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.42,global_position+Vector3.UP*.42+dir*.65,collision_mask,[get_rid()]))
+	var wall:=space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.42,global_position+Vector3.UP*.42+dir*.86,collision_mask,[get_rid()]))
 	if wall.is_empty() or absf(wall.normal.y)>.35:return false
 	if wall.collider is RigidBody3D and not wall.collider.freeze:return false
 	var over:Vector3=wall.position+dir*(RADIUS+.18)
-	var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(over.x,global_position.y+1.58,over.z),Vector3(over.x,global_position.y+.38,over.z),collision_mask,[get_rid()]))
+	var top:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(over.x,global_position.y+1.95,over.z),Vector3(over.x,global_position.y+.38,over.z),collision_mask,[get_rid()]))
 	if top.is_empty() or top.normal.y<.72:return false
 	var target:Vector3=top.position+Vector3.UP*.025
 	var h:=target.y-global_position.y
-	if h<.40 or h>1.55:return false
+	if h<.40 or h>1.9:return false
 	var raised:=global_transform
 	var lift:=Vector3.UP*(h+.06)
 	if test_move(raised,lift):return false
@@ -225,8 +226,8 @@ func _begin_mantle(wish:Vector3)->bool:
 func _mantle_tick(dt:float)->void:
 	mantle_age+=dt
 	var u:=clampf(mantle_age/mantle_length,0,1)
-	var lift:=smoothstep(0.0,.52,u)
-	var across:=smoothstep(.45,.90,u)
+	var lift:=smoothstep(0.0,.48,u)
+	var across:=smoothstep(.48,.90,u)
 	var dest:=mantle_from.lerp(mantle_to,across)
 	dest.y=lerpf(mantle_from.y,mantle_to.y+.055,lift)-.055*smoothstep(.90,1.0,u)
 	var delta:=dest-global_position
@@ -251,7 +252,7 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 		move_and_slide();grounded=false;last_impact=0;animate(dt,sprint,walk);return
 	if mantle_length>0:
 		_mantle_tick(dt);grounded=false;last_impact=0;animate(dt,sprint,walk);return
-	if pressed and is_on_floor() and not crouched and _begin_mantle(wish):
+	if pressed and is_on_floor() and not crouched and _begin_mantle(wish if wish.length_squared()>.04 else -Basis(Vector3.UP,view_yaw).z):
 		grounded=false;animate(dt,sprint,walk);return
 	if crouched:speed=1.65
 	var v0:Vector3=velocity;var on_floor:bool=is_on_floor()
@@ -275,6 +276,10 @@ func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bo
 		velocity.y=maxf(-48.0,velocity.y-18.0*dt)
 		_approach_air(wish.normalized(),speed*desired_move.length(),dt)
 		air_time+=dt
+	var depth:=water_level-global_position.y
+	if depth>.05:
+		var swim:=4.6 if jump else clampf((depth-1.05)*5,-2,3)+1.55
+		velocity.y=lerpf(velocity.y,swim,1-exp(-dt*12))
 	move_and_slide()
 	grounded=is_on_floor()
 	last_impact=0
@@ -312,6 +317,10 @@ func hold_type()->String:
 		"shotgun":return "shotgun"
 		"revolver":return "revolver"
 		_:return "gun"
+func punch_phase(t:float)->float:
+	if t<.2:return .12*smoothstep(0,.2,t)
+	if t<.46:return .12+.48*smoothstep(.2,.46,t)
+	return .6+.4*smoothstep(.46,1,t)
 func trigger_attack(melee:bool)->void:
 	left_punch=not left_punch if melee else left_punch
 	action_name=("punch_left" if left_punch else "punch") if melee else "shoot"
@@ -342,7 +351,10 @@ func als_move(stance:String,gait:String,phase:float,xy:Vector2,age:float)->Packe
 	var h:="E" if x>=0 else "W";var v:="N" if y>=0 else "S"
 	var idle:PackedFloat32Array=fred.sample(stance+"/idle",age)
 	var lower:=Motion.blend(Motion.blend(idle,als_direction(gait,h,phase),absf(x)),Motion.blend(als_direction(gait,v,phase),als_direction(gait,v+h,phase),absf(x)),absf(y))
-	if stance!="free":lower=fred.action_pose(lower,movement_pose(stance,"run" if gait=="sprint" else gait,phase,xy,age),1.0)
+	if stance=="gun" and equipment=="Gun" and gait in ["run","sprint"]:
+		var carry:=Motion.blend(idle,movement_pose(stance,"run",phase,xy,age),.32)
+		lower=fred.action_pose(lower,carry,1.0)
+	elif stance!="free":lower=fred.action_pose(lower,movement_pose(stance,"run" if gait=="sprint" else gait,phase,xy,age),1.0)
 	return lower
 func als_action(stance:String,clip:String,time:float,hold_clip:String)->PackedFloat32Array:
 	if not fred.idx.has("als/"+clip):return fred.sample(stance+"/"+hold_clip,time)
@@ -415,6 +427,7 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 		last_stance=stance
 	if not action_name.is_empty() and action_length>0:
 		var progress:=clampf(action_age/action_length,0,1)
+		if action_name.begins_with("punch"):progress=punch_phase(progress)
 		var key:=action_stance+"/"+action_name
 		var gesture:PackedFloat32Array=fred.sample(key,progress*fred.duration(key))
 		var weight:=minf(1.0,minf((action_age+dt)/.045,(action_length-action_age)/.075))
@@ -424,6 +437,10 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 	var response:=22.0 if not action_name.is_empty() else 14.0
 	blend_pose=Motion.blend(blend_pose,target,1.0-exp(-dt*response))
 	fred.apply(blend_pose)
+	var stride:=minf(speed/RUN,1.0) if next=="move" and not crouched else 0.0
+	avatar.rotation.z=lerpf(avatar.rotation.z,.032*sin(gait_clock*TAU)*stride,1-exp(-dt*15))
+	var bounce:=sin(gait_clock*TAU*2)*.032*minf(speed/RUN,1.0) if next=="move" and not crouched else 0.0
+	avatar.position.y=lerpf(avatar.position.y,bounce,1.0-exp(-dt*22))
 	_leg_ground_adjust(dt)
 	# Aim is a bounded hierarchy of rotations about actual Fred joints.
 	offset=wrapf(view_yaw-heading,-PI,PI)
