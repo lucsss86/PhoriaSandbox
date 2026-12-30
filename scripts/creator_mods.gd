@@ -57,7 +57,7 @@ func valid(d:Variant)->bool:
 		if not (d.get("bounce") is float or d.get("bounce") is int) or not is_finite(float(d.bounce)) or d.bounce<0 or d.bounce>1:return false
 	else:return false
 	return true
-func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true,universal:bool=true)->Dictionary:
+func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true,universal:bool=true,humanoid:bool=true)->Dictionary:
 	error=""
 	if bytes.size()<20 or bytes.size()>MAX_BYTES or bytes.slice(0,4).get_string_from_ascii()!="glTF":error="Use a self-contained GLB, up to 32 MB.";return {}
 	# Reject external resources and excessive declarations before calling the importer.
@@ -78,6 +78,7 @@ func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool
 	if doc.append_from_buffer(bytes,"",state)!=OK:error="GLB import failed";return {}
 	var root:Node=doc.generate_scene(state)
 	if root==null:error="No scene in GLB";return {}
+	if humanoid and universal and kind=="character":Intelligence.Human.attach(state,meta)
 	var surfaces:Array=[];var hints:Dictionary={};var mapping_reports:Array=[]
 	_collect(root,Transform3D.IDENTITY,surfaces,hints,extended and kind=="character",compat and extended and kind=="character",advanced and compat and extended and kind=="character",universal and kind=="character",mapping_reports)
 	root.free()
@@ -113,6 +114,12 @@ func load_model(bytes:PackedByteArray,kind:String,extended:bool=true,compat:bool
 			if bounds.size.y>anatomy_height*1.18:normalization_height=anatomy_height
 	var scale:float=1.75/maxf(normalization_height,0.01) if kind=="character" else 1.0/maxf(1.0,bounds.size.length()/8.0)
 	var center:=bounds.get_center();center.y=bounds.position.y if kind=="character" else center.y
+	if humanoid and universal and kind=="character" and not mapping_reports.is_empty() and mapping_reports[0].ready:
+		var hip_center:Vector3=(hints.rigx_1+hints.rigx_4)*.5
+		center.x=hip_center.x
+		center.z=hip_center.z
+		var ankle_y:float=minf(hints.rigx_3.y,hints.rigx_6.y)
+		if ankle_y-center.y>normalization_height*.14:center.y=ankle_y-normalization_height*.055
 	for surface in surfaces:
 		var a:Array=surface.a;var pts:PackedVector3Array=a[Mesh.ARRAY_VERTEX]
 		for i in range(pts.size()):pts[i]=(pts[i]-center)*scale
@@ -129,7 +136,13 @@ func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:b
 		if advanced:
 			var report:Dictionary=Intelligence.joint_profile(node) if universal else {}
 			var profile:Dictionary=report.mapping if universal else Intelligence.Arch.profile(node)
-			if universal:mapping_reports.append({"named":report.named,"inferred":report.inferred,"missing":report.missing,"ready":report.ready})
+			# Never combine a secondary hair or clothing armature with the body.
+			if universal:
+				if mapping_reports.is_empty() or report.missing.size()<mapping_reports[0].missing.size() or (report.missing.size()==mapping_reports[0].missing.size() and profile.size()>mapping_reports[0].named+mapping_reports[0].inferred.size()):
+					for i in 21:hints.erase("rigx_"+str(i))
+					mapping_reports.clear()
+					mapping_reports.append({"named":report.named,"inferred":report.inferred,"missing":report.missing,"ready":report.ready})
+				else:profile={}
 			for role_id in profile:hints["rigx_"+str(role_id)]=tr*node.get_bone_global_rest(profile[role_id]).origin
 		for i in range(node.get_bone_count()):hints[str(node.get_bone_name(i)).to_lower()]=tr*node.get_bone_global_rest(i).origin
 	if node is MeshInstance3D and node.mesh!=null:
@@ -151,7 +164,7 @@ func _collect(node:Node,parent:Transform3D,out:Array,hints:Dictionary,extended:b
 			a[Mesh.ARRAY_TANGENT]=null;a[Mesh.ARRAY_BONES]=null;a[Mesh.ARRAY_WEIGHTS]=null
 			out.append({"a":a,"material":node.get_active_material(s),"name":str(node.name)+" / "+str(s+1),"original":original,"custom_flags":node.mesh.surface_get_format(s) & ((7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT))})
 			var node_name:String=str(node.name).to_lower()
-			if node_name.begins_with("body_"):
+			if node_name.begins_with("body_") and node_name.trim_prefix("body_").is_valid_int():
 				var part_index:int=int(node_name.trim_prefix("body_"))
 				if part_index>=0 and part_index<21:hints["phoria_body_"+str(part_index)]=tr*node.mesh.get_aabb().get_center()
 	for child in node.get_children():_collect(child,tr,out,hints,extended,compat,advanced,universal,mapping_reports)
@@ -338,7 +351,7 @@ func import_mod(path:String)->String:
 	if files.size()!=2 or not files.has("manifest.json") or not files.has("model.glb"):pack.close();error="Only manifest.json and model.glb are allowed";return ""
 	var d:Variant=JSON.parse_string(pack.read_file("manifest.json").get_string_from_utf8());var bytes:=pack.read_file("model.glb");pack.close()
 	if not valid(d):error="Invalid mod manifest";return ""
-	var imported:=load_model(bytes,d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6,int(d.get("rig_mapping_version",0))>=7)
+	var imported:=load_model(bytes,d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6,int(d.get("rig_mapping_version",0))>=7,int(d.get("rig_mapping_version",0))>=8)
 	if imported.is_empty():return ""
 	if d.type=="character" and not Author.weights_match(d,imported):error="Mesh assignments do not match imported model";return ""
 	# Import as a new local entry rather than overwriting the existing mod.
@@ -347,7 +360,7 @@ func import_mod(path:String)->String:
 func resources(id:String)->Dictionary:
 	if cache.has(id):return cache[id]
 	if not entries.has(id):return {}
-	var d:Dictionary=entries[id];var data:=load_model(FileAccess.get_file_as_bytes(ROOT+"/"+id+"/model.glb"),d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6,int(d.get("rig_mapping_version",0))>=7)
+	var d:Dictionary=entries[id];var data:=load_model(FileAccess.get_file_as_bytes(ROOT+"/"+id+"/model.glb"),d.type,int(d.get("rig_mapping_version",0))>=3,int(d.get("rig_mapping_version",0))>=4,int(d.get("rig_mapping_version",0))>=5,int(d.get("rig_mapping_version",0))>=6,int(d.get("rig_mapping_version",0))>=7,int(d.get("rig_mapping_version",0))>=8)
 	if data.is_empty():return {}
 	if d.type=="character" and not Author.weights_match(d,data):error="Mesh assignments do not match model";return {}
 	var res:Dictionary={"mesh":make_mesh(data,d.get("bones",[]),d),"bounds":data.bounds,"endorphin_source":endorphin_source(data.hints)}
