@@ -170,7 +170,7 @@ func update_pose(yaw:float,pitch:float,dt:float,speed:float,held:bool,label:Stri
 		spring_vel.y-=clampf(impact*.08,.18,.8);angular_vel.x+=clampf(impact*.18,.45,2.2)
 	was_grounded=grounded;was_holding=held;held_age+=dt
 	var pace:=clampf(speed/5.3,0,1.5)
-	var goal:=Vector3(sin(gait_phase)*.024,-absf(cos(gait_phase))* .026,cos(gait_phase*2)*.012)*gait_weight
+	var goal:=Vector3(sin(gait_phase)*.024,-absf(cos(gait_phase))* .034,cos(gait_phase*2)*.012)*gait_weight
 	goal.y+=sin(clock*1.65)*.004-(.032 if crouched else 0.0)+clampf(-vertical*.007,-.042,.045)
 	goal.z+=clampf((previous_speed-speed)*.014,-.05,.05)+(.018 if held else 0.0)
 	previous_speed=speed
