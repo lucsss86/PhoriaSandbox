@@ -993,6 +993,9 @@ func _action_tick(id:int,dt:float)->void:
 		# Accelerate the physical extension, not merely the cooldown.
 		var phase:float=lerpf(0.0,0.30,progress/0.30) if progress<0.30 else (lerpf(0.30,0.76,(progress-0.30)/0.24) if progress<0.54 else lerpf(0.76,1.0,(progress-0.54)/0.46))
 		var sampled:PackedFloat32Array=host.recovery._sample(a["clip"],phase)
+		if host.agents[id].get("animated_npc",false):
+			var direct:PackedFloat32Array=host.recovery.npc_sample(host.character_profile,"free/punch_left" if int(a.hand)==16 else "free/punch",phase)
+			if direct.size()==147:sampled=direct
 		var turn:=Quaternion(Vector3(0,0,1),atan2(-dir.x,-dir.z)-host.recovery._body_heading(sampled))
 		var out:PackedFloat32Array=host.recovery._placed(sampled,host.recovery._p(f,0)-turn*host.recovery._p(sampled,0),turn)
 		# Relative upper-body angle targets only, no animation_pose or animated flag.

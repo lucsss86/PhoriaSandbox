@@ -38,6 +38,12 @@ const N := 21
 const DIRECT=preload("res://scripts/fred_direct_pose.gd")
 var npc_bank
 var npc_stable:Dictionary={}
+func npc_sample(profile:String,key:String,phase:float)->PackedFloat32Array:
+	if npc_bank==null:
+		npc_bank=DIRECT.new()
+		if not npc_bank.load_bank(rig,profile):npc_bank=null;return PackedFloat32Array()
+	if not npc_bank.idx.has(key):return PackedFloat32Array()
+	return npc_bank.sample(key,clampf(phase,0,1)*npc_bank.duration(key))
 func npc_pose_tick(id:int,move:Vector2,heading:float,dt:float,profile:String,run:bool)->bool:
 	# Reuse the direct sandbox bank, native actor, and existing handoff packet.
 	var f:PackedFloat32Array=runtime.part_frames(id)

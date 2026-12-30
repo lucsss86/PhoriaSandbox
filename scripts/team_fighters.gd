@@ -302,6 +302,21 @@ static func decide(brain,id:int,b:Dictionary,p:Vector3,role:String)->void:
 	if role in ["Archer","Sheriff"]:
 		var preferred:float=5.5 if role=="Archer" else 4.0
 		b["move"]=Vector2(0.22 if id%2==0 else -0.22,clampf((best-preferred)*0.25,-0.60,0.35))
+	if role=="Fighter" and host.agents[id].get("animated_npc",false):
+		var incoming:Dictionary=brain.actions.get(enemy,{})
+		if incoming.get("kind","") in ["Punch","Team swing"] and incoming.get("move","")!="guard" and best<1.3 and not brain.actions.has(id):
+			b["move"]=Vector2(.35 if id%2==0 else -.35,-.70)
+			b["next_special"]=maxf(float(b.get("next_special",0.0)),brain.time+.24)
+			return
+		if brain.actions.has(id) or brain.time<float(b.get("next_special",0.0)):return
+		var count:int=int(b.get("authored_strikes",0))
+		var started:bool=false
+		if count%5==4 and best<1.25:started=start_attack(brain,id,enemy,role,6 if id%2==0 else 3,"kick")
+		if not started:started=brain.attack(id,enemy,"Boxing","Left" if count%2==0 else "Right",.65 if count%3 else .85)
+		if started:
+			b["authored_strikes"]=count+1
+			b["next_special"]=brain.time+float(brain.actions[id].duration)+.30
+		return
 	if role=="Fighter":
 		# Keep the original reach punches and mix in authored physical strikes
 		# at natural attack boundaries rather than interrupting an active punch.
