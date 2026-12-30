@@ -8,7 +8,7 @@ static func auxiliary(name:String)->bool:
  var n:=name.to_lower().replace(" ","_")
  for prefix in ["ik_","vb_","vb","ctrl","mch","org","socket","weapon"]:
   if n.begins_with(prefix):return true
- for token in ["twist","roll","finger","thumb","pinky","toe","eyelid","jaw","headend","endjoint","_end","_nub","hair","lip","cheek","brow","eye","teeth","tongue","index","middlefinger","middle_","ring_","ringfinger","little","neck02"]:
+ for token in ["捩","捻","髪","指","スカート","飾","補助","ＩＫ","ｉｋ","つま先","尻尾","skirt","ponytail","twist","roll","finger","thumb","pinky","toe","eyelid","jaw","headend","endjoint","_end","_nub","hair","lip","cheek","brow","eye","teeth","tongue","index","middlefinger","middle_","ring_","ringfinger","little","neck02"]:
   if token in n:return true
  return false
 static func named_role(name:String)->int:
