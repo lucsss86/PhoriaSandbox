@@ -1,0 +1,53 @@
+name: Verify Phoria ARM32 Android upgrade
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM32]
+    paths: ['.github/workflows/verify-arm32-android-upgrade.yml']
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v7.0.2-camera-visibility-hotfix
+    steps:
+      - name: Download and verify exact release APKs
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/apks
+          gh release download v6.6-full -p Phoria-6.7.0-ARM32.apk -D /tmp/apks
+          gh release download "$TAG" -p Phoria-7.0.2-ARM32.apk -p SHA256SUMS.txt -D /tmp/apks
+          (cd /tmp/apks && grep '  Phoria-7.0.2-ARM32.apk$' SHA256SUMS.txt | sha256sum -c)
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          old="$("$signer" verify --print-certs /tmp/apks/Phoria-6.7.0-ARM32.apk | grep 'certificate SHA-256 digest:')"
+          new="$("$signer" verify --print-certs /tmp/apks/Phoria-7.0.2-ARM32.apk | grep 'certificate SHA-256 digest:')"
+          test "$old" = "$new"
+          echo "ARM32 signing continuity: PASS"
+          cat >/tmp/upgrade-test.sh <<'SCRIPT'
+          set -euxo pipefail
+          adb shell getprop ro.product.cpu.abilist
+          adb shell getprop ro.product.cpu.abilist32 | grep -q armeabi-v7a
+          adb install --no-streaming /tmp/apks/Phoria-6.7.0-ARM32.apk
+          adb install -r --no-streaming /tmp/apks/Phoria-7.0.2-ARM32.apk
+          adb shell dumpsys package org.delirium.studio | grep 'versionCode=122'
+          echo 'PASS: 6.7 ARM32 -> 7.0.2 ARM32 on Android 11'
+          SCRIPT
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify upgrade on an ARM32-compatible Android 11 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash /tmp/upgrade-test.sh
