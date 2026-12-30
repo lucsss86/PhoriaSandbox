@@ -12,6 +12,7 @@ var lake:MeshInstance3D
 var still:Material
 var wet:Dictionary={}
 var clock:=0.0
+var map_sky:Sky
 var last_contact:=-10.0
 var last_splash:=Vector2.ZERO
 var mirror:SubViewport
@@ -32,12 +33,14 @@ func setup(h,plane,level):
 	sky_mat.shader=load("res://scripts/vale_sky.gdshader")
 	sky_mat.set_shader_parameter("clouds",cloud)
 	var sky:=Sky.new()
+	map_sky=sky
 	sky.sky_material=sky_mat
 	sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
 	sky.radiance_size=Sky.RADIANCE_SIZE_64
 	env.sky=sky
 	env.background_mode=Environment.BG_SKY
 	lake=plane
+	lake.add_to_group("map_authored")
 	still=plane.material_override
 	ripple.shader=load("res://scripts/vale_water.gdshader")
 	var volume:=Area3D.new()
@@ -52,8 +55,8 @@ func setup(h,plane,level):
 	volume.position=Vector3(37,.75,24)
 	volume.body_entered.connect(_enter)
 	volume.body_exited.connect(_leave)
-	_garden(level)
-	_gallery()
+	if h.stage=="Morning Vale":_garden(level)
+	if h.stage=="Morning Vale":_gallery()
 	_process(0)
 
 func _gallery():
@@ -144,8 +147,10 @@ func _physics_process(dt):
 	if wet.is_empty():set_physics_process(false)
 
 func _process(dt):
+	if env.sky!=map_sky:env.sky=map_sky
+	env.background_mode=Environment.BG_SKY
 	clock+=dt
-	var phase:=TAU*(clock/CYCLE+.125)
+	var phase:=TAU*(clock/CYCLE+.29)
 	var day:=.5-.5*cos(phase)
 	var warmth:=smoothstep(.0,.34,day)
 	var tint:=Color("ff9265").lerp(Color("fff6da"),warmth)
@@ -162,6 +167,7 @@ func _process(dt):
 	if active:
 		ripple.set_shader_parameter("origin",last_splash)
 		ripple.set_shader_parameter("age",age)
+	if not is_instance_valid(mirror):return
 	var p:Vector3=host.cam.global_position
 	var d:=p.x+49.69
 	if d>.1 and d<16 and absf(p.z-1)<8 and p.y<4.1 and host.cam.global_basis.z.x>.1:

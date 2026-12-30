@@ -40,6 +40,7 @@ var state:=""
 var pose_clock:=0.0
 var lean:=Vector3.ZERO
 var reaction:=Vector3.ZERO
+var relaxed_idle:=false
 var armed:=true
 var recoil:=0.0
 var reload:=0.0
@@ -74,12 +75,21 @@ var last_stance:=""
 var last_gait:=""
 const WORLD_TOOLS=preload("res://scripts/sandbox_tools_visual.gd")
 const WEAPON=preload("res://scripts/floating_weapon.gd")
-func setup()->bool:
+func setup(pose_only:bool=false)->bool:
 	collision_layer=1<<7;collision_mask=1
 	floor_snap_length=.24;floor_max_angle=deg_to_rad(47);floor_stop_on_slope=true
 	shape=CollisionShape3D.new();capsule=CapsuleShape3D.new();capsule.radius=RADIUS;capsule.height=HEIGHT;shape.shape=capsule;shape.position.y=HEIGHT*.5;add_child(shape)
 	var host=get_parent()
-	if not fred.setup(self,host.rig,host.character_profile):return false
+	if pose_only:
+		if not fred.load_bank(host.rig,host.character_profile):return false
+		fred.root=Node3D.new()
+		add_child(fred.root)
+		# Reuse the native actor's renderer. Only joint transforms are needed.
+		for i in 21:
+			var socket:=MeshInstance3D.new()
+			fred.root.add_child(socket)
+			fred.nodes.append(socket)
+	elif not fred.setup(self,host.rig,host.character_profile):return false
 	avatar=fred.root;mesh_nodes=fred.nodes;avatar.rotation.y=PI
 	set_third_person(false);direct_ready=true;return true
 func set_third_person(on:bool)->void:
@@ -349,7 +359,7 @@ func als_move(stance:String,gait:String,phase:float,xy:Vector2,age:float)->Packe
 	if gait=="crouch" or not fred.idx.has("als/run_N"):return movement_pose(stance,"run" if gait=="sprint" else gait,phase,xy,age)
 	var x:=clampf(xy.x,-1,1);var y:=clampf(xy.y,-1,1)
 	var h:="E" if x>=0 else "W";var v:="N" if y>=0 else "S"
-	var idle:PackedFloat32Array=fred.sample(stance+"/idle",age)
+	var idle:PackedFloat32Array=fred.sample("als/idle" if relaxed_idle and stance=="free" else stance+"/idle",age)
 	var lower:=Motion.blend(Motion.blend(idle,als_direction(gait,h,phase),absf(x)),Motion.blend(als_direction(gait,v,phase),als_direction(gait,v+h,phase),absf(x)),absf(y))
 	if stance=="gun" and equipment=="Gun" and gait in ["run","sprint"]:
 		var carry:=Motion.blend(idle,movement_pose(stance,"run",phase,xy,age),.32)
@@ -421,6 +431,7 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 		# A short hop preserves the gait phase and fades into the next takeoff.
 		if next=="land" and speed>.2:
 			target=Motion.blend(als_move(stance,gait,gait_clock,move_blend,clip_age),target,clampf(landing/.19,0,1)*.65)
+	elif next=="idle" and relaxed_idle and stance=="free":target=fred.sample("als/idle",clip_age)
 	else:target=fred.sample(stance+"/"+next,clip_age)
 	if stance!=last_stance:
 		if action_stance!=stance:action_name=""
@@ -455,3 +466,28 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 	recoil=move_toward(recoil,0,dt*5);reload=maxf(0,reload-dt)
 func pose_for_native(_rig:Array)->PackedFloat32Array:
 	return fred.frames_world()
+
+# Local joint edits after the shared motor has sampled the current ALS frame.
+func gesture_pose(kind:String,t:float)->void:
+	var w:=smoothstep(.0,.28,t)*(1.0-smoothstep(1.21,1.7,t))
+	if kind in ["Nod","Shake head"]:
+		fred.turn_part(11,Basis(Vector3.RIGHT if kind=="Nod" else Vector3.UP,.31*sin(t*10)*w))
+		return
+	for upper in [14,18]:
+		if upper==14 and kind in ["Wave","Gesture","Hand mouth","Fist bump","Handhold","Wipe tears","Call for help"]:continue
+		var side:=1.0 if upper==18 else -1.0
+		var reach:=Vector3(side*.38,.12,.8)
+		match kind:
+			"Wave","Call for help":reach=Vector3(side*.65+.38*sin(t*14),.85,.3)
+			"Hands up","Celebrate","Give up","Kneel surrender":reach=Vector3(side*.6,1,.2)
+			"Hands head","Disbelief","Worried":reach=Vector3(-side*.32,1,.16)
+			"Hand mouth","Hands mouth","Box guard","Wipe tears","Scared trembling":reach=Vector3(-side*.46,.68,.65)
+			"Cross arms","Apologize","Exhausted":reach=Vector3(-side,-.24,.38)
+			"Shrug","Startled":reach=Vector3(side,.18,.35)
+			"Hug","Handhold","Fist bump":reach=Vector3(-side*.24,.1,1)
+			"Plead","Reassure","Encourage","Relief":reach=Vector3(-side*.42,.4+.22*sin(t*8),.69)
+		for part in [upper,upper+1]:
+			var aim:=reach if part==upper+1 else Vector3(side*.45,reach.y-.65,.5)
+			var axis:Vector3=fred.nodes[part+1].position-fred.nodes[part].position
+			if not axis.is_zero_approx():
+				fred.turn_part(part,Basis(Quaternion.IDENTITY.slerp(Quaternion(axis.normalized(),aim.normalized()),w)))

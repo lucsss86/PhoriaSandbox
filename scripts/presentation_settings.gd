@@ -171,6 +171,7 @@ func _apply_style_mesh(node:Node)->void:
 	var target:String="floor" if node==_style_root.floor_visual else "objects"
 	var ancestor:Node=node
 	while ancestor!=null and ancestor!=_style_root:
+		if ancestor.is_in_group("map_authored"):return
 		if ancestor.is_in_group("studio_menu_managed"):return
 		if ancestor.has_meta("flow_actor") or ancestor.has_meta("body_part") or ancestor.name.to_lower().contains("homer") or ancestor.name.to_lower().contains("fred"):
 			target="body";break
@@ -346,7 +347,7 @@ func apply_graphics(host)->void:
 	host.shadows=bool(graphics_value("shadows"));host.contact_shadows=bool(graphics_value("contact"));host.contact_shadow_opacity=float(graphics_value("contact_opacity"))
 	host.contact_shadow_body_size=float(graphics_value("contact_body"));host.contact_shadow_foot_size=float(graphics_value("contact_foot"));host.contact_shadow_prop_size=float(graphics_value("contact_prop"))
 	host.contact_shadow_fade=float(graphics_value("contact_fade"));host.contact_shadow_offset=float(graphics_value("contact_offset"));host.contact_shadow_height=float(graphics_value("contact_height"))
-	host.show_grid=bool(graphics_value("grid"));host.grid_visual.visible=host.show_grid and host.stage not in (["Room","Living City XXL","Radical Skate Park XL","Construct Complex XL","Morning Vale"]+preload("res://scripts/playroom_maps.gd").NAMES);host._refresh_contact_tuning();host._set_screen_ao(not is_soft_studio() and bool(graphics_value("ssao")),mobile_profile)
+	host.show_grid=bool(graphics_value("grid"));host.grid_visual.visible=host.show_grid and host.stage not in (["Room","Living City XXL","Radical Skate Park XL","Construct Complex XL","Morning Vale","Sunbreak Ridge"]+preload("res://scripts/playroom_maps.gd").NAMES);host._refresh_contact_tuning();host._set_screen_ao(not is_soft_studio() and bool(graphics_value("ssao")),mobile_profile)
 	host.render_scale=float(graphics_value("render_scale"));host.render_view.msaa_3d=Viewport.MSAA_4X if bool(graphics_value("msaa")) else Viewport.MSAA_DISABLED;host._resize_render()
 	if host.map_graphics!=null and (not host.map_graphics.config.is_empty() or not host.props.is_empty()):host.map_graphics.apply()
 
