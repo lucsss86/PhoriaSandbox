@@ -32,6 +32,10 @@ func load_bank(parts:Array,profile:String)->bool:
 				clip.offset=int(clip.offset)+offset;index[clip_name]=clip
 			decoded.resize(offset+als_raw.size()/2)
 			for i in als_raw.size()/2:decoded[offset+i]=float(als_raw.decode_s16(i*2))/(4096.0 if i%7<3 else 32767.0)
+		var rest:Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/animations/fred_sandbox/rest_"+key+".json"))
+		index["als/idle"]={"offset":decoded.size(),"count":int(rest[1].size()/21),"loop":true,"fps":rest[0]}
+		for row in rest[1]:
+			for k in 7:decoded.append(float(row[k])/(4096.0 if k<3 else 32767.0))
 		banks[key]=[index,decoded]
 	idx=banks[key][0];data=banks[key][1]
 	return true

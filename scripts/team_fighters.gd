@@ -449,7 +449,8 @@ static func start_attack(brain,id:int,enemy:int,role:String,hand:int,move:String
 	if role not in ["Fighter","Sheriff"] and move!="kick" and not is_instance_valid(weapon_body(host,id,hand)):return false
 	var fatigue:float=brain.strike_pace(id)
 	brain.spend_strike(id,5.0 if move=="guard" else 9.0)
-	brain._stop_learned(id);host._release_native_authority(id);host.recovery.cancel(id);host.runtime.animated(id,0);host.runtime.walk(id,0.0,0.0,host.yaw)
+	brain._stop_learned(id);host._release_native_authority(id)
+	if not brain.direct_actor(id):host.recovery.cancel(id);host.runtime.animated(id,0);host.runtime.walk(id,0.0,0.0,host.yaw)
 	var length:float=0.0 if move=="kick" or role=="Fighter" else float(profile.length)
 	var seg:=strike_segment(brain,id,f,hand,length);var palm:Vector3=seg[0];var tip:Vector3=seg[1]
 	var duration:float=(0.56 if move=="guard" else 0.72 if move=="kick" else float(profile.duration)*(0.78 if length>0.0 else 1.0)*(1.08 if move in ["reverse slash","spear sweep"] else 0.92 if move=="low slash" else 1.0))/fatigue
@@ -771,7 +772,10 @@ static func swing(brain,id:int,dt:float)->void:
 	var motor_weight:float=wind*(1.0-relax)
 	if move=="kick" and a.hit:
 		motor_weight*=1.0-smoothstep(float(a.get("kick_hit_phase",phase)),float(a.get("kick_hit_phase",phase))+.10,phase)
-	combat_pose(brain,id,out,f,hand,move,motor_weight,supported,one_handed)
+	if brain.direct_actor(id):
+		host.recovery.states[id].strike=out
+		host.recovery.states[id].strike_weight=motor_weight
+	else:combat_pose(brain,id,out,f,hand,move,motor_weight,supported,one_handed)
 	if float(a.length)>0.0 and not is_instance_valid(weapon_body(host,id,hand)):brain.finish(id);return
 	# Live reach drive, as in the distorted-Homer controller. The blade's
 	# own swept geometry still decides contact; no target-directed fake hit.
