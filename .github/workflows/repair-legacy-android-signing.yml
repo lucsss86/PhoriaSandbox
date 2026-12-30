@@ -1,0 +1,59 @@
+name: Phoria Android legacy upgrade signing repair
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-ARM64]
+    paths: ['.github/workflows/repair-legacy-android-signing.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v7.0.2-camera-visibility-hotfix
+    steps:
+      - name: Restore original ARM64 signing identity from default branch cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/optiphoria-signing
+          key: delirium-signing-64-v1
+          fail-on-cache-miss: true
+      - name: Verify legacy signer and re-sign released APK without changing game content
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/signing-repair/in /tmp/signing-repair/out
+          cd /tmp/signing-repair
+          gh release download v6.6-full -p 'Phoria-6.7.0-ARM64.apk' -D in
+          gh release download "$TAG" -p 'Phoria-7.0.2-ARM64.apk' -p SHA256SUMS.txt -D in
+          (cd in && grep '  Phoria-7.0.2-ARM64.apk$' SHA256SUMS.txt | sha256sum -c)
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          signer="$tools/apksigner"
+          expected="$("$signer" verify --print-certs in/Phoria-6.7.0-ARM64.apk | grep 'certificate SHA-256 digest:')"
+          test "$expected" = 'Signer #1 certificate SHA-256 digest: 55083d3699bff1b9f4b4bf2171ea6470b9461543d25c62aa5a193b25e845880c'
+          key="$HOME/.cache/optiphoria-signing/debug.keystore"
+          test -s "$key"
+          export KEYSTORE_PASS=android
+          "$signer" sign --ks "$key" --ks-pass env:KEYSTORE_PASS --ks-key-alias androiddebugkey --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out out/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk in/Phoria-7.0.2-ARM64.apk
+          actual="$("$signer" verify --print-certs out/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk | grep 'certificate SHA-256 digest:')"
+          test "$expected" = "$actual"
+          "$signer" verify --verbose out/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk
+          "$tools/zipalign" -c -P 16 4 out/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk
+          "$tools/aapt" dump badging out/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk
+          python3 - <<'PY'
+          import zipfile,re
+          def payload(p):
+              with zipfile.ZipFile(p) as z:
+                  assert z.testzip() is None
+                  return {i.filename:(i.CRC,i.file_size) for i in z.infolist() if not re.fullmatch(r"META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))",i.filename,re.I)}
+          assert payload("in/Phoria-7.0.2-ARM64.apk")==payload("out/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk")
+          print("APK content and native binaries unchanged; signing identity matches 6.7 ARM64.")
+          PY
+          (cd out && sha256sum Phoria-7.0.2-ARM64-Legacy-Upgrade.apk > SHA256SUMS-Legacy-Upgrade.txt)
+      - name: Publish upgrade-compatible asset without removing existing files
+        run: |
+          gh release upload "$TAG" /tmp/signing-repair/out/Phoria-7.0.2-ARM64-Legacy-Upgrade.apk /tmp/signing-repair/out/SHA256SUMS-Legacy-Upgrade.txt --clobber
+          gh release view "$TAG" --json url,assets --jq '{url,assets:[.assets[]|{name,size}]}'
