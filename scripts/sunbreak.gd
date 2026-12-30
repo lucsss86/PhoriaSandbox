@@ -251,7 +251,6 @@ func _meadow():
 			patch.multimesh=mm
 			patch.material_override=blades
 			patch.position=Vector3(x,0,z)
-			patch.visibility_range_end=26 if OS.has_feature("mobile") else 37
 			patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(patch)
 
