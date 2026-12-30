@@ -1,0 +1,27 @@
+name: Phoria signing provenance
+on:
+  workflow_dispatch:
+  push:
+    branches: [v4-Linux]
+    paths: ['.github/workflows/signing-provenance.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: List signing cache keys and historical exports
+        run: |
+          gh cache list --limit 100 --json key,ref,createdAt,lastAccessedAt --jq '.[] | select(.key|test("sign|key";"i"))'
+          gh run list --limit 100 --json name,headBranch,headSha,createdAt,conclusion,databaseId --jq '.[] | select(.name|test("6.6|6.7|release|publish|export";"i"))'
+          gh release view v6.6-full --json tagName,targetCommitish,publishedAt,assets --jq '{tagName,targetCommitish,publishedAt,assets:[.assets[]|{name,createdAt}]}'
+          mkdir -p /tmp/stable
+          gh release download v6.6-full -p '*.apk' -D /tmp/stable
+          for f in /tmp/stable/*.apk; do
+            echo "LEGACY APK: $f"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$f" | grep 'certificate SHA-256 digest'
+          done
