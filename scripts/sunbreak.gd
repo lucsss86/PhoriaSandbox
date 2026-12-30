@@ -237,6 +237,7 @@ func _meadow():
 				var b:=rng.randf_range(-4,4)
 				var u:float=x+a
 				var v:float=z+b
+				if absf(u)<6.75 and v< -45.25:continue
 				if absf(u)<8.6 and absf(v)<11.1 or absf(u)<2.6 and v>10 and v<32 or u>0 and u<20 and absf(v)<2:continue
 				if u>22 and u<52 and v>8 and v<40 or absf(u)<15 and v>30 and v<48:continue
 				transforms.append(Transform3D(Basis(Vector3.UP,a*10).scaled(Vector3.ONE*rng.randf_range(.55,1.18)),Vector3(a,.015,b)))
