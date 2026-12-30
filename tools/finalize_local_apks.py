@@ -7,6 +7,7 @@ Example:
 The password comes from GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD (default: android).
 """
 import argparse
+import copy
 import os
 from pathlib import Path
 import re
@@ -62,7 +63,13 @@ def finalize(apk, sdk, version, keystore):
             # Retain non-signature META-INF resources needed by Java libraries.
             if re.fullmatch(r'META-INF/(?:MANIFEST\.MF|[^/]+\.(?:SF|RSA|DSA|EC))', entry.filename, re.I):
                 continue
-            dest.writestr(entry, manifest if entry.filename == 'AndroidManifest.xml' else source.read(entry.filename))
+            # Discard stale ZIP alignment metadata from the old archive; zipalign
+            # will recreate the offsets after the native libraries are replaced.
+            clean = copy.copy(entry)
+            clean.extra = b''
+            if entry.filename.startswith('lib/') and entry.filename.endswith('.so'):
+                clean.compress_type = zipfile.ZIP_STORED
+            dest.writestr(clean, manifest if entry.filename == 'AndroidManifest.xml' else source.read(entry.filename))
     subprocess.run([str(tools / 'zipalign'), '-f', '-P', '16', '4', str(unsigned), str(aligned)], check=True)
     env = dict(os.environ)
     env.setdefault('GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD', 'android')
@@ -70,7 +77,14 @@ def finalize(apk, sdk, version, keystore):
                     'env:GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD', '--ks-key-alias',
                     env.get('GODOT_ANDROID_KEYSTORE_DEBUG_USER', 'androiddebugkey'),
                     '--out', str(apk), str(aligned)], check=True, env=env)
-    subprocess.run([str(tools / 'apksigner'), 'verify', '--verbose', str(apk)], check=True)
+    subprocess.run([str(tools / 'apksigner'), 'verify', '--verbose', '--print-certs', str(apk)], check=True)
+    with zipfile.ZipFile(apk) as result:
+        names = result.namelist()
+        if len(names) != len(set(names)) or result.testzip() is not None:
+            raise ValueError('Duplicate or corrupt APK entries')
+        if any(n.startswith('lib/') and n.endswith('.so') and result.getinfo(n).compress_type != zipfile.ZIP_STORED for n in names):
+            raise ValueError('Native libraries must be stored for direct loading')
+    subprocess.run([str(tools / 'aapt'), 'dump', 'badging', str(apk)], check=True)
     subprocess.run([str(tools / 'zipalign'), '-c', '-P', '16', '4', str(apk)], check=True)
     unsigned.unlink()
     aligned.unlink()

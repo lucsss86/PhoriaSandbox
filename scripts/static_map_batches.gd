@@ -3,7 +3,7 @@ extends Node3D
 ## each chunk with the live camera projection, including aspect/FOV and flying cameras.
 const GRID=preload("res://assets/showcase/playroom_grid.gdshader")
 const CELL_SIZE=32.0
-const OPTIMIZED_CELL_SIZE=16.0
+const OPTIMIZED_CELL_SIZE=8.0
 var sources:Array[MeshInstance3D]=[]
 var source_visibility:Dictionary={}
 var source_count:int=0
@@ -71,15 +71,6 @@ func rebuild(studio)->void:
 			var key:String=_material_key(mat)+":"+str(cell)+":"+str(child.cast_shadow)+":"+str(child.layers)+":"+str(child.gi_mode)+":"+str(child.extra_cull_margin)
 			if not groups.has(key):groups[key]=[]
 			groups[key].append(child)
-	if optimized:
-		var sparse:Dictionary={}
-		for key in groups.keys():
-			if groups[key].size()!=1:continue
-			var source:MeshInstance3D=groups[key][0];var mat:Material=source.material_override if source.material_override!=null else source.mesh.material
-			var bucket:String=_material_key(mat)+":"+str(Vector3i((source.global_position/CELL_SIZE).floor()))+":"+str(source.cast_shadow)+":"+str(source.layers)+":"+str(source.gi_mode)+":"+str(source.extra_cull_margin)
-			if not sparse.has(bucket):sparse[bucket]=[]
-			sparse[bucket].append(source);groups.erase(key)
-		for key in sparse:groups["sparse:"+key]=sparse[key]
 	var unit:=BoxMesh.new();unit.size=Vector3.ONE
 	for items in groups.values():
 		if items.size()<2:continue
