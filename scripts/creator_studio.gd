@@ -76,6 +76,12 @@ var details:VBoxContainer
 var status:Label
 var name_field:LineEdit
 var picker:FileDialog
+var source_importer:RefCounted
+var source_dialog:ConfirmationDialog
+var source_model_picker:OptionButton
+var source_variations:VBoxContainer
+var source_groups:Array[OptionButton]=[]
+var source_skin:OptionButton
 var touch:Dictionary={}
 var drag_kind:String=""
 var previous:=Vector2.ZERO
@@ -88,6 +94,7 @@ var pose_skeleton:Skeleton3D
 var test_body:RigidBody3D
 var test_runtime
 var test_id:int=-1
+var test_secondary:Dictionary={}
 var test_bind:Array[Quaternion]=[]
 var saved_running:bool=true
 var saved_mouse:int=0
@@ -113,7 +120,7 @@ func open(studio,registry,type:String)->void:
 	var layout:=VBoxContainer.new();root.add_child(layout)
 	var bar:=HBoxContainer.new();layout.add_child(bar)
 	var title:=Label.new();title.text="PHORIA / "+("CHARACTER STUDIO" if kind=="character" else "OBJECT STUDIO");title.size_flags_horizontal=Control.SIZE_EXPAND_FILL;bar.add_child(title)
-	_button(bar,"Import GLB / VRM" if kind=="character" else "Import GLB",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Shader Style import",_choose_shader_style);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
+	_button(bar,"Import Model",_choose_model);_button(bar,"Import Mod",_choose_mod);_button(bar,"Shader Style import",_choose_shader_style);_button(bar,"Catalog",show_catalog);_button(bar,"Close",close)
 	var tab_scroll:=ScrollContainer.new();tab_scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;layout.add_child(tab_scroll)
 	var tabs:=HBoxContainer.new();tab_scroll.add_child(tabs)
 	for tab in (["Rig","Mesh Rig","Advanced Editor","Body Binding","Pose","Idle","Auto Rig","Simulate","Export Mod"] if kind=="character" else ["Collision","Properties","Advanced Editor","Simulate","Export Mod"]):_button(tabs,tab,_set_mode.bind(tab))
@@ -146,7 +153,7 @@ func open(studio,registry,type:String)->void:
 	for i in range(-20,21):
 		var x:float=i*0.25;grid.surface_add_vertex(Vector3(x,0,-5));grid.surface_add_vertex(Vector3(x,0,5));grid.surface_add_vertex(Vector3(-5,0,x));grid.surface_add_vertex(Vector3(5,0,x))
 	grid.surface_end();grid_node=MeshInstance3D.new();grid_node.mesh=grid;stage.add_child(grid_node)
-	model=MeshInstance3D.new();stage.add_child(model);paint.setup(stage)
+	model=MeshInstance3D.new();model.add_to_group("phoria_mod_visual");stage.add_child(model);paint.setup(stage)
 	ghost_reference=Node3D.new();stage.add_child(ghost_reference);ghost_fitted=Node3D.new();stage.add_child(ghost_fitted)
 	overlay=Control.new();frame.add_child(overlay);overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);overlay.mouse_filter=Control.MOUSE_FILTER_STOP;overlay.draw.connect(_draw_overlay);overlay.gui_input.connect(_viewport_input);overlay.resized.connect(_viewport_resized)
 	overlay.mouse_exited.connect(func():brush_cursor=Vector2.INF;overlay.queue_redraw())
@@ -235,7 +242,7 @@ func _remove_catalog_entry(id:String)->bool:
 	_text("Removed from catalog. Recovery copy: user://phoria_mod_trash");show_catalog();return true
 
 func _choose_model()->void:
-	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.glb,*.vrm ; Embedded humanoid"] if kind=="character" else ["*.glb ; Embedded 3D model"]);picker.title="Import GLB / VRM" if kind=="character" else "Import GLB";picker.set_meta("purpose","model");picker.popup_centered_ratio(0.85)
+	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.glb,*.vrm ; Embedded humanoid","*.mdl,*.gma,*.zip ; Source / GMod model"] if kind=="character" else ["*.glb ; Embedded 3D model","*.mdl,*.gma,*.zip ; Source / GMod model"]);picker.title="Import model";picker.set_meta("purpose","model");picker.popup_centered_ratio(0.85)
 func _choose_mod()->void:
 	picker.file_mode=FileDialog.FILE_MODE_OPEN_FILE;picker.filters=PackedStringArray(["*.phoriamod ; Phoria mod"]);picker.title="Import mod";picker.set_meta("purpose","mod");picker.popup_centered_ratio(0.85)
 func _choose_shader_style()->void:
@@ -246,6 +253,8 @@ func _choose_export()->void:
 func _file_selected(path:String)->void:
 	match str(picker.get_meta("purpose","model")):
 		"model":
+			if path.get_extension().to_lower() in ["mdl","gma","zip"]:
+				_open_source_model(path);return
 			var input_file:=FileAccess.open(path,FileAccess.READ)
 			if input_file==null or input_file.get_length()>Mods.MAX_BYTES:_text("Cannot open model or file exceeds 32 MB");return
 			input_file.close()
@@ -261,6 +270,48 @@ func _file_selected(path:String)->void:
 			else:_text(styles.error)
 		"glb":_text("GLB exported: "+path if Advanced.export_mesh(mods.make_mesh(data),path)==OK else "GLB export failed")
 		"export":_text("Mod exported: "+path if mods.export_mod(draft.id,path) else mods.error)
+func _open_source_model(path:String)->void:
+	source_importer=preload("res://scripts/source_model_import.gd").new()
+	if not source_importer.open_file(path):_text(source_importer.error);return
+	if is_instance_valid(source_dialog):source_dialog.queue_free()
+	source_dialog=ConfirmationDialog.new();source_dialog.title="Source model import";add_child(source_dialog)
+	var layout:=VBoxContainer.new();source_dialog.add_child(layout)
+	var label:=Label.new();label.text="Model";layout.add_child(label)
+	source_model_picker=OptionButton.new();source_model_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL;layout.add_child(source_model_picker)
+	for path_name in source_importer.models:source_model_picker.add_item(path_name)
+	var scroll:=ScrollContainer.new();scroll.custom_minimum_size=Vector2(420,240);layout.add_child(scroll)
+	source_variations=VBoxContainer.new();source_variations.size_flags_horizontal=Control.SIZE_EXPAND_FILL;scroll.add_child(source_variations)
+	source_model_picker.item_selected.connect(_source_options)
+	source_dialog.confirmed.connect(_source_convert)
+	source_dialog.canceled.connect(func():source_importer=null)
+	_source_options(0);source_dialog.popup_centered()
+func _source_options(index:int)->void:
+	for child in source_variations.get_children():source_variations.remove_child(child);child.queue_free()
+	source_groups.clear();source_skin=null
+	var meta:Dictionary=source_importer.metadata(source_importer.models[index])
+	source_dialog.get_ok_button().disabled=meta.is_empty()
+	if meta.is_empty():
+		var error_label:=Label.new();error_label.text=source_importer.error;source_variations.add_child(error_label);return
+	for group in meta.bodygroups:
+		var row:=HBoxContainer.new();source_variations.add_child(row)
+		var label:=Label.new();label.text=group.name;label.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(label)
+		var option:=OptionButton.new();row.add_child(option);source_groups.append(option)
+		for choice in group.choices:option.add_item(str(choice) if not str(choice).is_empty() else "Hidden")
+	var row:=HBoxContainer.new();source_variations.add_child(row)
+	var label:=Label.new();label.text="Skin";label.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(label)
+	source_skin=OptionButton.new();row.add_child(source_skin)
+	for i in int(meta.skins):source_skin.add_item(str(i))
+func _source_convert()->void:
+	if source_importer==null or source_skin==null:return
+	var choices:Array=[]
+	for group in source_groups:choices.append(group.selected)
+	var path:String=source_importer.models[source_model_picker.selected]
+	var result:Dictionary=source_importer.convert(path,choices,source_skin.selected)
+	var failure:String=source_importer.error
+	source_importer=null
+	if result.is_empty():_text(failure);return
+	if load_bytes(result.glb,path.get_file().get_basename()):
+		_text("Source model imported and fitted. "+" ".join(result.warnings))
 func load_bytes(buf:PackedByteArray,display_name:String,extended:bool=true,compat:bool=true,advanced:bool=true,surface_anatomy:bool=true)->bool:
 	_stop_test();var imported:Dictionary=mods.load_model(buf,kind,extended,compat,advanced,surface_anatomy)
 	if imported.is_empty():_text(mods.error);return false
@@ -436,7 +487,7 @@ func _auto_rig()->void:
 		var imported:Dictionary=mods.load_model(bytes,"character")
 		if imported.is_empty():_text(mods.error);return
 		data=imported;draft.rig_mapping_version=8
-	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence %s: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % ["V8" if int(draft.get("rig_mapping_version",0))>=8 else "V3.6" if draft.region_fit else "V3.5",result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
+	_record();var result:Dictionary=_fit_intelligent();pose_points.clear();_clear_ghost(ghost_fitted);_refresh();_text("Rig Intelligence %s: %d vertices, %d named joints, %d fallback landmarks. Review in Pose and Simulate. %s" % ["V9" if int(draft.get("rig_mapping_version",0))>=8 else "V3.6" if draft.region_fit else "V3.5",result.vertices,result.named,result.review,("Body template: "+str(result.body_template)) if result.has("body_template") else ""])
 func _rig_quality()->void:
 	if data.is_empty() or kind!="character":return
 	var mesh: ArrayMesh=mods.make_mesh(data,draft.bones,draft)
@@ -684,6 +735,7 @@ func _start_test()->void:
 		_build_pose()
 		test_bound=Binding.configure(pose_skeleton,model,binding_reference,test_runtime.body_dimensions(test_id),test_runtime.part_frames(test_id),draft)
 		if test_bound.is_empty():_stop_test();_text("Physical skin binding failed");return
+		_attach_test_secondary()
 		test_idle_bind=Author.bind_body_idle(test_runtime,test_id);test_idle_time=0.0
 		_prepare_player_idle(binding_reference)
 		_live_collision_toggle(live_collision_overlay);_text("Native physical binding running: "+test_preset);return
@@ -696,7 +748,13 @@ func _start_test()->void:
 	_prepare_player_idle()
 	_build_pose()
 	if not Mods.apply_native_pose(test_runtime,test_id,pose_skeleton,draft.bones):_text("Native retarget failed");_stop_test();return
+	_attach_test_secondary()
 	_text("Native fitted Euphoria rig running." if warnings.is_empty() else "Native rig warnings: "+warnings)
+func _attach_test_secondary()->void:
+	if data.get("secondary",[]).is_empty():return
+	model.mesh=mods.make_mesh(data,draft.bones,draft,true)
+	test_secondary=Mods.Secondary.attach(pose_skeleton,model,data.secondary)
+	if test_secondary.is_empty():model.mesh=mods.make_mesh(data,draft.bones,draft)
 func _push_test()->void:
 	if is_instance_valid(test_body):test_body.apply_central_impulse(Vector3(2,1,0)*test_body.mass)
 	elif test_runtime!=null and test_id>=0:test_runtime.impulse(test_id,10,Vector3(0,1.3,0),Vector3(100,0,0))
@@ -706,7 +764,7 @@ func _stop_test()->void:
 	if test_runtime!=null:
 		if test_id>=0:test_runtime.remove(test_id)
 		test_runtime=null;test_id=-1
-	test_fit={};_clear_ghost(ghost_fitted);test_bound={};test_idle_bind={};test_idle_owned=false;test_idle_time=0.0
+	test_fit={};_clear_ghost(ghost_fitted);test_bound={};test_secondary={};test_idle_bind={};test_idle_owned=false;test_idle_time=0.0
 	test_player_state={};test_player_rig=[]
 	if is_instance_valid(model):model.show();_clear_pose()
 	if is_instance_valid(grid_node) and not data.is_empty():grid_node.position.y=data.bounds.position.y if kind=="object" else 0.0
@@ -744,6 +802,7 @@ func _physics_process(_dt:float)->void:
 	if live_collision_overlay:_update_live_collisions()
 	if not test_bound.is_empty():Binding.drive(pose_skeleton,test_runtime.part_frames(test_id),test_bound)
 	else:Mods.apply_native_pose(test_runtime,test_id,pose_skeleton,draft.bones)
+	if not test_secondary.is_empty():Mods.Secondary.tick(pose_skeleton,test_secondary,_dt)
 func close()->void:
 	_stop_test();host.running=saved_running;host.creator_studio=null;Input.mouse_mode=saved_mouse
 	if host.catalog!=null:host.catalog._category("Models" if kind=="character" else "Objects")
