@@ -119,24 +119,59 @@ func _step_up(horizontal:Vector3,dt:float)->void:
 	var height:=.30+hit.get_travel().y
 	if height<.015 or height>.29:return
 	global_position+=Vector3.UP*(height+.008)
+var foot_offsets:Dictionary={}
+var foot_normals:Dictionary={}
+func _leg_anchor(i:int,key:String)->Vector3:
+	var a:Variant=fred.rig[i][key]
+	return Vector3(a[0],a[1],a[2])
 func _leg_ground_adjust(dt:float)->void:
 	var space:=get_world_3d().direct_space_state
+	var weight:=1.0-exp(-dt*16.0)
 	for upper in [1,4]:
 		var lower:int=upper+1
 		var foot:int=upper+2
 		if int(fred.rig[lower].parent)!=upper or int(fred.rig[foot].parent)!=lower:continue
-		var f:Node3D=fred.nodes[foot]
-		var p:=f.global_position
-		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.22,p-Vector3.UP*.20,collision_mask,[get_rid()]))
-		if hit.is_empty() or hit.normal.y<.72:continue
-		var correction:=clampf(hit.position.y+.055-p.y,0.0,.10)
-		if correction<.015:continue
-		var knee:Node3D=fred.nodes[lower]
-		var axis:=avatar.global_basis.inverse()*(f.global_position-knee.global_position)
-		var desired:=axis+Vector3.UP*correction
-		if axis.length_squared()<.001 or desired.length_squared()<.001:continue
-		var q:=Quaternion(axis.normalized(),desired.normalized())
-		fred.turn_part(lower,Basis(Quaternion.IDENTITY.slerp(q,.45)))
+		var a:Node3D=fred.nodes[upper]
+		var b:Node3D=fred.nodes[lower]
+		var c:Node3D=fred.nodes[foot]
+		var hip:Vector3=a.transform*_leg_anchor(upper,"anchor")
+		var knee:Vector3=b.transform*_leg_anchor(lower,"anchor")
+		var ankle:Vector3=c.transform*_leg_anchor(foot,"anchor")
+		var p:Vector3=c.global_position
+		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*.30,p-Vector3.UP*.28,collision_mask,[get_rid()]))
+		var offset:=0.0
+		var normal:=Vector3.UP
+		if grounded and not crouched and not hit.is_empty() and hit.normal.y>.65:
+			offset=clampf(hit.position.y+.055-p.y,-.10,.16)
+			normal=hit.normal
+		var smooth_offset:=lerpf(float(foot_offsets.get(foot,0.0)),offset,weight)
+		foot_offsets[foot]=smooth_offset
+		var smooth_normal:Vector3=foot_normals.get(foot,Vector3.UP)
+		smooth_normal=smooth_normal.lerp(normal,weight).normalized()
+		foot_normals[foot]=smooth_normal
+		if not grounded:continue
+		var l1:=hip.distance_to(knee)
+		var l2:=knee.distance_to(ankle)
+		var goal:=ankle+avatar.global_basis.inverse()*Vector3.UP*smooth_offset
+		var delta:=goal-hip
+		if minf(l1,l2)<.01 or delta.length()<.01:continue
+		var dir:=delta.normalized()
+		var d:=clampf(delta.length(),absf(l1-l2)+.001,l1+l2-.001)
+		var pole:=knee-hip-dir*(knee-hip).dot(dir)
+		if pole.length_squared()<.00001:pole=Vector3.FORWARD-dir*Vector3.FORWARD.dot(dir)
+		if pole.length_squared()<.00001:continue
+		var along:float=(l1*l1-l2*l2+d*d)/(2.0*d)
+		var new_knee:=hip+dir*along+pole.normalized()*sqrt(maxf(0.0,l1*l1-along*along))
+		var new_ankle:=hip+dir*d
+		var original_foot_basis:=c.transform.basis
+		fred.turn_part(upper,Basis(Quaternion((knee-hip).normalized(),(new_knee-hip).normalized())))
+		var current_knee:Vector3=b.transform*_leg_anchor(lower,"anchor")
+		var current_ankle:Vector3=c.transform*_leg_anchor(foot,"anchor")
+		fred.turn_part(lower,Basis(Quaternion((current_ankle-current_knee).normalized(),(new_ankle-current_knee).normalized())))
+		var local_normal:=avatar.global_basis.inverse()*smooth_normal
+		var tilt:=Quaternion(Vector3.UP,local_normal.normalized())
+		var target_basis:=Basis(Quaternion.IDENTITY.slerp(tilt,.65))*original_foot_basis
+		fred.turn_part(foot,target_basis*c.transform.basis.inverse())
 func motor(dt:float,move:Vector2,jump:bool,sprint:bool,walk:bool,wants_crouch:bool)->void:
 	if not direct_ready:return
 	desired_move=move.limit_length(1.0)
@@ -280,7 +315,7 @@ func animate(dt:float,sprint:bool,walk:bool)->void:
 	var response:=22.0 if not action_name.is_empty() else 14.0
 	blend_pose=Motion.blend(blend_pose,target,1.0-exp(-dt*response))
 	fred.apply(blend_pose)
-	if grounded and not crouched:_leg_ground_adjust(dt)
+	_leg_ground_adjust(dt)
 	# Aim is a bounded hierarchy of rotations about actual Fred joints.
 	offset=wrapf(view_yaw-heading,-PI,PI)
 	aim_offset=lerpf(aim_offset,clampf(offset,-limit,limit),1.0-exp(-dt*18))
