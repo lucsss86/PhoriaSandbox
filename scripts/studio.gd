@@ -936,6 +936,7 @@ func _update_homer(id:int) -> void:
 		agents[id]["rendered_frames"]=frames
 		if agents[id].has("custom_skeleton") and not agents[id].get("native_endorphin",false):creator_mods.update_character(agents[id],runtime,id,frames)
 		if agents[id].has("als_skin") and not agents[id].get("als_direct_visual",false):als_mannequin.update(agents[id])
+	if agents[id].has("secondary_motion"):creator_mods.update_secondary(agents[id])
 	if agents[id].get("native_endorphin",false):endorphin_character.update(id,agents[id],frames)
 	var blob:MeshInstance3D=agents[id].get("contact_shadow")
 	var shadow_due:bool=not agents[id].has("ao_frame") or Engine.get_physics_frames()-int(agents[id].get("ao_frame",0))>=(4 if OS.has_feature("mobile") else 2)

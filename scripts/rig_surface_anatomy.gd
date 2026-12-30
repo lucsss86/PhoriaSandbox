@@ -24,12 +24,28 @@ static func slice_center(pts:PackedVector3Array,y:float,tol:float,x:float,rx:flo
 	for p in pts:
 		if absf(p.y-y)<=tol and absf(p.x-x)<=rx and absf(p.z-z)<=rz:xs.append(p.x);zs.append(p.z)
 	return Vector3(median(xs),y,median(zs)) if xs.size()>=3 else fallback
+# Named material shells can be separate meshes (common in anime OBJ-to-GLB exports).
+# Only exact semantic tokens qualify; do not infer from a character's filename.
+static func material_role(surface:Dictionary)->int:
+	var material:Material=surface.get("material")
+	if material==null:return -1
+	var name:=material.resource_name.to_lower().replace("-","_").replace(" ","_")
+	var tokens:=name.split("_",false)
+	for token in ["hair","ponytail","face","eyelash","eyelashes","eyebrow","eyebrows","eyes"]:
+		if token in tokens:return 12
+	return -1
 static func fit(data:Dictionary,seed:Array)->Dictionary:
 	var bounds:AABB=data.bounds;var h:float=bounds.size.y;var floor_y:float=bounds.position.y
-	var pts:=PackedVector3Array();var topx:Array=[];var topz:Array=[]
-	for s in data.surfaces:pts.append_array(s.a[Mesh.ARRAY_VERTEX])
-	for p in pts:
-		if p.y>floor_y+h*.76:topx.append(p.x);topz.append(p.z)
+	var pts:=PackedVector3Array();var topx:Array=[];var topz:Array=[];var total_vertices:=0
+	for s in data.surfaces:
+		total_vertices+=s.a[Mesh.ARRAY_VERTEX].size()
+		if material_role(s)!=12:pts.append_array(s.a[Mesh.ARRAY_VERTEX])
+	if pts.size()<32:
+		pts.clear()
+		for s in data.surfaces:pts.append_array(s.a[Mesh.ARRAY_VERTEX])
+	for s in data.surfaces:
+		for p in s.a[Mesh.ARRAY_VERTEX]:
+			if p.y>floor_y+h*.85:topx.append(p.x);topz.append(p.z)
 	var cx:float=median(topx);var cz:float=median(topz)
 	var head_width:Array=[];var trunk_width:Array=[];var left_reach:float=0.;var right_reach:float=0.
 	for p in pts:
@@ -82,7 +98,7 @@ static func fit(data:Dictionary,seed:Array)->Dictionary:
 			shoulder.z=cz;wrist.z=cz
 		var mid:=shoulder.lerp(wrist,.51);var elbow:=slice_center(pts,mid.y,h*.05,mid.x,h*.035,mid.z,h*.10,mid)
 		b[a]=xyz(chest.lerp(shoulder,.46));b[a+1]=xyz(shoulder);b[a+2]=xyz(elbow);b[a+3]=xyz(wrist)
-	return {"bones":b,"named":0,"vertices":pts.size(),"review":0,"body_template":profile}
+	return {"bones":b,"named":0,"vertices":total_vertices,"review":0,"body_template":profile}
 static func distance(p:Vector3,a:Vector3,b:Vector3)->float:
 	var d:=b-a;return p.distance_to(a+d*clampf((p-a).dot(d)/maxf(d.length_squared(),.00000001),0.,1.))
 static func root(par:PackedInt32Array,i:int)->int:
@@ -109,7 +125,13 @@ static func pop(heap:Array)->Array:
 		heap[i]=heap[c];i=c
 	heap[i]=last;return e
 static func weights(surface:Dictionary,centers:PackedVector3Array,profile:String="",radius_scale:float=1.,span:int=1)->Dictionary:
-	var pts:PackedVector3Array=surface.a[Mesh.ARRAY_VERTEX];var index:PackedInt32Array=surface.a[Mesh.ARRAY_INDEX] if surface.a[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+	var pts:PackedVector3Array=surface.a[Mesh.ARRAY_VERTEX]
+	if material_role(surface)==12 and surface.get("original",{}).is_empty():
+		var rigid_ids:=PackedInt32Array();var rigid_weights:=PackedFloat32Array()
+		rigid_ids.resize(pts.size()*4);rigid_ids.fill(12);rigid_weights.resize(pts.size()*4)
+		for i in pts.size():rigid_weights[i*4]=1.0
+		return {"ids":rigid_ids,"weights":rigid_weights,"components":1,"surface_bound":true}
+	var index:PackedInt32Array=surface.a[Mesh.ARRAY_INDEX] if surface.a[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
 	if index.is_empty():
 		index.resize(pts.size());for i in range(pts.size()):index[i]=i
 	# Weld only coincident positions on this surface; no links across empty space.
